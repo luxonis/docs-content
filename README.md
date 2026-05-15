@@ -2,7 +2,7 @@
 
 This repository owns authored documentation content and content-owned assets.
 
-The current source snapshot was copied from the legacy monolithic `docs/` tree.
+The current source snapshot was copied from the existing production docs content tree.
 
 ## Local authoring
 
@@ -38,7 +38,7 @@ This writes a first-pass bundle to:
 dist/content-bundle/
 ```
 
-The bundle currently preserves the legacy content paths and includes an inventory manifest. Markdoc static analysis and translated/pre-rendered artifacts will be wired in through `docs-runtime`/`docs-core` tooling as the split progresses.
+The bundle currently preserves the existing content paths and includes an inventory manifest. Markdoc static analysis and translated/pre-rendered artifacts will be wired in through `docs-runtime`/`docs-core` tooling as the split progresses.
 
 ## Full website dev mode
 
@@ -48,7 +48,7 @@ When `docs-content` and `docs-runtime` are siblings in the same workspace, previ
 npm run dev:website
 ```
 
-This starts the legacy docs dev server in Docker, but live-mounts this content repo and the sibling runtime repo into it. Open:
+This starts the current docs website dev server in Docker, but live-mounts this content repo and the sibling runtime repo into it. Open:
 
 ```text
 http://localhost:3000
@@ -56,31 +56,52 @@ http://localhost:3000
 
 Edits to content and mounted runtime files should trigger the existing docs watcher/reload behavior.
 
-## Bundle inspection dev mode
+Dev startup is cached with Docker named volumes for `node_modules` and npm cache. If `package.json` / `package-lock.json` did not change, npm install is skipped on later starts.
 
-For debugging only, this repo also has a lightweight bundle inspector:
+Markdown/LLM artifact generation is skipped by default in dev for faster content reloads. Enable it only when needed:
 
 ```bash
-npm run dev:runtime
+npm run dev:website -- --build-markdown
+# or
+DOCS_DEV_BUILD_MARKDOWN=true npm run dev:website
 ```
 
-It builds `dist/content-bundle/` and exposes `/__bundle/manifest.json`, but it does not render the website.
+## Preview deployments
 
-For editor convenience, create a local symlink to the sibling runtime repo:
+Pull requests publish content bundles to R2 under:
 
-```bash
-npm run dev:link-runtime
+```text
+previews/pr-<pull-request-number>-<git-sha>/
 ```
 
-This creates `runtime -> ../docs-runtime`. It is ignored by git and is only for local development.
+The preview URL posted to the PR uses the shared runtime Worker and preview hostname routing:
 
-## Optional development submodule
+```text
+https://pr-<pull-request-number>-<git-sha>.preview.docs.luxonis.com/
+```
 
-`docs-runtime` can be checked out as an optional development submodule at `runtime/`, but release builds must use pinned published runtime/core artifacts or a pinned runtime preview image.
+No separate Worker is deployed per PR. Paths after the hostname should match production paths.
 
-Example setup after remotes exist:
+Required GitHub secrets:
+
+```text
+CLOUDFLARE_API_TOKEN
+CLOUDFLARE_ACCOUNT_ID
+```
+
+Optional GitHub variables:
+
+```text
+DOCS_CONTENT_BUCKET=docs-content
+DOCS_PREVIEW_BASE_DOMAIN=preview.docs.luxonis.com
+```
+
+## Runtime submodule
+
+`docs-runtime` is linked as a development submodule at `runtime/`:
 
 ```bash
-git submodule add <docs-runtime-remote> runtime
 git submodule update --init --recursive
 ```
+
+Release builds should use pinned published runtime/core artifacts or a pinned runtime preview image.
