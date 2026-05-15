@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: read
+      deployments: write
       pull-requests: write
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -35,17 +36,49 @@ jobs:
           path: dist/content-bundle
       - name: Upload preview bundle to R2
         run: npm run upload:bundle:r2
-      - name: Comment preview URL
+      - name: Create GitHub deployment
+        id: deployment
         uses: actions/github-script@v7
         env:
           DOCS_PREVIEW_BASE_DOMAIN: ${{ env.DOCS_PREVIEW_BASE_DOMAIN }}
+          PREVIEW_ID: ${{ env.PREVIEW_ID }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const previewUrl = `https://${process.env.PREVIEW_ID}.${process.env.DOCS_PREVIEW_BASE_DOMAIN}/`;
+            const deployment = await github.rest.repos.createDeployment({
+              owner,
+              repo,
+              ref: context.payload.pull_request.head.sha,
+              task: 'deploy:docs-preview',
+              auto_merge: false,
+              required_contexts: [],
+              environment: `docs-preview/${process.env.PREVIEW_ID}`,
+              description: 'Luxonis docs preview content bundle',
+              transient_environment: true,
+              production_environment: false,
+            });
+            await github.rest.repos.createDeploymentStatus({
+              owner,
+              repo,
+              deployment_id: deployment.data.id,
+              state: 'success',
+              environment_url: previewUrl,
+              log_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+              description: 'Docs preview content bundle published',
+              auto_inactive: false,
+            });
+            core.setOutput('preview_url', previewUrl);
+      - name: Comment preview URL
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_URL: ${{ steps.deployment.outputs.preview_url }}
           PREVIEW_ID: ${{ env.PREVIEW_ID }}
           DOCS_R2_PREFIX: ${{ env.DOCS_R2_PREFIX }}
         with:
           script: |
             const marker = '<!-- luxonis-docs-preview-url -->';
-            const previewUrl = `https://${process.env.PREVIEW_ID}.${process.env.DOCS_PREVIEW_BASE_DOMAIN}/`;
-            const body = `${marker}\nDocs preview published:\n\n${previewUrl}\n\nR2 prefix: \`${process.env.DOCS_R2_PREFIX}/\``;
+            const body = `${marker}\nDocs preview published:\n\n${process.env.PREVIEW_URL}\n\nR2 prefix: \`${process.env.DOCS_R2_PREFIX}/\``;
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
             const comments = await github.rest.issues.listComments({ owner, repo, issue_number, per_page: 100 });
