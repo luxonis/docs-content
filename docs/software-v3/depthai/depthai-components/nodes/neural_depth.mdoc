@@ -1,0 +1,162 @@
+---
+title='NeuralDepth'
+tags=['rvc4']
+---
+
+# NeuralDepth
+
+NeuralDepth node computes depth from a stereo camera pair using a neural network instead of traditional stereo matching algorithms.
+It provides an alternative to the [StereoDepth](article://software-v3.depthai.depthai-components.nodes.stereo_depth) node with its own unique benefits. You can read more about our **LENS (Luxonis Edge Neural Stereo)** model that is used under the hood in the [blog post](https://discuss.luxonis.com/blog/6553-neural-stereo-depth-estimation-with-lens).
+
+{% alert %}
+NeuralDepth is only supported on **RVC4** devices with **Luxonis OS 1.20.4 or newer** installed.
+{% /alert %}
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+pipeline = dai.Pipeline()
+neuralDepth = pipeline.create(dai.node.NeuralDepth)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+auto neuralDepth = pipeline.create<dai::node::NeuralDepth>();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node titles=["NeuralDepth"] inputs=[{ "title": "left (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "right (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "inputConfig (NeuralDepthConfig)", "url":"article://software-v3.depthai.depthai-components.messages.neural_depth_config" }] outputs=[{ "title": "disparity (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "edge (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "confidence (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "rectifiedLeft (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "rectifiedRight (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+## Model Sizes
+
+NeuralDepth supports four model sizes, each offering a different tradeoff between resolution and performance:
+
+{% table-root style="overflow-x: auto; white-space: nowrap"%}
+{% table-header %}
+{% table-row %}
+{% table-header-cell %} Model {% /table-header-cell %}
+{% table-header-cell %} Resolution {% /table-header-cell %}
+{% table-header-cell %} FPS {% /table-header-cell %}
+{% /table-row %}
+{% /table-header %}
+{% table-body %}
+{% table-row %}{% table-cell %}`NEURAL_DEPTH_LARGE`{% /table-cell %}{% table-cell %} 768x480 {% /table-cell %}{% table-cell %} 10.8 {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %}`NEURAL_DEPTH_MEDIUM`{% /table-cell %}{% table-cell %} 576x360 {% /table-cell %}{% table-cell %} 25.5 {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %}`NEURAL_DEPTH_SMALL` (default){% /table-cell %}{% table-cell %} 480x300 {% /table-cell %}{% table-cell %} 42.5 {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %}`NEURAL_DEPTH_NANO`{% /table-cell %}{% table-cell %} 384x240 {% /table-cell %}{% table-cell %} 59.7 {% /table-cell %}{% /table-row %}
+{% /table-body %}
+{% /table-root %}
+
+## Post-Processing
+
+NeuralDepth provides several post-processing options to improve depth quality:
+
+- **Confidence Threshold**: Pixels with confidence below this threshold are considered invalid. Valid range is [0, 255], default is 125.
+- **Edge Threshold**: Pixels with edge magnitude below this value are considered invalid. Valid range is [0, 255], default is 10.
+- **Temporal Filter**: Averages depth values over time to reduce noise. The filter has the following parameters:
+  - `enable`: Boolean to enable/disable the filter (default: false)
+  - `alpha`: Exponential moving average smoothing factor in range [0, 1]. Lower values provide more smoothing (great for static scenes), a value of 1.0 effectively acts as a passthrough (default: 0.4)
+  - `delta`: Threshold for disparity change detection in range [0, 255]. Only pixels with disparity changes (current frame vs previous frame) below this value are filtered, otherwise filtering for that pixel is disabled (default: 100)
+
+## Rectification
+
+NeuralDepth includes an internal rectification step. If your input images are already rectified, you can disable it using `setRectification(false)`.
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+pipeline = dai.Pipeline()
+
+# Create mono cameras
+monoLeft = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+monoRight = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+
+# Create Outputs
+leftOutput = monoLeft.requestOutput((640, 400))
+rightOutput = monoRight.requestOutput((640, 400))
+
+# Create NeuralDepth node
+neuralDepth = pipeline.create(dai.node.NeuralDepth)
+neuralDepth.build(leftOutput, rightOutput, dai.DeviceModelZoo.NEURAL_DEPTH_SMALL)
+
+# Configure post-processing
+neuralDepth.initialConfig.setConfidenceThreshold(125)
+neuralDepth.initialConfig.setEdgeThreshold(10)
+
+neuralDepth.initialConfig.postProcessing.temporalFilter.enable = True
+neuralDepth.initialConfig.postProcessing.temporalFilter.delta = 100
+neuralDepth.initialConfig.postProcessing.temporalFilter.alpha = 0.4
+
+# Create output queue
+depthQueue = neuralDepth.depth.createOutputQueue()
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+
+// Create mono cameras
+auto monoLeft = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
+auto monoRight = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_C);
+
+// Create outputs
+auto leftOutput = monoLeft->requestOutput(std::make_pair(640, 400));
+auto rightOutput = monoRight->requestOutput(std::make_pair(640, 400));
+
+// Create NeuralDepth node
+auto neuralDepth = pipeline.create<dai::node::NeuralDepth>();
+neuralDepth->build(leftOutput, rightOutput, dai::DeviceModelZoo::NEURAL_DEPTH_SMALL);
+
+// Configure post-processing
+neuralDepth->initialConfig.setConfidenceThreshold(125);
+neuralDepth->initialConfig.setEdgeThreshold(10);
+
+neuralDepth->initialConfig.postProcessing.temporalFilter.enable = true;
+neuralDepth->initialConfig.postProcessing.temporalFilter.delta = 100;
+neuralDepth->initialConfig.postProcessing.temporalFilter.alpha = 0.4f;
+
+// Create output queue
+auto depthQueue = neuralDepth->depth.createOutputQueue();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Neural Depth Minimal](article://software-v3.depthai.examples.neural_depth.neural_depth_minimal) - Minimal example showing basic NeuralDepth usage with disparity output visualization.
+- [Neural Depth](article://software-v3.depthai.examples.neural_depth.neural_depth) - Demonstrates the NeuralDepth node with runtime configuration of confidence threshold, edge threshold, and temporal filtering.
+- [Neural Depth RGBD](article://software-v3.depthai.examples.neural_depth.neural_depth_rgbd) - Combines NeuralDepth with the RGBD node to generate a point cloud, viewable via remote connection.
+- [Neural Depth Align](article://software-v3.depthai.examples.neural_depth.neural_depth_align) - Demonstrates aligning NeuralDepth output to an RGB camera using the ImageAlign node.
+
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::NeuralDepth" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

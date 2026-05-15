@@ -1,0 +1,178 @@
+---
+title="OAK4 Getting Started"
+---
+
+# OAK4 Getting Started
+
+Use this guide to power your OAK4 camera, open it in OAK Viewer, optionally connect it to Luxonis Hub, and recover from the most common setup issues.
+
+## Before you begin
+
+To get started quickly, we've made a video on how to get started with **camera connected through PoE+**:
+
+{% video youtube-id="Vt0q82P-1zg" /%}
+
+The same process as in the video is described below in more detail.
+
+## Power the camera
+
+OAK4 cameras consume up to 25W of power (peaks) and require **PoE+** (802.3**at**, 30W) injector/switch for power (eg. [TL-SG1008P](https://www.tp-link.com/en/business-networking/unmanaged-switch/tl-sg1008p/)).
+After being powered and booted, status **light should turn solid blue**, indicating that the device is ready.
+
+{% alert status="note" title="PoE+ & Internet" %}
+**Normal PoE (802.3af, 15W)** injector/switch **won't** be able to **provide enough power**. We recommend having the switch **connected to the internet** to get the best experience.
+{% /alert %}
+
+{% img src="hardware/deploy/oak4-powering-internet.webp" max-width="650"  preview=true /%}
+
+## Install and open OAK Viewer
+
+OAK Viewer is a desktop GUI application that allows you to visualize the camera's streams and interact with the device. It is available for Windows, macOS, and Linux.
+
+{% img src="software/depthai-viewer/viewer_pipeline_3.webp" preview=true screenshot=true /%}
+
+Download and install OAK Viewer:
+{% partial file="software/install/install-oakviewer" /%}
+
+More details can be found on the {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer Documentation page{% /link %}.
+
+## Optional: Connect to Luxonis Hub
+
+If you want to connect the camera to Luxonis Hub and explore the ecosystem **click on the "Adopt to Hub" button in the OAK Viewer, confirm factory reset and select new password**. Once setup is complete, a `Hub` tag will be shown on your device in OAK Viewer.
+
+{% video youtube-id="C7JpRnhyQcE" /%}
+
+Step-by-step instructions:
+
+{% procedure %}
+{% procedure-step title="Click Adopt to Hub" imageMaxWidth=760 %}
+If you want to connect the camera to Luxonis Hub and explore the ecosystem **click on the "Adopt to Hub" button** in the OAK Viewer.
+{% img src="hardware/deploy/hub-setup-viewer-adopt.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Acknowledge data deletion" imageMaxWidth=760 %}
+You will get a warning about the on-device data deletion if you continue with the Hub setup. This will delete all user data - including `/data/` and the user overlay. **After this step you will be redirected to a web browser.**
+{% img src="hardware/deploy/hub-setup-data-deletion.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Insert new password" imageMaxWidth=760 %}
+Insert password and advanced settings if necessary.
+{% img src="hardware/deploy/hub-setup-password.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Confirm successful finish" imageMaxWidth=760 %}
+Navigating back to the OAK Viewer **you should now see a `Hub` tag next to your device** indicating that the camera is successfully connected to the Luxonis Hub.
+{% img src="hardware/deploy/hub-setup-finish-tag.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+{% alert status="info" title="Connecting to Hub enables SSH" %}
+Devices running OS 1.18 or newer ship with password-based SSH disabled; completing Luxonis Hub setup turns SSH back on and applies the password you configure in that flow.
+{% /alert %}
+
+## Factory reset
+
+{% alert status="warning" title="Factory reset warning" %}
+This will reset the device to factory settings, removing all configurations and data. Make sure to **back up any important data before proceeding**.
+{% /alert %}
+
+If you need to factory reset your OAK4 device, you can do so by pressing the **hardware reset button** while the device is powered on:
+
+1. **Press and hold the reset button for 10 seconds.**
+2. The front LED blinks **orange** after \~5 seconds.
+3. Keep holding; at \~10 seconds the LED blinks **red** and then **turns off**, indicating that the factory reset has started.
+4. Release the button once the LED turns off and wait for the device to reboot (this may take a few seconds).
+
+{% img src="factory-reset.gif" /%}
+
+## Troubleshooting
+
+Jump to symptom:
+
+- {% link href="scroll-to://Red light (insufficient power)" %}Red light (insufficient power){% /link %}
+- {% link href="scroll-to://Blue light does not behave as expected" %}Blue light does not behave as expected{% /link %}
+- {% link href="scroll-to://Device visible in oakctl but not OAK Viewer" %}Device visible in oakctl but not OAK Viewer{% /link %}
+- {% link href="scroll-to://No DHCP" %}No DHCP{% /link %}
+- {% link href="scroll-to://Orange light (device issue)" %}Orange light (device issue){% /link %}
+- {% link href="scroll-to://Reset Button malfunction" %}Reset Button malfunction{% /link %}
+
+
+### Red light (insufficient power)
+
+Before booting, the OAK4 camera checks for a PoE+ (30W) signal. If not detected, the red light flashes, but the device will still attempt to boot if enough power is available.
+OAK4 negotiates per IEEE 802.3at for Type 2 (30W PoE+). If negotiation fails or a passive PSE is used, it defaults to Class 0 (15W) and may be underpowered, triggering the red LED as a warning.
+
+Some PoE injectors, like [Ubiquiti's PoE+ injector](https://store.ui.com/us/en/category/accessories-poe-power/collections/pro-store-poe-and-power-adapters/products/u-poe-plus?variant=u-poeplus), provide enough power but don't
+signal compliance. In such cases, OAK4 flashes red before booting and turning blue when operational.
+
+### Blue light does not behave as expected
+
+It is possible that your device has an older OS version that behaves differently - **blinks out of the box or does not light up at all**. In that case it is recommended to update the OS to the latest version. 
+
+Update the OS using `oakctl`:
+
+- Download and install oakctl
+{% partial file="software/oakctl/install-oakctl" /%}
+
+- Run the following command to update the OS on your OAK4 device:
+
+```bash
+oakctl device update
+```
+
+Follow the prompts to select the device and input the device password. The tool will automatically download the latest OS version and flash it to the device.
+
+After the update is complete, the device will reboot. **If the updating with oakctl failed**, you might need to do a {% link href="article://software-v3.sw-stack.luxonis-os"%}**Full Luxonis OS Flash**{% /link %}.
+
+### No DHCP
+
+By default, OAK4 will try to get a dynamic IP address from DHCP server. If no DHCP server is available on the network (for example, when connecting an OAK-4 directly to your computer through a PoE injector), the camera will fall back to a {% link href="https://en.wikipedia.org/wiki/Link-local_address" %}link-local{% /link %} address.
+To communicate with the device in this setup, configure your computer with a static IP in the `169.254.0.0/16` subnet—for example:
+ - Address: `169.254.10.112`
+ - Netmask: `255.255.0.0`
+
+Once configured, run `oakctl list` in the command line on your host computer, and you should see the camera detected.
+
+### Device visible in oakctl but not OAK Viewer
+If the camera appears in `oakctl list` but OAK Viewer shows no reachable device, discovery methods may differ on your network.
+
+Quick checks:
+1. Update tools and device software:
+   - `oakctl self-update`
+   - `oakctl device update`
+1. Verify host and camera are on the same subnet.
+1. Allow `11491/udp` (discovery) and `11490/tcp` (XLink) through the host firewall.
+1. Disable VPN temporarily.
+1. If your host uses multiple interfaces (Wi-Fi + Ethernet), ensure routing to the camera subnet uses the correct interface.
+
+See {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %} documentation for full troubleshooting details.
+
+### Orange light (device issue)
+
+If light glows orange, please contact support@luxonis.com due to potential device issue.
+
+### Reset Button malfunction
+
+If pressing Reset Button between 5-10 seconds does not enter Setup (Blue light blinking) or Factory Reset (Blue light solid) the button might be malfunctioning. You can still switch to Setup mode with `oakctl adb shell agentconfd start-setup` or do Factory Reset with `oakctl adb shell agentconfd factory-reset`. To learn how to use adb, see Advanced section.
+
+## Next steps
+
+{% grid style="6-6" gap="small" %}
+{% link-card
+  href="article://software-v3"
+  title="Explore software options"
+  text="Continue with the software stack, examples, and APIs for OAK4 development."
+/%}
+{% link-card
+  href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced"
+  title="Open the advanced guide"
+  text="Connect through SSH or ADB, set a static IP, or follow the local setup path."
+/%}
+{% /grid %}
+
+Head on over to {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" %}Advanced{% /link %} to see how to:
+- {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB"%}Connect via SSH/ADB{% /link %}
+- {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Set static IP"%}Set static IP{% /link %}
+- {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup"%}Local Setup{% /link %}
+
+{% partial file="software/footer-short" /%}

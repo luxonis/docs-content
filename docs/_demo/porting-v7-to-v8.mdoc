@@ -1,0 +1,100 @@
+---
+title = "Porting Guide: V7 to V8"
+description = "Internal example of a migration guide."
+noindex = true
+---
+
+# Porting guide: V7 to V8
+
+Use this page when you already have working V7 code and need the fastest safe path to V8. Migration guides should reduce uncertainty first, then move into code changes and validation.
+
+{% in-sidebar %}
+{% page-metadata title="Migration facts" %}
+{% metadata-item label="Use this page when" %}
+- You have working V7 apps in production or active development.
+- You need a safe migration path, not a changelog.
+- Compile success alone is not enough.
+{% /metadata-item %}
+{% metadata-item label="Success means" %}
+- The app still boots on the intended device class.
+- Outputs and logging names are updated.
+- Runtime behavior matches a known-good sample.
+{% /metadata-item %}
+{% /page-metadata %}
+{% /in-sidebar %}
+
+{% alert status="warning" title="Migration pages should reduce uncertainty first" %}
+Start with what changed and the minimum edits required. Do not make the reader infer the migration path from a long changelog.
+{% /alert %}
+
+## Start with the safe path
+
+Jump to:
+
+- {% link href="scroll-to://Fast path" %}Fast path{% /link %}
+- {% link href="scroll-to://Common rename patterns" %}Common rename patterns{% /link %}
+- {% link href="scroll-to://Behavior changes to validate" %}Behavior changes to validate{% /link %}
+- {% link href="scroll-to://Validate the migration" %}Validate the migration{% /link %}
+- {% link href="scroll-to://Common regressions" %}Common regressions{% /link %}
+
+## What changed first
+
+- V8 creates outputs explicitly instead of relying on implicit defaults.
+- Several flat configuration flags moved into structured config objects.
+- Examples, logs, and diagnostics use V8 naming, so mixed terminology becomes confusing quickly.
+
+## Fast path
+
+1. Replace deprecated node constructors with V8 equivalents.
+2. Rename configuration fields to the new object structure.
+3. Run the migration smoke test and compare outputs against a known-good sample.
+4. Re-check logging and diagnostics because names changed even where behavior did not.
+
+## Common rename patterns
+
+{% migration-map title="Rename and validation map" %}
+{% migration-change before="LegacyCamera" after="Camera" note="Constructors now line up with the simplified V8 node names." validate="Confirm the node still boots on the intended device class." /%}
+{% migration-change before="stream_preview" after="requestOutput(\"preview\")" note="Outputs are explicit in V8 instead of being implied by the node type." validate="Verify the expected preview stream still appears with the right cadence." /%}
+{% migration-change before="flat tuning flags" after="camera.config.*" note="Several one-off flags moved under structured config objects." validate="Re-check image size, format, and tuning behavior after the config move." /%}
+{% /migration-map %}
+
+## Behavior changes to validate
+
+- Output defaults are no longer implied.
+- Color formats may differ if not requested explicitly.
+- Some helper nodes now expose host-side equivalents instead of built-in side effects.
+
+## Minimal before/after
+
+```python
+# v7
+cam = pipeline.create(LegacyCamera)
+cam.preview.link(out.input)
+```
+
+```python
+# v8
+cam = pipeline.create(Camera)
+preview = cam.requestOutput("preview")
+preview.link(out.input)
+```
+
+## Validate the migration
+
+- The app still boots with the intended device class.
+- Expected outputs appear with the same dimensions and cadence.
+- Logging, metrics, and diagnostic names are updated.
+- No deprecated constructors remain in the codebase.
+
+## Common regressions
+
+- Missing outputs because they are no longer implicit
+- Incorrect assumptions about default image size or format
+- CI still passing while runtime behavior changed on device
+
+## Related docs
+
+{% grid style="6-6" gap="small" %}
+{% link-card href="article://_demo.comet-app-manifest" title="Config reference example" text="Reference-heavy page" /%}
+{% link-card href="article://_demo.moonbase-device-onboarding" title="Guide example" text="Task-oriented page" /%}
+{% /grid %}

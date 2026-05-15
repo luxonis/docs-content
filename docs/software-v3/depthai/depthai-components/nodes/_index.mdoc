@@ -1,0 +1,59 @@
+---
+title = "Device Nodes"
+description = "Nodes are building blocks of your application. Each node provides specific functionality on the DepthAI, with a set of configurable properties and inputs/outputs."
+---
+
+# Device Nodes
+
+Nodes are the building blocks when populating the {% link href="article://software-v3.depthai.depthai-components.pipeline" %}Pipeline{% /link %}. Each node provides a specific functionality on the DepthAI, a set of configurable
+properties and inputs/outputs. After you create a node on a pipeline, you can also configure it as desired and link it to other nodes.
+
+A device node is a special type of node, which is run on device SoC (RVC) utilizing the resources of the device. Device nodes are used to offload the host from processing tasks that can be done on the device itself. Alternatively, {% link href="article://software-v3.depthai.depthai-components.host_nodes" %}host nodes{% /link %} can be used to perform computation on the host (PC).
+
+On the table of contents (left side of the page) all nodes are listed under the `Node` entry. You can click on them to find out more.
+
+## Inputs and outputs
+
+Each node can have zero, one or multiple inputs and outputs. For example, SystemLogger node has no inputs and 1 output and EdgeDetector has
+2 inputs and 1 output (as shown below). Script node can have any number of inputs/ouputs.
+
+
+{% depthai-node   titles=["EdgeDetector"] inputs=[{ "title": "inputImage (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "inputConfig(EdgeDetectorConfig)", "url":"article://software-v3.depthai.depthai-components.messages.edge_detector_config" }] outputs=[{ "title": "outputImage (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+
+Each node's output has its pool; block in RAM where it stores messages. Each node's input has its queue for message pointers (doesn't store the message itself, just a pointer to it).
+
+{% img src="software/depthai/nodes.excalidraw.png" preview=true /%}
+
+### Node input
+
+Node input queue is a queue for Messages. It can be linked with other node's output (that's how you link up nodes). Node inputs are
+configurable - with `input.setBlocking(bool)` and `input.setQueueSize(num)`, eg. `edgeDetector.inputImage.setQueueSize(10)`.
+If the input queue fills up, behavior of the input depends on blocking attribute.
+
+Let's say we have linked ColorCamera `preview` output with NeuralNetwork `input` input.
+
+{% img src="software/depthai/nodes/node-input.webp" /%}
+
+If **input is set to blocking mode**, and input queue fills up, no new messages from ColorCamera will be able to enter the input queue. This means ColorCamera
+will block and wait with sending its messages until it can push the message to the queue of NeuralNetwork input. If ColorCamera preview is connected to
+multiple inputs, the same behavior implies, with the messages being pushed sequentially to each input.
+
+If **blocking is disabled**, new messages will push out old messages. This eliminates the risk of pipeline freezing, but can result in dropped messages (eg. ImgFrame).
+
+### Node output
+
+Node outputs Messages. Some nodes have a configurable output message pool. **Output message pool** is a reserved memory region (to reduce memory
+fragmentation) that holds output messages. After the node creates an output message (for example ImgFrame), it will send it to other nodes as
+specified when linking the inputs/outputs of the node.
+Currently, some nodes (VideoEncoder, NeuralNetwork, ImageManip, XLinkIn) can have the pool size configured.
+The size of the pool specifies how many messages can be created and sent out while other messages are already
+somewhere in the pipeline.
+
+{% alert title="Pipeline freezing" status="warning" %}
+When all the messages from pool are sent out and none yet returned, that's when the node will block (freeze) and wait until a message is released (not used by any node in the pipeline).
+{% /alert %}
+
+{% library-context library="depthai-core" %}
+  {% sdk-reference start-with="dai::Node" /%}
+{% /library-context %}

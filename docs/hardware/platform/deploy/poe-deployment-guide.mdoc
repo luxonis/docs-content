@@ -1,0 +1,229 @@
+---
+title = "OAK PoE Deployment Guide"
+description = "Deployment guide for OAK PoE devices, where ethernet is used for both power and connectivity, covering initial setup, debugging, and video streaming for OAK devices."
+---
+
+# OAK PoE deployment guide
+
+Power-over-Ethernet (PoE) allows ethernet cable to be used to both power a device and give it connectivity with 1 Gbps bandwidth full-duplex at up to 100 meters (328 feet).
+
+{% accordion %}
+
+{% accordion-item title="Powering PoE device" %}
+You will need a PoE switch or Injector to **power** the PoE device (see [Powering PoE devices](article://hardware.platform.deploy.powering-poe)).
+
+After powering the device, the power LED on the switch/injector should turn on, as on the video below.
+
+{% grid style="6-6" %}
+{% vertical %}
+{% img src="https://user-images.githubusercontent.com/18037362/125928421-daed2432-73fb-4c5b-843e-037c7383a871.gif" preview=true /%}
+RJ45 PoE connector
+{% /vertical %}
+{% vertical %}
+{% img src="hardware/deploy/poe-s2-powering.webp" preview=true /%}
+M12 PoE connector
+{% /vertical %}
+{% /grid %}
+{% /accordion-item %}
+
+{% accordion-item title="Check connector" %}
+Make sure to properly **tighten** the connector - either **ethernet gland** for RJ45 PoE cameras, or the **M12 connector** - to make a **good seal**. This ensures that the device
+meets its {% link href="article://hardware.platform.environmental-specifications.ip-rating" %}IP rating{% /link %}.
+
+{% alert status="info" title="Cable diameter" %}
+The ethernet cable diameter for RJ45 PoE cameras should be between 5mm and 7mm to fit the gland. Higher diameter will not fit, and lower diameter will not seal properly.
+{% /alert %}
+
+{% /accordion-item %}
+
+{% accordion-item title="Initial Connection" %}
+DepthAI library will look for all available devices inside the same [LAN](https://en.wikipedia.org/wiki/Local_area_network). If the camera
+is not on the same LAN, you can manually specify the IP address of the device. If DHCP server is not available, the camera will fallback to a static IP `169.254.1.222`.
+
+The best way to test your device is by running the {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}. It's a GUI application that allows you to easily evaluate the camera by
+visualizing its output in real-time. If it finds the device and starts streaming frames, then the connection is working properly.
+
+{% img src="software/depthai-viewer/viewer_pipeline_3.webp" preview=true /%}
+
+### Debugging
+
+If you are getting an error like `RuntimeError: No available devices`, it means that DepthAI couldn't find any PoE device on the same subnet. Make sure that the camera is powered on and connected to
+the same network as your computer. See the tabs below for debugging steps.
+
+We recommend using the **latest depthai version** before any kind of troubleshooting.
+
+{% pick-panel %}
+{% option title="Different Subnet" /%}
+{% option title="Multiple interfaces" /%}
+{% option title="No DHCP" /%}
+{% option title="Firewall" /%}
+{% option title="Network equipment" /%}
+{% option title="VPN" /%}
+
+{% partial file="deploy/poe-deployment/different-subnet" /%}
+{% partial file="deploy/poe-deployment/multiple-interfaces" /%}
+{% partial file="deploy/poe-deployment/no-dhcp" /%}
+
+
+{% pp-content for="Firewall" %}
+UDP Device discovery is handled on port ``11491`` and TCP XLink connection is handled on port ``11490``.
+
+On Ubuntu by default the firewall is disabled, so you shouldn't have any issues. You can check this though by executing the following command:
+```bash
+> sudo ufw status
+Status: inactive
+```
+
+If you have your firewall enabled, you might need to allow these two ports:
+
+```bash
+sudo ufw allow 11490/tcp
+sudo ufw allow 11491/udp
+```
+
+We have noticed that the above rules don't always work as expected, and it's sometimes necessary to run the command
+below. For production environment, you would want to set **static IP** on your OAK PoE camera, otherwise it could
+change and you would need to re-set the firewall rules.
+
+```bash
+ufw allow from [OAK_POE_IP]
+```
+{% /pp-content %}
+
+{% partial file="deploy/poe-deployment/networking-equipment" /%}
+
+{% pp-content for="VPN" %}
+VPN connectivity could also disrupt the connection with the PoE device (as your computer may be searching only the remote
+network for the device, so would be unable to discover it on the local network), so we suggest turning the VPN off when
+using the PoE devices or otherwise ensuring that your local routing is setup such that local devices are usable/discoverable
+while VPN connectivity is active.
+{% /pp-content %}
+{% /pick-panel %}
+
+{% /accordion-item %}
+
+{% accordion-item title="Runtime" %}
+After successfully connecting to the device and uploading the pipeline, the connection should be stable, there should be minimal latency (below 1sec), and the bandwidth should be 700 Mbps.
+
+### Debugging
+
+{% pick-panel %}
+{% option title="Connection drop" /%}
+{% option title="Low speed / High latency" /%}
+
+{% partial file="deploy/poe-deployment/connection-drop" /%}
+{% partial file="deploy/poe-deployment/low-speed" /%}
+
+{% /pick-panel %}
+
+{% /accordion-item %}
+
+{% accordion-item title="Advanced (optional)" %}
+### PoE Extender
+
+We have tested the power/communication [with this PoE extender](https://www.amazon.com/Revotech-Extender-Repeater-Standard-POE5003/dp/B0BDF3NB3D/). It's a 1Gbps extender that accepts PoE+ (30W) and
+has 2x PoE (15W) port outputs, so you can connect two OAK PoE cameras to it.
+
+{% img src="hardware/deploy/poe-extender.webp" preview=true /%}
+
+We were able to stream a video from both devices simultaneously.
+
+{% img src="hardware/deploy/poe-extender-screenshot.png" max-width="400" /%}
+
+### WiFi Bridge
+
+One option to connect the PoE device to the network is to use a WiFi bridge. This is useful when you don't have a PoE switch or injector, but you have a WiFi network available.
+The bridge will connect to the WiFi network and provide an ethernet port (connectivity) to your OAK PoE device. We have tested the [Vonets WiFi Bridge](https://www.amazon.com/Vonets-Wireless-Repeater-1200Mbps-Ethernet/dp/B0BNWR4H6Z)
+and it works as expected.
+
+You first need to connect to the WiFi bridge (eg. via your phone) and configure it to connect to your WiFi network. Then you can connect the OAK PoE device (via PoE injector) to the bridge.
+
+{% grid style="6-6" gap="small" %}
+{% img src="hardware/deploy/wifi-bridge.webp" preview=true /%}
+{% img src="hardware/deploy/wifi-bridge-schema.jpg" preview=true /%}
+{% /grid %}
+
+This WiFi bridge accepts 5V for power, you can use either USB-A connector (we connected that to a powerbank), or a standard barrel connector.
+
+### Video streaming with OAK
+
+Because an OAK PoE camera is connected to the network, it can stream video feed directly to a computer. Here are some
+video streaming demos that use Script node (only supported on OAK PoE cameras) and can be run in [Standalone mode](https://docs.luxonis.com/projects/api/en/latest/tutorials/standalone_mode/):
+
+- [TCP streaming](https://github.com/luxonis/oak-examples/tree/master/gen2-poe-tcp-streaming) using Script node - either TCP server or client
+- [MJPEG streaming with HTTP server](https://docs.luxonis.com/projects/api/en/latest/samples/Script/script_mjpeg_server/#script-mjpeg-server) using Script node
+- [MQTT publishing](https://github.com/luxonis/oak-examples/tree/master/gen2-poe-mqtt) using Script node (both pub/sub should work)
+
+Below are some demos which stream video feed from OAK camera **via XLink to the host computer** and then stream it from
+the host computer to another computer/server, which **can also work with any other OAK camera** (even USB OAK devices):
+
+- [WebRTC streaming](https://github.com/luxonis/oak-examples/tree/master/gen2-webrtc-streaming)
+- [MJPEG streaming](https://github.com/luxonis/oak-examples/tree/master/gen2-mjpeg-streaming)
+- [RTSP streaming](https://github.com/luxonis/oak-examples/tree/master/gen2-rtsp-streaming)
+
+### Factory reset
+
+In case you can ping the device but can't connect to it in any way (search for the device, specifying IP), you should do a factory
+reset as the device might have been **soft-bricked**. This usually happens with older bootloader versions. Note that only
+OAK-D-PoE and OAK-1-PoE have a USB-C connector, while OAK-D Pro PoE has USB connectivity via M8 connector.
+
+{% pick-panel %}
+{% option title="Series 1 PoE devices" /%}
+{% option title="Series 2 PoE devices (M8 connector)" /%}
+{% pp-content for="Series 1 PoE devices" %}
+Steps below apply for {% link href="hw-catalog://OAK-D PoE" %}OAK-D PoE{% /link %} and {% link href="hw-catalog://OAK-1 PoE" %}OAK-1 PoE{% /link %} devices.
+
+1. Open the enclosure of your OAK PoE camera.
+1. Locate the USB-C connector and boot DIP switch.
+1. Change DIP switch to 0x16 (switches 2,4,5 are up, others are down, as on the image below) for USB communication.
+1. Connect OAK PoE camera via USB-C cable to the computer.
+1. Run the (first) [Factory Reset script](https://docs.luxonis.com/projects/api/en/latest/tutorials/standalone_mode/#factory-reset).
+1. Change DIP switch back to 0x3 (switches 5,6 up, others down) for PoE communication.
+1. Close back the enclosure, making sure the gasket is in the correct place (for waterproofing).
+
+{% img src="https://user-images.githubusercontent.com/18037362/154956812-c3fcc961-af46-4dfd-8080-e15c8c6b43f0.png" /%}
+{% /pp-content %}
+{% pp-content for="Series 2 PoE devices (M8 connector)" %}
+
+Due to the S2 OAK PoE devices not having any physical buttons on the enclosure
+(as a result of their IP rating), the programming board is used to re-flash the firmware on your PoE device.
+This is particularly useful when the static IP of the device is set to a different subnet and cannot be
+accessed. You will need the [OAK Programming board](https://shop.luxonis.com/products/copy-of-programming-board) to re-flash the firmware and
+restore the device to its default settings.
+
+{% img src="hardware/deploy/poe-recovery-button.webp" max-width="300" preview=true /%}
+
+**Steps:**
+
+1.  Connect the programming board to the M8 connector of your OAK POE device. Make sure
+    the orientation is correct (as shown in the image below) to avoid damage to the M8 connector.
+    The programming board connector does not screw or lock on the POE connector, and thus care
+    must be taken that the connector does not fall out of the socket while flashing.
+
+    {% img src="hardware/deploy/poe-recovery-board.webp" max-width="400" preview=true /%}
+
+2.  Press and hold the Recovery button on the programming board while
+    simultaneously connecting it to a USB port on your host device (the device from
+    which you will flash the firmware). The LED on the programming board should
+    light up when connected properly. When the programming board is connected with
+    the host computer you can release the Recovery button.
+
+    {% img src="hardware/deploy/poe-usb.webp" max-width="400" preview=true /%}
+
+3.  Once connected, you should be able to discover your PoE device on your host
+    computer.
+
+4.  You can now proceed to re-flash the firmware the same way as for other OAK
+    devices with the [Device Manager](https://docs.luxonis.com/software-v3/depthai/v3/depthai-components/bootloader/#Danger%20Zone) tool,
+    which provides a GUI for multiple operating systems. The tool includes a "Factory Reset" option that allows you to
+    reset your Series 2 OAK PoE device to its default settings.
+
+{% /pp-content %}
+{% /pick-panel %}
+{% /accordion-item %}
+
+{% partial file="deploy/next-steps" /%}
+
+{% /accordion %}
+
+

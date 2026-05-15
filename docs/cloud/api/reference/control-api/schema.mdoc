@@ -1,0 +1,121 @@
+---
+title = "Schema"
+description = "Look up the Luxonis Hub GraphQL schema endpoint, public integration boundary, and common inspection workflows."
+---
+
+# GraphQL Schema
+
+Use this page when you need the exact schema endpoints, want to inspect the current public GraphQL surface, or need the SDL for tooling and offline analysis.
+
+{% gap height=8 /%}
+
+Jump to:
+
+- {% link href="scroll-to://Endpoints" %}Endpoints{% /link %}
+- {% link href="scroll-to://Public integration boundary" %}Public integration boundary{% /link %}
+- {% link href="scroll-to://Live introspection" %}Live introspection{% /link %}
+- {% link href="scroll-to://Tooling recipes" %}Tooling recipes{% /link %}
+- {% link href="scroll-to://Related reference pages" %}Related reference pages{% /link %}
+
+{% gap height=8 /%}
+
+## Endpoints
+
+Use these endpoints for schema inspection:
+
+- GraphQL endpoint: `https://api.cloud.luxonis.com/graphql`
+- Control-plane authentication: `Authorization: Bearer <your_api_key>`
+- Introspection access: available without authentication
+- Public integration root: `team { ... }`
+
+If you need request-shape basics or GraphQL terminology, continue to {% link href="article://cloud.api.graphql" %}About GraphQL{% /link %}.
+
+{% gap height=8 /%}
+
+## Public integration boundary
+
+For external integrations, design around the public `team { ... }` surface and use the official guides and reference pages together with schema inspection.
+
+{% gap height=8 /%}
+
+## Live introspection
+
+Introspect the current public schema through the GraphQL endpoint:
+
+```http
+https://api.cloud.luxonis.com/graphql
+```
+
+Introspection can be accessed without authentication. If you are already testing with an authenticated GraphQL client, the same endpoint still works there as well.
+
+### Inspect in a GraphQL client
+
+Use a GraphQL client such as [Altair](https://altairgraphql.dev/) when you want to browse types, fields, arguments, and enums interactively.
+
+- endpoint: `https://api.cloud.luxonis.com/graphql`
+- best for: checking field names, input object shapes, and enum values before you wire a query or mutation
+
+### Minimal introspection request
+
+If you need to verify that introspection is reachable from your environment, send a minimal query like this:
+
+```bash
+curl -X POST https://api.cloud.luxonis.com/graphql \
+  -H "Content-Type: application/json" \
+  -d '{"query":"{ __schema { queryType { name } mutationType { name } } }"}'
+```
+
+{% gap height=8 /%}
+
+## Tooling recipes
+
+### Generate typed clients from your checked-in operations
+
+For production applications, prefer generating types from the queries and mutations you actually use instead of browsing the schema manually on every change.
+
+With [GraphQL Code Generator](https://the-guild.dev/graphql/codegen), point the schema source to:
+
+```yaml
+schema: https://api.cloud.luxonis.com/graphql
+documents: ./src/**/*.graphql
+```
+
+This is the practical workflow:
+- define the queries and mutations your integration needs
+- generate types against the current schema
+- treat generation errors as a signal that the operation or schema contract changed
+
+### Choose the inspection path that matches the job
+
+- Use live introspection when you need to inspect one field, argument, or input shape quickly.
+- Use {% link href="article://cloud.api.reference.control-api.queries" %}Queries{% /link %} and {% link href="article://cloud.api.reference.control-api.mutations" %}Mutations{% /link %} when you already know the kind of operation you are looking for.
+
+{% gap height=8 /%}
+
+## Related reference pages
+
+{% grid style="6-6" gap="small" %}
+{% link-card
+  href="article://cloud.api.reference.control-api.queries"
+  title="Queries"
+  text="Review the available read operations exposed by the public GraphQL API."
+/%}
+{% link-card
+  href="article://cloud.api.reference.control-api.mutations"
+  title="Mutations"
+  text="Review the available write operations and team-scoped control flows."
+/%}
+{% /grid %}
+
+{% grid style="6-6" gap="small" %}
+{% link-card
+  href="article://cloud.api.reference.control-api.types"
+  title="Types"
+  text="Inspect the public object and connection types returned by queries and mutations."
+/%}
+{% link-card
+  href="article://cloud.api.graphql"
+  title="About GraphQL"
+  text="Return to the request shape, public boundaries, and Hub-specific GraphQL usage patterns."
+/%}
+{% /grid %}

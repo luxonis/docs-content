@@ -1,0 +1,99 @@
+---
+title='AprilTag'
+tags=['rvc2','rvc4']
+---
+
+# AprilTag
+
+AprilTag node takes [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame) as input and outputs detected AprilTag markers ([AprilTags](article://software-v3.depthai.depthai-components.messages.april_tags) message). It's based
+on the [AprilRobotics/apriltag](https://github.com/AprilRobotics/apriltag) repository, and runs optimized detection algorithms on the CPU (on [RVC4](article://hardware.platform.rvc.rvc4) octacore itself, or on
+the host when using [RVC2](article://hardware.platform.rvc.rvc2)-based devices).
+
+AprilTag marker is a visual [fiducial marker](https://en.wikipedia.org/wiki/Fiducial_marker), so it's similar to ArUco, ARTag and ARToolKit markers.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+pipeline = dai.Pipeline()
+hostCamera = pipeline.create(dai.node.Camera).build()
+aprilTagNode = pipeline.create(dai.node.AprilTag)
+# Link 1920x1080 output to AprilTag input
+hostCamera.requestOutput((1920, 1080)).link(aprilTagNode.inputImage)
+# Create output queue for passthrough frames
+passthroughOutputQueue = aprilTagNode.passthroughInputImage.createOutputQueue()
+# Create output queue for detected AprilTags
+outQueue = aprilTagNode.out.createOutputQueue()
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+auto cameraNode = pipeline.create<dai::node::Camera>()->build();
+auto aprilTagNode = pipeline.create<dai::node::AprilTag>();
+// Link 1920x1080 output to AprilTag input
+auto outputCam = cameraNode->requestOutput(std::make_pair(1920, 1080));
+outputCam->link(aprilTagNode->inputImage);
+// Create output queue for passthrough frames
+auto passthroughOutputQueue = aprilTagNode->passthroughInputImage.createOutputQueue();
+// Create output queue for detected AprilTags
+auto outQueue = aprilTagNode->out.createOutputQueue();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node
+titles=["AprilTag"]
+inputs=[
+  { "title": "inputImage (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "inputConfig (AprilTagConfig)", "url":"article://software-v3.depthai.depthai-components.messages.april_tag_config" }
+]
+outputs=[
+  { "title": "out (AprilTags)", "url":"article://software-v3.depthai.depthai-components.messages.april_tags" },
+  { "title": "passthroughInputImage (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }
+]
+/%}
+
+## Limitations
+
+{% pick-panel default="RVC2" %}
+{% option title="RVC2" /%}
+{% option title="RVC4" /%}
+{% pp-content for="RVC2" %}
+On the [RVC2](article://hardware.platform.rvc.rvc2) devices, the AprilTag node runs on the host computer, so the performance will be limited by the host CPU.
+{% /pp-content %}
+{% pp-content for="RVC4" %}
+[RVC4](article://hardware.platform.rvc.rvc4) can process **1080P frames** at about **190FPS**, while consuming 25% of the CPU. We used [this script](https://gist.github.com/Erol444/ede0301758156ef0e457f744954d3137) to benchmark the performance,
+and here were the results:
+```bash
+[441340706] [10.12.101.114] [1725552371.591] [BenchmarkIn(3)] [warning] FPS: 191.80461
+[441340706] [10.12.101.114] [1725552371.592] [BenchmarkIn(3)] [warning] Messages took 52.13639 s
+[441340706] [10.12.101.114] [1725552371.593] [BenchmarkIn(3)] [warning] Average latency is 0 s
+````
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [AprilTags from camera](article://software-v3.depthai.examples.april_tags.april_tags)
+- [AprilTags from camera 12MP](article://software-v3.depthai.examples.april_tags.april_tags_12mp)
+- [AprilTags on image replay](article://software-v3.depthai.examples.april_tags.april_tags_replay)
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::AprilTag" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}
+

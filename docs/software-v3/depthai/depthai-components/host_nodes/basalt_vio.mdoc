@@ -1,0 +1,98 @@
+---
+title='BasaltVIO'
+tags=['rvc2']
+---
+
+# Basalt VIO Node
+BasaltVIO host node is used for host-side stereo-inertial visual odometry. It takes synchronized left and right camera frames together with IMU data, and outputs estimated motion as [TransformData](article://software-v3.depthai.depthai-components.messages.transform_data) plus a passthrough [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame) stream.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+with dai.Pipeline() as pipeline:
+    vio = pipeline.create(dai.node.BasaltVIO)
+```
+
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+auto vio = pipeline.create<dai::node::BasaltVIO>();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node titles=["BasaltVIO"] inputs=[{ "title": "left (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "right (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "imu (IMUData)", "url":"article://software-v3.depthai.depthai-components.messages.imu_data" }] outputs=[{ "title": "transform (TransformData)", "url":"article://software-v3.depthai.depthai-components.messages.transform_data" }, { "title": "passthrough (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline() as pipeline:
+    left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B, sensorFps=60)
+    right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C, sensorFps=60)
+    imu = pipeline.create(dai.node.IMU)
+    vio = pipeline.create(dai.node.BasaltVIO)
+
+    imu.enableIMUSensor(
+        [dai.IMUSensor.ACCELEROMETER_RAW, dai.IMUSensor.GYROSCOPE_RAW],
+        200,
+    )
+    imu.setBatchReportThreshold(1)
+    imu.setMaxBatchReports(10)
+
+    left.requestOutput((640, 400)).link(vio.left)
+    right.requestOutput((640, 400)).link(vio.right)
+    imu.out.link(vio.imu)
+
+    transformQueue = vio.transform.createOutputQueue()
+    passthroughQueue = vio.passthrough.createOutputQueue()
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto left = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B, std::nullopt, 60);
+auto right = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_C, std::nullopt, 60);
+auto imu = pipeline.create<dai::node::IMU>();
+auto vio = pipeline.create<dai::node::BasaltVIO>();
+
+imu->enableIMUSensor({dai::IMUSensor::ACCELEROMETER_RAW, dai::IMUSensor::GYROSCOPE_RAW}, 200);
+imu->setBatchReportThreshold(1);
+imu->setMaxBatchReports(10);
+
+left->requestOutput(std::make_pair(640, 400))->link(vio->left);
+right->requestOutput(std::make_pair(640, 400))->link(vio->right);
+imu->out.link(vio->imu);
+
+auto transformQueue = vio->transform.createOutputQueue();
+auto passthroughQueue = vio->passthrough.createOutputQueue();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Basalt VIO](article://software-v3.depthai.examples.rvc2.vslam.basalt_vio)
+- [Basalt VIO RTAB-Map SLAM](article://software-v3.depthai.examples.rvc2.vslam.basalt_vio_rtab)
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::BasaltVIO" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

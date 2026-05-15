@@ -1,0 +1,76 @@
+{% if $product.features.dotProjector %}
+## IR perception
+
+The Pro version of this device has [notch IR filters at 940nm](https://github.com/luxonis/oak-hardware/assets/18037362/b3e5caf3-1dd9-4156-b9a9-d81041945230)
+on the stereo camera pair, which allows both visible light and IR light
+from illumination LED/laser dot projector to be perceived by the camera.
+
+{% pick-panel default="IR Dot Projector"%}
+{% option title="IR Dot Projector" /%}
+{% option title="IR Illumination LED" /%}
+{% pp-content for="IR Dot Projector" %}
+The IR laser dot projector projects many small dots in front of the device,
+which helps with disparity matching, especially for low-visual-interest
+surfaces (blank surfaces with little to no texture), such as a wall or
+floor. The technique that we use is called
+[ASV](https://en.wikipedia.org/wiki/Computer_stereo_vision#Conventional_active_stereo_vision_(ASV)) -
+conventional Active Stereo Vision - as stereo matching is performed on
+the device the same way as on OAK-D (passive stereo).
+
+
+On the image below there's a blank wall with no texture. Without the
+dot projector, (passive) depth perception is poor. With the dot
+projector set to ~200mA, the (active) depth perception looks much
+better. If you look closely at the bottom left frame, you can see little
+dots all around the wall.
+
+{% img src="hardware/features/active-stereo.webp" /%}
+{% /pp-content %}
+{% pp-content for="IR Illumination LED" %}
+**Flood IR LED** illumination allows perceiving low-light and no-light
+environments. You can run your AI/CV processes on frames that are
+illuminated by the IR LED. Note that the color camera doesn't perceive
+IR light, so you would need to use a mono camera stream for your AI/CV
+processes.
+
+{% img src="hardware/features/night-vision.webp" /%}
+{% /pp-content %}
+{% alert %}
+**Laser dot projector and flood LED are disabled by default!** That's because most people would prefer intentionally enabling the laser dot projector when they are wearing eye safety gear.
+{% /alert %}
+
+### Getting started
+
+You can set IR laser dot projector and illumination LED via the API as below:
+
+```python
+# Either within Script node:
+script = pipeline.create(dai.node.Script)
+script.setScript("""
+  Device.setIrLaserDotProjectorIntensity(0.5)
+  Device.setIrFloodLightIntensity(0)
+""")
+
+with dai.Device() as device:
+  # Or, using the dai.Device object from the host:
+  device.setIrLaserDotProjectorIntensity(0.5) # in %, from 0 to 1
+  device.setIrFloodLightIntensity(0.0) # in %, from 0 to 1
+```
+
+
+### Dot projector specifications
+{% if equals($product.rvc, 2) %}
+{% peripheral-detail id="AMS1.1" /%}
+
+*FOI = Field of illumination*. Also note that in the datasheet, HFOI and
+VFOI are switched, that's because we mount the Belago1.1 rotated as we
+want greater horizontal field to match field of cameras.
+
+Regarding operating temperature; some customers use dot projector even
+at lower ambient temperatures, but first wait a few minutes for device
+to heat up (by running AI/CV/stereo depth...) so projector gets to
+above 0°C.
+{% else equals($product.rvc, 4) /%}
+{% peripheral-detail id="Himax" /%}
+{% /if %}
+{% /if %}

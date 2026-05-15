@@ -1,0 +1,48 @@
+{% pp-content for="No DHCP" %}
+
+By default, PoE devices will try to get a dynamic IP address from DHCP server. However, if there's no DHCP server on the network,
+devices will fall back to their static IP ``169.254.1.222``. In this case, you can either:
+
+1. Connect the switch to a router, to get a dynamic IP address from the DHCP server.
+2. Set static IP of your computer (eg. ``169.254.1.10``, netmask: ``255.255.0.0``) to be in the same subnet as the PoE device, and then connect to your device.
+3. Manually specify device IP address when connect to it, you can use either IP address or MxId:
+
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% option title="C++" /%}
+{% pp-content for="Python" %}
+```py
+import depthai as dai
+pipeline = dai.Pipeline()
+# ... Populate pipeline ...
+device_info = dai.DeviceInfo("169.254.1.222")
+# device_info = depthai.DeviceInfo("14442C108144F1D000") # MXID
+# device_info = depthai.DeviceInfo("3.3.3") # USB port name
+
+with dai.Device(device_info) as device:
+    # Define queues, get messages...
+```
+{% /pp-content %}
+{% pp-content for="C++" %}
+```cpp
+#include "depthai/depthai.hpp"
+int main(int argc, char** argv) {
+    dai::Pipeline pipeline;
+    // ... Populate pipeline ...
+    auto deviceInfo = dai::DeviceInfo("169.254.1.222");
+    // auto deviceInfo = dai::DeviceInfo("14442C108144F1D000");
+    // auto deviceInfo = dai::DeviceInfo("3.3.3");
+    dai::Device device(deviceInfo);
+    // Define queues, get messages...
+    return 0;
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+{% alert status="warning" title="Multiple devices" %}
+  If you are using multiple PoE devices, option 2 and 3 won't work, as all devices will try to use the same IP address. If that is the case, you will need to assign static IP addresses to your PoE devices, see {% link href="article://software-v3.depthai.depthai-components.bootloader" %}set static IP{% /link %}.
+{% /alert %}
+
+{% /pp-content %}

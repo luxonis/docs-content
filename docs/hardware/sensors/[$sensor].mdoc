@@ -1,0 +1,181 @@
+---
+title = "{{if_not_null sensor 'name' else 'Not found' }}"
+disable_initial_offset = true
+---
+
+
+{% if notNull($sensor) %}
+
+# {% $sensor.name %}
+
+{% $sensor.name %} is a {% $sensor.shutter %} shutter {% $sensor.type %} sensor.
+
+Spec | Value
+---|---
+Shutter type | {% $sensor.shutter %}
+Type | {% $sensor.type %}
+Sensor size | {% $sensor.size %}" ({% sensorSizeToMm($sensor.size) %}mm)
+Pixel size | {% $sensor.pixelSize %} μm
+Platform Support | **{% if $sensor.rvc2Resolutions %}RVC2{% /if %}{% if and($sensor.rvc2Resolutions,$sensor.rvc4Resolutions) %}, {% /if %}{% if $sensor.rvc4Resolutions %}RVC4{% /if %}**
+
+{% if $sensor.rvc2Resolutions %}
+## RVC2 supported resolutions
+
+{% table-root %}
+{% table-header %}
+{% table-row %}
+{% table-header-cell %} Resolution name {% /table-header-cell %}
+{% table-header-cell %} Resolution size {% /table-header-cell %}
+{% table-header-cell %} Max FPS {% /table-header-cell %}
+{% table-header-cell %} MIPI lanes {% /table-header-cell %}
+{% table-header-cell %} Mode {% /table-header-cell %}
+{% /table-row %}
+{% /table-header %}
+{% table-body %}
+{% loop data=$sensor.rvc2Resolutions partial="hardware/sensors/rvc2-resolution-row" /%}
+{% /table-body %}
+{% /table-root %}
+{% /if %}
+
+{% if $sensor.rvc4Resolutions %}
+## RVC4 supported resolutions
+
+{% table-root %}
+{% table-header %}
+{% table-row %}
+{% table-header-cell %} Resolution name {% /table-header-cell %}
+{% table-header-cell %} Resolution size {% /table-header-cell %}
+{% table-header-cell %} Max FPS {% /table-header-cell %}
+{% table-header-cell %} MIPI lanes {% /table-header-cell %}
+{% table-header-cell %} Mode {% /table-header-cell %}
+{% /table-row %}
+{% /table-header %}
+{% table-body %}
+{% loop data=$sensor.rvc4Resolutions partial="hardware/sensors/rvc2-resolution-row" /%}
+{% /table-body %}
+{% /table-root %}
+{% /if %}
+
+{% if and($sensor.rvc2Drivers, $sensor.rvc2Resolutions) %}
+## RVC2 driver limits
+
+Sensor driver adds support for that sensor to the {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %}. Here are RVC2 driver specifications
+for this sensor
+
+Part of the ISP (Image Signal Processor) is also the 3A (Auto Exposure, Auto White Balance, Auto Focus) algorithm.
+They are enabled by default, but you can also disable them and manually set the exposure, gain, white balance, etc.
+
+### Manual limits
+
+- Min FPS: {% $sensor.rvc2Drivers.min_fps %}
+- Min exposure time: {% $sensor.rvc2Drivers.min_exposure %} μs
+- Max exposure time: ``1 / CAM_FPS`` seconds. Eg. 33ms @ 30FPS
+
+### Auto limits
+
+- Min exposure time: {% $sensor.rvc2Drivers.min_ae %} μs
+- Max exposure time: Depends on the Anti-Banding mode:
+    - Anti-Banding mode OFF: {% $sensor.rvc2Drivers.max_ae_ab_off %} ms
+    - Anti-Banding mode 50Hz: {% $sensor.rvc2Drivers.max_ae_ab_50 %} ms
+    - Anti-Banding mode 60Hz: {% $sensor.rvc2Drivers.max_ae_ab_60 %} ms
+
+Max AE exposure time depends on the Anti-Banding (AB) mode, which helps to avoid flickering when using artificial lighting.
+We can configure the AB using the API:
+
+```python
+cam = pipeline.create(dai.node.ColorCamera) # Or MonoCamera
+# "OFF", "MAINS_50_HZ", or "MAINS_60_HZ"
+cam.initialControl.setAntiBandingMode(dai.CameraControl.AntiBandingMode.OFF)
+```
+{% /if %}
+
+<!-- Custom docs section in /partials/hardware/sensors/{name}. Will be empty if there's no file with such name -->
+{% partial file=concat("hardware/sensors/", asFilename($sensor.name)) /%}
+
+{% if equals($sensor.name,"IMX582") %}
+
+### IMX582 RAM consumption
+
+At highest resolution, the IMX582 image sensor produces 32MP frames, which can consume a lot of RAM. As OAK cameras are embedded devices, they don’t have a lot of RAM to begin with. In most pipelines, even just the {% link href="article://software-v3.depthai.depthai-components.nodes.color_camera" %}color camera{% /link %} with default pool sizes will be too large, so you need to be very cautious when it comes to RAM and we suggest reading the {% link href="article://software-v3.depthai.tutorials.debugging" %}RAM usage documentation {% /link %}. For ColorCamera node, you’d likely need to change pool sizes, example here:
+
+```python
+cam = pipeline.create(dai.node.ColorCamera)
+cam.setResolution(dai.ColorCameraProperties.SensorResolution.THE_5312X6000) # 32MP
+# Decrease pool sizes for all outputs (raw, isp, preview, video, still):
+cam.setNumFramesPool(2,2,1,1,1)
+```
+
+### High Dynamic Range (HDR)
+
+IMX582 sensor supports on-sensor HDR, so it can be leveraged by the {% link href="https://docs.luxonis.com/hardware/platform/rvc/rvc2/" %} Robotics Vision Core 2 (RVC2) {% /link %} as well. In the comparison image below we are using {% link href="hw-catalog://OAK-1 Max" %}OAK-1 Max{% /link %}.
+
+HDR image comparison in different exposure settings:
+{% img src="hardware/sensors/HDR.webp" preview=true/%}
+
+For the HDR image above we used the following argument for {% link href="https://github.com/luxonis/depthai-python/blob/main/utilities/cam_test.py" %}cam_test.py{% /link %}:
+
+```bash
+python3 cam_test.py -cams rgb,c -rs -cres 12mp -fps 10 -misc hdr-exposure-ratio=4 hdr-local-tone-weight=75
+```
+
+{% /if %}
+{% if equals($sensor.name,"IMX586") %}
+### High Dynamic Range (HDR)
+
+IMX586 sensor supports on-sensor HDR, so it can be leveraged by the {% link href="https://docs.luxonis.com/hardware/platform/rvc/rvc4/" %} Robotics Vision Core 4 (RVC4){% /link %}. In the comparison image below we are using {% link href="hw-catalog://OAK-1 Max" %}OAK4-D{% /link %}.
+
+HDR image comparison in different exposure settings:
+
+{% img src="hardware/sensors/hdr_comparison_oak4d.png" preview=true/%}
+
+The HDR image was produced using {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/Camera/camera_hdr.py" %}camera_hdr.py{% /link %} script.
+
+
+{% /if %}
+{% if equals($sensor.name,"IMX708") %}
+### High Dynamic Range (HDR)
+
+IMX708 sensor supports on-sensor HDR, so it can be leveraged by the {% link href="https://docs.luxonis.com/hardware/platform/rvc/rvc2/" %} Robotics Vision Core 2 (RVC2) {% /link %} as well. 
+
+HDR image comparison in different exposure settings:
+{% img src="hardware/sensors/HDR.webp" preview=true/%}
+
+For the HDR image above we used the following argument for {% link href="https://github.com/luxonis/depthai-python/blob/main/utilities/cam_test.py" %}cam_test.py{% /link %}:
+
+```bash
+python3 utilities/cam_test.py -cams cama,c -cres 1296 -misc hdr-exposure-ratio=2
+python3 utilities/cam_test.py -cams cama,c -cres 1296 -misc hdr-exposure-ratio=4
+python3 utilities/cam_test.py -cams cama,c -cres 1296 -misc hdr-exposure-ratio=8
+```
+
+### FPS Range
+- 1920x1080: 1.14 - 67. 
+    - With HDR minimum FPS is 2.28
+- 2304x1296: 1.14 - 56. 
+    - With HDR minimum FPS is 2.28
+- 4608x2592: 0.58 - 14.3
+
+{% /if %}
+{% if equals($sensor.name,"IMX462") %}
+
+## High Conversion Gain (HCG)
+High Conversion Gain (HCG) increases the voltage output per captured electron in an image sensor, improving sensitivity and reducing noise in low-light conditions. However, it reduces the pixel’s full well capacity, making it more prone to saturation in bright light. It is supported on IMX462 and can be enabled by uncommenting the `high-conversion-gain` setting in {% link href="https://github.com/luxonis/depthai-python/blob/765299d38335b4ae766cbe9e4fd0d4386dc8c473/utilities/cam_test.py#L374" %}cam_test.py{% /link %}
+
+```python
+.setMisc("high-conversion-gain", 1)  # 1 to enable (default on supported sensors)`
+```
+
+and then run with 
+
+```bash
+python3 cam_test.py
+```
+
+{% /if %}
+
+{% else /%}
+# Sensor not found
+{% robot-five-hands-up /%}
+Available sensor documentation pages:
+{% loop data=$productCatalog.sensors partial="hardware/sensors/sensor_name" /%}
+{% /if %}

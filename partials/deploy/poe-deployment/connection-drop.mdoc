@@ -1,0 +1,52 @@
+{% pp-content for="Connection drop" %}
+If the connection drops after a period of time, there are a few potential issues that could be causing it.
+{% pick-panel default="Network issue" %}
+{% option title="Network issue" /%}
+{% option title="Device crash" /%}
+{% option title="Power issue" /%}
+{% option title="High CPU usage" /%}
+{% pp-content for="Network issue" %}
+Due to the network and networking equipment, OAK PoE cameras might drop the connection after running as expected for a few hours or a few days. There
+are 3 potential solutions/workarounds for this issue:
+
+1. **Decrease the network load**, so the connection doesn't drop. This can be achieved by decreasing the FPS of the camera, or by decreasing the resolution of the camera.
+2. **Auto-reconnect** if the camera drops connection. We have a demo here that does that. The downside is that the reconnection can take up to about 30 seconds. First, the watchdog has to kick in and reset the camera (~5sec). Then, the bootloader has to reboot on the camera so it's accessible again (~5sec). And finally, the host computer has to initialize a new connection and transfer the firmware, the pipeline, and all assets (NNs) to the camera, so it can boot up the pipeline (application). We have [auto-reconnection example here](https://gist.github.com/Erol444/c77add48747b05c81f1bf30434cfbdfb).
+3. {% link href="https://docs.luxonis.com/projects/api/en/latest/tutorials/standalone_mode/" %}**Standalone mode**{% /link %} (best solution); in case of a dropped connection, host computer can just reconnect to the TCP ([example here](https://github.com/luxonis/oak-examples/tree/master/gen2-poe-tcp-streaming)) or an HTTP server ([example here](https://docs.luxonis.com/projects/api/en/latest/samples/Script/script_http_server/#script-http-server)) running on the camera, which takes <100ms. If there's any crash (either user's application, or firmware), the device will reboot automatically in <5 seconds.
+{% /pp-content %}
+{% pp-content for="Device crash" %}
+Device could crash due to a bug in the firmware, or in the user's application.
+
+{% alert title="Use the latest bootloader/DepthAI!" status="warning" %}
+Make sure you are using the latest DepthAI version, and have the latest {% link href="article://software-v3.depthai.depthai-components.bootloader" %}Bootloader{% /link %} flashed on the device, as there may have been some bug fixes in latest versions.
+{% /alert %}
+
+If there was a firmware bug or (user-defined) pipeline issue, a {% link href="article://software-v3.depthai.examples.crash_report" %}Crash report{% /link %}
+will get generated, which you should send over to us (support@luxonis.com).
+
+If no crash report was found when running the script linked above, it means that either it's a power issue, or
+connection dropped (or, less likely, a hardware issue).
+
+
+**Alternatively**, with depthai 2.28.0, automatic crash report generation is enabled by default. This will send the crash report to Luxonis servers and will include:
+
+- crash dump itself
+- pipeline configuration
+- depthai version
+- host operating system version (MacOS/Linux/Windows)
+
+It does **not** include any user data, images or NN models. It does however include the {% link href="article://software-v3.depthai.depthai-components.nodes.script" %}Script{% /link %} node code. If you wish to disable automatic crash report generation, you can do so by setting the environment variable `DEPTHAI_DISABLE_CRASHDUMP_COLLECTION` to `1`.
+
+{% /pp-content %}
+{% pp-content for="Power issue" %}
+If your PoE device does not work, or in some rare cases, it works for a period of time and then suddenly stops working,
+there might be an issue with your PoE switch/injector. For example, when the power budget per port seems to be sufficient, but
+the overall power budget for the switch is being exceeded due to demands from devices on other ports.
+It is worth checking the specifications of your PoE switch / injector with respect to its overall power budget.
+{% /pp-content %}
+{% pp-content for="High CPU usage" %}
+If the CPU of the PoE device is constantly around 100% (on LeonOS core), there's a good chance that the device will **drop the connection** sooner or later and throw an error like `ping was missed, closing the device connection`.
+You can read more about device CPU usage (and how to debug it) [on this documention](https://docs.luxonis.com/projects/api/en/latest/tutorials/debugging/#cpu-usage).
+{% /pp-content %}
+{% /pick-panel %}
+
+{% /pp-content %}

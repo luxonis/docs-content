@@ -1,0 +1,152 @@
+---
+title='PointCloud'
+---
+
+# PointCloud
+
+The PointCloud node enables on-device point cloud generation from depth map.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+pipeline = dai.Pipeline()
+pointCloud = pipeline.create(dai.node.PointCloud)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+auto pointCloud = pipeline.create<dai::node::PointCloud>();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node   titles=["PointCloud"] inputs=[{ "title": "inputConfig (PointCloudConfig)", "url":"article://software.depthai-components.messages.pointcloud_config" }, { "title": "inputDepth (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }] outputs=[{ "title": "outputPointCloud (PointCloudData)", "url":"article://software.depthai-components.messages.pointcloud_data" }, { "title": "passthroughDepth (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }] /%}
+
+
+## Example visualization with Open3D
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import open3d as o3d
+import numpy as np
+import depthai as dai
+
+pcd = o3d.geometry.PointCloud()
+vis = o3d.visualization.VisualizerWithKeyCallback()
+vis.create_window()
+
+with dai.Device(pipeline) as device:
+    coordinateFrame = o3d.geometry.TriangleMesh.create_coordinate_frame(size=1000, origin=[0,0,0])
+    vis.add_geometry(coordinateFrame)
+    
+    while device.isPipelineRunning():
+        inMessage = q.get()
+        inColor = inMessage["rgb"]
+        inPointCloud = inMessage["pcl"]
+        cvColorFrame = inColor.getCvFrame()
+      
+        if inPointCloud:
+            points = inPointCloud.getPoints().astype(np.float64)
+            pcd.points = o3d.utility.Vector3dVector(points)
+            colors = (cvRGBFrame.reshape(-1, 3) / 255.0).astype(np.float64)
+            pcd.colors = o3d.utility.Vector3dVector(colors)
+            vis.update_geometry(pcd)
+
+        vis.poll_events()
+        vis.update_renderer()
+
+    vis.destroy_window()
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+#include <iostream>
+#include <open3d/Open3D.h>
+#include <depthai/depthai.hpp>
+
+int main() {
+    auto viewer = std::make_unique<pcl::visualization::PCLVisualizer>("Cloud Viewer");
+    viewer->addPointCloud<pcl::PointXYZ>(cloud, "cloud");
+
+    dai::Device device(pipeline);
+
+    auto q = device.getOutputQueue("out", 8, false);
+    auto qDepth = device.getOutputQueue("depth", 8, false);
+
+    while(true) {
+        std::cout << "Waiting for data" << std::endl;
+        auto depthImg = qDepth->get<dai::ImgFrame>();
+        auto pclMsg = q->get<dai::PointCloudData>();
+        
+        if(!pclMsg) {
+            std::cout << "No data" << std::endl;
+            continue;
+        }
+
+        auto frame = depthImg->getCvFrame();
+        frame.convertTo(frame, CV_8UC1, 255 / depth->initialConfig.getMaxDisparity());
+
+        if(pclMsg->getPoints().empty()) {
+            std::cout << "Empty point cloud" << std::endl;
+            continue;
+        }
+
+        pcl::PointCloud<pcl::PointXYZ>::Ptr cloud = pclMsg->getPclData();
+        viewer->updatePointCloud(cloud, "cloud");
+        
+        viewer->spinOnce(10);
+
+        if(viewer->wasStopped()) {
+            break;
+        }
+    }
+}
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples using PointCloud
+
+- [PointCloud Visualization](article://software.depthai.examples.pointcloud_visualization)
+- [PointCloud Control](article://software.depthai.examples.pointcloud_control)
+
+## Reference
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+{% library-context library="depthai" daiVersion=2 %}
+{% sdk-reference start-with="depthai.node.PointCloud" /%}
+{% /library-context %}
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::PointCloud" /%}
+{% /library-context %}
+{% /pp-content %}
+{% /pick-panel %}
+
+{% partial file="software/footer-short" /%}

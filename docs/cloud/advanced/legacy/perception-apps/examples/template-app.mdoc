@@ -1,0 +1,77 @@
+---
+title = "Template app"
+layout = "code-guide"
+
+---
+
+{% cg-file name="app.py" language="python" src-url="https://github.com/luxonis/robothub-app-templates/raw/d1c60542b840eab02ab13357a9a4a12ad0acc3ea/video-stream/app.py" /%}
+{% cg-file name="robotapp.toml" language="toml" src-url="https://github.com/luxonis/robothub-app-templates/raw/d1c60542b840eab02ab13357a9a4a12ad0acc3ea/video-stream/robotapp.toml" /%}
+{% cg-intro %}
+## Template app
+{% alert status="warning" title="Deprecation Notice" %}
+This page describes features that have been removed or replaced in Luxonis Hub. Functionality may be limited and only available to Hub Original customers. Please refer to the up-to-date guides to provision devices, manage fleets, and deploy applications.
+{% /alert %}
+
+Let's dive into the basics using an example. We'll create a simple application that runs an object detection neural network
+and streams color video with visualized neural network detections. Additionally, it uploads images and videos to Luxonis Hub when an interesting situation occurs.
+{% /cg-intro %}
+{% cg-step title="Code organization" %}
+{% cgs-block title="Business logic" file="app.py" file-section="business logic" %}
+In smaller applications, the standard approach is to route all pipeline outputs to a unified location for processing business logic. In this example, our actions include:
+- Transmitting h264 encoded frames with overlay data to the Luxonis Hub, enabling us to view the live stream via the Live View tab.
+- Sending an image event to the Luxonis Hub when a person is detected and the interval set by image_event_upload_interval_minutes has passed.
+- Sending a video event to the Luxonis Hub upon person detection and after the video_event_upload_interval_minutes interval.
+
+These three actions constitute the core reporting functionalities provided by the robothub framework.
+{% /cgs-block %}
+
+{% cgs-block title="Application" file="app.py" file-section="application" %}
+A class derived from robothub.BaseDepthAIApplication acts as the entry point for the application.
+This class requires the user to define two essential methods: setup_pipeline and manage_device.
+{% /cgs-block %}
+
+{% cgs-block title="Pipeline" file="app.py" file-section="setup pipeline" %}
+This location is where the pipeline is created.
+The pipeline acts as a blueprint for the OAK device, defining its on-device data processing.
+Use the [DepthAI](https://docs-beta.luxonis.com/software-v3/depthai/v3/depthai/) library to define the pipeline that fits the needs of your application.
+{% /cgs-block %}
+
+{% cgs-block title="Main loop" file="app.py" file-section="main loop" %}
+By the time execution reaches the manage_device method, the device is already executing the pipeline.
+To get the data into our application, we must create output queues and retrieve data from them.
+Each XLinkOut defined in the pipeline corresponds to one output queue.
+{% /cgs-block %}
+
+{% cgs-block title="Config change" file="app.py" file-section="config change listener" %}
+This is an optional method to implement and it is called when the configuration of the application is changed in Luxonis Hub.
+The default behavior is the application restart.
+{% /cgs-block %}
+{% /cg-step %}
+
+{% cg-step title="Pipeline definition" %}
+{% cgs-block title="RGB sensor" file="app.py" file-section="rgb sensor"%}
+We're making an object for the RGB sensor. This sensor will provide 1080p resolution and operate at configured
+frames per second (FPS) rate.
+Typically, our devices have three sensors: one RGB sensor in the middle and two monochrome sensors on the sides.
+{% /cgs-block %}
+
+{% cgs-block title="Encoders" file="app.py" file-section="encoders"%}
+For nearly all Perception apps, you'll start with two encoders. The __MJPEG__ encoder gives you __.jpeg__ frames for image reports.
+Meanwhile, the H264 encoder provides frames necessary for streaming live video to Luxonis Hub.
+{% /cgs-block %}
+
+{% cgs-block title="Neural network" file="app.py" file-section="yolov7 nn"%}
+Next, we're setting up a neural network that processes images. We're using a model from our collection of pre-trained models,
+compatible with the Myriad X accelerator.
+The expected input is an image with shape __640x352x3__ [w,h,ch]. This is the reason why we set the preview size to this exact shape.
+```python
+preview_resolution = (640, 352)
+node.setPreviewSize(*preview_resolution)
+```
+{% /cgs-block %}
+
+{% cgs-block title="RGB sensor" file="app.py" file-section="xlink out"%}
+Connect any __pipeline node__ to a XLinkOut node and get the node data into your application.
+{% /cgs-block %}
+
+{% /cg-step %}

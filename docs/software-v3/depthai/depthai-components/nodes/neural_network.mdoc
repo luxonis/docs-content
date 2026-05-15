@@ -1,0 +1,95 @@
+---
+
+title='NeuralNetwork'
+---
+
+# NeuralNetwork
+
+This node runs neural inference on input data. Any model can be executed, as long as the VPU supports all required layers. You can use **.blob**, **superblob**, or **NNArchive** formats, and target various platforms (RVC2, RVC3, RVC4). Models can be sourced from:
+
+
+- [HubAI Model Zoo](https://models.luxonis.com/)
+
+**RVC2 only** 
+- [Open Model Zoo](https://github.com/openvinotoolkit/open_model_zoo) (200+ pre-trained models)
+- [DepthAI Model Zoo](https://github.com/luxonis/depthai-model-zoo)
+
+
+
+Compile your network to correct format (`.blob`, `.superblob` or `NNArchive`) using the [model conversion guide](article://software-v3.ai-inference.conversion).
+
+## Building a NeuralNetwork node in Python
+
+Use one of the `build()` class methods to construct and link the node in a single call:
+
+```python
+import depthai as dai
+
+# 1. From a tensor input + NNArchive
+tensor_input = ...  # e.g. output from another node
+nn_archive = dai.NNArchive('path/to/archive.tar.gz')
+nn = dai.node.NeuralNetwork.build(tensor_input, nn_archive)
+
+# 2. From a Camera node + NNModelDescription (+ optional fps)
+cam = pipeline.create(dai.node.ColorCamera)
+model_desc = dai.NNModelDescription(
+    model='yolov6-nano',
+    platform=''  # empty to auto-detect
+)
+nn = dai.node.NeuralNetwork.build(cam, model_desc, fps=30.0)
+
+# 3. From a ReplayVideo node + NNArchive (+ optional fps)
+replay = pipeline.create(dai.node.ReplayVideo)
+replay.setSourcePath('video.mp4')
+nn = dai.node.NeuralNetwork.build(replay, nn_archive, fps=15.0)
+```
+
+These methods will:
+
+1. Download or accept a local model archive
+2. Validate that the archive is in **NNArchive** format
+3. Configure input frame capabilities (resolution, type, fps)
+4. Link the camera or tensor output directly to `nn.input`
+
+## Manual instantiation
+
+If you prefer manual setup, use:
+
+```python
+pipeline = dai.Pipeline()
+
+# Create node
+nn = pipeline.create(dai.node.NeuralNetwork)
+
+# Load a NNArchive
+nn_archive = dai.NNArchive('path/to/archive.tar.gz')
+
+# Set the NNArchive to the NN node
+nn.setNNArchive('path/to/archive.tar.gz')
+```
+
+## Inputs and Outputs
+
+| Input         | Type                | Description                         |
+| ------------- | ------------------- | ----------------------------------- |
+| `input`       | Any tensor/ImgFrame | Tensor or ImgFrame for inference    |
+| `passthrough` | ImgFrame            | Original frame |
+
+| Output | Type   | Description                              |
+| ------ | ------ | ---------------------------------------- |
+| `out`  | NNData | Inference results (layer blobs, outputs) |
+
+
+## Examples and Experiments
+
+- [Neural network](article://software-v3.depthai.examples.neural_network.neural_network) - Create a simple pipeline with a camera and neural network node.
+- [Neural network multi-input](article://software-v3.depthai.examples.neural_network.neural_network_multi_input) - Run a neural network model that concatenates a camera frame with a static image using two input tensors.
+- [Neural network multi-input combined](article://software-v3.depthai.examples.neural_network.neural_network_multi_input_combined) - Run a neural network model that combines two input images into a single output image.
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::NeuralNetwork" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

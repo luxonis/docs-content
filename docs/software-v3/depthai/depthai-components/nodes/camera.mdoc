@@ -1,0 +1,171 @@
+---
+title = "Camera"
+description = "Unified Color / Mono camera node for DepthAI v3 API (RVC2 & RVC4)."
+---
+
+# Camera
+
+`Camera` is a **single, unified source node** that replaces the separate
+[ColorCamera](article://software-v3.depthai.depthai-components.nodes.color_camera) and
+[MonoCamera](article://software-v3.depthai.depthai-components.nodes.mono_camera) nodes.
+It produces [`ImgFrame`](article://software-v3.depthai.depthai-components.messages.img_frame)
+messages which can be used for image processing and neural network inference.
+
+## Key Features
+
+- **Auto‑selection of sensor resolution & FPS** when you don’t specify them — no
+  more manual bookkeeping.
+
+- **`requestOutput()`**
+
+```py
+cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
+                resize_mode=dai.ImgResizeMode.CROP,
+                enableUndistortion=True)
+```
+
+- Undistortion is opt-in per output via `enableUndistortion` (default = `None`).
+  It is not applied automatically to any stream.
+- Undistortion keeps the original frame intrinsics, meaning the effective FOV
+  is usually a bit reduced on the corners, especially for wide‑angle lenses.
+- **`requestFullResolutionOutput()`** with safety guard (stays ≤ 5 K×4 K unless
+  you pass `useHighestResolution=True`).
+- **`setMockIsp()`** for synthetic or recorded inputs (attach a
+  `ReplayVideo` node to feed pre‑captured frames).
+
+Upgrading from `ColorCamera` or `MonoCamera`? Just search‑and‑replace the node
+creation and delete any manual `setIspScale()` logic.
+
+## Placing the node
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+with dai.Pipeline() as pipeline:
+    cam = pipeline.create(dai.node.Camera)
+    cam.build(dai.CameraBoardSocket.CAM_A)  # optional — autodetects otherwise
+```
+
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+// C++
+dai::Pipeline pipeline;
+auto cam = pipeline.create<dai::node::Camera>();
+cam->build(dai::CameraBoardSocket::CAM_A);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs & Outputs
+
+{% depthai-node
+titles=["Camera"]
+inputs=[
+{"title":"inputControl (CameraControl)", "url":"article://software-v3.depthai.depthai-components.messages.camera_control"},
+{"title":"inputConfig (ImageManipConfig)", "url":"article://software-v3.depthai.depthai-components.messages.image_manip_config"},
+{"title":"mockIsp (ReplayVideo)", "url":"article://software-v3.depthai.depthai-components.host_nodes.replay_video"}
+]
+outputs=[
+{"title":"raw (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
+{"title":"out (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
+]
+/%}
+
+### Resizing modes
+
+{% img src="software/depthai/resize_modes.excalidraw.png" preview=true max-width="1000" /%}
+
+- **Crop**: No NN accuracy decrease. **Cons**: Frame is cropped, so it's not full FOV.
+- **Letterbox**: Preserves full FOV. **Cons**: Smaller "frame" means less features might decrease NN accuracy.
+- **Stretch**: Preserves full FOV. **Cons**: Due to stretched frames, NNs accuracy might decrease.
+
+```python
+cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
+                resize_mode=dai.ImgResizeMode.CROP)
+cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
+                resize_mode=dai.ImgResizeMode.RESIZE)
+cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
+                resize_mode=dai.ImgResizeMode.LETTERBOX)
+```
+
+## Usage Examples
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+pipeline = dai.Pipeline()
+
+cam = pipeline.create(dai.node.Camera)
+cam.build(boardSocket=dai.CameraBoardSocket.CAM_A)
+
+# 1) Low‑latency preview for video encoder
+nn_in = cam.requestOutput(size=(300,300), type=dai.ImgFrame.Type.NV12, fps=30)
+
+# 2) HD stream for recording
+hd_out = cam.requestOutput(size=(1280,720), type=dai.ImgFrame.Type.BGR888p, fps=30)
+
+# 3) Full‑res stills every second
+full = cam.requestFullResolutionOutput(type=dai.ImgFrame.Type.BGR888p, fps=1)
+
+# Link to downstream nodes …
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+auto cam = pipeline.create<dai::node::Camera>();
+cam->build(dai::CameraBoardSocket::CAM_A);
+
+auto nnIn  = cam->requestOutput({300, 300}, dai::ImgFrame::Type::NV12,
+                                dai::ImgResizeMode::CROP, 30);
+auto hdOut = cam->requestOutput({1280,720}, dai::ImgFrame::Type::BGR888p,
+                                dai::ImgResizeMode::STRETCH, 30);
+auto full  = cam->requestFullResolutionOutput(dai::ImgFrame::Type::BGR888p, 1);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Platform-Specific Limits
+
+{% pick-panel default="RVC2" %}
+{% option title="RVC2" /%}
+{% pp-content for="RVC2" %}
+
+ISP \~ **600 MP/s** sustained (≈ 4 K @ 30 fps) → budget accordingly when running
+  heavy NNs and video encoder.
+3A runs on the embedded micro-DSP and tops out at \~ 250 fps aggregated across
+  all camera streams.
+  {% /pp-content %}
+
+{% option title="RVC4" /%}
+{% pp-content for="RVC4" %}
+See {% link href="article://hardware.platform.rvc.rvc4" scroll-to="Robotics Vision Core 4 (RVC4)-Image Signal Processor" %}RVC4 ISP specifications{% /link %}
+  {% /pp-content %}
+  {% /pick-panel %}
+
+## Further Examples
+
+- [Camera Output](article://software-v3.depthai.examples.camera.camera_output)
+- [Camera ISP Output](article://software-v3.depthai.examples.camera.camera_isp)
+- [Multiple Outputs](article://software-v3.depthai.examples.camera.camera_all)
+- [Undistort Stream](article://software-v3.depthai.examples.camera.camera_undistort)
+
+## API Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::Camera" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

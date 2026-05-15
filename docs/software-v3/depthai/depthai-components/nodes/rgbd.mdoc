@@ -1,0 +1,115 @@
+---
+title='RGBD'
+tags=['rvc2','rvc4']
+---
+
+# RGBD
+
+The RGBD node combines synchronized depth and color frames into a single point cloud and RGB-D data stream. It internally uses a Sync subnode to align depth (from a StereoDepth node) and color images for processing on the host.
+
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+with dai.Pipeline() as pipeline:
+  rgbd = pipeline.create(dai.node.RGBD)
+  # Link color and depth outputs to RGBD inputs
+  color.out.link(rgbd.inColor)
+  depth.out.link(rgbd.inDepth)
+
+  # Or use autocreate
+  rgbd = pipeline.create(dai.node.RGBD).build(
+      autocreate=True,
+      presetMode=dai.StereoDepth.PresetMode.DEFAULT,
+      size=(640, 400)
+  )
+  pipeline.start()
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+#include <depthai/pipeline/Pipeline.hpp>
+#include <depthai/pipeline/node/host/RGBD.hpp>
+
+using namespace dai;
+
+Pipeline pipeline;
+auto rgbd = pipeline.create<node::RGBD>();
+// Link color and depth outputs to RGBD inputs
+color->out.link(rgbd->inColor);
+depth->out.link(rgbd->inDepth);
+
+// Or use autocreate
+rgbd = pipeline.create<node::RGBD>().build(
+    autocreate=true,
+    presetMode=StereoDepth::PresetMode::DEFAULT,
+    std::pair<int, int> size = {640, 400}
+);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+
+## Inputs and Outputs
+
+{% depthai-node titles=["RGBD"] inputs=[
+  { "title": "inColorSync (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "inDepthSync (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" }
+] outputs=[
+  { "title": "pcl (PointCloudData)", "url": "article://software-v3.depthai.depthai-components.messages.pointcloud_data" },
+  { "title": "rgbd (RGBDData)" }
+] /%}
+
+
+The Sync subnode aligns color and depth frames into a MessageGroup before processing.
+
+## Configuration
+
+- **`build()` / `build(autocreate, presetMode, size)`** - Create the node, optionally autocreating color/depth nodes, selecting a `StereoDepth::PresetMode`, and specifying frame size as `(width, height)`.
+
+- **`setDepthUnit(depthUnit)`** - Choose the depth unit for conversion (e.g., millimeters or meters) via `StereoDepthConfig::AlgorithmControl::DepthUnit`.
+
+- **`useCPU()`** - Force single-threaded CPU processing (default).
+
+- **`useCPUMT(numThreads)`** - Enable multi-threaded CPU processing, specifying `numThreads` (default: `2`).
+
+- **`useGPU(device)`** - Offload processing to GPU (requires Kompute support), optionally specifying a GPU device index.
+
+- **`printDevices()`** - Print available GPU devices and capabilities.
+
+
+## Usage
+
+Once placed and linked, start the pipeline and fetch outputs:
+```python
+with dai.Pipeline() as p:
+    qPcl = rgbd.pcl.createOutputQueue()
+    qRgbd = rgbd.rgbd.createOutputQueue()
+    pipeline.start()
+    pipeline.start()
+        pclData = qPcl.get()   # type: dai.PointCloudData
+        rgbdData = qRgbd.get() # type: dai.RGBDData
+```
+
+
+## Examples of functionality
+
+- [RGB-D Point Cloud Visualization (Rerun/Open3d/OAK Visualizer)](article://software-v3.depthai.examples.rgbd.rgbd)
+- [RGB-D Point Cloud Visualization (Autocreate)](article://software-v3.depthai.examples.rgbd.rgbd_autocreate)
+
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::RGBD" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

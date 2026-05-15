@@ -1,0 +1,49 @@
+## Configuring Spatial Detection
+
+The pipeline of the SpatialDetectionNetwork node is described in the schema below:
+
+{% img src="software/depthai/nodes/spatial_detection_pipeline.excalidraw.png" /%}
+
+Spatial Detection node is essentially just an abstraction of the Detection Network ({% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} and the {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}.
+
+It works by linking the bounding boxes of each detected object to the spatial location calculator. The process goes as follows:
+
+{% accordion %}
+{% accordion-item title="Detection" %}
+The Detection Network is responsible for detecting objects in the input frame. It outputs a list of detected objects, each represented by a **bounding box**, **label** and a **confidence score**.
+{% /accordion-item %}
+
+{% accordion-item title="Alignment" %}
+The depth map is aligned with the input frame. This is necessary because the DetectionNetwork operates on the input frame, while the SpatialLocationCalculator operates on the depth map.
+{% /accordion-item %}
+
+{% accordion-item title="Scaling of BBOX" %}
+The bounding box from the network is sent to SpatialLocationCalculator and is scaled according to `BoundingBoxScaleFactor`. This is done to ensure it includes the entire object. The bounding box is then used along with depth to calculate the spatial coordinates of the object.
+{% /accordion-item %}
+
+{% accordion-item title="Calculation of spatials" %}
+
+- **X** and **Y** coordinates are taken from the bounding box center. They are calculated based of the offset from the center of the frame and the depth at that point.
+- For depth (**Z**), each pixel inside the scaled bounding box (**ROI**) is taken into account. This gives us a set of depth values, which are then averaged to get the final depth value.
+
+### Averaging methods
+
+- Average/mean: the average of ROI is used for calculation.
+- Min: the minimum value inside ROI is used for calculation.
+- Max: the maximum value inside ROI is used for calculation.
+- Mode: the most frequent value inside ROI is used for calculation.
+- Median: the median value inside ROI is used for calculation.
+
+Default method is **Median**.
+
+{% /accordion-item %}
+{% /accordion %}
+
+## Common mistakes
+
+Most mistakes stem from incorrect bounding box overlap. The scaled bounding box may include parts of the background, which can skew the depth calculation.
+
+- Thin objects (like a pole) may will have inaccurate spatials since only a small portion of the bounding box actually lies on the detected object. In such cases, it is best to use a smaller `BoundingBoxScaleFactor` if possible.
+- Objects with holes - hoops, rings, etc. To get the correct depth, the bounding box should include the entire object. Instead of median depth, use **MIN** depth method to exclude the background from calculation. Alternatively a **depth threshold** can be set to ignore the background in static environment.
+
+{% img src="software/depthai/nodes/BBox-scaling.webp" /%}

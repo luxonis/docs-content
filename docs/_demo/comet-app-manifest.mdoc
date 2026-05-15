@@ -1,0 +1,124 @@
+---
+title = "Comet App Manifest Reference"
+description = "Internal example of a configuration-heavy reference page."
+noindex = true
+---
+
+# Comet app manifest reference
+
+Use this page when you already know you need to edit the app manifest and want exact field meanings, defaults, and safe examples. Configuration-heavy reference pages should expose recipes and grouped field meanings before any broad product explanation.
+
+{% alert status="info" title="What this page optimizes for" %}
+Fast lookup, grouped fields, and common recipes first. It does not try to teach the whole product before showing the manifest.
+{% /alert %}
+
+{% in-sidebar %}
+{% page-metadata title="Quick facts" %}
+{% metadata-item label="Primary file" %}`comet.toml`{% /metadata-item %}
+{% metadata-item label="Parsed when" %}At build time before deployment{% /metadata-item %}
+{% metadata-item label="Scope" %}App metadata, services, mounts, secrets, and frontend build steps{% /metadata-item %}
+{% metadata-item label="Validation" %}Unknown top-level keys fail fast{% /metadata-item %}
+{% /page-metadata %}
+{% /in-sidebar %}
+
+## Start with the recipe you need
+
+If you came for one manifest shape, start with the matching recipe and then scan the field groups only as needed.
+
+Jump to:
+
+- {% link href="scroll-to://Minimal manifest" %}Minimal manifest{% /link %}
+- {% link href="scroll-to://Service with secret" %}Service with secret{% /link %}
+- {% link href="scroll-to://Frontend enabled" %}Frontend enabled{% /link %}
+- {% link href="scroll-to://Validation rules" %}Validation rules{% /link %}
+- {% link href="scroll-to://Field groups" %}Field groups{% /link %}
+
+## Field groups
+
+### Metadata
+
+Use these fields to identify and version the app.
+
+- `id`: unique app identifier
+- `version`: semver-like release string
+- `name`: human-readable name shown in tooling
+
+### Runtime
+
+Use these fields to define services, env vars, ports, and startup behavior.
+
+- `services`
+- `env`
+- `mounts`
+- `restart_policy`
+
+### Build
+
+Use these fields when the app needs dependencies, assets, or generated artifacts before runtime.
+
+- `base`
+- `build`
+- `frontend`
+- `model_cache`
+
+## Minimal manifest
+
+```toml
+[app]
+id = "comet-counter"
+name = "Comet Counter"
+version = "0.1.0"
+
+[[services]]
+name = "backend"
+entry = "python main.py"
+```
+
+## Service with secret
+
+```toml
+[app]
+id = "comet-detector"
+name = "Comet Detector"
+version = "1.2.0"
+
+[env]
+LOG_LEVEL = "info"
+
+[[mounts]]
+source = "/run/secrets/hub_key"
+target = "/app/secrets/hub_key"
+required = true
+
+[[services]]
+name = "backend"
+entry = "python main.py --api-key-file /app/secrets/hub_key"
+```
+
+## Frontend enabled
+
+```toml
+[app]
+id = "comet-dashboard"
+name = "Comet Dashboard"
+version = "2.0.0"
+
+[frontend]
+root = "ui"
+build = ["npm ci", "npm run build"]
+serve = "dist"
+```
+
+## Validation rules
+
+- Missing `app.id` is a hard error.
+- Empty `services` is valid only for frontend-only apps.
+- `mounts.required = true` should be used only when the app cannot start safely without the mount.
+- Secret values should not be committed directly into the manifest.
+
+## Related docs
+
+{% grid style="6-6" gap="small" %}
+{% link-card href="article://_demo.porting-v7-to-v8" title="Porting guide example" text="Migration-oriented page" /%}
+{% link-card href="article://_demo.nebula-console" title="Tool page example" text="Product/tool page" /%}
+{% /grid %}

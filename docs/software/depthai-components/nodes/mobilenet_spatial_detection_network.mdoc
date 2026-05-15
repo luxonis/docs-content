@@ -1,0 +1,115 @@
+---
+title='MobilenetSpatialDetectionNetwork'
+---
+
+# MobileNetSpatialDetectionNetwork
+
+Spatial detection for the MobileNet NN. It is similar to a combination of the [MobileNetDetectionNetwork](article://software.depthai-components.nodes.mobilenet_detection_network) and [SpatialLocationCalculator](article://software.depthai.examples.spatial_location_calculator).
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+mobilenetSpatial = pipeline.create(dai.node.MobileNetSpatialDetectionNetwork)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+auto mobilenetSpatial = pipeline.create<dai::node::MobileNetSpatialDetectionNetwork>();
+
+
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node size="medium"  titles=["MobileNet Spatial Detection Network"] inputs=[{ "title": "input (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }, { "title": "inputDepth (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }] outputs=[{ "title": "passthrough (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }, { "title": "out (SpatialImgDetections)", "url":"article://software.depthai-components.messages.spatial_img_detections" }, { "title": "boundingBoxMapping" }, { "title": "passthroughDepth (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }] /%}
+
+
+
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+mobilenetSpatial = pipeline.create(dai.node.MobileNetSpatialDetectionNetwork)
+
+mobilenetSpatial.setBlobPath(nnBlobPath)
+# Will ingore all detections whose confidence is below 50%
+mobilenetSpatial.setConfidenceThreshold(0.5)
+mobilenetSpatial.input.setBlocking(False)
+# How big the ROI will be (smaller value can provide a more stable reading)
+mobilenetSpatial.setBoundingBoxScaleFactor(0.5)
+# Min/Max threshold. Values out of range will be set to 0 (invalid)
+mobilenetSpatial.setDepthLowerThreshold(100)
+mobilenetSpatial.setDepthUpperThreshold(5000)
+
+# Link depth from the StereoDepth node
+stereo.depth.link(mobilenetSpatial.inputDepth)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+auto mobilenetSpatial = pipeline.create<dai::node::MobileNetSpatialDetectionNetwork>();
+
+mobilenetSpatial->setBlobPath(nnBlobPath);
+// Will ingore all detections whose confidence is below 50%
+mobilenetSpatial->setConfidenceThreshold(0.5f);
+mobilenetSpatial->input.setBlocking(false);
+// How big the ROI will be (smaller value can provide a more stable reading)
+mobilenetSpatial->setBoundingBoxScaleFactor(0.5f);
+// Min/Max threshold. Values out of range will be set to 0 (invalid)
+mobilenetSpatial->setDepthLowerThreshold(100);
+mobilenetSpatial->setDepthUpperThreshold(5000);
+
+// Link depth from the StereoDepth node
+stereo->depth.link(mobilenetSpatial->inputDepth);
+
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [RGB & MobilenetSSD with spatial data](article://software.depthai.examples.spatial_mobilenet)
+- [Mono & MobilenetSSD with spatial data](article://software.depthai.examples.mono_depth_mobilenetssd)
+
+{% partial file="software/depthai/spatial-coords" /%}
+
+## Reference
+
+{% library-context library="depthai" daiVersion=2 %}
+{% sdk-reference start-with="depthai.node.MobileNetSpatialDetectionNetwork" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

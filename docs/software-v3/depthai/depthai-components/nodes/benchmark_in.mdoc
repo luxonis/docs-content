@@ -1,0 +1,129 @@
+---
+title='BenchmarkIn'
+tags=['rvc2','rvc4']
+---
+
+# BenchmarkIn
+
+The **BenchmarkIn** node is designed to receive messages and measure the frames per second (FPS) and latency of an incoming stream. It periodically generates performance reports, making it useful for benchmarking and performance analysis of your DepthAI pipelines.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+pipeline = dai.Pipeline()
+benchmarkIn = pipeline.create(dai.node.BenchmarkIn)
+
+# Configure to send a performance report every 100 messages and
+# choose whether the reports should be logged as warnings.
+benchmarkIn.sendReportEveryNMessages(100)
+benchmarkIn.logReportsAsWarnings(False)
+
+# For example, link the output of a NeuralNetwork to BenchmarkIn:
+neuralNetwork = pipeline.create(dai.node.NeuralNetwork)
+neuralNetwork.out.link(benchmarkIn.input)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+#include "depthai/depthai.hpp"
+
+dai::Pipeline pipeline;
+auto benchmarkIn = pipeline.create<dai::node::BenchmarkIn>();
+
+// Configure BenchmarkIn to send a report every 100 messages and
+// decide whether to log reports as warnings.
+benchmarkIn->sendReportEveryNMessages(100);
+benchmarkIn->logReportsAsWarnings(false);
+
+// For example, link the output of a NeuralNetwork to BenchmarkIn:
+auto neuralNetwork = pipeline.create<dai::node::NeuralNetwork>();
+neuralNetwork->out.link(benchmarkIn->input);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node
+titles=["BenchmarkIn"]
+inputs=[{ "title": "input (Msg)", "url":"article://software-v3.depthai.depthai-components.messages" }]
+outputs=[{ "title": "report (BenchmarkReport)", "url":"article://software-v3.depthai.depthai-components.messages.benchmark_report" }, { "title": "passthrough (Msg)", "url":"article://software-v3.depthai.depthai-components.messages" }]
+/%}
+
+## Usage
+
+BenchmarkIn is typically connected to the output of another node (for example, a neural network or camera node) so that it can monitor the performance of the data stream. The node periodically emits a BenchmarkReport that contains performance metrics such as FPS and latency.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+pipeline = dai.Pipeline()
+
+# Create a BenchmarkIn node and configure it:
+benchmarkIn = pipeline.create(dai.node.BenchmarkIn)
+benchmarkIn.sendReportEveryNMessages(100)
+benchmarkIn.logReportsAsWarnings(False)
+
+# Example: connecting BenchmarkIn to a NeuralNetwork node
+neuralNetwork = pipeline.create(dai.node.NeuralNetwork)
+neuralNetwork.out.link(benchmarkIn.input)
+
+# Create an output queue for receiving benchmark reports
+outputQueue = benchmarkIn.report.createOutputQueue()
+
+while pipeline.isRunning():
+    benchmarkReport = outputQueue.get()
+    print(f"FPS is {benchmarkReport.fps}")
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+auto benchmarkIn = pipeline.create<dai::node::BenchmarkIn>();
+benchmarkIn->sendReportEveryNMessages(100);
+benchmarkIn->logReportsAsWarnings(false);
+
+auto neuralNetwork = pipeline.create<dai::node::NeuralNetwork>();
+neuralNetwork->out.link(benchmarkIn->input);
+
+auto outputQueue = benchmarkIn->report.createOutputQueue();
+while(pipeline.isRunning()) {
+    auto benchmarkReport = outputQueue->get<dai::BenchmarkReport>();
+    std::cout << "FPS is " << benchmarkReport.fps << std::endl;
+}
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Benchmark Camera](article://software-v3.depthai.examples.benchmark.benchmark_camera)
+- [Benchmark NN](article://software-v3.depthai.examples.benchmark.benchmark_nn)
+- [Benchmark Simple](article://software-v3.depthai.examples.benchmark.benchmark_simple)
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::BenchmarkIn" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

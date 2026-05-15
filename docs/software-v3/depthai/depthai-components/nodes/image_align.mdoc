@@ -1,0 +1,118 @@
+---
+title='ImageAlign'
+tags=['rvc2','rvc4']
+---
+
+# ImageAlign
+
+**ImageAlign node** is used for aligning sensor frames, like depth map (from ToF/Stereo) to color frame (RGB-D), or to align temperature/thermal frame to color frame (RGB-Thermal) when specifying depth plane.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline() as pipeline:
+    img_align = pipeline.create(dai.node.ImageAlign)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto align = pipeline.create<dai::node::ImageAlign>();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node   titles=["ImageAlign"] inputs=[{ "title": "inputConfig (ImageAlignConfig)", "url":"article://software-v3.depthai.depthai-components.messages.image_align_config" }, { "title": "inputAlignTo (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "input (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] outputs=[{ "title": "outputAligned (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "passthroughInput (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+## How it works
+
+ImageAlign aligns `input` frame and aligns it to `inputAlignTo` frame. The `inputAlignTo` is only read once to extract the frame metadata, then the `input` frame is reprojected and aligned to it based on
+the extrinsic calibration between the two sensors.
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline() as pipeline:
+    rgb_cam = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+    video_stream = rgb_cam.requestOutput(size=(1280, 960))
+
+    # Create left/right stereo cameras & StereoDepth node
+    left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+    right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+    stereo = pipeline.create(dai.node.StereoDepth)
+
+    left.requestOutput(size=(640, 400)).link(stereo.left)
+    right.requestOutput(size=(640, 400)).link(stereo.right)
+
+    # Now create ImageAlign node and align stereo depth to RGB stream
+    img_align = pipeline.create(dai.node.ImageAlign)
+    stereo.depth.link(align.input)
+    video_stream.link(align.inputAlignTo)
+
+    # If you want to have synchronized aligned depth and color stream, you'd want to use Sync node
+    sync = pipeline.create(dai.node.Sync)
+    img_align.outputAligned.link(sync.inputs['aligned_depth'])
+    video_stream.link(sync.inputs["color"])
+
+    # Create an output queue, so you can get sycned frames to the host computer
+    queue = sync.out.createOutputQueue()
+
+    # ...
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+
+// Create RGB Camera
+auto rgbCam = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_A);
+auto videoStream = rgbCam->requestOutput({1280, 960});
+
+// Create left and right stereo cameras
+auto left = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
+auto right = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_C);
+auto stereo = pipeline.create<dai::node::StereoDepth>();
+
+left->requestOutput({640, 400})->link(stereo->left);
+right->requestOutput({640, 400})->link(stereo->right);
+
+// Create ImageAlign node
+auto imgAlign = pipeline.create<dai::node::ImageAlign>();
+stereo->depth.link(imgAlign->input);
+videoStream.link(imgAlign->inputAlignTo);
+
+// Create Sync node
+auto sync = pipeline.create<dai::node::Sync>();
+imgAlign->outputAligned.link(sync->inputs["aligned_depth"]);
+videoStream.link(sync->inputs["color"]);
+
+// Create output queue
+auto queue = sync->out.createOutputQueue();
+// ...
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Depth alignment](article://software-v3.depthai.examples.image_align.depth_align) - Align and blend RGB and depth frames.
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::ImageAlign" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

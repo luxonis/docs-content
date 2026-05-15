@@ -1,0 +1,191 @@
+---
+title = "NN Archive"
+---
+
+# NN Archive
+
+## Overview
+
+**NN Archive** is our own format that packages the **model executable(s)** and **configuration** files together into a `.tar.xz` archive.
+Configuration file encodes the architecture, pre- and post-processing, and other relevant information about the model required for seamless implementation across our ecosystem.
+For example, this simplifies specification of conversion parameters when converting the model with the **Modelconverter** tool,
+or handling the pre- and post-processing when deploying the model in a **DepthAI** pipeline.
+
+## Model Executable(s)
+
+The model executable(s) constitutes the actual model used for inference.
+If the archive is destined for conversion, the file(s) needs to be in one of the **Modelconverter** supported formats:
+- **ONNX** (`.onnx`),
+- **OpenVINO IR** (`.xml` and `.bin`), or
+- **TensorFlow Lite** (`.tflite`).
+
+If the archive is aimed for inference on our devices, the file needs to be in a **RVC compiled format** matching the requirements of the **RVC Platform** it's aimed to be ran on:
+- **Binary Large Object** (`.blob` or `.superblob`) for RVC2 and RVC3 Platforms, or
+- **Deep Learning Container** (`.dlc`) for RVC4 Platform.
+
+## Configuration
+`config.json` file encoding the **config scheme version** and a dictionary the representing model with **inputs**, **outputs**, **heads**, and **metadata** sections.
+
+### Inputs
+This section configures the model's input stream(s).
+It's defined as a list of Input dicts. Each consists of the following fields:
+- **name** (str) - Name of the input layer.
+- **dtype** (str) - Input data type (_e.g._ 'float32').
+- **input_type** (str) - Type of input data ('raw' or 'image').
+- **shape** (list of ints) - Shape of the input data as a list of integers (_e.g._ [H,W], [H,W,C], [N,H,W,C], ...).
+- **layout** (str) - Lettercode interpretation of the input data dimensions (_e.g._, 'NCHW').
+- **preprocessing** (dict) - Preprocessing applied to the input data.
+    - **mean** (list of floats) - Mean values in channel order. Order depends on the order in which the model was trained on.
+    - **scale** (list of floats) - Standardization values in channel order. Order depends on the order in which the model was trained on.
+    - **reverse_channels** (bool) - If True input to the model is RGB else BGR. _Deprecated_, will be replaced by `dai_type` flag in future versions.
+    - **interleaved_to_planar** (bool): If True input to the model is interleaved (NHWC) else planar (NCHW). _Deprecated_, will be replaced by `dai_type` flag in future versions.
+    - **dai_type** (str): DepthAI input type which is read by DepthAI to automatically setup the pipeline.
+
+### Outputs
+This section configures the model's output stream(s).
+It's defined as a list of Output dicts. Each consists of the following fields:
+- **name** (str) - Name of the output layer.
+- **dtype** (str) - Data type of the output data (_e.g._ 'float32').
+
+### Heads
+This section configures the post-processing steps applied to the model's output(s).
+It's defined as a list of Head dicts. Each consists of the following fields:
+- **parser** (str) - Name of the **depthai-nodes** parser responsible for post-processing the model's output(s).
+- **outputs** (list of str) - List the output names that should be fed into the parser. If None, all outputs are fed.
+- **metadata** (dict): Head-specific metadata. Consult the [sourcecode](https://github.com/luxonis/luxonis-ml/blob/main/luxonis_ml/nn_archive/config_building_blocks/base_models/head_metadata.py) for more information.
+
+The Heads section is optional. If not defined, we assume raw output (no post-processing required).
+
+### Metadata
+This section represents model's metadata.
+It's defined as a Metadata dict. It consists of the following fields:
+- **name** (str) - Name of the model.
+- **path** (str) - Path to the model executable (_e.g._ 'model.onnx').
+The path is relative to the archive root.
+In case of an OpenVINO IR model, provide here only the path to the `.xml` file and make sure that the `.bin` file is located in the same path.
+- **precision** (str) - Precision of the model's weights (_e.g._ 'float32').
+
+Additionally, feel free to add arbitrary fields to this section that help with understanding of the model.
+
+## Generation
+
+In order to generate a NN Archive, follow the steps below:
+
+- prepare a model executable(s) by either training it from scratch or acquiring it from existing sources (beware of the model format).
+
+- prepare a `config.json`.
+Example configuration for a simple single input/output model without any pre- (mean=0, scale=1, reverse_channels=False) or post-processing requirements:
+
+```json
+{
+    "config_version": null,
+    "model": {
+        "metadata": {
+            "name": "ModelName",
+            "path": "model_name.onnx",
+            "precision": "float32"
+        },
+        "inputs": [
+            {
+                "name": "input_layer_name",
+                "dtype": "float32",
+                "input_type": "image",
+                "shape": [
+                    1,
+                    3,
+                    256,
+                    256
+                ],
+                "layout": "NCHW",
+                "preprocessing": {
+                    "mean": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "scale": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "reverse_channels": false,
+                    "interleaved_to_planar": null
+                }
+            }
+        ],
+        "outputs": [
+            {
+                "name": "output_layer_name",
+                "dtype": "float32"
+            }
+        ],
+        "heads": []
+    }
+}
+```
+
+We can add post-processing step by expanding the **heads** section.
+Example head for a model with three classification categories:
+
+```json
+{
+    ...
+    "model": {
+        ...
+        "heads": [
+            {
+                "parser": "ClassificationParser",
+                "metadata": {
+                    "postprocessor_path": null,
+                    "classes": [
+                        "Class1",
+                        "Class2",
+                        "Class3"
+                    ],
+                    "n_classes": 3,
+                    "is_softmax": true
+                },
+                "outputs": [
+                    "output"
+                ]
+            }
+        ]
+    }
+}
+```
+
+- install **luxonis-ml** and run the **Archive Generator**:
+
+```python
+from luxonis_ml.nn_archive.archive_generator import ArchiveGenerator
+from luxonis_ml.nn_archive.config import CONFIG_VERSION
+import json
+
+cfg_path = ... # string path to configuration data JSON.
+with open(cfg_path, "r") as file:
+    cfg_dict = json.load(file)
+cfg_dict["config_version"] = CONFIG_VERSION # set config version from luxonis-ml
+
+generator = ArchiveGenerator(
+    archive_name=..., # string name of the generated archive.
+    save_path=..., # string path to where you want to save the archive file.
+    cfg_dict=cfg_dict,
+    executables_paths=... # list of string paths to relevant model executables.
+    )
+
+generator.make_archive() # archive file is saved to the specified save_path
+```
+
+## Multi-Stage Models
+Models sometimes consist of multiple stages.
+A common example is a two-stage model consisting of a main model (first-stage) and a postprocessor (second-stage), each with its own executable file(s).
+We also support packaging of such models into a NN Archive.
+Start by defining configuration file for the first-stage model, following the steps described above.
+The second-stage model is defined simply by setting the `postprocessor_path` parameter in the `Heads.Metadata` section.
+It should point to the executable of the second-stage model (the path must be relative to the archive root).
+The NN Archive can be constructed with the `ArchiveGenerator`. Make sure that paths to model executables of both the first- and the second- stage models are provided in the `executables_paths` argument.
+
+{% alert status="note" %}
+Beware that the configuration file relates only to the first-stage model and no information can be defined for the second-stage model.
+In case that would be necessary, we recommend construction of two separate NN Archives.
+{% /alert %}

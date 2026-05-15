@@ -1,0 +1,235 @@
+## Internal block diagram of StereoDepth node
+
+{% img src="software/depthai/nodes/stereo_node_rvc4.png" alt="StereoDepth internal block diagram (RVC4)" /%}
+   <!-- :target: https://whimsical.com/stereo-node-rvc4-D1Z5UL9vyDLKaFKaj9QCyM -->
+
+
+## Depth Presets
+
+We have made a few depth presets that can be used to quickly set up the StereoDepth node for different scenarios, without
+having to manually set all the parameters. For detailed preset specifications including all parameter values, see {% link href="article://hardware.platform.depth.configuring-stereo-depth" scroll-to="Configuring Stereo Depth-2. Stereo Depth Preset specifications" %}Configuring stereo depth{% /link %}.
+
+| Stereo depth preset | Use case        | FPS @800P | FPS @400P | Output resolution | Motion Blur | Range (meters) |
+| ------------------- | --------------- | --------- | --------- | ----------------- | ----------- | -------------- |
+| Fast Accuracy       | General purpose | 60        | 60       | Input Resolution  | False       | 0–65           |
+| Fast Density        | General purpose | 36        | 60        | Input Resolution  | False       | 0–65           |
+
+{% alert status="info" %}
+These speeds will be increased in future versions of DepthAI — up to 72 FPS for Fast Density and 120 FPS for Fast Accuracy.
+{% /alert %}
+
+## Depth Configuration
+
+### Extended Disparity
+
+Extended disparity mode allows detecting closer/nearer objects for the given baseline. This increases the maximum disparity search from 64 to 128, meaning the range is now: [0..127].
+1. Computes disparity on the original size images (e.g. 1280x800).
+2. Computes disparity on 2x downscaled images (e.g. 640x400).
+3. Combines the two level disparities.
+
+#### Usage:
+```python
+stereo.setExtendedDisparity(True)
+```
+
+
+### Subpixel Disparity
+Subpixel mode improves disparity precision and is especially useful for long-range depth measurements. 
+It also enables more accurate estimation of surface normals.
+
+On RVC4, subpixel processing is enabled by default and cannot be disabled, as it is fixed in hardware. 
+The implementation uses 4 fractional bits.
+
+
+### LR Check
+Left-Right Check or LR-Check is used to remove incorrectly calculated disparity pixels due to occlusions at object borders (Left and Right camera views are slightly different).
+
+On RVC4, LR Check runs purely in software on CPU.
+
+**Left Right Check Threshold**: Maximum allowed disparity difference between pixels. Smaller values lead to sparser depth (more pixels invalidated).
+
+#### Usage:
+```python
+stereo.initialConfig.algorithmControl.enableSwLeftRightCheck = True
+stereo.initialConfig.algorithmControl.leftRightCheckThreshold = 10  # Set threshold value
+```
+
+**Note**: RVC4 has a different inner mechanism that basically performs the LR check functionality - this is the **Occlusion Confidence Weight** (see the Confidence Metrics section below). The occlusion confidence weight compares the difference in disparity from doing left to right and right to left search, which is essentially what LR check does.
+
+
+### Software Confidence
+Software Confidence filter takes disparity and confidence map (per-pixel 8‑bit confidence from the stereo hardware block) and applies a threshold value to filter out low-confidence pixels.
+This filtration is done on CPU and is applied after the hardware block generates the disparity. This filtering is performed on the CPU and is applied after the hardware block generates the disparity. 
+When left–right (LR) check is enabled, both L→R and R→L disparities (with their corresponding confidence maps) are invalidated using the same threshold.
+
+**Values**:
+- **Limited filtration**: 50-100
+- **Medium filtration**: 200
+- **Heavy filtration**: >200 (very scene specific)
+
+#### Usage:
+```python
+stereo.initialConfig.costMatching.enableSwConfidenceThresholding = True
+stereo.initialConfig.costMatching.confidenceThreshold = 200  # Adjust based on desired filtration level
+```
+
+### Confidence Metrics (Occlusion, Motion Vector, Flatness)
+Three different metrics are used to calculate confidence maps, which get added together into one final confidence map.
+
+- **Occlusion Confidence Weight**
+  - Basically performs LR check. Compares the difference in disparity from doing left to right and right to left search (forward/backward motion vector consistency).
+
+- **Motion Vector (MV) Confidence Weight**
+  - MV Variance calculates variance in a local edge-aware window around each pixel; given a constraint to ensure depth is smooth and consistent within the same object.
+  - **MV Confidence Threshold**: The threshold offset for MV variance. Valid range [0,3]. Value = 0 allows most variance.
+
+- **Flatness Confidence Weight**
+  - Flatness considers the input image texture and masks out low texture regions with too similar neighboring features. The minimum amount of texture required can be adjusted with the flatness threshold.
+  - **Flatness Threshold**: The threshold value for flat region check. The higher the value, the more likely the pixel is to be detected as flat region based on census feature comparison. Used for low texture regions which do not have adequate features for matching.
+  - **Flatness Override**: If pixel is detected as flat, set confidence to zero.
+
+#### Usage:
+```python
+# Confidence metrics weights (must sum to 32 for RVC4)
+stereo.initialConfig.confidenceMetrics.occlusionConfidenceWeight = 12
+stereo.initialConfig.confidenceMetrics.motionVectorConfidenceWeight = 10
+stereo.initialConfig.confidenceMetrics.flatnessConfidenceWeight = 10
+
+# Thresholds
+stereo.initialConfig.confidenceMetrics.motionVectorConfidenceThreshold = 1  # Valid range [0,3]
+stereo.initialConfig.confidenceMetrics.flatnessConfidenceThreshold = 5
+stereo.initialConfig.confidenceMetrics.flatnessOverride = True  # Set confidence to zero if flat
+```
+
+**Note**: Confidence metrics weights must sum to 32 for RVC4.
+
+### Adaptive Median Filter
+Adaptive median filter applies the filter only to low-confidence pixels below a specified threshold value.
+
+**Adaptive median filter threshold**: Applies filter only to low-confidence pixels below this value. This threshold should be less than Fill confidence threshold in Hole filling.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.adaptiveMedianFilter.enable = True
+stereo.initialConfig.postProcessing.adaptiveMedianFilter.confidenceThreshold = 200  # Should be < hole filling fillConfidenceThreshold
+```
+
+### Hole Filling
+Hole Filling is a post-processing filter that fills gaps in the depth map by grouping pixels into superpixels (hexagonal regions)
+and computing disparity values based on high-confidence pixels within those regions. This filter modifies the confidence map to mark filled regions.
+
+The filter works by:
+1. Grouping pixels into superpixels (hexagonal regions)
+2. Using pixels with confidence above the high confidence threshold to calculate disparity values per superpixel
+3. Filling holes based on the fill confidence threshold and minimum valid disparity requirements
+
+**Parameters:**
+
+- **High confidence threshold** - Pixels with confidence above this threshold are used to calculate disparity value per superpixel. If set to maximum value (255), no superpixels should be formed.
+- **Fill confidence threshold** - Pixels with confidence below this value are filtered out (if `invalidateDisparities` is set to `True`) or become part of the superpixel calculation.
+- **Min valid disparity** - Decides what proportion of pixels in a region need to have confidence above the high confidence threshold to be included in computing the disparity for the superpixel. Values: 1 (50%), 2 (25%), or 3 (12.5%). Higher min valid disparity leads to bigger superpixels (more hexagons).
+- **Invalidate disparities** - If set to `True`, pixels below the fill confidence threshold are filtered out from the final disparity map.
+
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.holeFilling.enable = True
+stereo.initialConfig.postProcessing.holeFilling.highConfidenceThreshold = 200
+stereo.initialConfig.postProcessing.holeFilling.fillConfidenceThreshold = 210
+stereo.initialConfig.postProcessing.holeFilling.minValidDisparity = 1  # 1, 2, or 3
+stereo.initialConfig.postProcessing.holeFilling.invalidateDisparities = True
+```
+
+### Median Filter
+This is a non-edge preserving Median filter, which can be used to reduce noise and smoothen the depth map.
+
+**On RVC4**: Median filter is implemented in software (CPU), and only supports **3x3** or **5x5** kernel sizes. If 7x7 is requested, it is automatically downgraded to 5x5.
+
+#### Usage:
+```python
+stereo.initialConfig.setMedianFilter(dai.MedianFilter.KERNEL_3x3)  # Options: MEDIAN_OFF, KERNEL_3x3, KERNEL_5x5
+```
+
+### Speckle Filter
+Speckle Filter is used to reduce the speckle noise. Speckle noise is a region with huge variance between neighboring disparity/depth pixels, and speckle filter tries to filter this region.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.speckleFilter.enable = True
+stereo.initialConfig.postProcessing.speckleFilter.speckleRange = 48
+```
+
+### Temporal Filter
+Temporal Filter is intended to improve the depth data persistency by manipulating per-pixel values based on previous frames. The filter performs a single pass on the data, adjusting the depth values while also updating the tracking history.
+
+In cases where the pixel data is missing or invalid, the filter uses a user-defined persistency mode to decide whether the missing value should be improved with stored data. Note that due to its reliance on historic data, the filter may introduce visible motion blurring/smearing artifacts, and therefore is best-suited for **static scenes**.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.temporalFilter.enable = True
+stereo.initialConfig.postProcessing.temporalFilter.alpha = 0.4  # Weight of current frame (0-1)
+stereo.initialConfig.postProcessing.temporalFilter.delta = 3  # Threshold for valid depth change
+```
+
+### Spatial Filter
+Spatial Edge-Preserving Filter will fill invalid depth pixels with valid neighboring depth pixels. It performs a series of 1D horizontal and vertical passes or iterations, to enhance the smoothness of the reconstructed data. It is based on [this research paper](https://www.inf.ufrgs.br/~eslgastal/DomainTransform/).
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.spatialFilter.enable = True
+stereo.initialConfig.postProcessing.spatialFilter.alpha = 0.5  # Edge-preserving strength
+stereo.initialConfig.postProcessing.spatialFilter.delta = 8  # Threshold for valid depth change
+stereo.initialConfig.postProcessing.spatialFilter.holeFillingRadius = 2  # Radius for hole filling
+stereo.initialConfig.postProcessing.spatialFilter.numIterations = 1  # Number of iterations
+```
+
+### Brightness Filter
+Brightness filter will filter out (invalidate, by setting to 0) all depth pixels for which input stereo camera image pixels are outside the configured min/max brightness threshold values. This filter is useful when you have a high dynamic range scene, like outside on a bright day, or in general whenever stereo camera pair can directly see a light source.
+
+It also helps with rectification "artifacts", especially when you have Wide FOV lenses and you apply alpha param.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.brightnessFilter.enable = True
+stereo.initialConfig.postProcessing.brightnessFilter.minBrightness = 0  # Minimum brightness threshold
+stereo.initialConfig.postProcessing.brightnessFilter.maxBrightness = 255  # Maximum brightness threshold
+```
+
+### Threshold Filter
+Threshold filter will filter out all depth pixels outside the configured min/max threshold values. In a controlled environment, where you know exactly how far the scene can be (eg. 30cm - 2m) it's advised to use this filter.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.thresholdFilter.minRange = 0  # Minimum depth in cm
+stereo.initialConfig.postProcessing.thresholdFilter.maxRange = 200  # Maximum depth in cm
+```
+
+### Decimation Filter
+Decimation Filter will sub-sample the depth map, which means it reduces the depth scene complexity and allows other filters to run faster. Setting *decimationFactor* to 2 will downscale 1280x800 depth map to 640x400. We can either select pixel skipping, median, or mean decimation mode, and the latter two modes help with filtering as well. *decimationFactor* 1 disables the filter.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.decimationFilter.decimationFactor = 2  # 1 = disabled, 2 = 2x downscale, etc.
+```
+
+### Filtering Order
+The order of the filters is important, as the output of one filter is the input of the next filter. The order of the filters is customizable:
+
+#### Usage:
+```python
+config.postProcessing.filteringOrder = [
+    dai.RawStereoDepthConfig.PostProcessing.Filter.TEMPORAL,
+    dai.RawStereoDepthConfig.PostProcessing.Filter.SPECKLE,
+    dai.RawStereoDepthConfig.PostProcessing.Filter.SPATIAL,
+    dai.RawStereoDepthConfig.PostProcessing.Filter.MEDIAN,
+    dai.RawStereoDepthConfig.PostProcessing.Filter.DECIMATION
+]
+stereo.initialConfig.set(config)
+```
+
+## Limitations
+
+- **Median filter**: On RVC4, median filter is implemented in software (CPU) and only supports **3x3** or **5x5** kernel sizes. If 7x7 is requested, it is automatically downgraded to 5x5.
+- **Subpixel**: Fixed to 4 bits on RVC4 (cannot be changed to 3 or 5 bits).
+- **LR Check**: Runs purely in software on CPU (not hardware-accelerated like on RVC2).
+

@@ -1,0 +1,65 @@
+---
+title='Neural Network'
+tags=['rvc2','rvc4']
+---
+
+# Neural Network
+
+Utilizes [NeuralNetwork](article://software-v3.depthai.depthai-components.nodes.neural_network) node to run a NN model
+on the device. The example uses a pre-trained yolov6-nano that it downloads from [HubAI model zoo](https://models.luxonis.com/),
+but you could easily switch it with your own custom-trained model.
+
+To deploy a custom-trained model, you should first need to convert the model, either:
+- (Recommended) [Online via HubAI](article://cloud.hubai.model-registry.detailed-conversion)
+- [Offline via ModelConverter](article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter) - HubAI uses the same tool, but it's more user-friendly
+
+## Demo
+
+When you run this example code, it will just print the output layer shape, and it won't do any
+model decoding / visualization:
+```bash
+Received NN data: (1, 9, 16, 85)
+Received NN data: (1, 9, 16, 85)
+Received NN data: (1, 9, 16, 85)
+Received NN data: (1, 9, 16, 85)
+Received NN data: (1, 9, 16, 85)
+Received NN data: (1, 9, 16, 85)
+```
+
+Understanding the output of the Yolov6-nano:
+- Batch size 1, as it runs inference on every (single) frame
+- 9x16 grid, as YOLO divides the input image into a grid of size 9x16 cells
+- 85 (prediction) values per grid, 4 for bounding box, 1 for confidence score, and 80 for class probabilities (as it was trained on 80-class dataset - COCO)
+
+For this NN architecture we could just use the [DetectionNetwork](article://software-v3.depthai.depthai-components.nodes.detection_network) node,
+as it does both inference and decoding on the device (see [Detection network example](article://software-v3.depthai.examples.detection_network.detection_network) for more info).
+
+### Deploying custom model
+
+{% partial file="software/depthai/deploy-custom-rvc4-model" /%}
+
+{% partial file="software/install_from_pypi" /%}
+
+## Pipeline
+
+{% flow file="examples/neural_network.pipeline" type="json" /%}
+
+## Source code
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/main/examples/python/NeuralNetwork/neural_network.py" %}
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/main/examples/cpp/NeuralNetwork/neural_network.cpp" %}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+
+{% partial file="software/footer-short" /%}

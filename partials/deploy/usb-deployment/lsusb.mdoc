@@ -1,0 +1,41 @@
+{% pp-content for="lsusb" %}
+When executing `lsusb | grep 03e7`, you should see a similar line:
+
+```bash
+$ lsusb | grep 03e7
+Bus 001 Device 120: ID 03e7:2485 Intel Movidius MyriadX
+# Or, if the device is already booted, you should see:
+# Bus 001 Device 001: ID 03e7:f63b Intel Myriad VPU [Movidius Neural Compute Stick]
+```
+
+If you use `lsusb -v`, it will show USB speed of 480 Mb/s when the device is waiting for connection. After connecting to the device, depthai will upload the firmware, and the speed will change to 5 Gb/s (if USB3 is available).
+
+If the bootloader is flashed, the device can enumerate as the bootloader first:
+
+```bash
+Bus 003 Device 038: ID 03e7:f63c Intel Luxonis Bootloader
+```
+
+FFC-style devices (OAK-FFC 4P/3P/...) can have the bootloader flashed, but it is not required. On a normal device without the bootloader flashed, you should only see the device after an app boots (no bootloader entry).
+
+When an app boots, it re-enumerates as:
+
+```bash
+Bus 002 Device 032: ID 03e7:f63b Intel Myriad VPU [Movidius Neural Compute Stick]
+```
+
+Only the booted device enumerates as USB3. If it stays at USB2 speed after the app starts, the most common cause is the host-side USB port or cable. Try a different USB3 port, a shorter cable, or a powered USB3 hub.
+
+When running `dmesg -w` and connecting your OAK camera to the host. You should see a similar output in the terminal:
+
+```bash
+/~$ dmesg -w
+
+[223940.862544] usb 1-3.2: new high-speed USB device number 120 using xhci_hcd
+[223940.963357] usb 1-3.2: New USB device found, idVendor=03e7, idProduct=2485, bcdDevice= 0.01
+[223940.963364] usb 1-3.2: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+[223940.963368] usb 1-3.2: Product: Movidius MyriadX
+[223940.963371] usb 1-3.2: Manufacturer: Movidius Ltd.
+[223940.963373] usb 1-3.2: SerialNumber: 03e72485
+```
+{% /pp-content %}

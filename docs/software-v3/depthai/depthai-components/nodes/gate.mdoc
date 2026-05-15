@@ -1,0 +1,115 @@
+---
+title='Gate'
+tags=['rvc2','rvc4']
+---
+
+# Gate
+Enables opening and closing a message stream at runtime.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline() as pipeline:
+    gate  = pipeline.create(dai.node.Gate)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto gate = pipeline.create<dai::node::Gate>();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node   titles=["Gate"] inputs=[{ "title": "gateControl (GateControl)", "url":"article://software-v3.depthai.api.cpp" }, { "title": "input (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] outputs=[{ "title": "output (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline(device) as pipeline:
+    camera = pipeline.create(dai.node.Camera).build()
+    cameraOut = camera.requestOutput((640, 400), fps=30)
+
+    gate  = pipeline.create(dai.node.Gate)
+    cameraOut.link(gate.input)
+    cameraQueue = gate.output.createOutputQueue()
+    gateControlQueue = gate.inputControl.createInputQueue()
+
+    gateControl = dai.GateControl()
+
+    pipeline.start()
+
+    startTime = time.monotonic()
+    gateOpen = True
+
+    # Open gate every odd second and close every even second
+    while pipeline.isRunning():
+        currentTime = time.monotonic()
+        if (startTime-currentTime) % 2 == 0: 
+            if not gateOpen:
+                gateControlQueue.send(dai.GateControl.openGate())
+                openGate = True
+        else: 
+            if gateOpen:
+                gateControlQueue.send(dai.GateControl.closeGate())
+                gateOpen = False
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+while(pipeline.isRunning()) {
+    auto frame = cameraQueue->tryGet<dai::ImgFrame>();
+    if(frame != nullptr) {
+        cv::imshow("camera", frame->getCvFrame());
+    }
+
+    auto currentTime = std::chrono::steady_clock::now();
+    auto elapsedSeconds = std::chrono::duration_cast<std::chrono::seconds>(currentTime - startTime).count();
+    auto oddSecond = (elapsedSeconds % 2) != 0;
+
+    if(oddSecond) {
+        if(!gateOpen) {
+            gateControlQueue->send(dai::GateControl::openGate());
+            gateOpen = true;
+        }
+    } else {
+        if(gateOpen) {
+            gateControlQueue->send(dai::GateControl::closeGate());
+            gateOpen = false;
+        }
+    }
+
+    int key = cv::waitKey(1);
+    if(key == 'q') {
+        pipeline.stop();
+        break;
+    }
+}
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Gate Example](article://software-v3.depthai.examples.gate.gate) - Open and close stream gate every n seconds.
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::Gate" /%}
+{% /library-context %}
+
+
+{% partial file="software/footer-short" /%}

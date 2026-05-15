@@ -1,0 +1,190 @@
+## Internal block diagram of StereoDepth node
+
+{% img src="software/depthai/nodes//depth_diagram.webp" alt="software/depthai/nodes//depth_diagram.webp" /%}
+   <!-- :target: https://whimsical.com/stereo-node-EKcfcXGjGpNL6cwRPV6NPv -->
+
+
+## Depth Presets
+
+We have made a few depth presets that can be used to quickly set up the StereoDepth node for different scenarios, without having to manually set all the parameters.
+For detailed preset specifications including all parameter values, see {% link href="article://hardware.platform.depth.configuring-stereo-depth" scroll-to="Configuring Stereo Depth-2. Stereo Depth Preset specifications" %}Configuring stereo depth{% /link %}.
+
+| Stereo depth preset | Use case                       | FPS @800P | FPS @400P | Output resolution | Motion Blur | Range (meters) |
+| ------------------- | ------------------------------ | --------- | --------- | ----------------- | ----------- | -------------- |
+| Default             | General purpose                | 16        | 30        | 1/2 Input Resolution   | True        | 0–10           |
+| Face                | Face tracking, biometrics      | 16        | 30        | 1/2 Input Resolution   | True        | 0–3            |
+| High Detail         | 3D scanning, object details    | 16        | 30        | 1/2 Input Resolution   | True        | 0–15           |
+| Robotics            | Navigation, obstacle detection | 16        | 34        | 1/2 Input Resolution   | False       | 0–15           |
+| Fast Accuracy       | General purpose                | 30        | 90        | Input Resolution   | False       | 0–65           |
+| Fast Density        | General purpose                | 30        | 90        | Input Resolution   | False       | 0–65           |
+| Fast Density No Subpixel  | General purpose             | 50        | 110       | Input Resolution   | False       | 0–65           |
+
+
+Output resolution can get reduced by half due to the use of decimation filter, meaning that if the input resolution is
+1280x800 (800P), it would get reduced to 640x400 (400P).
+For some Depth Presets, the output resolution can be different due to
+the use of decimation filter.
+By default, all profile presets have subpixel ON, this produces much finer depth details
+but leads to lower FPS. For high FPS, turn subpixel OFF.
+Profile Presets High Detail and Face have by default Extended disparity ON.
+
+
+## Depth Configuration
+
+### Extended Disparity
+Extended disparity mode allows detecting closer distance objects for the given baseline. This increases the maximum disparity search from 96 to 191, meaning the range is now: [0..190].
+1. Computes disparity on the original size images (e.g. 1280x720).
+2. Computes disparity on 2x downscaled images (e.g. 640x360).
+3. Combines the two level disparities on Shave, effectively covering a total disparity range of 191 pixels (in relation to the original resolution).
+
+You can use `debugExtDispLrCheckIt1` and `debugExtDispLrCheckIt2` debug outputs for debugging/fine-tuning purposes.
+
+#### Usage:
+```python
+stereo.setExtendedDisparity(True)
+```
+
+**Note:** On RVC2, companding (`costMatching.enableCompanding`) is an alternative to Extended Disparity: with companding the stereo block uses sparse matching so the disparity range extends to 176 values, meaning the range is [0..175]. Matching is dense (pixel-by-pixel) for the first part of the range and progressively sparser (every 2nd, then every 4th pixel) for higher disparities, and only the depth output uses this extended range—the disparity map itself stays in the normal range.
+
+
+### Subpixel Disparity
+Subpixel mode improves the precision and is especially useful for long-range measurements. It also helps for better estimating surface normals.
+
+In this mode, stereo cameras perform: 94 depth steps * 8 subpixel depth steps + 2 (min/max values) = 754 depth steps.
+
+The number of unique depth values depends on the subpixel fractional bits setting:
+
+| Subpixel Fractional Bits | Number of Unique Values |
+|--------------------------|-------------------------|
+| 3                        | 754                     |
+| 4                        | 1506                    |
+| 5                        | 3010                    |
+
+#### Usage:
+```python
+stereo.setSubpixel(True)
+stereo.initialConfig.setSubpixelFractionalBits(3)  # 3, 4 or 5
+```
+
+### LR Check
+Left-Right Check or LR-Check is used to remove incorrectly calculated disparity pixels due to occlusions at object borders (Left and Right camera views are slightly different).
+1. Computes disparity by matching in R->L direction.
+2. Computes disparity by matching in L->R direction.
+3. Combines results from steps 1 and 2, running on Shave: each pixel d = disparity_LR(x,y) is compared with disparity_RL(x-d,y). If the difference is above a threshold, the pixel at (x,y) in the final disparity map is invalidated.
+
+You can use `debugDispLrCheckIt1` and `debugDispLrCheckIt2` debug outputs for debugging/fine-tuning purposes.
+
+**LR check threshold**: Disparity is considered for the output when the difference between LR and RL disparities is smaller than the LR check threshold.
+
+#### Usage:
+```python
+stereo.setLeftRightCheck(True)
+stereo.initialConfig.setLeftRightCheckThreshold(4)  # Set threshold value
+```
+
+### Confidence Threshold
+Confidence threshold: Stereo depth algorithm searches for the matching feature from the right camera point to the left image (along the 96 disparity levels). During this process, it computes the cost for each disparity level and chooses the minimal cost between two disparities and uses it to compute the confidence at each pixel. Stereo node will output disparity/depth pixels only where depth confidence is below the confidence threshold (lower the confidence value means better depth accuracy).
+
+The confidence score is inverted:
+- **0** - maximum confidence that it holds a valid value
+- **255** - minimum confidence, so there is more chance that the value is incorrect
+
+#### Usage:
+```python
+stereo.initialConfig.setConfidenceThreshold(200)  # Lower value = better accuracy, less fill rate
+```
+
+### Median Filter
+This is a non-edge preserving Median filter, which can be used to reduce noise and smoothen the depth map. Median filter is implemented in hardware, so it's the fastest filter.
+
+**Note**: Median filtering is disabled when subpixel mode is set to 4 or 5 bits.
+
+#### Usage:
+```python
+stereo.initialConfig.setMedianFilter(dai.MedianFilter.KERNEL_7x7)  # Options: MEDIAN_OFF, KERNEL_3x3, KERNEL_5x5, KERNEL_7x7
+```
+
+### Speckle Filter
+Speckle Filter is used to reduce the speckle noise. Speckle noise is a region with huge variance between neighboring disparity/depth pixels, and speckle filter tries to filter this region.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.speckleFilter.enable = True
+stereo.initialConfig.postProcessing.speckleFilter.speckleRange = 48
+```
+
+### Temporal Filter
+Temporal Filter is intended to improve the depth data persistency by manipulating per-pixel values based on previous frames. The filter performs a single pass on the data, adjusting the depth values while also updating the tracking history.
+
+In cases where the pixel data is missing or invalid, the filter uses a user-defined persistency mode to decide whether the missing value should be improved with stored data. Note that due to its reliance on historic data, the filter may introduce visible motion blurring/smearing artifacts, and therefore is best-suited for **static scenes**.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.temporalFilter.enable = True
+stereo.initialConfig.postProcessing.temporalFilter.alpha = 0.4  # Weight of current frame (0-1)
+stereo.initialConfig.postProcessing.temporalFilter.delta = 3  # Threshold for valid depth change
+```
+
+### Spatial Filter
+Spatial Edge-Preserving Filter will fill invalid depth pixels with valid neighboring depth pixels. It performs a series of 1D horizontal and vertical passes or iterations, to enhance the smoothness of the reconstructed data. It is based on [this research paper](https://www.inf.ufrgs.br/~eslgastal/DomainTransform/).
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.spatialFilter.enable = True
+stereo.initialConfig.postProcessing.spatialFilter.alpha = 0.5  # Edge-preserving strength
+stereo.initialConfig.postProcessing.spatialFilter.delta = 8  # Threshold for valid depth change
+stereo.initialConfig.postProcessing.spatialFilter.holeFillingRadius = 2  # Radius for hole filling
+stereo.initialConfig.postProcessing.spatialFilter.numIterations = 1  # Number of iterations
+```
+
+### Brightness Filter
+Brightness filter will filter out (invalidate, by setting to 0) all depth pixels for which input stereo camera image pixels are outside the configured min/max brightness threshold values. This filter is useful when you have a high dynamic range scene, like outside on a bright day, or in general whenever stereo camera pair can directly see a light source.
+
+It also helps with rectification "artifacts", especially when you have Wide FOV lenses and you apply alpha param.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.brightnessFilter.enable = True
+stereo.initialConfig.postProcessing.brightnessFilter.minBrightness = 0  # Minimum brightness threshold
+stereo.initialConfig.postProcessing.brightnessFilter.maxBrightness = 255  # Maximum brightness threshold
+```
+
+### Threshold Filter
+Threshold filter will filter out all depth pixels outside the configured min/max threshold values. In a controlled environment, where you know exactly how far the scene can be (eg. 30cm - 2m) it's advised to use this filter.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.thresholdFilter.minRange = 0  # Minimum depth in cm
+stereo.initialConfig.postProcessing.thresholdFilter.maxRange = 200  # Maximum depth in cm
+```
+
+#### Decimation Filter
+Decimation Filter will sub-sample the depth map, which means it reduces the depth scene complexity and allows other filters to run faster. Setting *decimationFactor* to 2 will downscale 1280x800 depth map to 640x400. We can either select pixel skipping, median, or mean decimation mode, and the latter two modes help with filtering as well. *decimationFactor* 1 disables the filter.
+
+#### Usage:
+```python
+stereo.initialConfig.postProcessing.decimationFilter.decimationFactor = 2  # 1 = disabled, 2 = 2x downscale, etc.
+```
+
+### Filtering Order
+The order of the filters is important, as the output of one filter is the input of the next filter. The order of the filters is customizable:
+
+Usage:
+```python
+config.postProcessing.filteringOrder = [
+    dai.RawStereoDepthConfig.PostProcessing.Filter.TEMPORAL,
+    dai.RawStereoDepthConfig.PostProcessing.Filter.SPECKLE,
+    dai.RawStereoDepthConfig.PostProcessing.Filter.SPATIAL,
+    dai.RawStereoDepthConfig.PostProcessing.Filter.MEDIAN,
+    dai.RawStereoDepthConfig.PostProcessing.Filter.DECIMATION
+]
+stereo.initialConfig.set(config)
+```
+
+
+
+## Limitations
+
+- Median filtering is disabled when subpixel mode is set to 4 or 5 bits.
+- For RGB-depth alignment the RGB camera has to be placed on the same horizontal line as the stereo camera pair.
+- RGB-depth alignment doesn't work when using disparity shift.

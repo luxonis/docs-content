@@ -1,0 +1,71 @@
+---
+title = "Hello World"
+layout = "code-guide"
+description = "Guide through the code of an application for streaming color video with object detection using a neural network running on the camera."
+
+---
+
+
+{% cg-file name="app.py" language="python" src-url="https://raw.githubusercontent.com/luxonis/depthai-tutorials/master/1-hello-world/hello_world_docs.py" /%}
+{% cg-intro %}
+
+## Introduction
+
+Let's dive into the basics using an example. We'll create a simple application that runs an object detection neural network
+and streams color video with visualized neural network detections. We'll use the DepthAI Python API to create the application.
+
+{% /cg-intro %}
+
+{% cg-step title="Creating a pipeline" %}
+Pipeline tells DepthAI what operations to perform when running - you define all of the resources used and flows here
+
+{% cgs-block title="Sources" file="app.py" file-section="sources" %}
+Now, first node we will add is a ColorCamera. This node will automatically select the center camera (which in most devices is the color camera) and will provide the video stream to the next node in the pipeline.
+We will use the preview output, resized to 300x300 to fit the mobilenet-ssd input size (which we will define later). 
+For more information about the ColorCamera node, please refer to the [ColorCamera documentation](article://software.depthai-components.nodes.color_camera)
+{% /cgs-block %}
+
+{% cgs-block title="Detecton network" file="app.py" file-section="detection network" %}
+Up next, let’s define a MobileNetDetectionNetwork node with mobilenet-ssd network. 
+Each neural network we want to use must first be compiled to a blob file, which is a binary file containing the network weights and configuration and can be loaded to the device. 
+More info about compiling the network can be found in the [Compiling a neural network](article://software.ai-inference.conversion) section.
+The blob file for this example will be compiled and downloaded automatically using [blobconverter tool](https://github.com/luxonis/blobconverter/tree/master/cli). 
+`blobconverter.from_zoo()` function returns `Path` to the model, so we can directly put it inside the `detection_nn.setBlobPath()` function. 
+With this node, the output from nn will be parsed on device side and we’ll receive a ready to use detection objects. For this to work properly, we need also to set the confidence threshold to filter out the incorrect results.
+{% /cgs-block %}
+
+{% cgs-block title="Sinks" file="app.py" file-section="sinks" %}
+If we wish to see the output of the neural network, we need to add a XLinkOut node. This node will send the data to the host, where we can process it further. 
+Each XLinkOut node should only be connected to one node, so we need to add one for the detection network and one for the RGB stream.
+{% /cgs-block %}
+
+{% cgs-block title="Linking nodes together" file="app.py" file-section="linking" %}
+Now we need to connect the nodes. We will connect the ColorCamera to the MobileNetDetectionNetwork and the MobileNetDetectionNetwork to the XLinkOut. We will also connect the ColorCamera to the XLinkOut to get the video stream. 
+Note that a node output can be connected to multiple nodes inputs at the same time.
+{% /cgs-block %}
+
+{% /cg-step %}
+{% cg-step title="Uploading and running the pipeline" %}
+
+{% cgs-block title="Connect to device" file="app.py" file-section="initialization" %}
+In order to upload the constructed pipeline to the device, we must first initialize it. The general practice is to initialize it using context manager, so we don't have to worry about closing the device after we are done.  
+
+The `depthai.Device(pipeline)` call will create a **Device** object and pass it the created **Pipeline** object. In the background this call will check both USB as well as NETWORK interfaces to check if a device is available and ready to accept connections.  
+{% /cgs-block %}
+
+{% cgs-block title="Initialize queues" file="app.py" file-section="queue init" %}
+To consume the device results, we get two output queues from the device, with stream names we assigned earlier.
+{% /cgs-block %}
+
+{% cgs-block title="Consuming device messages" file="app.py" file-section="reading queues"%}
+We create a infinite loop to make sure the device stays open. In each iteration of the loop, we try to retrieve messages sent by the device to the queue we created above. `.tryGet()` method will return either the data packet or None if there isn't any. `.try()` method is similar but will block until a packet is received. 
+
+- If the packet from RGB camera is present, we're retrieving the frame in OpenCV format using getCvFrame: `.getCvFrame()`.
+- When data from nn is received, we take the detections array that contains mobilenet-ssd results: `.detections`.
+{% /cgs-block %}
+
+{% cgs-block title="Drawing frames" file="app.py" file-section="drawing"%}
+If we want to view the results, we can do so with OpenCV. We use the `frame` we have received on the **rgb** queue and draw a rectangle over the image for every detection consumed on the **nn** queue. The bbox coordinates we receive are usually normalized in range [0, 1] so we need to denormalize them first if we wish to draw over our RGB frame. This is done with custom function: `frameNorm()`.
+{% /cgs-block %}
+
+{% /cg-step %}

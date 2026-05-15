@@ -1,0 +1,255 @@
+---
+title="OAK4 M8 Interface Guide"
+---
+
+# OAK4 M8 Interface Guide
+
+OAK4 M8 provides a variety of interfaces for connecting to external devices. Below is a summary of each interface, presented in table format for clarity.
+
+
+{% partial file="hardware/peripherals/m8_m12_rvc4" /%}
+
+{% alert status="Warning" title="Voltage levels" %}
+All interfaces (except USB) on the OAK4 M8 are designed to operate at 5V logic levels. These are level-shifted to 1.8V internally. 
+{% /alert %}
+
+{% collapse title="I2C" %}
+{% table-root %}
+
+{% table-header %}
+{% table-row %}
+{% table-cell %}**Feature**{% /table-cell %}
+{% table-cell %}**Details**{% /table-cell %}
+{% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+{% table-cell %}Pins (M8 connector){% /table-cell %}
+{% table-cell %}
+
+- SDA → GPIO20  
+- SCL → GPIO21  
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Selector GPIOs{% /table-cell %}
+{% table-cell %}
+
+- OAK4-D: GPIO 162 (I2C_SEL_0)  
+- OAK4-D: GPIO 163 (I2C_SEL_1)  
+- OAK4-S: GPIO 124 (I2C_SEL_0)  
+- OAK4-S: GPIO 79 (I2C_SEL_1)  
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Default State{% /table-cell %}
+{% table-cell %}
+
+- OAK4-D: GPIO 162 = HIGH  
+- OAK4-D: GPIO 163 = HIGH  
+- OAK4-S: GPIO 124 = HIGH  
+- OAK4-S: GPIO 79 = HIGH  
+- UART active (I²C disabled)  
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Activating I²C{% /table-cell %}
+{% table-cell %}
+
+- OAK4-D: Set GPIO 162 = LOW  
+- OAK4-D: Set GPIO 163 = LOW  
+- OAK4-S: Set GPIO 124 = LOW  
+- OAK4-S: Set GPIO 79 = LOW  
+- MUX routes pins 20/21 to I²C SDA/SCL  
+{% /table-cell %}
+{% /table-row %}
+
+{% /table-root %}
+
+After activating I²C, you can use the standard Linux I²C subsystem to communicate with connected devices. Bus number is 0, and you can use tools like `i2cdetect` to scan for devices:
+```bash
+i2cdetect -y 0
+```
+More in-depth info is available in the {% link href="article://hardware.platform.deploy.oak4-som-development-guide" %}OAK4 SOM Development Guide{% /link %}.
+
+{% /collapse %}
+{% collapse title="UART" %}
+
+{% table-root %}
+
+{% table-header %}
+{% table-row %}
+{% table-cell %}**Feature**{% /table-cell %}
+{% table-cell %}**Details**{% /table-cell %}
+{% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+{% table-cell %}Pins (M8 connector){% /table-cell %}
+{% table-cell %}
+
+- TX → Pin 6 (GPIO 26)  
+- RX → Pin 1 (GPIO 27)  
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Default State{% /table-cell %}
+{% table-cell %}
+
+- OAK4-D: GPIO 162 = HIGH  
+- OAK4-D: GPIO 163 = HIGH  
+- OAK4-S: GPIO 124 = HIGH  
+- OAK4-S: GPIO 79 = HIGH  
+- UART active on pins 1/6
+{% /table-cell %}
+{% /table-row %}
+
+{% /table-root %}
+
+Since the UART is active by default, you can use it for debugging immediately after powering on the OAK4. 
+
+To communicate with the UART, you can use a terminal program like `picocom` or `screen`:
+```bash
+picocom -b 115200 /dev/tty.usbserial-A50285BI
+```
+After bootup is complete, you can login and use it as a regular serial console.
+
+{% /collapse %}
+{% collapse title="GPIO" %}
+
+GPIO pins are on the same address as the I2C interface, so you can use the same pins for GPIO functionality. You need to enable the I2C MUX first (set the selector GPIOs in the I2C section above).
+
+{% table-root %}
+
+{% table-header %}
+{% table-row %}
+{% table-cell %}**Feature**{% /table-cell %}
+{% table-cell %}**Details**{% /table-cell %}
+{% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+{% table-cell %}Available Pins{% /table-cell %}
+{% table-cell %}
+
+- Two general-purpose GPIO pins exposed on the M8 connector (GPIO 20 and GPIO 21)
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Configuration{% /table-cell %}
+{% table-cell %}
+
+Inside Script Node, you can set GPIOs like this:
+```python
+import time
+import gpiod
+from gpiod.line import Direction, Value
+
+MX_CHIP = 0
+LINES = [20, 21]
+chip_path = f"/dev/gpiochip{MX_CHIP}"
+
+# LineSettings lives on the top-level gpiod module in v2.x
+settings = gpiod.LineSettings(
+    direction=Direction.OUTPUT,
+    output_value=Value.INACTIVE
+)
+
+req = gpiod.request_lines(
+    chip_path,
+    consumer="depthai-script",
+    config={line: settings for line in LINES}
+)
+
+toggle = False
+while True:
+    toggle = not toggle
+    v = Value.ACTIVE if toggle else Value.INACTIVE
+    node.warn(f"GPIO toggle (gpiod v2): {toggle}")
+    req.set_values({line: v for line in LINES})
+    time.sleep(5)
+```
+
+{% /table-cell %}
+{% /table-row %}
+
+
+{% /table-root %}
+{% /collapse %}
+
+{% collapse title="FSYNC / STROBE" %}
+
+{% table-root %}
+
+{% table-header %}
+{% table-row %}
+{% table-cell %}**Feature**{% /table-cell %}
+{% table-cell %}**Details**{% /table-cell %}
+{% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+{% table-cell %}Functionality{% /table-cell %}
+{% table-cell %}
+
+- Outputs fsync or strobe pulses from attached cameras.
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Pin (M8 connector){% /table-cell %}
+{% table-cell %}
+
+- 2
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}To enable{% /table-cell %}
+{% table-cell %}
+
+Check the {% link href="hw-catalog://FSYNC Y-Adapter" %}FSYNC Y-Adapter page{% /link %} to see how to enable. 
+
+{% /table-cell %}
+{% /table-row %}
+
+{% /table-root %}
+{% /collapse %}
+{% collapse title="USB" %}
+
+{% table-root %}
+
+{% table-header %}
+{% table-row %}
+{% table-cell %}**Feature**{% /table-cell %}
+{% table-cell %}**Details**{% /table-cell %}
+{% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+{% table-cell %}Pins (M8 connector){% /table-cell %}
+{% table-cell %}
+
+- USB P → Pin 3  
+- USB N → Pin 4  
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Mux Select GPIO{% /table-cell %}
+{% table-cell %}
+
+- GPIO 12 (USB_MUX_SEL)  
+- 1 → Route USB lines to M8 connector  
+- 0 → Route USB lines to onboard USB port  
+{% /table-cell %}
+{% /table-row %}
+
+
+{% /table-root %}
+{% /collapse %}

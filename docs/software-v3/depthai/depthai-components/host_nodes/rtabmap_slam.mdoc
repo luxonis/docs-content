@@ -1,0 +1,99 @@
+---
+title='RTABMapSLAM'
+tags=['rvc2']
+---
+
+# RTAB-Map SLAM Node
+RTABMapSLAM host node is used for host-side SLAM with RTAB-Map. It takes a rectified image, depth image, and upstream odometry as inputs, and outputs corrected transforms together with mapping data such as occupancy grids and point clouds. It can also optionally consume tracked features.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+with dai.Pipeline() as pipeline:
+    slam = pipeline.create(dai.node.RTABMapSLAM)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+auto slam = pipeline.create<dai::node::RTABMapSLAM>();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node titles=["RTABMapSLAM"] inputs=[{ "title": "rect (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "odom (TransformData)", "url":"article://software-v3.depthai.depthai-components.messages.transform_data" }, { "title": "features (TrackedFeatures, optional)", "url":"article://software-v3.depthai.depthai-components.messages.tracked_features" }] outputs=[{ "title": "transform (TransformData)", "url":"article://software-v3.depthai.depthai-components.messages.transform_data" }, { "title": "odomCorrection (TransformData)", "url":"article://software-v3.depthai.depthai-components.messages.transform_data" }, { "title": "obstaclePCL (PointCloudData)", "url":"article://software-v3.depthai.depthai-components.messages.pointcloud_data" }, { "title": "groundPCL (PointCloudData)", "url":"article://software-v3.depthai.depthai-components.messages.pointcloud_data" }, { "title": "occupancyGridMap (MapData)" }, { "title": "passthroughRect (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "passthroughDepth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "passthroughFeatures (TrackedFeatures)", "url":"article://software-v3.depthai.depthai-components.messages.tracked_features" }, { "title": "passthroughOdom (TransformData)", "url":"article://software-v3.depthai.depthai-components.messages.transform_data" }] /%}
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline() as pipeline:
+    stereo = pipeline.create(dai.node.StereoDepth)
+    odom = pipeline.create(dai.node.BasaltVIO)
+    slam = pipeline.create(dai.node.RTABMapSLAM)
+
+    slam.setParams({
+        "RGBD/CreateOccupancyGrid": "true",
+        "Grid/3D": "true",
+    })
+    slam.setFreq(1.0)
+
+    odom.transform.link(slam.odom)
+    stereo.rectifiedLeft.link(slam.rect)
+    stereo.depth.link(slam.depth)
+
+    # Optional when tracked features are available:
+    # slam.setUseFeatures(True)
+    # featureTracker.outputFeatures.link(slam.features)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto stereo = pipeline.create<dai::node::StereoDepth>();
+auto odom = pipeline.create<dai::node::BasaltVIO>();
+auto slam = pipeline.create<dai::node::RTABMapSLAM>();
+
+slam->setParams({
+    {"RGBD/CreateOccupancyGrid", "true"},
+    {"Grid/3D", "true"},
+});
+slam->setFreq(1.0f);
+
+odom->transform.link(slam->odom);
+stereo->rectifiedLeft.link(slam->rect);
+stereo->depth.link(slam->depth);
+
+// Optional when tracked features are available:
+// slam->setUseFeatures(true);
+// featureTracker->outputFeatures.link(slam->features);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [RTAB-Map VIO SLAM](article://software-v3.depthai.examples.rvc2.vslam.rtab_map_vio_slam)
+- [RTAB-Map VIO](article://software-v3.depthai.examples.rvc2.vslam.rtab_map_vio)
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::RTABMapSLAM" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

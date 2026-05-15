@@ -1,0 +1,141 @@
+---
+title='BenchmarkOut'
+tags=['rvc2','rvc4']
+---
+
+# BenchmarkOut
+
+The **BenchmarkOut** node listens for the first incoming message and then repeatedly sends out copies of that message at a specified frame rate (FPS).
+This is useful when you need to simulate a continuous stream from an input, which allows you to test the performance of your pipeline. 
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+pipeline = dai.Pipeline()
+benchmarkOut = pipeline.create(dai.node.BenchmarkOut)
+
+# Choose whether the node runs on the host or on the device
+benchmarkOut.setRunOnHost(False)
+# Set the desired output frame rate (FPS)
+benchmarkOut.setFps(30)
+
+# To initialize, send a single input message (e.g., an ImgFrame)
+inputQueue = benchmarkOut.input.createInputQueue()
+# Create and configure your initial frame as needed
+initialFrame = dai.ImgFrame()
+inputQueue.send(initialFrame)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+#include "depthai/depthai.hpp"
+
+dai::Pipeline pipeline;
+auto benchmarkOut = pipeline.create<dai::node::BenchmarkOut>();
+
+// Choose whether to run on host or device and set the output FPS
+benchmarkOut->setRunOnHost(false);
+benchmarkOut->setFps(30);
+
+// To initialize the node, send a single frame
+auto inputQueue = benchmarkOut->input.createInputQueue();
+dai::ImgFrame initialFrame;
+// Initialize initialFrame as needed...
+inputQueue->send(initialFrame);
+```
+
+{% /pp-content %}
+
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node
+titles=["BenchmarkOut"]
+inputs=[{ "title": "input (Msg)", "url":"article://software-v3.depthai.depthai-components.messages" }]
+outputs=[{ "title": "out (Msg)", "url":"article://software-v3.depthai.depthai-components.messages" }]
+/%}
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+pipeline = dai.Pipeline()
+benchmarkOut = pipeline.create(dai.node.BenchmarkOut)
+benchmarkOut.setRunOnHost(True)
+benchmarkOut.setFps(30)
+
+# Send a single frame to initialize the output stream.
+inputQueue = benchmarkOut.input.createInputQueue()
+initialFrame = dai.ImgFrame()
+# (Initialize initialFrame as needed)
+inputQueue.send(initialFrame)
+
+# Example: Link BenchmarkOut's output to a BenchmarkIn node for performance measurement.
+benchmarkIn = pipeline.create(dai.node.BenchmarkIn)
+benchmarkOut.out.link(benchmarkIn.input)
+
+outputQueue = benchmarkIn.report.createOutputQueue()
+while pipeline.isRunning():
+    benchmarkReport = outputQueue.get()
+    print(f"FPS is {benchmarkReport.fps}")
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+#include "depthai/depthai.hpp"
+
+dai::Pipeline pipeline;
+auto benchmarkOut = pipeline.create<dai::node::BenchmarkOut>();
+benchmarkOut->setRunOnHost(true);
+benchmarkOut->setFps(30);
+
+// Send a single frame to initialize the stream
+auto inputQueue = benchmarkOut->input.createInputQueue();
+dai::ImgFrame initialFrame;
+// Initialize initialFrame as needed...
+inputQueue->send(initialFrame);
+
+// Example: Link BenchmarkOut's output to a BenchmarkIn node for measuring performance.
+auto benchmarkIn = pipeline.create<dai::node::BenchmarkIn>();
+benchmarkOut->out.link(benchmarkIn->input);
+
+auto outputQueue = benchmarkIn->report.createOutputQueue();
+while(pipeline.isRunning()) {
+    auto benchmarkReport = outputQueue->get<dai::BenchmarkReport>();
+    std::cout << "FPS is " << benchmarkReport.fps << std::endl;
+}
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Benchmark NN](article://software-v3.depthai.examples.benchmark.benchmark_nn)
+- [Benchmark Simple](article://software-v3.depthai.examples.benchmark.benchmark_simple)
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::BenchmarkOut" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

@@ -1,0 +1,207 @@
+---
+title='IMU'
+---
+
+# IMU
+
+IMU ([inertial measurement unit](https://en.wikipedia.org/wiki/Inertial_measurement_unit)) node can be used to receive data
+from the IMU chip on the device. Our OAK devices use either:
+
+- [BNO085](https://www.ceva-ip.com/product/bno-9-axis-imu/) ([datasheet here](https://eu.mouser.com/datasheet/2/1480/BNO080_085_Datasheet-3196201.pdf)) 9-axis sensor, combining accelerometer, gyroscope, and magnetometer. It also does sensor fusion on the (IMU) chip itself. We have efficiently integrated [this driver](https://github.com/hcrest/bno080-driver) into the DepthAI.
+- [BMI270](https://www.bosch-sensortec.com/products/motion-sensors/imus/bmi270/) 6-axis sensor, combining accelerometer and gyroscope.
+
+The IMU chip is connected to the [RVC](https://docs.luxonis.com/projects/hardware/en/latest/pages/rvc/rvc2.html#rvc2)
+over SPI. See [OAK Hardware documentation](https://docs.luxonis.com/projects/hardware/en/latest/) to check whether your OAK camera has IMU integrated.
+
+## How to place it
+
+{% pick-panel default="Python" %} 
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+pipeline = dai.Pipeline()
+imu = pipeline.create(dai.node.IMU)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto imu = pipeline.create<dai::node::IMU>();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node   titles=["IMU"] inputs=[] outputs=[{ "title": "out (IMUData)", "url":"article://software.depthai-components.messages.imu_data" }] /%}
+
+## Limitations
+
+- For BNO086, gyroscope frequency above 400Hz can produce some jitter from time to time due to sensor HW limitation.
+
+{% alert status="warning"%}
+Please take note that all OAK-D-Lite cameras from Kickstarter do not have an IMU on board.
+{% /alert %}
+
+## IMU sensor frequencies
+
+Below are the discrete **stable frequencies** available for each (raw) IMU sensor. Some maximum IMU frequencies are higher, eg.
+for BNO086, maximum frequency for gyroscope is 1000Hz, but up to 400Hz is stable (due to driver limitation).
+
+**BNO086:**
+
+Note that BNO IMU "rounds up" the input frequency to the next available frequency. For example, if you set the frequency to 101 it will round it to 200Hz.
+
+- Accelerometer: 15Hz, 31Hz, 62Hz, 125Hz, 250Hz 500Hz
+- Gyroscope: 25Hz, 33Hz, 50Hz, 100Hz, 200Hz, 400Hz
+- Magnetometer: 100Hz
+
+**BNO086 max frequency:**
+
+{% table-root %}
+{% table-header %}
+{% table-row %}
+{% table-header-cell %} BNO086 Sensor {% /table-header-cell %}
+{% table-header-cell %} Max Frequency {% /table-header-cell %}
+{% /table-row %}
+{% /table-header %}
+{% table-body %}
+{% table-row %}
+{% table-cell %} ACCELEROMETER_RAW {% /table-cell %}
+{% table-cell %} 512 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} ACCELEROMETER {% /table-cell %}
+{% table-cell %} 512 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} LINEAR_ACCELERATION {% /table-cell %}
+{% table-cell %} 400 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} GRAVITY {% /table-cell %}
+{% table-cell %} 400 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} GYROSCOPE_RAW {% /table-cell %}
+{% table-cell %} 1000 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} GYROSCOPE_CALIBRATED / GYROSCOPE_UNCALIBRATED {% /table-cell %}
+{% table-cell %} 100 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} MAGNETOMETER_RAW {% /table-cell %}
+{% table-cell %} 100 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} MAGNETOMETER_CALIBRATED / MAGNETOMETER_UNCALIBRATED {% /table-cell %}
+{% table-cell %} 100 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} ROTATION_VECTOR {% /table-cell %}
+{% table-cell %} 400 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} GAME_ROTATION_VECTOR {% /table-cell %}
+{% table-cell %} 400 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} GEOMAGNETIC_ROTATION_VECTOR {% /table-cell %}
+{% table-cell %} 100 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} ARVR_STABILIZED_ROTATION_VECTOR {% /table-cell %}
+{% table-cell %} 100 Hz {% /table-cell %}
+{% /table-row %}
+{% table-row %}
+{% table-cell %} ARVR_STABILIZED_GAME_ROTATION_VECTOR {% /table-cell %}
+{% table-cell %} 100 Hz {% /table-cell %}
+{% /table-row %}
+{% /table-body %}
+{% /table-root %}
+
+**BMI270:**
+
+Note that BMI270 "rounds down" the input frequency to the next available frequency. For example, if you set the frequency to 99 it will round it to 50Hz.
+Additionally, the current max frequency of ~250 Hz is set when the input is >400Hz.
+
+- Accelerometer: 25Hz, 50Hz, 100Hz, 200Hz, 250Hz
+- Gyroscope: 25Hz, 50Hz, 100Hz, 200Hz, 250Hz
+
+## Usage
+
+{% pick-panel default="Python" %} 
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+pipeline = dai.Pipeline()
+imu = pipeline.create(dai.node.IMU)
+
+# enable ACCELEROMETER_RAW and GYROSCOPE_RAW at 100 hz rate
+imu.enableIMUSensor([dai.IMUSensor.ACCELEROMETER_RAW, dai.IMUSensor.GYROSCOPE_RAW], 100)
+# above this threshold packets will be sent in batch of X, if the host is not blocked and USB bandwidth is available
+imu.setBatchReportThreshold(1)
+# maximum number of IMU packets in a batch, if it's reached device will block sending until host can receive it
+# if lower or equal to batchReportThreshold then the sending is always blocking on device
+# useful to reduce device's CPU load  and number of lost packets, if CPU load is high on device side due to multiple nodes
+imu.setMaxBatchReports(10)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto imu = pipeline.create<dai::node::IMU>();
+
+// enable ACCELEROMETER_RAW and GYROSCOPE_RAW at 100 hz rate
+imu->enableIMUSensor({dai::IMUSensor::ACCELEROMETER_RAW, dai::IMUSensor::GYROSCOPE_RAW}, 100);
+// above this threshold packets will be sent in batch of X, if the host is not blocked and USB bandwidth is available
+imu->setBatchReportThreshold(1);
+// maximum number of IMU packets in a batch, if it's reached device will block sending until host can receive it
+// if lower or equal to batchReportThreshold then the sending is always blocking on device
+// useful to reduce device's CPU load  and number of lost packets, if CPU load is high on device side due to multiple nodes
+imu->setMaxBatchReports(10);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## IMU sensors
+
+When enabling the IMU sensors (`imu.enableIMUSensor()`), you can select between the following sensors:
+
+- `ACCELEROMETER_RAW`
+- `ACCELEROMETER`
+- `LINEAR_ACCELERATION`
+- `GRAVITY`
+- `GYROSCOPE_RAW`
+- `GYROSCOPE_CALIBRATED`
+- `GYROSCOPE_UNCALIBRATED`
+- `MAGNETOMETER_RAW`
+- `MAGNETOMETER_CALIBRATED`
+- `MAGNETOMETER_UNCALIBRATED`
+- `ROTATION_VECTOR`
+- `GAME_ROTATION_VECTOR`
+- `GEOMAGNETIC_ROTATION_VECTOR`
+- `ARVR_STABILIZED_ROTATION_VECTOR`
+- `ARVR_STABILIZED_GAME_ROTATION_VECTOR`
+
+Here are **descriptions of all sensors**:
+
+{% library-context library="depthai" %}
+{% sdk-reference start-with="depthai.IMUSensor" /%}
+{% /library-context %}
+
+## Examples of functionality
+
+- [IMU Accelerometer & Gyroscope](article://software.depthai.examples.imu_accelerometer_gyroscope)
+- [IMU Rotation Vector](article://software.depthai.examples.imu_rotation_vector)
+
+## Reference
+
+{% library-context library="depthai" daiVersion=2 %}
+{% sdk-reference start-with="depthai.node.IMU" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

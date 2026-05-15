@@ -1,0 +1,117 @@
+---
+title='ImageManip'
+---
+
+# ImageManip
+
+ImageManip node can be used to crop, rotate rectangle area or perform various image transforms: rotate, mirror, flip, perspective transform.
+
+For downscaling, ImageManip uses the bilinear/bicubic interpolation.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+manip = pipeline.create(dai.node.ImageManip)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+auto manip = pipeline.create<dai::node::ImageManip>();
+
+
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node titles=["ImageManip"] inputs=[{ "title": "inputImage (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }, { "title": "inputConfig (ImageManipConfig)", "url":"article://software.depthai-components.messages.image_manip_config" }] outputs=[{ "title": "out (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }] /%}
+
+
+## Usage
+
+  <!--  TODO Add example of how to perform various transformations with the manip and what needs to be kept in mind with regards to grabbing from
+  different streams with their different data formats (color cam, depth)
+  -->
+  
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+manip = pipeline.create(dai.node.ImageManip)
+
+manip.initialConfig.setResize(300, 300)
+manip.initialConfig.setFrameType(dai.ImgFrame.Type.BGR888p)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+auto manip = pipeline.create<dai::node::ImageManip>();
+
+manip->initialConfig.setResize(300, 300);
+manip->initialConfig.setFrameType(dai::ImgFrame::Type::BGR888p);
+
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Image formats supported
+
+ImageManip node supports the following image formats (more info [in PR here](https://github.com/luxonis/depthai-core/pull/444)):
+
+- Input formats supported: RGB/BGR, planar/interleaved, YUV/NV12, RAW8 and GRAY8
+- Convert format to any other format mentioned above
+- RAW16 (uint16, ``depth`` output)  supported, but without color conversion capability
+
+Note that planar formats are faster to process, so interleaved images should be avoided (eg. NV12 input).
+
+## Limitations
+
+Besides limitations mentioned above (unsupported frame formats), there are other limitations:
+
+- Due to HW warp constraint, rotating/warping can be done only on frames whose width values are multiples of 16
+- Maximum output width of a frame is 4056 pixels
+
+## Examples of functionality
+
+- [Mono & MobilenetSSD](article://software.depthai.examples.mono_depth_mobilenetssd)
+- [RGB Encoding & Mono & MobilenetSSD](article://software.depthai.examples.rgb_encoding_mono_mobilenet)
+- [RGB Camera Control](article://software.depthai.examples.rgb_camera_control)
+- [ImageManip tiling](article://software.depthai.examples.image_manip_tiling) - Using ImageManip for frame tiling
+- [ImageManip rotate](article://software.depthai.examples.image_manip_rotate) - Using ImageManip to rotate color/mono frames
+
+## Reference
+
+{% library-context library="depthai" daiVersion=2 %}
+{% sdk-reference start-with="depthai.node.ImageManip" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

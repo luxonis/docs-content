@@ -1,0 +1,130 @@
+---
+title='ImageManip'
+tags=['rvc2','rvc4']
+---
+
+# ImageManip
+
+ImageManip node can be used to crop, rotate, flip, resize, scale, convert (type) and transform [ImgFrames](article://software-v3.depthai.depthai-components.messages.img_frame).
+
+It's an updated version of [ImageManip (v1)](article://software-v3.depthai.depthai-components.nodes.image_manip) with a cleaner/clearer API and more features.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline() as pipeline:
+    manip = pipeline.create(dai.node.ImageManip)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto manip = pipeline.create<dai::node::ImageManip>();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node   titles=["ImageManip"] inputs=[
+  {"title": "inputImage (ImgFrame)","url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
+  {"title": "inputConfig (ImageManipConfig)", "url":"article://software-v3.depthai.depthai-components.messages.image_manip_config" }]
+  outputs=[{ "title": "out (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+## Usage
+
+  <!--  TODO Add example of how to perform various transformations with the manip and what needs to be kept in mind with regards to grabbing from
+  different streams with their different data formats (color cam, depth)
+  -->
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+pipeline = dai.Pipeline()
+manip = pipeline.create(dai.node.ImageManip)
+
+manip.initialConfig.setResize(300, 300, dai.ImageManipConfig.ResizeMode.STRETCH)
+manip.initialConfig.setFrameType(dai.ImgFrame.Type.BGR888p)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto manip = pipeline.create<dai::node::ImageManip>();
+
+manip->initialConfig.setResize(300, 300, dai::ImageManipConfig::ResizeMode::STRETCH);
+manip->initialConfig.setFrameType(dai::ImgFrame::Type::BGR888p);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Image formats supported
+
+ImageManip node supports the following image formats (more info [in PR here](https://github.com/luxonis/depthai-core/pull/444)):
+
+- Input formats supported: RGB/BGR, planar/interleaved, YUV/NV12, RAW8 and GRAY8
+- Convert format to any other format mentioned above
+- RAW16 (uint16, ``depth`` output)  supported, but without color conversion capability
+
+Note that planar formats are faster to process, so interleaved images should be avoided (eg. NV12 input).
+
+## Operations order
+
+Operations order is important, as operations are applied in the order they are set, eg. example below (from [ImageManip Multiple operations](article://software-v3.depthai.examples.image_manip.image_manip_multi_ops))
+will first crop the image and then flip it vertically:
+
+```python
+manip = pipeline.create(dai.node.ImageManip)
+manip.initialConfig.addCrop(50, 100, 500, 500)
+manip.initialConfig.addFlipVertical()
+```
+## Resizing and Aspect Ratio Handling
+
+When your neural network expects a different aspect ratio than the camera sensor (e.g., NN expects 1:1 but the sensor outputs 4:3), you have three main options: 
+crop the image, stretch it, or letterbox it.
+
+To resize images for neural network input or other processing with `ImageManip`, use:
+
+```python
+manip = pipeline.create(dai.node.ImageManip)
+manip.initialConfig.setOutputSize(width, height, dai.ImageManipConfig.ResizeMode)
+```
+
+**Available Resize Modes**
+
+| Mode                                                                               | Preserves AR | Full FOV | Pros                               | Cons                                               |
+| ---------------------------------------------------------------------------------- | ------------ | -------- | ---------------------------------- | -------------------------------------------------- |
+| `CENTER_CROP`                                                                      |   Yes        | No       | Best for NN accuracy; preserves AR | Crops image; reduces field of view                 |
+| `LETTERBOX`                                                                        |   Yes        | Yes      | Preserves AR and full FOV          | Adds padding; smaller image area for NN; may reduce NN accuracy |
+| `STRETCH`                                                                          |   No         | Yes      | Preserves full field of view       | Aspect ratio not preserved; may reduce NN accuracy |
+
+These modes are useful for handling cases where your NN input shape differs from your sensor's native aspect ratio. See more in [Resolution Techniques for NNs](article://software-v3.depthai.tutorials.resolution-techniques).
+
+## Limitations
+
+Besides limitations mentioned above (unsupported frame formats), there are other limitations:
+
+- Due to HW warp constraint, rotating/warping can be done only on frames whose width values are multiples of 16
+- Maximum output width of a frame is 4056 pixels
+
+## Examples of functionality
+
+- [ImageManip Multiple operations](article://software-v3.depthai.examples.image_manip.image_manip_multi_ops) - Uses multiple operations one after another (order matters)
+- [ImageManip All operations](article://software-v3.depthai.examples.image_manip.image_manip_all_ops) - Showcases all available operations
+- [ImageManip resize](article://software-v3.depthai.examples.image_manip.image_manip_resize) - Resizes the input image to 300x300 frame
+- [ImageManip remap](article://software-v3.depthai.examples.image_manip.image_manip_remap) - Use ImageManip to modify a frame and remap a rectangle accordingly.
+
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::ImageManip" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

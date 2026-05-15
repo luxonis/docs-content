@@ -1,0 +1,58 @@
+---
+title = "Messages"
+description = "DepthAI Messages enable communication between nodes in a pipeline. Nodes exchange information through these messages, which can be created and sent either on the device or from a host computer."
+---
+
+# Messages
+
+Messages are sent between linked {% link href="article://software.depthai-components.nodes" %}Nodes{% /link %}. The only way nodes communicate with each other is by sending messages from one to another. On the
+table of contents (left side of the page) **all DepthAI message types are listed** under the `Messages` entry. You can click on them to find out more.
+
+## Creating a message in Script node
+
+A DepthAI message can be created either on the device, by a node automatically or manually inside the {% link href="article://software.depthai-components.nodes.Script" %}Script{% /link %} node. In below example,
+the code is taken from the {% link href="article://software.depthai.examples.script_camera_control" %}Script Camera Control{% /link %} example, where the {% link href="article://software.depthai-components.messages.camera_control" %}Camera Control{% /link %} message
+is created inside the Script node every second
+and sent to the {% link href="article://software.depthai-components.nodes.color_camera" %}ColorCamera's{% /link %} input (`cam.inputControl`).
+
+```python
+
+script = pipeline.create(dai.node.Script)
+script.setScript("""
+  # Create a message
+  ctrl = CameraControl(1)
+  # Configure the message
+  ctrl.setCaptureStill(True)
+  # Send the message from the Script node
+  node.io['out'].send(ctrl)
+""")
+```
+
+## Creating a message on the Host
+
+It can also be created on a host computer and sent to the device via {% link href="article://software.depthai-components.nodes.xlink_in" %}XLinkIn{% /link %} node.
+{% link href="article://software.depthai.examples.rgb_camera_control" %}RGB Camera Control{% /link %}, {% link href="article://software.depthai.examples.video_mobilenet" %}Video & MobilenetSSD{% /link %}
+and {% link href="article://software.depthai.examples.stereo_depth_from_host" %}Stereo Depth from host{% /link %} code examples demonstrate this functionality perfectly. In the example below, we have removed all the code
+that isn't relevant to showcase how a message can be created on the host and sent to the device via XLink.
+
+```python
+# Create XLinkIn node and configure it
+xin = pipeline.create(dai.node.XLinkIn)
+xin.setStreamName("frameIn")
+xin.out.link(nn.input) # Connect it to NeuralNetwork's input
+
+with dai.Device(pipeline) as device:
+  # Create input queue, which allows you to send messages to the device
+  qIn = device.getInputQueue("frameIn")
+  # Create ImgFrame message
+  img = dai.ImgFrame()
+  img.setData(frame)
+  img.setWidth(300)
+  img.setHeight(300)
+  qIn.send(img) # Send the message to the device
+```
+
+<!-- ## Creating a message on an external MCU
+
+A message can also be created on an external MCU and sent to the device via {% link href="hw-catalog://SPIIn" %}SPIIn{% /link %} node. An demo of such functionality is the
+[spi_in_landmark](https://github.com/luxonis/esp32-spi-message-demo/tree/main/spi_in_landmark) example. -->

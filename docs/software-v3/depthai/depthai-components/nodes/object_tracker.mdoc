@@ -1,0 +1,136 @@
+---
+title='ObjectTracker'
+tags=['rvc2','rvc4']
+---
+
+# ObjectTracker
+
+
+`ObjectTracker` associates detections across frames, assigning stable IDs and reporting per-track status. It takes detections from a {% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} or {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_detection_network" %}SpatialDetectionNetwork{% /link %} and outputs {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}.
+When the upstream node is a `SpatialDetectionNetwork`, each tracklet also carries `spatialCoordinates` (X/Y/Z in mm), and the tracker can estimate optional 3D `velocity` and `speed`.
+
+Spatial data is available to tracklets automatically when detections include spatial coordinates. Spatially-aware association is a separate tracker option and is disabled by default; enable it only when depth is reliable enough to potentially improve IDs in crowded scenes, crossings, or partial occlusions.
+
+In DepthAI v3, tracklets and frames additionally expose transformation metadata that allows remapping ROIs across streams (e.g., RGB → depth), as shown in the {% link href="article://software-v3.depthai.examples.object_tracker.object_tracker_remap" %}Object Tracker Remap{% /link %} example.
+
+## How to place it
+
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+
+with dai.Pipeline() as pipeline:
+    objectTracker = pipeline.create(dai.node.ObjectTracker)
+
+
+```
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+
+dai::Pipeline pipeline;
+auto objectTracker = pipeline.create<dai::node::ObjectTracker>();
+
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node size="medium" titles=["ObjectTracker"]
+inputs=[
+  { "title": "inputTrackerFrame (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "inputDetectionFrame (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "inputDetections (ImgDetections)", "url":"article://software-v3.depthai.depthai-components.messages.img_detections" }
+]
+outputs=[
+  { "title": "out (Tracklets)", "url":"article://software-v3.depthai.depthai-components.messages.tracklets" },
+  { "title": "passthroughTrackerFrame (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "passthroughDetectionFrame (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "passthroughDetections (ImgDetections)", "url":"article://software-v3.depthai.depthai-components.messages.img_detections" }
+] /%}
+
+
+## Zero term tracking
+
+
+Associates current-frame detections to existing tracks (no temporal prediction).
+
+
+## Short term tracking
+
+
+Propagates tracks between detector frames by extrapolating motion, which helps when the detector isn’t running every frame.
+
+
+## Spatial data and association
+
+Spatial data has two separate uses:
+
+- **Tracklet output:** when `inputDetections` comes from a `SpatialDetectionNetwork`, each `Tracklet` receives `spatialCoordinates`. If the tracker has a valid spatial state, it also outputs optional `velocity` and `speed` in m/s. RGB-only pipelines leave these optional fields empty, so check for `None` in Python or `std::nullopt` in C++.
+- **Track association:** call `setSpatialAssociation(true)` to use valid XYZ coordinates while matching detections to existing tracks. The spatial gate is applied alongside the 2D IoU gate, and spatial similarity is blended with the 2D association score.
+
+Use spatial association when nearby objects overlap in image space but are separated in depth. Keep it disabled for RGB-only tracking, or scenes where depth is too noisy to be a useful identity signal.
+
+| Setter | Default | How to use it |
+| --- | --- | --- |
+| `setSpatialAssociation(bool)` | `false` | Enables spatially aware matching when valid spatial coordinates are present. |
+| `setSpatialAssociationWeight(float)` | `0.5` | Blends 2D and spatial scores. Lower values favor image-space tracking, higher values favor spatial consistency. This affects candidate scoring only; final acceptance still requires passing the 2D IoU gate. |
+| `setSpatialDistanceThreshold(float)` | `1.5` | Base 3D gate in meters. Lower it for stricter matching or raise it for faster motion or noisier depth. |
+| `setSpatialDepthAwareScale(float)` | `0.35` | Grows the 3D gate with depth as `threshold * (1 + scale * depthMeters)`. Useful for distant objects. |
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+objectTracker.setSpatialAssociation(True)
+objectTracker.setSpatialAssociationWeight(0.5)
+objectTracker.setSpatialDistanceThreshold(1.5)
+objectTracker.setSpatialDepthAwareScale(0.35)
+```
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+objectTracker->setSpatialAssociation(true);
+objectTracker->setSpatialAssociationWeight(0.5f);
+objectTracker->setSpatialDistanceThreshold(1.5f);
+objectTracker->setSpatialDepthAwareScale(0.35f);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+
+## Supported object tracker types
+
+- `SHORT_TERM_IMAGELESS` – tracks objects across frames using only bounding box position and size (no color data). Lightweight and fast, suitable for real-time use.
+
+Select with `setTrackerType(...)`.
+The ID policy is set with `setTrackerIdAssignmentPolicy(...)` and can be `SMALLEST_ID` or `UNIQUE_ID`.
+
+{% alert status="warning"%}
+**Limit:** Up to **1000** tracked objects (cap via `setMaxObjectsToTrack(...)`)
+{% /alert %}
+
+
+## Examples of functionality
+
+
+- {% link href="article://software-v3.depthai.examples.object_tracker.object_tracker" %}Object Tracker{% /link %}
+- {% link href="article://software-v3.depthai.examples.object_tracker.object_tracker_replay" %}Object Tracker Replay{% /link %}
+- {% link href="article://software-v3.depthai.examples.object_tracker.object_tracker_remap" %}Object Tracker Remap{% /link %}
+
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::ObjectTracker" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

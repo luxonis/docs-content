@@ -1,0 +1,192 @@
+## Overview
+
+FSYNC Y-adapter allows users to easily [hardware synchronize](article://hardware.platform.deploy.frame-sync) multiple devices that have M8 auxiliary connector. If cameras are hardware synchronized, they will all start sensor exposure at the same time for each frame.
+
+Devices that have M8 auxiliary connector can be split into two groups based on wiring and voltage requirements - **Newer** and **Older** devices:
+
+{% table-root %}
+
+{% table-header %}
+{% table-row %}
+{% table-cell %}**Device group**{% /table-cell %}
+{% table-cell %}**Device List**{% /table-cell %}
+{% table-cell %}**FSYNC capability**{% /table-cell %}
+{% table-cell %}**FSYNC voltage on M8**{% /table-cell %}
+{% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+{% table-cell %}**Older devices**{% /table-cell %}
+{% table-cell %}
+- {% link href="hw-catalog://OAK-D S2 PoE" %}OAK-D S2 PoE{% /link %}
+- {% link href="hw-catalog://OAK-D W PoE" %}OAK-D W PoE{% /link %}
+- {% link href="hw-catalog://OAK-D Pro PoE" %}OAK-D Pro PoE{% /link %}
+- {% link href="hw-catalog://OAK-D Pro W PoE" %}OAK-D Pro W PoE{% /link %}
+{% /table-cell %}
+{% table-cell %}Support only {% link href="scroll-to://External FSYNC Signal from Function Generator" %}external FSYNC signal from function generator{% /link %}{% /table-cell %}
+{% table-cell %}10V-24V FSYNC signal{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}**Newer devices**{% /table-cell %}
+{% table-cell %}
+- {% link href="hw-catalog://OAK Thermal" %}OAK Thermal{% /link %}
+- {% link href="hw-catalog://OAK-D ToF" %}OAK-D ToF{% /link %}
+- {% link href="hw-catalog://OAK 4 D" %}OAK 4 D{% /link %}
+- {% link href="hw-catalog://OAK 4 D Pro" %}OAK 4 D Pro{% /link %}
+- {% link href="hw-catalog://OAK 4 S" %}OAK 4 S{% /link %}
+- {% link href="hw-catalog://OAK 4 CS" %}OAK 4 CS{% /link %}
+{% /table-cell %}
+{% table-cell %}Support external FSYNC signal both from {% link href="scroll-to://External FSYNC Signal from Function Generator" %}from function generator{% /link %} AND {% link href="scroll-to://External FSYNC Signal from OAK Device" %}other OAK devices{% /link %}{% /table-cell %}
+{% table-cell %}5V FSYNC signal{% /table-cell %}
+
+{% /table-row %}
+
+{% /table-root %}
+
+All devices listed above are compatible with the FSYNC Y-Adapter.
+
+## FSYNC results
+
+To demonstrate the FSYNC functionality, we threw an object past six OAK4-D cameras stacked vertically. We recorded the same test twice: first with the cameras synchronized, then unsynchronized.
+
+{% video youtube-id="CAtu8NkNag0" /%}
+
+
+{% img src="hardware/devices/fsync-y-adapter/fsync_throw_test_synced.webp" /%}
+
+In the synchronized recording, the flying object appears in the same position across all camera streams.
+
+{% img src="hardware/devices/fsync-y-adapter/fsync_throw_test_unsynced.webp" /%}
+
+In the unsynchronized recording, the streams are misaligned, which is marked with red indicators in the image.
+
+The streams are black and white to reduce bandwidth when recording six cameras simultaneously at 60 FPS.
+
+## External FSYNC Signal from OAK Device
+
+If you have multiple {% link href="scroll-to://Overview" %}Newer devices{% /link %}, you can FSYNC daisy-chain them using the wiring schematic below. In this configuration, only one OAK device acts as the "FSYNC Master," while all others run as "FSYNC Slave." **If you need more than 3 devices in one chain,** cumulative internal resistance may reduce signal integrity and prevent reliable operation. For larger setups, contact us at support@luxonis.com.
+
+{% img src="hardware/devices/fsync-y-adapter/fsync_schematics.drawio.png" /%}
+
+The device with no cable connected to the "IN" port (M8 female connector) automatically outputs the internal FSYNC signal and acts as the "FSYNC Master" for other devices in the chain. Devices with a cable connected to the "IN" port act as "FSYNC Slave." On {% link href="hw-catalog://OAK Thermal" %}OAK Thermal{% /link %} and {% link href="hw-catalog://OAK-D ToF" %}OAK-D ToF{% /link %} this works with all `depthai` versions, and on OAK4 devices it works starting with `depthai 3.4.0`.
+
+### Code
+
+You can find runnable {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/Misc/MultiDevice/multi_device_external_frame_sync.py" %}python{% /link %} and {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/cpp/Misc/MultiDevice/multi_device_external_frame_sync.cpp" %}C++{% /link %} code examples in our git repository. If you strip it down to the essential FSYNC setup, these are the key lines that matter most:
+
+```python
+# Get role (MASTER / SLAVE)
+role = device.getExternalFrameSyncRole()
+
+# Master defines FPS, slaves follow
+cam = pipeline.create(dai.node.Camera).build(
+    socket,
+    sensorFps=fps if role == dai.ExternalFrameSyncRole.MASTER else None
+)
+
+# Create Sync node (runs on host)
+sync = pipeline.create(dai.node.Sync)
+sync.setRunOnHost(True)
+sync.setSyncThreshold(datetime.timedelta(milliseconds=1000 / (2 * fps)))
+
+# Link camera outputs into sync
+cam.requestOutput(...).link(sync.inputs["cam"])
+
+# IMPORTANT: start master first, then slaves
+master_pipeline.start()
+slave_pipeline.start()
+```
+Concepts by steps:
+ - Get role → {% link href="https://docs.luxonis.com/software-v3/depthai/api/python/#depthai.DeviceBase.getExternalFrameSyncRole" %}`getExternalFrameSyncRole()`{% /link %}
+ - Master sets FPS, slaves don't
+ - Use Sync node on host PC
+ - Link all camera streams into it
+ - Master pipeline must start before slaves
+
+everything else in the example scripts is just plumbing for multi-device handling.
+
+For more in-depth information on data synchronization, visit {% link href="article://hardware.platform.deploy.frame-sync" %}this page{% /link %}.
+## External FSYNC Signal from Function Generator
+
+You can also trigger FSYNC with an external signal (for example, from a signal generator). {% link href="scroll-to://Overview" %}Older devices{% /link %} require 10V-24V on the FSYNC line, while {% link href="scroll-to://Overview" %}Newer devices{% /link %} require a 5V trigger signal.
+
+{% pick-panel default="Wiring diagram" %}
+{% option title="Wiring diagram" /%}
+{% option title="Photo of the wiring" /%}
+{% option title="BNC to M8 adapter" /%}
+{% option title="Code" /%}
+{% pp-content for="Wiring diagram" %}
+
+{% img src="hardware/devices/fsync-y-adapter/signal-gen-schematics.jpg" /%}
+
+{% /pp-content %}
+
+{% pp-content for="Photo of the wiring" %}
+
+{% img src="hardware/devices/fsync-y-adapter/signal_gen.jpg" /%}
+
+Make sure that the LOW level is 0V, and that HIGH voltage is above 10V for {% link href="scroll-to://Overview" %}Older devices{% /link %} and above 5V for {% link href="scroll-to://Overview" %}Newer devices{% /link %}.
+Also note that ~5 microseconds pulse is required by OV9x82 sensor, while IMX sensors will get triggered even at ~500 ns pulse.
+{% /pp-content %}
+
+{% pp-content for="BNC to M8 adapter" %}
+We made our own BNC to M8 adapter by splitting one BNC to BNC cable and one M8 to M8 cable. We then used that to **connect** the **signal generator** (BNC) **to the FSYNC Y-adapter** (M8).
+
+The signal line (BNC core) has to be connected to pin 1 of the M8 cable (FSYNC line). GND from the BNC connector (so the shielding around it) has to be connected to both pin 3 (GPIO3/5V -DETECT/ISOLATED FSYNC GND) and pin 8 (GND) of the M8 cable. If GPIO3 is not connected to the ground, the camera on the first FSYNC Y-adapter won't work, only the cameras after it will be synced together. This is because the first FSYNC Y-adapter will pull the GPIO3 to GND, as seen in the schematics below.
+
+{% img src="hardware/devices/fsync-y-adapter/FSYNC_Yadapter_schematics.jpg" /%}
+{% img src="hardware/devices/fsync-y-adapter/bnc_to_m8_adapter_schematics.drawio.png" /%}
+{% /pp-content %}
+
+{% pp-content for="Code" %}
+### Older devices
+```python
+# One needs to set the FSYNC mode to INPUT to all camera's sensors:
+cam1 = pipeline.create(dai.node.MonoCamera)
+cam1.initialControl.setFrameSyncMode(dai.CameraControl.FrameSyncMode.INPUT)
+
+cam2 = pipeline.create(dai.node.ColorCamera)
+cam2.initialControl.setFrameSyncMode(dai.CameraControl.FrameSyncMode.INPUT)
+# ...
+```
+
+### Newer devices
+If you strip it down to the few lines that matter, here they are:
+
+```python
+# No need to get role, all devices are slaves
+cam = pipeline.create(dai.node.Camera).build(
+    socket
+)
+
+# Create Sync node (runs on host)
+sync = pipeline.create(dai.node.Sync)
+sync.setRunOnHost(True)
+sync.setSyncThreshold(datetime.timedelta(milliseconds=1000 / (2 * fps)))
+
+# Link camera outputs into sync
+cam.requestOutput(...).link(sync.inputs["cam"])
+
+# start all slaves
+slave_pipeline.start()
+```
+
+ - All cameras are slaves → no FPS set, they follow an external sync signal
+ - Sync node runs on host to combine streams across devices
+ - `setSyncThreshold(...)` defines how close timestamps must be to count as synced
+ - Camera outputs are linked into sync inputs for grouping
+ - Start all pipelines → cameras wait for external trigger and Sync groups frames
+
+{% /pp-content %}
+
+{% /pick-panel %}
+
+For more in-depth information on data synchronization, visit {% link href="article://hardware.platform.deploy.frame-sync" %}this page{% /link %}.
+
+## Dimensions and Weight
+
+-   Weight: 5g
+-   Width: 23.5 mm
+-   Height: 33 mm
+-   Length: 10 mm

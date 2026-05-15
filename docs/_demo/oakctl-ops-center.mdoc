@@ -1,0 +1,195 @@
+---
+title = "oakctl Ops Center"
+description = "Internal example of a component-rich tool page."
+noindex = true
+---
+
+# Use oakctl as your local operations console
+
+Use this page when one tool needs to support several closely related jobs: connect to a device, iterate on an app, publish a package, and recover from common failures.
+
+{% in-sidebar %}
+## Quick facts
+
+- Best for local device work, app iteration, and package publishing
+- Works with devices running `oak-agent`
+- Keep only prerequisites, compatibility notes, and shortcuts here
+
+[Review the UX playbook](article://_demo.docs-ux-playbook)
+{% /in-sidebar %}
+
+## Choose the workflow
+
+Choose the path that matches the job you are doing right now. Each route keeps setup, core commands, and adjacent variants together instead of making you scan one long mixed page.
+
+{% section-intro %}
+{% section title="Install and connect" text="Get the CLI onto your host, find a device, and establish the first working session." key="setup" link-to="scroll-to://Install and connect" %}
+{% link title="Install commands" link-to="scroll-to://Install and connect" /%}
+{% link title="Find available devices" link-to="scroll-to://Install and connect" /%}
+{% link title="Connect by IP" link-to="scroll-to://Install and connect" /%}
+{% /section %}
+{% section title="Run during development" text="Use the fastest loop for source changes, runtime env vars, and log inspection." key="dev" link-to="scroll-to://Run during development" %}
+{% link title="Use local source" link-to="scroll-to://Run during development" /%}
+{% link title="Pass runtime env vars" link-to="scroll-to://Common variants" /%}
+{% link title="Inspect logs" link-to="scroll-to://Common variants" /%}
+{% /section %}
+{% section title="Package and publish" text="Build an oakapp artifact, upload it, and manage the shared release path." key="ship" link-to="scroll-to://Package and publish" %}
+{% link title="Build the package" link-to="scroll-to://Package and publish" /%}
+{% link title="Publish to Hub" link-to="scroll-to://Package and publish" /%}
+{% link title="Work with installed apps" link-to="scroll-to://Manage installed apps" /%}
+{% /section %}
+{% /section-intro %}
+
+## Install and connect
+
+{% pick-panel default="Linux and macOS" autoDetectOs=true %}
+{% option title="Linux and macOS" /%}
+{% option title="Windows" /%}
+
+{% pp-content for="Linux and macOS" %}
+Run the installer, then verify the version.
+
+```bash
+bash -c "$(curl -fsSL https://oakctl-releases.luxonis.com/oakctl-installer.sh)"
+oakctl self-update
+```
+{% /pp-content %}
+
+{% pp-content for="Windows" %}
+Use the MSI installer, then confirm the CLI is available in a fresh shell.
+
+```bash
+oakctl self-update
+oakctl version
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+{% code-examples %}
+{% code-example name="Find devices" %}
+```bash
+oakctl list
+```
+{% /code-example %}
+{% code-example name="Connect to the only visible device" %}
+```bash
+oakctl connect
+```
+{% /code-example %}
+{% code-example name="Connect to a specific device" %}
+```bash
+oakctl connect 10.0.1.24
+```
+{% /code-example %}
+{% /code-examples %}
+
+{% collapse title="Need the slower manual install path?" %}
+Use this when the host has no outbound internet or when you need to pin the installer version instead of pulling the latest release.
+
+```bash
+curl -O https://oakctl-releases.luxonis.com/oakctl-1.8.0-linux-amd64.tar.gz
+tar -xf oakctl-1.8.0-linux-amd64.tar.gz
+./oakctl version
+```
+{% /collapse %}
+
+## Run during development
+
+Use one section for the critical local loop instead of scattering build, run, logs, and environment notes into separate mini-pages.
+
+```bash
+oakctl app run ./my-oak-app
+```
+
+{% alert status="info" title="The default fast path" %}
+For active development, prefer `oakctl app run` from source. It keeps the inner loop short and avoids packaging every iteration.
+{% /alert %}
+
+## Common variants
+
+{% accordion numbered=false expandAll=false %}
+{% accordion-item title="Pass runtime environment variables" %}
+Use runtime env vars when the value belongs to the execution environment rather than the source tree.
+
+```bash
+oakctl app run ./my-oak-app --env KEY1=VALUE1 --env KEY2=VALUE2
+```
+{% /accordion-item %}
+
+{% accordion-item title="Keep historical logs without attaching" %}
+Reach for this when you want recent output but do not want to stay attached to the live stream.
+
+```bash
+oakctl app logs <app-id> --no-follow
+oakctl app logs <app-id> -n 20
+```
+{% /accordion-item %}
+
+{% accordion-item title="Choose a non-default oakapp file" %}
+Use this when the app directory contains workflow-specific manifest variants.
+
+```bash
+oakctl app run ./my-oak-app --oakapp-file oakapp.dev.toml
+oakctl app build ./my-oak-app --oakapp-file oakapp.prod.toml
+```
+{% /accordion-item %}
+{% /accordion %}
+
+## Package and publish
+
+Use `oakctl app build` when the output needs to be installed elsewhere, shared with teammates, or promoted through a release path. Publish to Hub when the package should become a team-visible artifact instead of a one-off local build.
+
+```bash
+oakctl app build ./my-oak-app --optimized
+oakctl hub login
+oakctl hub publish ./my-oak-app.oakapp
+```
+
+## Manage installed apps
+
+### List installed apps
+
+```bash
+oakctl app list
+```
+
+### Start or stop an app
+
+```bash
+oakctl app start <app-id>
+oakctl app stop <app-id>
+```
+
+### Inspect app state before restarting
+
+```bash
+oakctl app status <app-id>
+oakctl app logs <app-id> -n 50
+```
+
+## Recover common failures
+
+### CLI sees no devices
+
+- Confirm the device is powered and reachable on the expected network.
+- Re-run `oakctl list` before changing app or manifest settings.
+- If the device is on a different subnet, connect explicitly by IP.
+
+### `oakctl app run` starts, then exits immediately
+
+- Check recent logs before repackaging the app.
+- Reconfirm runtime env vars and the selected manifest file.
+- Validate that required mounts or secrets are available on the target.
+
+### Publish succeeds, but the target still runs the old build
+
+- Verify the installed app version on the target instead of assuming the publish completed the rollout.
+- Restart the installed app if the release process does not auto-redeploy.
+- Confirm you published the artifact you just built, not a stale package in another directory.
+
+## Related docs
+
+{% grid style="6-6" gap="small" %}
+{% link-card href="article://_demo.nebula-console" title="Nebula Console" text="Tool page example" /%}
+{% link-card href="article://_demo.comet-app-manifest" title="Comet app manifest reference" text="Config-heavy reference example" /%}
+{% /grid %}

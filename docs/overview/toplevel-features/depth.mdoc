@@ -1,0 +1,162 @@
+--- 
+title="Depth"
+---
+
+# Depth
+
+Depth gives developers metric 3D awareness for mapping, measurement, navigation, and spatial AI—computed fully on-device for low latency and privacy.
+
+OAK devices support two depth families:
+
+- **{% link href="scroll-to://Stereo Depth" %}Stereo depth{% /link %}** (RVC2, RVC4) — depth from a stereo pair:
+  - {% link href="scroll-to://Classical Stereo Depth" %}**Classical Stereo Depth**{% /link %} — {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %} node
+  - {% link href="scroll-to://Neural Depth" %}**Neural Depth (LENS)**{% /link %} (RVC4) — {% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" %}NeuralDepth{% /link %} node
+  - {% link href="scroll-to://Neural Assisted Stereo" %}**Neural Assisted Stereo**{% /link %} (RVC4)  — {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo{% /link %} node
+
+- **{% link href="scroll-to://ToF Depth" %}Time of Flight (ToF){% /link %}** — active ranging on {% link href="https://docs.luxonis.com/hardware/?f-tof=true" %}ToF-equipped devices{% /link %}. API: {% link href="article://software-v3.depthai.depthai-components.nodes.tof" %}ToF{% /link %} node; overview continues in the section below.
+
+**Why do we need depth?**
+1. **Point clouds:** generate colorized point clouds for mapping, inspection, or reconstruction.
+2. **Spatial AI:** fuse depth with detections/landmarks to get XYZ targets for grasping or avoidance.
+3. **Navigation:** pair depth with semantics to filter hazards and plan safe motion indoors/outdoors.
+
+{% video src="overview/store_modo_nas_depth_800x500.webm" autoplay=true loop=true muted=true playsinline=true disable-controls=true disable-rounded=false /%}
+
+## Stereo Depth
+
+{% img src="overview/depth_radar_chart.png" /%}
+
+
+| Method                     | Typical / Ideal Use Case                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Classical Stereo Depth** | High-speed robotics, precise distance measurement, outdoor environments, well-textured scenes                                              |
+| **Neural Depth (LENS)**    | Human or hand tracking, challenging environments with low texture or reflections (e.g., garages, warehouses), highest visual quality depth |
+| **Neural Assisted Stereo** | General-purpose depth, bin picking, object dimensioning, scenes requiring both robustness and high detail                                  |
+
+{% img src="overview/depth_comparison_four.png" /%}
+
+### Classical Stereo Depth
+
+{% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}**Stereo Depth**{% /link %} estimates distance by comparing two camera views and 
+triangulating pixel differences into real-world measurements. OAK cameras deliver {% link href="article://hardware.platform.depth.depth-accuracy" %}**highly accurate**{% /link %}, 
+{% link href="article://hardware.platform.depth.configuring-stereo-depth" %}**configurable**{% /link %}, 
+{% link href="article://software-v3.depthai.depthai-components.nodes.rgbd" %}**RGB-aligned**{% /link %} stereo depth, producing dense, colorized point clouds.
+
+### RVC2
+{% video src="overview/bin_picking_RVC2_800x450.webm" autoplay=true loop=true muted=true playsinline=true disable-controls=true disable-rounded=false /%}
+
+
+### RVC4
+{% video src="overview/flowers_RVC4_stereo_800x450.webm" autoplay=true loop=true muted=true playsinline=true disable-controls=true disable-rounded=false /%}
+
+
+#### Key Characteristics
+- Industry proven baseline: A hardware-accelerated variation of the well understood and known classical stereo algorithm Semi-Global Block Matching (SGBM)
+- Performance: Offers extremely high throughput and low power consumption due to direct hardware implementation.
+- Resolution: Supports up to 1280 pixel horizontal resolution for pixel-level accurate depth maps.
+- Algorithm: Implements a cost aggregation and disparity computation strategy optimized for the underlying silicon architecture
+
+| Strengths                                                                        | Weaknesses                                                                  |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Very fast** – ~30 ms per frame at full resolution                              |  **Requires configuration** – different modes needed for different scenes   |
+| **Highly efficient** – minimal compute usage, no DSP load, low CPU load          | **Struggles with low-texture regions** where stereo matching is difficult   |
+| **High detail** – detects very small objects and preserves full-resolution depth |                                                                             |
+| **Highly configurable** – many tuning parameters for specific use cases          |                                                                             |
+
+
+### Neural Depth
+
+**OAK4 devices with {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %}** builds on the depth accuracy and extends it with on-device 
+{% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" %}**Neural Depth**{% /link %}, which can run on its own or complement 
+stereo depth to improve performance in challenging scenes.
+
+
+{% video src="overview/paleta_neural_large_800x450.webm" autoplay=true loop=true muted=true playsinline=true disable-controls=true disable-rounded=false /%}
+
+#### Key Characteristics
+- Concept: The LENS (Luxonis Edge Neural Stereo) model, a proprietary Luxonis architecture, utilizing state-of-the-art techniques in neural stereo matching. **It runs fully on device** utilizing some of the on board AI compute
+- Mechanism: A deep neural network (DNN)
+    - inputs: stereo pair rectified left and rectified right
+    - outputs: disparity map, confidence map, edge detection map
+- Resolution: offers 5 variants ranging from very small resolution (fast) to full resolution (slow) to manage the computational cost inherent in DNN inference, this allows users to choose the best tradeoff for their use case.
+
+| Strengths                                                                         | Weaknesses                                                                                                   |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Best visual quality** – produces the most visually appealing depth maps         | **Higher latency / lower FPS** – for Larger models                                                           |
+| **Excellent object segmentation** – clearly separates objects from the background | **Small object detail loss** – small objects may blend with the background when using smaller model variants |
+| **High fill rate** – produces dense depth maps with minimal missing areas         | **Overfilling** – distant regions (e.g., sky) may be incorrectly filled with depth                           |
+| **Lowest overall depth error** among the available methods                        | **High compute usage** – larger models consume significant AI processing resources                           |
+| **Works with passive stereo setups**                                              |                                                                                                              |
+
+
+### Neural Assisted Stereo
+
+For the best of both worlds, combination of Classical and Neural Stereo:
+{% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}**Neural Assisted Stereo**{% /link %}, 
+which pairs stereo accuracy with learned robustness.
+
+#### RVC4 (Neural Assisted Stereo)
+
+{% video src="overview/shelves_nas_800x450.webm" autoplay=true loop=true muted=true playsinline=true disable-controls=true disable-rounded=false /%}
+
+
+
+#### Key Characteristics
+- Concept: The depth information from the lower-resolution Neural Stereo output is injected directly into the input images of the stereo algorithm which then proceeds with feature matching, cost aggregation and disparity refinement steps of the full-resolution data.
+- Produces a high-resolution, dense depth map that benefits from the pixel accuracy of the HW block and the contextual accuracy of the neural network.
+
+| Strengths                                                                                                                      | Weaknesses                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| **Combines stereo and neural advantages** – high-resolution, low-latency stereo enhanced with neural robustness                | **Potential hallucinations** – combining neural priors with stereo matching can introduce incorrect depth estimates |
+| **Flexible and tunable** – can be adjusted for specific application requirements                                               | **Visual fidelity below LENS** – depth maps are not as visually refined as those produced by Neural Depth           |
+| **Better small-object detail than neural stereo**                                                                              |                                                                                                                     |
+| **Higher performance than neural depth** – faster and capable of producing higher-resolution depth maps                        |                                                                                                                     |
+| **Strong edge accuracy** – object boundaries are close to Neural Depth quality                                                 |                                                                                                                     |
+| **Efficient execution** – low DSP and CPU load                                                                                 |                                                                                                                     |                                                                                                              |
+
+{% img src="overview/neural_assisted_stereo_transition.gif" /%}
+
+
+## Time of Flight (ToF) Depth
+
+{% link href="article://software-v3.depthai.depthai-components.nodes.tof" %}**ToF Depth**{% /link %} uses a modulated light pulse to measure the round-trip travel time of photons, giving reliable range on low-texture or low-light surfaces where stereo can struggle. It can only be utilized on {% link href="https://docs.luxonis.com/hardware/?f-tof=true" %}**ToF devices**{% /link %}. Unlike stereo, ToF maintains a {% link href="article://hardware.platform.depth.depth-accuracy" scroll-to="Depth Accuracy-ToF Depth Accuracy" %}**consistent error profile over distance**{% /link %}, delivering predictable accuracy across the full range but at a cost of lower FPS.
+
+### RVC2 ToF
+{% img src="overview/tof_depth_box.gif" /%}
+
+### RVC4 ToF
+{% video src="overview/ST_TOF_face_800x450.webm" autoplay=true loop=true muted=true playsinline=true disable-controls=true disable-rounded=false /%}
+
+## Depth self-healing
+
+If stereo depth gets distorted (eg. because of serious mechanical impact or calibration drift), DepthAI provides {% link href="article://hardware.platform.depth.dynamic-calibration" %}**Dynamic Calibration**{% /link %} with which you can setup your camera to continuously "self-heal". Furthermore, {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}**AutoCalibration**{% /link %} was {% link href="article://software-v3.depthai.release-notes" scroll-to="Release Notes-DepthAI 3.5.0" %}introduced in DepthAI 3.5.0{% /link %}. Additionally you can also resort to fixing stereo depth {% link href="article://hardware.platform.depth.manual-calibration" %}**manually**{% /link %}.
+
+{% img src="overview/dynamic_calibration_short.gif" /%}
+
+## Code-less quick start with App Store
+
+{% large-card title="OAK Viewer"
+image={ src: "cloud/hub-oak-viewer.webp", alt: "Depth Anything App", maxWidth:"300" }
+action={ text: "Open it on Luxonis Hub", href: "https://hub.luxonis.com/control/store/a_BVRxGDVXnoTrkd3NTB2RQa?view=page"}
+%}
+OAK Viewer is a GUI application that allows you to easily evaluate the camera by visualizing its output in real-time. You can try it out:
+ - {% link href="https://hub.luxonis.com/control/store/a_BVRxGDVXnoTrkd3NTB2RQa?view=page" %}OAK Viewer on Luxonis Hub{% /link %} or 
+ - {% link href="article://software-v3.depthai.tools.oak-viewer" %}install it on your host machine{% /link %}. 
+{% /large-card %}
+
+## Guides and examples
+{% large-card title="" %}
+{% grid style="6-6" gap="small" %}
+
+{% link-card href="article://software-v3.depthai.examples.stereo_depth.stereo_depth" title="StereoDepth example" text="Classical stereo with configurable modes" /%}
+
+{% link-card href="article://software-v3.depthai.examples.stereo_depth.neural_assisted_stereo" title="Neural Assisted Stereo" text="Classical stereo with added NeuralDepth for better performance" /%}
+
+{% link-card href="article://software-v3.depthai.examples.neural_depth.neural_depth" title="NeuralDepth examples" text="Upgrade your point clouds with neural depth" /%}
+
+{% link-card href="article://software-v3.depthai.depthai-components.nodes.tof" title="Time of Flight" text="Extract depth data from our Time of Flight sensor" /%}
+
+{% /grid %}
+{% /large-card %}
+
+{% partial file="software/footer-short" /%}

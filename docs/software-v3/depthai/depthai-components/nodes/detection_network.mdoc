@@ -1,0 +1,79 @@
+---
+title='DetectionNetwork'
+tags=['rvc2','rvc4']
+---
+
+# DetectionNetwork
+
+DetectionNetwork node extends the [NeuralNetwork](article://software-v3.depthai.depthai-components.nodes.neural_network) by also performing on-camera parsing (decoding) step, which
+parses the NN output (byte array) into bounding boxes, labels, and confidence values, which are formatted into [ImgDetections](article://software-v3.depthai.depthai-components.messages.img_detections) message.
+
+Detection Network currently supports YOLO and SSD NN output formats, and replaces `YoloDetectionNetwork` and `MobileNetDetectionNetwork` from DepthAI API v2.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+pipeline = dai.Pipeline()
+detection = pipeline.create(dai.node.DetectionNetwork)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto detection = pipeline.create<dai::node::DetectionNetwork>();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node titles=["Detection Network"] inputs=[{ "title": "input (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] outputs=[{ "title": "out (ImgDetections)", "url":"article://software-v3.depthai.depthai-components.messages.img_detections" }, { "title": "passthrough (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "outNetwork (NNData)", "url":"article://software-v3.depthai.depthai-components.messages.nn_data" }] /%}
+
+`outNetwork` outputs raw/unparsed NN output (byte array) from the NN, which could be used for custom parsing on the host.
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+pipeline = dai.Pipeline()
+camera = pipeline.create(dai.node.Camera).build()
+detection = pipeline.create(dai.node.DetectionNetwork).build(camera, dai.NNModelDescription("yolov6-nano"))
+detection.setConfidenceThreshold(0.5)
+detection.input.setBlocking(False)
+```
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto camera = pipeline.create<dai::node::Camera>()->build();
+auto detection = pipeline.create<dai::node::DetectionNetwork>()->build(camera, dai::NNModelDescription("yolov6-nano"));
+detection->setConfidenceThreshold(0.5f);
+detection->input.setBlocking(false);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Detection network](article://software-v3.depthai.examples.detection_network.detection_network) - Run a YOLOv6n object detection model and display results (bounding boxes) on a video stream.
+- [Detection network remap](article://software-v3.depthai.examples.detection_network.detection_network_remap) - Run a YOLOv6 object detection model and map the bounding boxes onto a depth frame.
+- [Detection network replay](article://software-v3.depthai.examples.detection_network.detection_network_replay)  - Run a YOLOv6 object detection model on a replayed video stream, visualize detections in our custom-built visualizer.
+
+
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::DetectionNetwork" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}
+

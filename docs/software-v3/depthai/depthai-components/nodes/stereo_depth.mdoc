@@ -1,0 +1,221 @@
+---
+title='StereoDepth'
+tags=['rvc2','rvc4']
+---
+
+# StereoDepth
+
+StereoDepth node calculates disparity and/or depth from a stereo pair of [Camera](article://software-v3.depthai.depthai-components.nodes.camera) nodes.
+
+{% large-card
+  title="Configure Stereo Depth"
+  variant="primary"
+  action={ text: "Open tutorial", href: "article://hardware.platform.depth.configuring-stereo-depth" }
+%}
+Learn how to achieve the best depth results with step-by-step configuration guide.
+{% /large-card %}
+
+To view the accuracy measurements, see {% link href="article://hardware.platform.depth.depth-accuracy" %}Depth Accuracy{% /link %}.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+stereo = pipeline.create(dai.node.StereoDepth)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+auto stereo = pipeline.create<dai::node::StereoDepth>();
+
+
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node   titles=["StereoDepth"] inputs=[{ "title": "left (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "right (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "inputConfig (StereoDepthConfig)", "url":"article://software-v3.depthai.depthai-components.messages.stereo_depth_config" }] outputs=[{ "title": "confidenceMap (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "rectifiedLeft (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "syncedLeft (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "disparity (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "rectifiedRight (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "syncedRight (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "outConfig (StereoDepthConfig)", "url":"article://software-v3.depthai.depthai-components.messages.stereo_depth_config" }] /%}
+
+- `Debug outputs`:
+  - `debugDispLrCheckIt1`: [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame)
+  - `debugDispLrCheckIt2`: [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame)
+  - `debugExtDispLrCheckIt1`: [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame)
+  - `debugExtDispLrCheckIt2`: [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame)
+  - `debugDispCostDump`: [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame)
+  - `confidenceMap`: [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame)
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+pipeline = dai.Pipeline()
+stereo = pipeline.create(dai.node.StereoDepth)
+
+# Set profile preset to ROBOTICS
+stereo.setDefaultProfilePreset(dai.node.StereoDepth.PresetMode.ROBOTICS)
+# Better handling for occlusions:
+stereo.setLeftRightCheck(True)
+# Closer-in minimum depth, disparity range is doubled:
+stereo.setExtendedDisparity(True)
+# Better accuracy for longer distance, fractional disparity 32-levels:
+stereo.setSubpixel(True)
+
+# Define and configure MonoCamera nodes beforehand
+left.out.link(stereo.left)
+right.out.link(stereo.right)
+```
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto stereo = pipeline.create<dai::node::StereoDepth>();
+
+// Set profile preset to ROBOTICS
+stereo->setDefaultProfilePreset(dai::node::StereoDepth::PresetMode::ROBOTICS);
+// Better handling for occlusions:
+stereo->setLeftRightCheck(true);
+// Closer-in minimum depth, disparity range is doubled:
+stereo->setExtendedDisparity(true);
+// Better accuracy for longer distance, fractional disparity 32-levels:
+stereo->setSubpixel(true);
+
+// Define and configure MonoCamera nodes beforehand
+left->out.link(stereo->left);
+right->out.link(stereo->right);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Stereo Depth](article://software-v3.depthai.examples.stereo_depth.stereo_depth) - Visualize disparity depth from stereo camera.
+- [Stereo Depth Remap](article://software-v3.depthai.examples.stereo_depth.stereo_depth_remap) - Remap geometry from disparity depth <frame> to color frame.
+- [Stereo Depth From Host](article://software-v3.depthai.examples.stereo_depth.stereo_depth_from_host) - Runs stereo disparity on-device using pre-rectified stereo images from the host.
+- [Stereo Depth Filters](article://software-v3.depthai.examples.stereo_depth.stereo_depth_filters) - Apply various filters to the stereo depth output.
+- [Stereo Depth Calibration Update](article://software-v3.depthai.examples.stereo_depth.stereo_depth_calibration_update) - Update stereo calibration parameters on-the-fly.
+
+## Depth Alignment
+
+Image alignment is used for aligning depth map to a specific stream.
+
+For Depthai v3, the default Stereo Depth alignment is **RECTIFIED_LEFT**.
+
+```python
+pipeline = dai.Pipeline()
+stereo = pipeline.create(dai.node.StereoDepth)
+ # alignment to RECTIFIED_LEFT or RECTIFIED_RIGHT
+stereo.setDepthAlign(dai.StereoDepthConfig.AlgorithmControl.DepthAlign.RECTIFIED_LEFT) 
+```
+
+Or you can use the {% link href="article://software-v3.depthai.depthai-components.nodes.image_align" %}ImageAlign{% /link %} node:
+
+```python
+align = pipeline.create(dai.node.ImageAlign)
+stereo.depth.link(align.input)
+rgbOut.link(align.inputAlignTo)  # Align depth to RGB
+align.outputAligned.link(sync.inputs["depth_aligned"])
+```
+
+## Configure Camera for High FPS
+
+The performance of the Stereo node is directly constrained by the MonoCamera configuration. 
+To achieve high frame rates (e.g., 60 FPS) with StereoDepth, the MonoCameras must be configured to deliver frames at the required rate.
+
+```python
+with dai.Pipeline(device) as pipeline:
+  stereo = pipeline.create(dai.node.StereoDepth)
+  mono_left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+  mono_right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+
+  def configure_cam(cam, size_x: int, size_y: int, fps: float):
+    cap = dai.ImgFrameCapability()
+    cap.size.fixed((size_x, size_y))
+    cap.fps.fixed(fps)
+  return cam.requestOutput(cap, True)
+
+  # Configure MonoCameras for 60 FPS at 640x400
+  mono_left_out = configure_cam(mono_left, 640, 400, 60)
+  mono_right_out = configure_cam(mono_right, 640, 400, 60)
+```
+
+From a processing standpoint, and in the absence of MonoCamera input constraints, the Stereo node itself is capable of processing image pairs at rates of up to 400 FPS when operating on 256×256 pixel inputs. 
+By default, however, the MonoCameras operate at 30 FPS, which limits the overall StereoDepth output accordingly.
+
+
+## Changing camera calibration during runtime
+
+Changing the camera calibration during runtime is possible.
+The calibration can be changed using the `device.setCalibration()` method and can be used in combination with {% link href="article://hardware.platform.depth.dynamic-calibration" %}dynamic calibration{% /link %} if device stereo quality degrades over time due to environmental factors.
+The same data can be obtained using the `device.getCalibration()`.
+
+## Platform-Specific Configuration
+
+Select your platform (RVC2 or RVC4) to view platform-specific documentation, presets, configuration options, and limitations.
+
+
+{% pick-panel default="RVC4" %}
+{% option title="RVC2" /%}
+{% pp-content for="RVC2" %}
+{% partial file="software/depthai/stereo_depth_rvc2" /%}
+{% /pp-content %}
+
+
+<!-- {% table-root style="overflow-x: auto; white-space: nowrap"%} -->
+<!-- {% table-header %} -->
+<!-- {% table-row %} -->
+<!-- {% table-header-cell %} Stereo depth mode {% /table-header-cell %} -->
+<!-- {% table-header-cell %} FPS for 1280x720 {% /table-header-cell %} -->
+<!-- {% table-header-cell %} FPS for 640x400 {% /table-header-cell %} -->
+<!-- {% /table-row %} -->
+<!-- {% /table-header %} -->
+<!-- {% table-body %} -->
+<!-- {% table-row %}{% table-cell %} Standard mode {% /table-cell %}{% table-cell %} 60 {% /table-cell %}{% table-cell %} 110 {% /table-cell %}{% /table-row %} -->
+<!-- {% table-row %}{% table-cell %} Left-Right Check {% /table-cell %}{% table-cell %} 55 {% /table-cell %}{% table-cell %} 105 {% /table-cell %}{% /table-row %} -->
+<!-- {% table-row %}{% table-cell %} Subpixel Disparity {% /table-cell %}{% table-cell %} 45 {% /table-cell %}{% table-cell %} 105 {% /table-cell %}{% /table-row %} -->
+<!-- {% table-row %}{% table-cell %} Extended Disparity {% /table-cell %}{% table-cell %} 54 {% /table-cell %}{% table-cell %} 105 {% /table-cell %}{% /table-row %} -->
+<!-- {% table-row %}{% table-cell %} Subpixel + LR check {% /table-cell %}{% table-cell %} 34 {% /table-cell %}{% table-cell %} 96 {% /table-cell %}{% /table-row %} -->
+<!-- {% table-row %}{% table-cell %} Extended + LR check {% /table-cell %}{% table-cell %} 26 {% /table-cell %}{% table-cell %} 62 {% /table-cell %}{% /table-row %} -->
+<!-- {% /table-body %} -->
+<!-- {% /table-root %} -->
+
+<!-- All stereo modes were measured for `depth` output with **5x5 median filter** enabled. For 720P, mono cameras were set -->
+<!-- to **60 FPS** and for 400P mono cameras were set to **110 FPS**. -->
+
+{% option title="RVC4" /%}
+{% pp-content for="RVC4" %}
+{% partial file="software/depthai/stereo_depth_rvc4" /%}
+{% /pp-content %}
+{% /pick-panel %}
+
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::StereoDepth" /%}
+{% /library-context %}
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::StereoDepthConfig" /%}
+{% /library-context %}
+
+
+{% partial file="software/footer-short" /%}

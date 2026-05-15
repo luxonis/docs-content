@@ -1,0 +1,117 @@
+---
+title='Sync'
+tags=['rvc2','rvc4']
+---
+
+# Sync
+
+The Sync node is used for synchronizing multiple input streams based on their timestamps. It outputs a grouped message containing synchronized frames from the input streams.
+The output message is a [MessageGroup](article://software-v3.depthai.depthai-components.messages.message_group) containing synchronized messages from all the input streams. These can be demultiplexed using the [MessageDemux](article://software-v3.depthai.depthai-components.nodes.message_demux) node.
+
+## How to Place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+sync = pipeline.create(dai.node.Sync)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+auto sync = pipeline.create<dai::node::Sync>();
+
+
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node   titles=["Sync"] inputs=[{ "title": "input1 (Any message type)", "url":"article://software-v3.depthai.depthai-components.messages" }, { "title": "input2 (Any message type)", "url":"article://software-v3.depthai.depthai-components.messages" }, { "title": "..." }] outputs=[{ "title": "out (MessageGroup)", "url":"article://software-v3.depthai.depthai-components.messages.message_group" }] /%}
+
+
+## Message Synchronization
+
+The Sync node aligns incoming messages based on their timestamps. The synchronization criteria and behavior can be configured using the `depthai.node.Sync.setSyncThreshold` and `depthai.node.Sync.setSyncAttempts`  method. More info in the {% link href="scroll-to://Reference" %}Reference section{% /link %}.
+
+### Sync Logic
+
+{% img src="software/depthai/nodes/sync_node_logic.webp" /%}
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+sync = pipeline.create(dai.node.Sync)
+
+# Configure threshold for timestamp alignment
+sync.setSyncThreshold(timedelta(milliseconds=50))
+
+# Configure inputs to be synchronized
+camRgb.video.link(sync.inputs["input1"])
+stereo.depth.link(sync.inputs["input2"])
+
+sync.out.link(xout.input)
+# ...
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+auto sync = pipeline.create<dai::node::Sync>();
+
+// Configure threshold for timestamp alignment
+sync->setSyncThreshold(std::chrono::milliseconds(50));
+
+// Configure inputs to be synchronized
+camRgb.video.link(sync->input["input1"]);
+stereo.depth.link(sync->input["input2"]);
+
+sync->out.link(xout.input);
+// ...
+
+
+
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of Functionality
+
+- [Sync](article://software-v3.depthai.examples.sync.sync) -Synchronize two or more data streams.
+- [Demuxing Synchronized Script Outputs](article://software-v3.depthai.depthai-components.messages.image_manip_config) - Use Sync node to synchronize multiple outputs from a Script node and demux them using MessageDemux.
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::Sync" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

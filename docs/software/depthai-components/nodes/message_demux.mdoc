@@ -1,0 +1,121 @@
+---
+title='MessageDemux'
+---
+
+# MessageDemux
+
+
+
+The MessageDemux (Demultiplexer) node is used to separate a [MessageGroup](article://software.depthai-components.messages.message_group) into individual outputs. It currently serves as way to demultiplex the output of [Sync](article://software.depthai-components.nodes.sync) node. 
+
+## How to Place It
+
+{% pick-panel default="Python" %} 
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+demux = pipeline.create(dai.node.MessageDemux)
+
+```
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+
+dai::Pipeline pipeline;
+auto demux = pipeline.create<dai::node::MessageDemux>();
+
+
+
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node   titles=["MessageDemux"] inputs=[{ "title": "input (MessageGroup)", "url":"article://software.depthai-components.messages.message_group" }] outputs=[{ "title": "output1" }, { "title": "output2" }, { "title": "..." }] /%}
+
+
+## Usage
+
+
+The MessageDemux node is particularly useful for handling different types of data coming from a single source. 
+For example, when the [Sync](article://software.depthai-components.nodes.sync) node is used to synchronize the outputs of multiple nodes, the output of the Sync node is a [MessageGroup](article://software.depthai-components.messages.message_group) containing all the messages from the synchronized nodes. The Demux node can be used to separate the messages into individual streams.
+
+
+{% pick-panel default="Python" %} 
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+
+# Create sync node and set sync threshold
+sync = pipeline.create(dai.node.Sync)
+sync.setSyncThresholdMs(timedelta(milliseconds=100))
+
+# Create demux node
+demux = pipeline.create(dai.node.MessageDemux)
+
+# Sync the outputs of multiple nodes
+rgb.preview.link(sync.inputs["rgb"])
+stereo.depth.link(sync.inputs["depth"])
+script.outputs["out"].link(sync.inputs["script"])
+
+sync.out.link(demux.input) # Sync output is a MessageGroup containing all the messages from the synchronized nodes
+
+# Demux the MessageGroup into individual messages
+demux.outputs["rgb"].link(xout1.input)
+demux.outputs["depth"].link(xout2.input)
+demux.outputs["script"].link(xout3.input)
+
+
+
+
+```
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+
+// Create sync node and set sync threshold
+auto sync = pipeline.create<dai::node::Sync>();
+sync->setSyncThreshold(std::chrono::milliseconds(100));
+
+// Create demux node
+auto demux = pipeline.create<dai::node::MessageDemux>();
+
+// Sync the outputs of multiple nodes
+rgb.preview.link(sync->input["rgb"]);
+stereo.depth.link(sync->input["depth"]);
+script.outputs["out"].link(sync->input["script"]);
+
+sync->out.link(demux->input); // Sync output is a MessageGroup containing all the messages from the synchronized nodes
+
+// Demux the MessageGroup into individual messages
+demux->outputs["rgb"].link(xout1.input);
+demux->outputs["depth"].link(xout2.input);
+demux->outputs["script"].link(xout3.input);
+
+
+
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of Functionality
+
+
+- [Demuxing Synchronized Script Outputs](article://software.depthai-components.messages.image_manip_config)
+
+## Reference
+
+{% library-context library="depthai" daiVersion=2 %}
+{% sdk-reference start-with="depthai.node.MessageDemux" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

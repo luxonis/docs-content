@@ -1,0 +1,350 @@
+---
+
+title = "DynamicCalibration"
+description = "Implementation guide to Luxonis Dynamic Calibration - diagnose calibration health, regenerate extrinsics on-device, and keep depth accuracy stable without special targets."
+tags=['rvc2', 'rvc4']
+---
+
+# DynamicCalibration - technical implementation
+
+DynamicCalibration is a **self-calibration workflow** built into **DepthAI 3.0** that restores and maintains stereo accuracy when temperature changes, physical shocks, or long-term drift degrade factory calibration.
+
+{% img src="software/depthai/nodes/before_after_dcl.webp" preview=true /%}
+
+On this page we layout the steps for technical implementation of the **DynamicCalibration into your projects**. If you want to know more about general information about DynamicCalibration, visit {% link href="article://hardware.platform.depth.dynamic-calibration" %}this page{% /link %}.
+
+### Key capabilities
+
+* **Restore depth performance**—brings the disparity map back to optimal visual quality.
+* **No targets required**—operate in natural scenes; just move the camera to capture a varied view.
+* **Rapid execution**—typically completes in seconds.
+* **Health monitoring**—run diagnostics at any time without flashing new calibration.
+
+## Automatic calibration options
+
+There are two ways to run automatic calibration on top of `DynamicCalibration`:
+
+- Use the {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration Host Node{% /link %} for explicit node-level control inside your pipeline.
+- Use `DEPTHAI_AUTOCALIBRATION` for deployment-time enablement without changing pipeline code.
+- Using direct setter of `Pipeline.setAutoCalibrationMode()` to enable automatic calibration without using the AutoCalibration Host Node.
+
+{% alert status="warning" %}
+From `DepthAI 3.6`, automatic calibration is enabled by default in `ON_START` mode. Use `OFF` to disable it.
+If your pipeline already includes a `DynamicCalibration` node or an `AutoCalibration` node, `AutoCalibrationMode` is not applied.
+{% /alert %}
+
+## Usage of the Dynamic Calibration Library (DCL)
+This section is a simple high-level representation of how to use the `DynamicCalibration` node in DepthAI for dynamic calibration workflows. 
+
+{% depthai-node size="medium"  titles=["Dynamic Calibration Library"] inputs=[{ "title": "inputControl(DynamicCalibrationControl)", "url":"article://software-v3.depthai.depthai-components.messages.dynamic_calibration_control" }] outputs=[{ "title": "calibrationOutput(DynamicCalibrationResult)", "url":"article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" }, { "title": "qualityOutput(CalibrationQuality)", "url":"article://software-v3.depthai.depthai-components.messages.calibration_quality" }, { "title": "coverageOutput(CoverageData)", "url":"article://software-v3.depthai.depthai-components.messages.coverage_data"}, { "title": "metricsOutput(CalibrationMetrics)", "url":"article://software-v3.depthai.depthai-components.messages.calibration_metrics"}] /%}
+
+Dynamic calibration takes as input a {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_control" %}DynamicCalibrationControl{% /link %} message with a command (eg. `ApplyCalibration`, `Calibrate`, ... see all available commands in the message definition). The node returns an output in one of the three output queues: 
+ - `calibrationOutput` with message type {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" %}DynamicCalibrationResult{% /link %},
+ - `qualityOutput` with message type {% link href="article://software-v3.depthai.depthai-components.messages.calibration_quality" %}CalibrationQuality{% /link %}
+ - `coverageOutput` with message type {% link href="article://software-v3.depthai.depthai-components.messages.coverage_data" %}CoverageData{% /link %}
+ - `metricsOutput` with message type {% link href="article://software-v3.depthai.depthai-components.messages.calibration_metrics" %}CalibrationMetrics{% /link %}
+
+depending on which input command was sent. 
+
+In the next paragraphs we are going to explore how to actually implement DCL into your code.
+
+#### Initializing the DynamicCalibration Node
+The `DynamicCalibration` node requires two synchronized camera streams from the same device. Here's how to set it up:
+
+
+```python
+import depthai as dai
+
+# initialize the pipeline
+pipeline = dai.Pipeline()
+
+# Create camera nodes
+cam_left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+cam_right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+
+# Request full resolution NV12 outputs
+left_out = cam_left.requestFullResolutionOutput()
+right_out = cam_right.requestFullResolutionOutput()
+
+# Initialize the DynamicCalibration node
+dyn_calib = pipeline.create(dai.node.DynamicCalibration)
+
+# Link the cameras to the DynamicCalibration
+left_out.link(dyn_calib.left)
+right_out.link(dyn_calib.right)
+
+device = pipeline.getDefaultDevice()
+calibration = device.readCalibration()
+device.setCalibration(calibration)
+
+pipeline.start()
+while pipeline.isRunning():
+    ...
+ 
+```
+
+#### Sending Commands to the Node
+Nodes in DepthAI communicate via input/output message queues.
+The DynamicCalibration node has several queues, but the most important for control is the inputControl queue.
+
+```Python
+# Initialize the command input queue
+command_input = dyn_calib.inputControl.createInputQueue()
+# Example command of sending a 
+command_input.send(dai.DynamicCalibrationControl.startCalibration())
+```
+
+**Available Commands**
+
+ - `StartCalibration()` - Starts the calibration process.
+ - `StopCalibration()` - Stops the calibration process.
+ - `Calibrate(force=False)` - Computes a new calibration based on the loaded data.
+    - force - no restriction on loaded data
+ - `CalibrationQuality(force=False)` - Evaluates the quality of the current calibration.
+    - force - no restriction on loaded data
+ - `LoadImage()` - Load one image from the device.
+ - `ComputeCalibrationMetrics(calibration)` - Compute calibration metrics as dataQuality and calibrationConfidence.
+ - `ApplyCalibration(calibration)` - Apply calibration to the device.
+ - `SetPerformanceMode(performanceMode)` - Send performance mode which will be used.
+ - `ResetData()` - Remove all previously loaded data.
+
+
+#### Receiving Data from the Node
+The node provides multiple output queues:
+ - `coverageOutput` → coverage statistics ({% link href="article://software-v3.depthai.depthai-components.messages.coverage_data" %}CoverageData{% /link %})
+ - `calibrationOutput` → calibration results ({% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" %}DynamicCalibrationResult{% /link %})
+ - `qualityOutput` → calibration quality check ({% link href="article://software-v3.depthai.depthai-components.messages.calibration_quality" %}CalibrationQuality{% /link %})
+ - `metricsOutput` → calibration statistics and data quality ({% link href="article://software-v3.depthai.depthai-components.messages.calibration_metrics" %}CalibrationMetrics{% /link %})
+
+```Python
+# queue for recieving new calibration
+calibration_output = dyn_calib.calibrationOutput.createOutputQueue()
+# queue for revieving the coverage
+coverage_output = dyn_calib.coverageOutput.createOutputQueue()
+# queue for checking the calibration quality 
+quality_output = dyn_calib.qualityOutput.createOutputQueue()
+# queue for checking the calibration metrics
+metrics_output = dyn_calib.metricsOutput.createOutputQueue()
+```
+
+Check references of `DynamicCalibrationResult`, `CoverageData`, `CalibrationQuality` and `CalibrationMetrics` to see exact data structures of the outputs.
+
+#### Reading Coverage Data
+Coverage data is received via `coverageOutput` when an image is loaded either manually (with `LoadImage` command) or during continuous calibration (after running `StartCalibration` command).
+
+**Manual Image Load**
+
+```Python
+# Load a single image
+command_input.send(dai.DynamicCalibrationControl.loadImage())
+
+# Get coverage after loading
+coverage = coverage_output.get()
+print(f"Coverage = {coverage.meanCoverage}")
+```
+
+**Continuous Collection During Calibration**
+
+```Python
+command_input.send(dai.DynamicCalibrationControl.startCalibration())
+
+while pipeline.isRunning():
+    # Blocking read
+    coverage = coverage_output.get()
+    print(f"Coverage = {coverage.meanCoverage}")
+
+    # Non-blocking read
+    coverage = coverage_output.tryGet()
+    if coverage:
+        print(f"Coverage = {coverage.meanCoverage}")
+```
+
+#### Reading Calibration Data
+Calibration results can be obtained from:
+ - `dai.DynamicCalibrationControl.startCalibration()` — starts collecting data and attempts calibration.
+ - `dai.DynamicCalibrationControl.calibrate(force=False)` — calibrates with existing loaded data (image must be loaded beforehand with `LoadImage` command as can be seen in the example below).
+
+Calibration data will be returned as {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" %}DynamicCalibrationResult{% /link %} message type.
+
+**Manual Image Load**
+
+```Python
+# Load a single image
+command_inputsend.(dai.DynamicCalibrationControl.loadImage())
+
+# Send a command to calibrate
+command_input.send(dai.DynamicCalibrationControl.calibrate(force=False))
+
+# Get calibration after loading
+calibration = calibration_output.get()
+print(f"Calibration = {calibration.info}")
+```
+
+**Continuous Collection**
+
+```python
+# Starts collecting data and attempts calibration
+command_input.send(dai.DynamicCalibrationControl.startCalibration())
+
+while pipeline.isRunning():
+    # Blocking read
+    calibration = calibration_output.get()
+    print(f"Calibration = {calibration.info}")
+
+    # Non-blocking read
+    calibration = calibration_output.tryGet()
+    if calibration:
+        print(f"Calibration = {calibration.info}")
+ 
+```
+
+
+
+#### Performance Modes
+Set the performance mode with 
+
+```python
+# Set performance mode
+dynCalibInputControl.send(dai.DynamicCalibrationControl.setPerformanceMode(dai.node.DynamicCalibration.OPTIMIZE_PERFORMANCE))
+```
+
+The performance mode sets the amount of data needed for the calibration. 
+
+```python
+dai.node.DynamicCalibration.PerformanceMode.OPTIMIZE_PERFORMANCE  # The most strict mode
+dai.node.DynamicCalibration.PerformanceMode.DEFAULT               # Less strict but mostly sufficient
+dai.node.DynamicCalibration.PerformanceMode.OPTIMIZE_SPEED        # Optimize speed over performance
+dai.node.DynamicCalibration.PerformanceMode.STATIC_SCENERY        # Not strict
+dai.node.DynamicCalibration.PerformanceMode.SKIP_CHECKS           # Skip all internal checks
+```
+
+---
+
+## Examples
+{% pick-panel default="Dynamic Calibration Interactive Visualizer" %}
+{% option title="Dynamic Calibration Interactive Visualizer" /%}
+{% option title="Calibration Quality Check" /%}
+{% option title="Dynamic Calibration" /%}
+
+<!-- ============================================ Dynamic Calibration Interactive Visualizer =========================================== -->
+{% pp-content for="Dynamic Calibration Interactive Visualizer" %}
+
+With the following commands you can clone and run the calibration integration.
+
+```bash
+git clone https://github.com/luxonis/depthai-core.git
+cd depthai-core/
+python3 -m venv venv
+source venv/bin/activate
+python3 examples/python/install_requirements.py
+python3 examples/python/DynamicCalibration/calibration_integration.py
+```
+
+{% /pp-content %}
+
+<!-- ==================================================== Calibration Quality Check ==================================================== -->
+
+{% pp-content for="Calibration Quality Check" %}
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% option title="C++" /%}
+{% pp-content for="Python" %}
+
+Run this example by following the {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/DynamicCalibration/README.md" %}README on Github{% /link %}.
+```python {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/refs/heads/main/examples/python/DynamicCalibration/calibration_quality_dynamic.py" %}
+```
+
+{% /pp-content %}
+{% pp-content for="C++" %}
+Example from our {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/cpp/DynamicCalibration/calibration_quality_dynamic.cpp" %}Github{% /link %}:
+```cpp {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/refs/heads/main/examples/cpp/DynamicCalibration/calibration_quality_dynamic.cpp" %}
+```
+{% /pp-content %}
+{% /pick-panel %}
+{% /pp-content %}
+
+<!-- ==================================================== Dynamic Calibration =========================================================== -->
+
+{% pp-content for="Dynamic Calibration" %}
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% option title="C++" /%}
+{% pp-content for="Python" %}
+Run this example by following the {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/DynamicCalibration/README.md" %}README on Github{% /link %}.
+```python {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/refs/heads/main/examples/python/DynamicCalibration/calibration_dynamic.py" %}
+```
+{% /pp-content %}
+{% pp-content for="C++" %}
+Example from our {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/cpp/DynamicCalibration/calibration_dynamic.cpp" %}Github{% /link %}:
+```cpp {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/refs/heads/main/examples/cpp/DynamicCalibration/calibration_dynamic.cpp" %}
+```
+{% /pp-content %}
+{% /pick-panel %}
+{% /pp-content %}
+<!-- ===================================================================================================================================== -->
+{% /pick-panel %}
+
+
+---
+
+
+{% alert status="warning" %}
+Dynamic Calibration will not fully restore the factory-specified absolute depth accuracy. Use factory tools for production-grade re-calibration.
+{% /alert %}
+
+---
+
+For more information please follow the example's README.
+
+## Scenery guidelines
+{% partial file="software/depthai-v3/dcl-scenery-guidelines" /%}
+
+
+## PerformanceMode tuning
+
+| Mode                   | When to use                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `DEFAULT`              | Balanced accuracy vs. speed.                                                     |
+| `STATIC_SCENERY`       | Camera is fixed, scene stable.                                                   |
+| `OPTIMIZE_SPEED`       | Fastest calibration, reduced precision.                                          |
+| `OPTIMIZE_PERFORMANCE` | Maximum precision in feature-rich scenes.                                        |
+| `SKIP_CHECKS`          | Automated pipelines, were internal check to guarantee scene quality are ignored. |
+
+{% alert status="success" %}
+For highest accuracy, combine **OPTIMIZE\_PERFORMANCE** with a dynamic, well-featured environment.
+{% /alert %}
+
+By combining appropriate scenery with the correct PerformanceMode, users can significantly improve calibration reliability and depth estimation quality.
+
+---
+## Limitations & notes
+
+* **Supported devices** — Dynamic Calibration is available for:
+    - All stereo OAK Series 2 cameras (excluding FFC)
+    - All stereo OAK Series 4 cameras
+* **DepthAI version** — requires **DepthAI 3.0** or later.
+* **Re-calibrated parameters** — updates **extrinsics only;** intrinsics remain unchanged.
+* **OS support** — Available on Linux, MacOS and Windows.
+* **Absolute depth spec** — DCL improves *relative* depth perception; absolute accuracy may still differ slightly from the original factory spec.
+<!-- * **DCL enabled** - Available for only devices calibrated with {% link href="https://discuss.luxonis.com/blog/3526-announcing-dramatic-improvement-to-oak-d-depth-accuracy" %}next generation calibration procedure{% /link %} and have DCL enabled.  --> <!-- TODO Uncomment after a solution script to this is approved and added -->
+
+---
+
+## Troubleshooting
+
+| Symptom                                                                                                                  | Possible cause                                                                           | Fix                                                 |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| *High reprojection error*                                                                                                | Incorrect model name or HFOV in board config                                             | Verify board JSON and camera specs                  |
+| Depth still incorrect after “successful” DCL                                                                             | Left / right cameras swapped                                                             | Swap sockets or update board config and recalibrate |
+| `nullopt` quality report                                                                                                 | Insufficient scene coverage                                                              | Move camera to capture richer textures              |
+| Runtime error: `"The calibration on the device is too old to perform DynamicCalibration, full re-calibration required!"` | The device calibration is too outdated for dynamic recalibration to provide any benefit. | A newer device is needed                            |
+
+---
+
+## See also
+
+ - {% link href="article://hardware.platform.depth.dynamic-calibration" %}General Dynamic Calibration information page{% /link %}
+ - {% link href="article://hardware.platform.depth.manual-calibration" %}Manual stereo and ToF calibration guide {% /link %}
+ - If you'd like automatic calibration operation, have a look at the {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration documentation page{% /link %}.

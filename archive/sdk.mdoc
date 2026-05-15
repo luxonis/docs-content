@@ -1,0 +1,185 @@
+---
+title = "SDK"
+---
+# SDK
+
+The RobotHub SDK provides all the necessary tools for developing Perception applications.
+
+We offer two frameworks: `robothub` and `robothub_core`.
+
+## robothub framework
+The **`robothub` framework** is your primary tool for building applications. It is constructed upon the `robothub_core` library,
+offering a wide range of convenient functions to effortlessly manage the common tasks required in any application.
+{% alert %}
+Note: The `robothub` framework is designed to support applications that utilize a **single device**.
+If you aim to operate a single application across multiple devices, you will need to install a separate instance of the app for each device.
+For applications that **utilize multiple devices**, please turn to the **`robothub_core` framework** to meet your requirements.
+{% /alert %}
+
+## robothub_core
+Direct use of the robothub_core framework is recommended only when you need to coordinate outputs from multiple devices.
+
+## Robothub Framework
+
+The **Robothub Framework** is a comprehensive library designed to streamline the development of applications that are deployed through the Luxonis Hub.
+Developed atop the `robothub-core` library, it serves as the foundational tool for crafting your application.
+This framework introduces user-friendly methods, enabling straightforward setup of your OAK device, effortless running of your application,
+and seamless interaction with the Robothub Agent.
+
+However, the most crucial element remains in your hands: devising innovative ways to harness the capabilities of our exceptional OAK devices for any
+ use case you envision. Your creativity is the key to unlocking the full potential of what the Robothub Framework has to offer.
+
+
+{% accordion %}
+
+{% accordion-item title="Device lifetime management" %}
+We make sure that your app is running at all times. It reports its state to Luxonis Hub Agent, automatically reconnects in case it gets disconnected.
+{% /accordion-item %}
+
+{% accordion-item title="User friendly API for interactions with Luxonis" %}
+We provide convenient methods for dealing with common tasks of every Perception application
+- Video streaming
+- Sending image Events
+- Sending video Events
+- Interactions with your applications frontend
+- Convenient methods for restarting, stopping the application and for rebooting or shutting down the Robot
+{% /accordion-item %}
+{% /accordion %}
+
+
+## Installation
+The Robothub Framework comes pre-installed with all images, ensuring seamless integration with the Luxonis Hub Agent right out of the box.
+While local installation is possible, it's important to note that this library is **not standalone** and must be used in conjunction with the Luxonis Hub
+Agent to function properly.
+
+## Code Examples
+Explore practical implementations and get a head start on your development with the Robothub Framework by visiting our
+[in the robothub-examples repository](https://github.com/luxonis/robothub-examples)
+Here, you'll find a variety of examples showcasing how to effectively utilize the framework in your projects.
+
+<!-- ## Example App
+
+Stream video with neural network detections visualized.
+
+```python
+from depthai_sdk import OakCamera
+from depthai_sdk.classes import DetectionPacket
+from robothub import BaseApplication, LiveView
+from typing import Any
+
+
+class BusinessLogic:
+    live_view = None
+
+    def process_packets(self, packet: DetectionPacket):
+        """
+        Process the packets received from the neural network's output.
+        Draws rectangles around detected objects and adds text and a line to the frame.
+
+        :param packet: DetectionPacket object containing detection results.
+        """
+        for detection in packet.detections:
+            bbox = [*detection.top_left, *detection.bottom_right]
+            self.live_view.add_rectangle(bbox, label=detection.label)
+
+        # All coordinates must be denormalized (relative to the frame size)
+        self.live_view.add_text(text='Hello, world!', coords=(50, 50))
+        self.live_view.add_line(pt1=(100, 100), pt2=(100, 200))
+
+
+class Application(BaseApplication):
+    business_logic = BusinessLogic()
+
+    def setup_pipeline(self, oak: OakCamera) -> None:
+        """
+        Defines the data pipeline for the application. This method can be invoked multiple
+        times during runtime by the framework. Therefore, Unique objects should be
+        instantiated as static class variables or within this class's __init__ method.
+
+        :param oak: OakCamera instance to build the pipeline with.
+        """
+        color = oak.create_camera(source='color', fps=30, encode='h264')
+        nn = oak.create_nn('yolov5n_coco_416x416', input=color)
+        self.business_logic.live_view = LiveView.create(device=oak, component=color, name="Detection stream", manual_publish=False)
+        # define where you want to process data from the camera
+        oak.callback(nn.out.main, self.business_logic.process_packets)
+``` -->
+<!-- 
+## Steps to create a Perception Application
+
+{% accordion %}
+
+{% accordion-item title="Create a class to process the camera outputs" %}
+    Implement a class method that will receive camera outputs. Use `oak.callback(component, callback)` in the
+    `setup_pipeline` method to define which data will be sent to which callback.
+```python
+class BusinessLogic:
+    live_view = None
+
+    def process_packets(self, packet: DetectionPacket):
+        pass
+```
+{% /accordion-item %}
+
+{% accordion-item title="Create an entry point" %}
+  Create a class that inherits from the `BaseApplication` defined in the Robothub framework.
+  ```python
+    from robothub import BaseApplication
+
+    class AmazingApp(BaseApplication):
+        business_logic = BusinessLogic()
+  ```
+  open `robotapp.toml` configuration file and make sure that `"app.py#[class_name]"` is set correctly to whatever class name you decided to use.
+  This is how it would look like in our example:
+  ```python
+    [runtime]
+    application = "app.py#AmazingApp"
+  ```
+{% /accordion-item %}
+
+{% accordion-item title="Implement the setup_pipeline() method" %}
+    Define the Pipeline using DepthAI-SDK and specify callback(s) where you process the Device outputs.
+    In the [DepthAI-SDK documentation](https://docs.luxonis.com/projects/sdk/en/latest/)
+    you can find a lot of [examples](https://docs.luxonis.com/projects/sdk/en/latest/tutorials/code_samples/)
+    and tips on how to create the perfect pipeline for your application.
+
+  ```python
+# Example Pipeline
+def setup_pipeline(self, oak: OakCamera):
+    """OakCamera is a class from the DepthAI SDK package that provides a simple interface to create pipelines."""
+
+    # Represents the RGB sensor
+    color = oak.create_camera(source='color', fps=30, encode='h264')
+    # Represents the neural network
+    nn = oak.create_nn('yolov5n_coco_416x416', input=color)
+    # Stream RGB sensor images to Luxonis Hub
+    self.business_logic.live_view = LiveView.create(device=oak, component=color, name="Detection stream", manual_publish=False)
+    # process_packets(self, packet: DetectionPacket) will receive nn + rgb outputs.
+    oak.callback(nn.out.main, self.object_detection.process_packets)
+  ```
+
+{% alert %}
+  The `setup_pipeline` method can be called multiple times during the application runtime by the framework itself.
+   Therefore, Unique objects should be instantiated as static class variables or within this class's __init__ method.
+{% /alert %}
+
+Use:
+
+  ```python
+    class Application(BaseApplication):
+        business_logic = BusinessLogic()
+  ```
+
+or
+
+```python
+class Application(BaseApplication):
+    def __init__(self):
+        super().__init__()
+        # create objects that need to be created only once
+        self.object_detection = ObjectDetection()
+```
+{% /accordion-item %}
+{% /accordion %}
+ -->
+

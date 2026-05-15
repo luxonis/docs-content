@@ -1,0 +1,106 @@
+---
+title='Warp'
+tags=['rvc2','rvc4']
+---
+
+# Warp
+
+Warp node is used for image warping and dewarping, which can be used to undistort images from wide FOV cameras.
+The node can also be used to apply a perspective transform to the image.
+
+{% pick-panel default="RVC2" %}
+{% option title="RVC2" /%}
+{% option title="RVC4" /%}
+{% pp-content for="RVC2" %}
+Warp node uses underlyting warp HW block (additional {% link href="article://hardware.platform.rvc.rvc2" scroll-to="Robotics Vision Core 2 (RVC2)-Hardware blocks and accelerators" %}docs here{% /link %}),
+with no extra resources (SHAVE/cmx cores). HW limitation: **width must be divisible by 16.**
+{% /pp-content %}
+{% pp-content for="RVC4" %}
+Warp node is also run on Warp engine (HW block on [RVC4](article://hardware.platform.rvc.rvc4) chip). Note: at the moment, chroma plane warping is not yet supported on RVC4, so only grayscale images can be warped (correctly).
+We're working with our silicon vendor to enable this feature.
+{% /pp-content %}
+{% /pick-panel %}
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+with dai.Pipeline() as pipeline:
+    warp = pipeline.create(dai.node.Warp)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+auto warp = pipeline.create<dai::node::Warp>();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node titles=["Warp"] inputs=[{ "title": "inputImage (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] outputs=[{ "title": "out (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline() as pipeline:
+    warp = pipeline.create(dai.node.Warp)
+    # Create a custom warp mesh
+    p1 = dai.Point2f(20, 20)
+    p2 = dai.Point2f(460, 20)
+    p3 = dai.Point2f(20, 460)
+    p4 = dai.Point2f(460, 460)
+    warp.setWarpMesh([p1,p2,p3,p4], 2, 2)
+    warp.setOutputSize((512,512))
+    warp.setMaxOutputFrameSize(512 * 512 * 3)
+
+    # Warp interpolation mode, choose between BILINEAR, BICUBIC, BYPASS
+    warp.setInterpolation(dai.Interpolation.BILINEAR)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+
+dai::Pipeline pipeline;
+
+auto warp = pipeline.create<dai::node::Warp>();
+// Create a custom warp mesh
+dai::Point2f p1(20, 20);
+dai::Point2f p2(460, 20);
+dai::Point2f p3(20, 460);
+dai::Point2f p4(460, 460);
+warp->setWarpMesh({p1,p2,p3,p4}, 2, 2);
+warp->setOutputSize({512, 512});
+warp->setMaxOutputFrameSize(512 * 512 * 3);
+
+// Warp interpolation mode, choose between BILINEAR, BICUBIC, BYPASS
+warp->setInterpolation(dai::node::Warp::Properties::Interpolation::BILINEAR);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Warp Mesh](article://software-v3.depthai.examples.warp.warp_mesh)
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::Warp" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}
+

@@ -1,0 +1,125 @@
+---
+title='Cast'
+tags=['rvc2','rvc4']
+---
+
+# Cast
+
+**Cast Node** is used to convert NNData messages to ImgFrame. This is useful in cases where applications need to use outputs from a NeuralNetwork node to be fed into nodes that only accept ImgFrame.
+
+## Node properties
+
+- `outputFrameType` - The type of the output frame. The type should be the same as the NN output frame type.
+
+- `offset` - The offset to be applied to the output frame. Default is `0`.
+- `scale` - The scale factor to be applied to the output frame. Default is `1`.
+
+Offset and scale are used to define a linear transformation of the pixel values. The formula is `output = input * scale + offset`.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+cast = pipeline.create(dai.node.Cast)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+auto cast = pipeline.create<dai::node::Cast>();
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node   titles=["Cast"] inputs=[{ "title": "Input (NNData)", "url":"article://software-v3.depthai.depthai-components.messages.nn_data" }] outputs=[{ "title": "output (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "passthroughInput (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+
+pipeline = dai.Pipeline()
+
+nn = pipeline.create(dai.node.NeuralNetwork)
+# Load a custom blob
+nn.setBlobPath("path_to_blob")
+
+cast = pipeline.create(dai.node.Cast)
+cast.setOutputFrameType(dai.ImgFrame.Type.BGR888p)
+cast.setScale(1)
+
+# Link the output of NN to the input of Cast
+nn.out.link(cast.input)
+
+# Send the casted output to a host via XLink
+xout = pipeline.create(dai.node.XLinkOut)
+xout.setStreamName("castOut")
+cast.output.link(xout.input)
+
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+
+dai::Pipeline pipeline;
+
+auto nn = pipeline.create<dai::node::NeuralNetwork>();
+// Load a custom blob
+nn->setBlobPath("path_to_blob");
+
+auto cast = pipeline.create<dai::node::Cast>();
+cast->setOutputFrameType(dai::ImgFrame::Type::BGR888p);
+cast->setScale(1);
+
+// Link the output of NN to the input of Cast
+nn->out.link(cast->input);
+
+// Send the casted output to a host via XLink
+auto xout = pipeline.create<dai::node::XLinkOut>();
+xout->setStreamName("castOut");
+cast->output.link(xout->input);
+
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [NN Blur Cast](article://software-v3.depthai.examples.cast_blur)
+- [NN Concat Cast](article://software-v3.depthai.examples.cast_concat)
+- [NN Subtract Cast](article://software-v3.depthai.examples.cast_diff)
+
+## Reference
+
+<!-- 
+{% library-context library="depthai" %}
+{% sdk-reference start-with="depthai.node.Cast" /%}
+{% /library-context %} 
+-->
+
+{% partial file="software/footer-short" /%}

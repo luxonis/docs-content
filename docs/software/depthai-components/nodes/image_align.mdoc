@@ -1,0 +1,111 @@
+---
+title='ImageAlign'
+---
+
+# ImageAlign
+
+**ImageAlign node** is used for aligning sensor frames to any other sensor frame on the device, including ToF sensors. It can also align two sensors with a static depth, making it useful for thermal-RGB alignment.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+pipeline = dai.Pipeline()
+align = pipeline.create(dai.node.ImageAlign)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+auto align = pipeline.create<dai::node::ImageAlign>();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+
+{% depthai-node   titles=["ImageAlign"] inputs=[{ "title": "inputConfig (ImageAlignConfig)", "url":"article://software.depthai-components.messages.image_align_config" }, { "title": "inputAlignTo (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }, { "title": "input (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }] outputs=[{ "title": "outputAligned (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }, { "title": "passthroughInput (ImgFrame)", "url":"article://software.depthai-components.messages.img_frame" }] /%}
+
+
+## How it works
+
+The `ImageAlign` node takes two inputs: `inputAlignTo` and `input`. The `inputAlignTo` is the frame to which the `input` frame will be aligned. The `input` frame will be aligned to the `inputAlignTo` frame and the aligned frame will be sent to the `outputAligned` output. The `inputAlignTo` is only read once to extract the frame metadata, then the `input` frame is reprojected and aligned to it based on the extrinsic calibration between the two sensors.
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+pipeline = dai.Pipeline()
+
+rgb_cam = pipeline.create(dai.node.ColorCamera)
+# Assume the RGB camera sensor is on port CAM_A
+rgb_cam.setBoardSocket(dai.CameraBoardSocket.CAM_A)
+
+tof = pipeline.create(dai.node.ToF)
+# Assume the ToF camera sensor is on port CAM_B
+tof_cam.setBoardSocket(dai.CameraBoardSocket.CAM_B)
+
+image_align = pipeline.create(dai.node.ImageAlign)
+# Align depth from ToF to RGB
+tof.depth.link(image_align.input)
+rgb_cam.video.link(image_align.inputAlignTo)
+
+# Send aligned output to the host
+image_align.outputAligned.link(xout.input)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline;
+
+auto rgbCam = pipeline.create<dai::node::ColorCamera>();
+// Assume the RGB camera sensor is on port CAM_A
+rgbCam->setBoardSocket(dai::CameraBoardSocket::CAM_A);
+
+auto tof = pipeline.create<dai::node::ToF>();
+// Assume the ToF camera sensor is on port CAM_B
+tofCam->setBoardSocket(dai::CameraBoardSocket::CAM_B);
+
+auto imageAlign = pipeline.create<dai::node::ImageAlign>();
+// Align depth from ToF to RGB
+tof->depth.link(imageAlign->input);
+rgbCam->video.link(imageAlign->inputAlignTo);
+
+auto xout = pipeline.create<dai::node::XLinkOut>();
+xout->setStreamName("aligned");
+// Send aligned output to the host
+imageAlign->outputAligned.link(xout->input);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Aligning mono and color cameras](article://software.depthai.examples.image_align)
+- [Thermal-RGB alignment](article://software.depthai.examples.thermal_align)
+- [ToF-RGB alignment](article://software.depthai.examples.tof_align)
+
+## Reference
+
+{% library-context library="depthai" daiVersion=2 %}
+{% sdk-reference start-with="depthai.node.ImageAlign" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

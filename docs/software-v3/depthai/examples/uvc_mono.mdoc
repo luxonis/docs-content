@@ -1,0 +1,63 @@
+---
+title='UVC Mono'
+---
+
+# UVC & Mono Camera
+
+This example demonstrates how to use a mono camera on your OAK device to function as a webcam. The UVC feature allows you to use your OAK device as a regular webcam in applications like OpenCV's `cv2.VideoCapture()`, native camera apps, and more.
+
+### How It Works:
+
+The [MonoCamera](article://software-v3.depthai.depthai-components.nodes.mono_camera) node outputs image data in the GRAY8 format. However, the [UVC](article://software-v3.depthai.depthai-components.nodes.uvc) node expects the data in NV12 format. To bridge this gap, an intermediary [ImageManip](article://software-v3.depthai.depthai-components.nodes.image_manip) node is used to convert the GRAY8 output from the MonoCamera node to NV12 format, which is then passed to the UVC node for streaming.
+
+### Similar samples:
+
+- [UVC & Color Camera](article://software-v3.depthai.examples.uvc_rgb)
+- [UVC & Disparity](article://software-v3.depthai.examples.uvc_disparity)
+
+{% partial file="software/install_from_pypi" /%}
+
+## Code used for testing
+
+```python
+import cv2
+
+# Initialize the VideoCapture object to use the default camera (camera index 0 is webcam)
+cap = cv2.VideoCapture(1)
+
+# Check if the camera opened successfully
+if not cap.isOpened():
+    print("Error: Could not open camera.")
+    exit()
+
+# Loop to continuously get frames from the camera
+while True:
+    ret, frame = cap.read()
+
+    if not ret:
+        print("Error: Could not read frame.")
+        break
+
+    cv2.imshow('Video Feed', frame)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+```
+## Source code
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python {% src-url="https://raw.githubusercontent.com/luxonis/depthai-python/main/examples/UVC/uvc_mono.py" %}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Pipeline
+
+{% flow file="examples/uvc_mono.pipeline" type="json" /%}
+
+{% partial file="software/footer-short" /%}
