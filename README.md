@@ -94,7 +94,10 @@ Optional GitHub variables:
 ```text
 DOCS_CONTENT_BUCKET=docs-content
 DOCS_PREVIEW_BASE_DOMAIN=preview.docs.luxonis.com
+R2_UPLOAD_CONCURRENCY=16
 ```
+
+`R2_UPLOAD_CONCURRENCY` controls parallel R2 uploads for preview bundles. Increase it if uploads are still too slow, or lower it if Cloudflare/npm starts rate limiting.
 
 ## Runtime submodule
 
