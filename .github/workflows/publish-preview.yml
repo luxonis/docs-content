@@ -1,32 +1,96 @@
-name: Build preview content bundle
+name: Build and publish preview content bundle
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
 
 jobs:
-  build-preview-bundle:
+  publish-preview-bundle:
     runs-on: ubuntu-22.04
     permissions:
       contents: read
+      deployments: write
       pull-requests: write
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DOCS_CONTENT_BUCKET: ${{ vars.DOCS_CONTENT_BUCKET || 'docs-content' }}
+      DOCS_PREVIEW_BASE_DOMAIN: ${{ vars.DOCS_PREVIEW_BASE_DOMAIN || 'preview.docs.luxonis.com' }}
+      PREVIEW_ID: content-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+      DOCS_R2_PREFIX: previews/content-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+      R2_UPLOAD_METHOD: s3
+      R2_UPLOAD_CONCURRENCY: ${{ vars.R2_UPLOAD_CONCURRENCY || '24' }}
+      R2_UPLOAD_RETRIES: ${{ vars.R2_UPLOAD_RETRIES || '5' }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || secrets.R2_ASSETS_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || secrets.R2_ASSETS_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Build preview bundle
         env:
           CONTENT_BUNDLE_TYPE: preview
-          CONTENT_RELEASE_ID: pr-${{ github.event.pull_request.number }}-${{ github.sha }}
+          CONTENT_RELEASE_ID: content-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
         run: npm run build
       - uses: actions/upload-artifact@v4
         with:
           name: docs-preview-content-bundle
           path: dist/content-bundle
-      - name: R2 upload placeholder
-        run: |
-          echo "Preview bundle artifact is ready. Wire R2 upload after Cloudflare credentials/resources are provisioned."
-          echo "Target prefix: previews/pr-${{ github.event.pull_request.number }}/"
+      - name: Upload preview bundle to R2
+        run: npm run upload:bundle:r2
+      - name: Create GitHub deployment
+        id: deployment
+        uses: actions/github-script@v7
+        env:
+          DOCS_PREVIEW_BASE_DOMAIN: ${{ env.DOCS_PREVIEW_BASE_DOMAIN }}
+          PREVIEW_ID: ${{ env.PREVIEW_ID }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const previewUrl = `https://${process.env.PREVIEW_ID}.${process.env.DOCS_PREVIEW_BASE_DOMAIN}/`;
+            const deployment = await github.rest.repos.createDeployment({
+              owner,
+              repo,
+              ref: context.payload.pull_request.head.sha,
+              task: 'deploy:docs-preview',
+              auto_merge: false,
+              required_contexts: [],
+              environment: `docs-preview/${process.env.PREVIEW_ID}`,
+              description: 'Luxonis docs preview content bundle',
+              transient_environment: true,
+              production_environment: false,
+            });
+            await github.rest.repos.createDeploymentStatus({
+              owner,
+              repo,
+              deployment_id: deployment.data.id,
+              state: 'success',
+              environment_url: previewUrl,
+              log_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+              description: 'Docs preview content bundle published',
+              auto_inactive: false,
+            });
+            core.setOutput('preview_url', previewUrl);
+      - name: Comment preview URL
+        uses: actions/github-script@v7
+        env:
+          PREVIEW_URL: ${{ steps.deployment.outputs.preview_url }}
+          PREVIEW_ID: ${{ env.PREVIEW_ID }}
+          DOCS_R2_PREFIX: ${{ env.DOCS_R2_PREFIX }}
+        with:
+          script: |
+            const marker = '<!-- luxonis-docs-preview-url -->';
+            const body = `${marker}\nDocs preview published:\n\n${process.env.PREVIEW_URL}\n\nR2 prefix: \`${process.env.DOCS_R2_PREFIX}/\``;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.rest.issues.listComments({ owner, repo, issue_number, per_page: 100 });
+            const existing = comments.data.find(comment => comment.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
