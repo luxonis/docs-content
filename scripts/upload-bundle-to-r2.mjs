@@ -1,16 +1,25 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 const bucket = requiredEnv("DOCS_CONTENT_BUCKET");
 const prefix = requiredEnv("DOCS_R2_PREFIX").replace(/^\/+|\/+$/g, "");
 const bundleDir = path.resolve(process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle");
-const concurrency = Number(process.env.R2_UPLOAD_CONCURRENCY ?? "16");
+const uploadMethod = process.env.R2_UPLOAD_METHOD ?? "s3";
+const concurrency = Number(process.env.R2_UPLOAD_CONCURRENCY ?? (uploadMethod === "s3" ? "24" : "6"));
+const maxRetries = Number(process.env.R2_UPLOAD_RETRIES ?? "5");
+const s3Client = uploadMethod === "s3" ? createS3Client() : null;
 
 if (!Number.isInteger(concurrency) || concurrency < 1) {
   console.error(`Invalid R2_UPLOAD_CONCURRENCY: ${process.env.R2_UPLOAD_CONCURRENCY}`);
+  process.exit(1);
+}
+
+if (!Number.isInteger(maxRetries) || maxRetries < 0) {
+  console.error(`Invalid R2_UPLOAD_RETRIES: ${process.env.R2_UPLOAD_RETRIES}`);
   process.exit(1);
 }
 
@@ -24,7 +33,9 @@ const manifest = files.find((file) => relativeBundlePath(file) === "manifest.jso
 const uploadFiles = manifest ? files.filter((file) => file !== manifest) : files;
 
 console.log(`Uploading ${uploadFiles.length}${manifest ? " + manifest" : ""} files to r2://${bucket}/${prefix}/`);
+console.log(`Upload method: ${uploadMethod}`);
 console.log(`Upload concurrency: ${concurrency}`);
+console.log(`Upload retries per file: ${maxRetries}`);
 
 await uploadMany(uploadFiles, concurrency);
 
@@ -52,7 +63,7 @@ async function uploadMany(paths, limit) {
       try {
         await uploadOne(file);
         completed += 1;
-        if (completed % 50 === 0 || completed === total) {
+        if (completed % 100 === 0 || completed === total) {
           console.log(`Uploaded ${completed}/${total} files`);
         }
       } catch (error) {
@@ -79,6 +90,53 @@ async function uploadMany(paths, limit) {
 
 async function uploadOne(file) {
   const key = `${prefix}/${relativeBundlePath(file)}`;
+  const label = relativeBundlePath(file);
+  let lastError;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      if (uploadMethod === "s3") {
+        await uploadOneWithS3(file, key);
+      } else if (uploadMethod === "wrangler") {
+        await uploadOneWithWrangler(file, key);
+      } else {
+        throw new Error(`Unsupported R2_UPLOAD_METHOD: ${uploadMethod}`);
+      }
+
+      if (attempt > 0) {
+        console.log(`Uploaded after retry ${attempt}: ${label}`);
+      }
+      return;
+    } catch (error) {
+      lastError = error;
+      if (attempt >= maxRetries) break;
+
+      const delayMs = retryDelayMs(attempt);
+      console.warn(`Upload failed for ${label}; retrying in ${delayMs}ms (${attempt + 1}/${maxRetries})`);
+      if (process.env.R2_UPLOAD_VERBOSE === "true") {
+        console.warn(error instanceof Error ? error.message : String(error));
+      }
+      await sleep(delayMs);
+    }
+  }
+
+  throw lastError;
+}
+
+async function uploadOneWithS3(file, key) {
+  if (!s3Client) throw new Error("S3 client is not configured");
+
+  await s3Client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: createReadStream(file),
+      ContentType: contentTypeFor(file),
+    }),
+  );
+}
+
+async function uploadOneWithWrangler(file, key) {
   await run("npx", ["wrangler", "r2", "object", "put", `${bucket}/${key}`, "--file", file]);
 }
 
@@ -103,6 +161,54 @@ async function listFiles(root) {
 
 function relativeBundlePath(file) {
   return path.relative(bundleDir, file).split(path.sep).join("/");
+}
+
+function createS3Client() {
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID ?? process.env.R2_ASSETS_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY ?? process.env.R2_ASSETS_SECRET_ACCESS_KEY;
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const endpoint = process.env.R2_ENDPOINT ?? (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : undefined);
+
+  if (!accessKeyId || !secretAccessKey || !endpoint) {
+    console.error("R2_UPLOAD_METHOD=s3 requires R2_ACCESS_KEY_ID/R2_SECRET_ACCESS_KEY and R2_ENDPOINT, or CLOUDFLARE_ACCOUNT_ID to derive the endpoint.");
+    console.error("You can set R2_UPLOAD_METHOD=wrangler to use wrangler r2 object put instead.");
+    process.exit(1);
+  }
+
+  return new S3Client({
+    region: "auto",
+    endpoint,
+    credentials: {
+      accessKeyId,
+      secretAccessKey,
+    },
+  });
+}
+
+function contentTypeFor(file) {
+  if (file.endsWith(".json")) return "application/json; charset=utf-8";
+  if (file.endsWith(".mdoc") || file.endsWith(".md")) return "text/markdown; charset=utf-8";
+  if (file.endsWith(".toml")) return "text/plain; charset=utf-8";
+  if (file.endsWith(".html")) return "text/html; charset=utf-8";
+  if (file.endsWith(".css")) return "text/css; charset=utf-8";
+  if (file.endsWith(".js") || file.endsWith(".mjs")) return "text/javascript; charset=utf-8";
+  if (file.endsWith(".svg")) return "image/svg+xml";
+  if (file.endsWith(".png")) return "image/png";
+  if (file.endsWith(".jpg") || file.endsWith(".jpeg")) return "image/jpeg";
+  if (file.endsWith(".webp")) return "image/webp";
+  if (file.endsWith(".gif")) return "image/gif";
+  if (file.endsWith(".pdf")) return "application/pdf";
+  return "application/octet-stream";
+}
+
+function retryDelayMs(attempt) {
+  const base = Math.min(30_000, 1_000 * 2 ** attempt);
+  const jitter = Math.floor(Math.random() * 500);
+  return base + jitter;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function run(command, args) {

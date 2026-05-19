@@ -87,17 +87,26 @@ Required GitHub secrets:
 ```text
 CLOUDFLARE_API_TOKEN
 CLOUDFLARE_ACCOUNT_ID
+R2_ACCESS_KEY_ID
+R2_SECRET_ACCESS_KEY
 ```
+
+`R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` should be Cloudflare R2 S3 API credentials with write access to the docs content bucket. The workflow also accepts the existing `R2_ASSETS_ACCESS_KEY_ID` / `R2_ASSETS_SECRET_ACCESS_KEY` secret names as fallback.
 
 Optional GitHub variables:
 
 ```text
 DOCS_CONTENT_BUCKET=docs-content
 DOCS_PREVIEW_BASE_DOMAIN=preview.docs.luxonis.com
-R2_UPLOAD_CONCURRENCY=16
+R2_UPLOAD_CONCURRENCY=24
+R2_UPLOAD_RETRIES=5
 ```
 
-`R2_UPLOAD_CONCURRENCY` controls parallel R2 uploads for preview bundles. Increase it if uploads are still too slow, or lower it if Cloudflare/npm starts rate limiting.
+The uploader uses the R2 S3-compatible API by default, which avoids spawning one Wrangler process per file and is much faster for large bundles.
+
+`R2_UPLOAD_CONCURRENCY` controls parallel S3 `PutObject` calls. Lower it if R2 starts throttling; raise it if uploads are stable and still too slow.
+
+`R2_UPLOAD_RETRIES` controls per-file retry attempts with exponential backoff.
 
 ## Runtime submodule
 
