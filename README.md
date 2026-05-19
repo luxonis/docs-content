@@ -98,13 +98,15 @@ Optional GitHub variables:
 ```text
 DOCS_CONTENT_BUCKET=docs-content
 DOCS_PREVIEW_BASE_DOMAIN=preview.docs.luxonis.com
-R2_UPLOAD_CONCURRENCY=24
+R2_UPLOAD_CONCURRENCY=12
 R2_UPLOAD_RETRIES=5
 ```
 
 The uploader uses the R2 S3-compatible API by default, which avoids spawning one Wrangler process per file and is much faster for large bundles.
 
-`R2_UPLOAD_CONCURRENCY` controls parallel S3 `PutObject` calls. Lower it if R2 starts throttling; raise it if uploads are stable and still too slow.
+The S3 uploader reads each file into a retryable buffer before upload. This avoids AWS SDK `non-retryable streaming request` failures on transient R2 errors.
+
+`R2_UPLOAD_CONCURRENCY` controls parallel S3 `PutObject` calls. Lower it if R2 starts throttling or memory usage is too high; raise it if uploads are stable and still too slow.
 
 `R2_UPLOAD_RETRIES` controls per-file retry attempts with exponential backoff.
 
