@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { createReadStream, existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
@@ -9,7 +9,7 @@ const bucket = requiredEnv("DOCS_CONTENT_BUCKET");
 const prefix = requiredEnv("DOCS_R2_PREFIX").replace(/^\/+|\/+$/g, "");
 const bundleDir = path.resolve(process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle");
 const uploadMethod = process.env.R2_UPLOAD_METHOD ?? "s3";
-const concurrency = Number(process.env.R2_UPLOAD_CONCURRENCY ?? (uploadMethod === "s3" ? "24" : "6"));
+const concurrency = Number(process.env.R2_UPLOAD_CONCURRENCY ?? (uploadMethod === "s3" ? "12" : "6"));
 const maxRetries = Number(process.env.R2_UPLOAD_RETRIES ?? "5");
 const s3Client = uploadMethod === "s3" ? createS3Client() : null;
 
@@ -113,9 +113,7 @@ async function uploadOne(file) {
 
       const delayMs = retryDelayMs(attempt);
       console.warn(`Upload failed for ${label}; retrying in ${delayMs}ms (${attempt + 1}/${maxRetries})`);
-      if (process.env.R2_UPLOAD_VERBOSE === "true") {
-        console.warn(error instanceof Error ? error.message : String(error));
-      }
+        console.warn(formatUploadError(error));
       await sleep(delayMs);
     }
   }
@@ -130,7 +128,11 @@ async function uploadOneWithS3(file, key) {
     new PutObjectCommand({
       Bucket: bucket,
       Key: key,
-      Body: createReadStream(file),
+      // Use a Buffer instead of a ReadStream. The AWS SDK cannot safely retry
+      // non-rewindable streaming request bodies; R2 transient failures then show
+      // up as "non-retryable streaming request" errors. Reading each file per
+      // attempt makes retries reliable. Keep concurrency moderate to bound memory.
+      Body: await readFile(file),
       ContentType: contentTypeFor(file),
     }),
   );
@@ -178,6 +180,10 @@ function createS3Client() {
   return new S3Client({
     region: "auto",
     endpoint,
+    forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+    maxAttempts: 1,
     credentials: {
       accessKeyId,
       secretAccessKey,
@@ -199,6 +205,13 @@ function contentTypeFor(file) {
   if (file.endsWith(".gif")) return "image/gif";
   if (file.endsWith(".pdf")) return "application/pdf";
   return "application/octet-stream";
+}
+
+function formatUploadError(error) {
+  if (!(error instanceof Error)) return String(error);
+  const metadata = error.$metadata ? ` metadata=${JSON.stringify(error.$metadata)}` : "";
+  const code = error.Code || error.code || error.name;
+  return `${code}: ${error.message}${metadata}`;
 }
 
 function retryDelayMs(attempt) {
