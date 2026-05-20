@@ -71,13 +71,13 @@ DOCS_DEV_BUILD_MARKDOWN=true npm run dev:website
 Pull requests publish content bundles to R2 under:
 
 ```text
-previews/content-pr-<pull-request-number>-<git-sha>/
+previews/content-pr-<pull-request-number>-<short-sha>/
 ```
 
 The preview URL posted to the PR uses the shared runtime Worker and preview hostname routing:
 
 ```text
-https://content-pr-<pull-request-number>-<git-sha>.preview.docs.luxonis.com/
+https://content-pr-<pull-request-number>-<short-sha>.preview.docs.luxonis.com/
 ```
 
 No separate Worker is deployed per PR. Paths after the hostname should match production paths.
