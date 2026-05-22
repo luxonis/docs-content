@@ -6,19 +6,35 @@ const aliasKey = process.env.DOCS_RUNTIME_PRODUCTION_ALIAS_KEY ?? "aliases/produ
 const output = process.env.GITHUB_OUTPUT;
 const s3Client = createS3Client();
 
-const response = await s3Client.send(
-  new GetObjectCommand({
-    Bucket: bucket,
-    Key: aliasKey,
-  }),
-);
+let alias;
+try {
+  const response = await s3Client.send(
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: aliasKey,
+    }),
+  );
 
-if (!response.Body) {
-  throw new Error(`Runtime alias has no body: r2://${bucket}/${aliasKey}`);
+  if (!response.Body) {
+    throw new Error(`Runtime alias has no body: r2://${bucket}/${aliasKey}`);
+  }
+
+  const text = await response.Body.transformToString();
+  alias = JSON.parse(text);
+} catch (error) {
+  const code = error && typeof error === "object" ? error.Code ?? error.name : undefined;
+  const status = error && typeof error === "object" ? error.$metadata?.httpStatusCode : undefined;
+  if (code !== "NoSuchKey" && status !== 404) {
+    throw error;
+  }
+
+  alias = {
+    release: "unpublished",
+    releaseId: "unpublished",
+    missing: true,
+  };
+  console.warn(`Runtime alias does not exist yet: r2://${bucket}/${aliasKey}. Continuing with runtime_release=unpublished.`);
 }
-
-const text = await response.Body.transformToString();
-const alias = JSON.parse(text);
 
 if (!alias.release || typeof alias.release !== "string") {
   throw new Error(`Runtime alias is missing release: r2://${bucket}/${aliasKey}`);
@@ -35,6 +51,7 @@ if (output) {
         `runtime_release_id=${alias.releaseId ?? alias.release}`,
         `runtime_alias_key=${aliasKey}`,
         `runtime_bucket=${bucket}`,
+        `runtime_alias_missing=${alias.missing ? "true" : "false"}`,
       ].join("\n") + "\n",
     ),
   );
