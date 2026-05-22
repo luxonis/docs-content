@@ -14,8 +14,6 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       DOCS_CONTENT_BUCKET: ${{ vars.DOCS_CONTENT_BUCKET || 'docs-content' }}
-      DOCS_RUNTIME_DATA_BUCKET: ${{ vars.DOCS_RUNTIME_DATA_BUCKET || 'docs-runtime-data' }}
-      DOCS_RUNTIME_PRODUCTION_ALIAS_KEY: ${{ vars.DOCS_RUNTIME_PRODUCTION_ALIAS_KEY || 'aliases/production-runtime.json' }}
       DOCS_PRODUCTION_ALIAS_KEY: ${{ vars.DOCS_PRODUCTION_ALIAS_KEY || 'aliases/production.json' }}
       CONTENT_RELEASE_ID: ${{ github.sha }}
       DOCS_R2_PREFIX: releases/${{ github.sha }}
@@ -32,14 +30,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Read latest production runtime
-        id: runtime
-        run: npm run read:runtime-alias
       - name: Build production bundle
         env:
           CONTENT_BUNDLE_TYPE: production
           CONTENT_RELEASE_ID: ${{ env.CONTENT_RELEASE_ID }}
-          DOCS_RUNTIME_RELEASE: ${{ steps.runtime.outputs.runtime_release }}
         run: npm run build
       - uses: actions/upload-artifact@v4
         with:
@@ -73,7 +67,6 @@ jobs:
         env:
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
           RELEASE_ID: ${{ env.CONTENT_RELEASE_ID }}
-          RUNTIME_RELEASE: ${{ steps.runtime.outputs.runtime_release }}
         with:
           script: |
             const { owner, repo } = context.repo;
@@ -84,7 +77,7 @@ jobs:
               state: 'success',
               environment_url: 'https://beta-docs.luxonis.com/',
               log_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
-              description: `Docs production content published: ${process.env.RELEASE_ID} using runtime ${process.env.RUNTIME_RELEASE}`,
+              description: `Docs production content published: ${process.env.RELEASE_ID}`,
               auto_inactive: false,
             });
       - name: Mark deployment failure
