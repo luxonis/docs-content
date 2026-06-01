@@ -7,6 +7,10 @@ import path from "node:path";
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
 const outputDir = process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle";
 const copiedRoots = ["docs", "partials", "faqs", "flows", "charts", "swaggers", "config", "changelog", "archive", "assets"];
+const PRODUCT_CATALOG_URLS = [
+  process.env.PRODUCT_CATALOG_URL ?? "https://docs-assets.luxonis.com/product-catalog.json",
+  process.env.PRODUCT_CATALOG_SNAPSHOT_URL ?? "https://docs-assets.luxonis.com/product-catalog-snapshot.json",
+];
 
 async function listFiles(root) {
   const files = [];
@@ -178,7 +182,20 @@ function formatLlmsEntry(entry) {
   return `- [${entry.title}](${markdownUrlForRoute(entry.route)})${summary ? `: ${summary}` : ""}`;
 }
 
-function generateLlmsTxt(navigation) {
+function productCatalogEntries(productCatalog) {
+  const products = Array.isArray(productCatalog?.products) ? productCatalog.products : [];
+  return products
+    .filter((product) => product && typeof product.name === "string")
+    .slice()
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .map((product) => ({
+      title: product.name,
+      route: `/hardware/products/${product.name}`,
+      description: product.description ?? undefined,
+    }));
+}
+
+function generateLlmsTxt(navigation, productCatalog) {
   const sections = Object.values(navigation).sort(byNavOrder);
   const lines = [
     "# Luxonis Documentation",
@@ -196,10 +213,31 @@ function generateLlmsTxt(navigation) {
     if (entries.length === 0) continue;
     lines.push(`## ${sectionTitle}`);
     lines.push(...entries.map(formatLlmsEntry));
+    if (section.localId === "hardware") {
+      const products = productCatalogEntries(productCatalog);
+      if (products.length > 0) {
+        lines.push("");
+        lines.push("### Hardware Products");
+        lines.push(...products.map(formatLlmsEntry));
+      }
+    }
     lines.push("");
   }
 
   return `${lines.join("\n").trim()}\n`;
+}
+
+async function fetchProductCatalog() {
+  for (const url of PRODUCT_CATALOG_URLS) {
+    try {
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      return await response.json();
+    } catch (error) {
+      console.warn(`Failed to fetch product catalog from ${url}: ${error}`);
+    }
+  }
+  return { products: [], ccms: {}, peripherals: {}, sensors: {} };
 }
 
 async function buildSiteStructure(inventory) {
@@ -236,13 +274,15 @@ for (const root of copiedRoots) {
   }
 }
 
+const productCatalog = await fetchProductCatalog();
 const siteStructure = await buildSiteStructure(inventory);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);
 await writeFile(path.join(outputDir, "routing.json"), `${JSON.stringify(siteStructure.routes, null, 2)}\n`);
-await writeFile(path.join(outputDir, "llms.txt"), generateLlmsTxt(siteStructure.navigation));
+await writeFile(path.join(outputDir, "product-catalog.json"), `${JSON.stringify(productCatalog, null, 2)}\n`);
+await writeFile(path.join(outputDir, "llms.txt"), generateLlmsTxt(siteStructure.navigation, productCatalog));
 
-for (const generated of ["navigation.json", "frontmatter.json", "routing.json", "llms.txt"]) {
+for (const generated of ["navigation.json", "frontmatter.json", "routing.json", "product-catalog.json", "llms.txt"]) {
   const file = path.join(outputDir, generated);
   inventory[generated] = { sha256: await hashFile(file), bytes: (await stat(file)).size };
 }
@@ -256,7 +296,7 @@ const manifest = {
   runtimeContract: 1,
   languages: { source: "en", localized: ["zh"] },
   roots: copiedRoots.filter((root) => existsSync(root)),
-  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", llms: "llms.txt" },
+  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", productCatalog: "product-catalog.json", llms: "llms.txt" },
   inventory,
 };
 
