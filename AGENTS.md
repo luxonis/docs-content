@@ -231,3 +231,4 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
 
 ## Important notes
  - Our cloud product is called Luxonis Hub (not Luxonis Cloud). Part of Luxonis Hub is Hub AI.
+ - This repository uses Conventional Commits for commit messages.

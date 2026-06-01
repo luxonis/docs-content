@@ -137,6 +137,71 @@ function updateChildrenCounts(nodes) {
   return total;
 }
 
+const DOCS_HOST = process.env.REACT_SITE_URL ?? "https://docs.luxonis.com";
+
+function byNavOrder(left, right) {
+  const orderDifference = (left.link.order ?? 0) - (right.link.order ?? 0);
+  if (orderDifference !== 0) return orderDifference;
+  return (left.link.text ?? left.link.frontmatter?.title ?? left.localId).localeCompare(
+    right.link.text ?? right.link.frontmatter?.title ?? right.localId,
+  );
+}
+
+function navRoute(page) {
+  const normalized = page.link.path.replaceAll("\\", "/").replace(/\/+$/, "");
+  return normalized === "" ? "/" : `/${normalized.replace(/^\/+/, "")}`;
+}
+
+function markdownUrlForRoute(route) {
+  const normalized = route.replace(/^\/+/, "");
+  return normalized === "" ? `${DOCS_HOST}/index.md` : `${DOCS_HOST}/${encodeURI(`${normalized}.md`)}`;
+}
+
+function collectVisibleEntries(children) {
+  const entries = [];
+  for (const page of Object.values(children).sort(byNavOrder)) {
+    if (!page.link.hidden && page.localId !== "404" && page.link.id !== "404") {
+      const title = page.link.frontmatter?.title ?? page.link.text;
+      const description = page.link.frontmatter?.description;
+      const route = navRoute(page);
+      if (page.hasPage && title && !page.link.frontmatter?.redirect_to && route !== "/") {
+        entries.push({ title, route, description });
+      }
+      entries.push(...collectVisibleEntries(page.navigation ?? {}));
+    }
+  }
+  return entries;
+}
+
+function formatLlmsEntry(entry) {
+  const summary = entry.description?.replace(/\s+/g, " ").trim();
+  return `- [${entry.title}](${markdownUrlForRoute(entry.route)})${summary ? `: ${summary}` : ""}`;
+}
+
+function generateLlmsTxt(navigation) {
+  const sections = Object.values(navigation).sort(byNavOrder);
+  const lines = [
+    "# Luxonis Documentation",
+    "",
+    "Luxonis builds spatial AI and robotic vision hardware, software, and cloud tools. OAK is the Luxonis camera and compute platform for depth perception, computer vision, and on-device AI.",
+    "",
+    `For building apps with a connected device, start with [oakctl](${markdownUrlForRoute("/software-v3/oak-apps/oakctl")}).`,
+    "",
+  ];
+
+  for (const section of sections) {
+    if (section.link.hidden || section.localId === "404" || section.link.id === "404") continue;
+    const sectionTitle = section.link.text ?? section.link.frontmatter?.title ?? section.localId;
+    const entries = collectVisibleEntries({ [section.localId]: section });
+    if (entries.length === 0) continue;
+    lines.push(`## ${sectionTitle}`);
+    lines.push(...entries.map(formatLlmsEntry));
+    lines.push("");
+  }
+
+  return `${lines.join("\n").trim()}\n`;
+}
+
 async function buildSiteStructure(inventory) {
   const frontmatterByFile = {};
   const routes = {};
@@ -175,8 +240,9 @@ const siteStructure = await buildSiteStructure(inventory);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);
 await writeFile(path.join(outputDir, "routing.json"), `${JSON.stringify(siteStructure.routes, null, 2)}\n`);
+await writeFile(path.join(outputDir, "llms.txt"), generateLlmsTxt(siteStructure.navigation));
 
-for (const generated of ["navigation.json", "frontmatter.json", "routing.json"]) {
+for (const generated of ["navigation.json", "frontmatter.json", "routing.json", "llms.txt"]) {
   const file = path.join(outputDir, generated);
   inventory[generated] = { sha256: await hashFile(file), bytes: (await stat(file)).size };
 }
@@ -190,7 +256,7 @@ const manifest = {
   runtimeContract: 1,
   languages: { source: "en", localized: ["zh"] },
   roots: copiedRoots.filter((root) => existsSync(root)),
-  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json" },
+  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", llms: "llms.txt" },
   inventory,
 };
 

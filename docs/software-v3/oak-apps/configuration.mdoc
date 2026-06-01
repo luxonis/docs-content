@@ -48,59 +48,88 @@ Next to App layer, there are two additional parallel layers:
 If any of these layers change, all the subsequent layers are rebuilt. Parallel layers are rebuilt independently of each other as they do not have mutual dependencies.
 
 #### Base Image
-Base image for the container needs to be debian based. The current default is `debian/bookworm-slim`, see example below:
+
+The default base image is `debian/bookworm-slim`, pulled from `registry-1.docker.io`.
+The full `base_image` configuration looks like this:
+
 ```toml
 [base_image]
-api_url = "https://registry-1.docker.io" # Service https address
-service = "registry.docker.io" # Name of Image Registry Service
-oauth_url = "https://auth.docker.io/token" # address to oauth 2.0 token for this service
-auth_type = "repository" # scope type
-auth_name = "library/debian" # name of resource
-
+api_url = "https://registry-1.docker.io" # Optional: Service https address
+service = "registry.docker.io" # Optional: Name of Image Registry Service
 image_name = "library/debian"
 image_tag = "bookworm-slim"
+
+oauth_url = "https://auth.docker.io/token" # Optional: address to oauth 2.0 token for this service
+auth_type = "repository" # Optional: scope type
+auth_name = "library/debian" # Optional: name of resource
 ```
 
 {% alert status="warning" title="Recommendation" %}
 For DepthAI OAK Apps, we recommend our {% link href="article://software-v3.oak-apps.base-image" %}Base Image{% /link %} that includes most of the dependencies you may need.
 {% /alert %}
 
-If you need a different Docker image as a base layer, you just need to define this image in `oakapp.toml` using:
+#### Using a Custom Base Image
+
+If you already develop with Docker, you can reuse that work in OAK Apps by pointing `base_image` to your own image. This is useful when you want to iterate on OS packages, runtimes, or shared dependencies in a familiar Docker workflow first, and then package the final app with `oakapp.toml`.
+
+This can also be a good fit when you are developing a reusable base environment and want to share it across multiple apps. Use a custom base image for stable, shared environment setup, and use `prepare_container` and `prepare_build_container` for app-specific runtime and build steps.
+
+To use a different image as the base layer, define it in `oakapp.toml` like this:
+
 ```toml
 [base_image]
-image_name = "library/debian"
-image_tag = "bookworm-slim"
+image_name = "myorg/my-base"
+image_tag = "latest"
 ```
-By default, it downloads images from Docker Hub, but you can specify a different repository. There are several limitations for the Docker image you can use: 
-- It must be a Debian 12-based image
-- It must support ARM architecture
-- It must be compatible with Docker's Manifest V2
 
-Alternatively, you can use a locally running registry and configure the `[base_image]` setting in `oakapp.toml` as follows:
+By default, images are pulled from Docker Hub, but you can also point `base_image` to a different registry using the `api_url` field.
+
+
+{% alert status="warning" title="Docker Hub unauthenticated pulls" %}
+`oak-agent` currently does unauthenticated pulls from Docker Hub. After repeated pulls, or when building from a shared network, Docker Hub may reject the request because of its anonymous pull rate limit.
+
+To avoid this, see {% link href="scroll-to://Self-Hosting a Container Registry" %}Self-Hosting a Container Registry{% /link %}.
+
+If that happens, the build can fail with an error similar to this:
+
+```sh
+oakctl command failed:
+   0: Received an error RPC response: Failed to build application container:
+      Image download failed: OCI registry client received an error:
+      APIError(ErrorList { errors: [Error { code: "TOOMANYREQUESTS", message:
+      "You have reached your unauthenticated pull rate limit.
+      https://www.docker.com/increase-rate-limit", detail: Null }] })
+```
+{% /alert %}
+
+#### Self-Hosting a Container Registry
+
+To avoid Docker Hub rate limits, you can self-host a container registry and point `base_image.api_url` to it during development.
+
+Run a registry that is reachable from the device:
+```bash
+docker run --rm -d -p 5000:5000 --name registry registry:2
+```
+
+Build and push an image to the local registry
+```sh
+echo "FROM ubuntu:26.04" > ./Dockerfile
+docker buildx build --platform linux/arm64 -t myapp-base:latest --load .
+docker tag myapp-base:latest localhost:5000/myapp-base:latest
+docker push localhost:5000/myapp-base:latest
+```
+
+Use the base image in the oakapp. Add the `[base_image]` section in `oakapp.toml` like this:
 
 ```toml
- [base_image]
- api_url = "http://localhost:5000" # Service http address visible from the device
- image_name = "my-base"
- image_tag = "local"
-```
-
-Plus serve this on local network:
-```bash
-docker run -d -p 5000:5000 --name zot ghcr.io/project-zot/zot-linux-amd64:latest
-
-# Only for local testing with insecure registry
-regctl registry set --tls=disabled localhost:5000
-docker buildx create --use --driver docker-container --driver-opt network=host
-
-# Create a simple base image
-echo "FROM debian:bookworm-slim" > ./Dockerfile
- 
-# set IP address of your local registry if not running on localhost
-docker buildx build -f ./Dockerfile --platform=linux/arm64 -t 127.0.0.1:5000/my-base:local --push .
+[base_image]
+api_url = "http://<self-hosted-registry-ip>:5000" # Service http address visible from the device
+image_name = "myapp-base"
+image_tag = "latest"
 ```
 
 Keep in mind that the app is built on the device, so the registry must be accessible from the device. The `base_image.api_url` has to point to the device's network-accessible address.
+For the uploaded image to work on an OAK4 device it has to be uploaded as a linux/arm64 image.
 
 #### Runtime And Build Layer
 Both `prepare_container` and `prepare_build_container` are arrays of commands that are executed in the container to prepare the respective layers. The only difference is that the build layer is not present at runtime.
@@ -133,7 +162,7 @@ build_steps = [
 ]
 ```
 
-You can ignore files from being copied to the container by adding a `.oakignore` file to your app's directory. 
+You can ignore files from being copied to the container by adding a `.oakappignore` file to your app's directory. 
 The syntax is similar to `.gitignore`. Example:
 ```plaintext
 # Ignore all .log files

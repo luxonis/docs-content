@@ -1,0 +1,115 @@
+---
+title = "Self-hosted oak-agent"
+description = "Documentation for running oak-agent in self-hosted environments."
+---
+
+# Self-hosted oak-agent
+
+The `oak-agent` service can be self-hosted on `amd64` and `arm64` Linux machines.
+Self-hosted `oak-agent` requires Docker and `systemd` to be installed on the host.
+
+
+## Installation
+Install the latest stable version by running:
+
+```bash {% no-copy=false %}
+curl -fsSL https://oakagent-releases.luxonis.com/self-hosted/stable/install-oak-agent.sh | sudo bash -s -- -y --password linux123
+```
+
+
+## Usage
+
+Find the host where `oak-agent` is installed by running `oakctl device list`:
+
+```sh {% no-copy=true never-wrap=true %}
+oakctl device list
++---+------------------+--------------------------------+----------------------------------------+------------------------+---------------+-------------------+
+| # | Serial Number    | Device                         | Connection                             | OS                     | Agent Version | Setup             |
++=============================================================================================================================================================+
+| 1 | 0e40028535f13370 | Raspberry Pi 5 Model B Rev 1.1 | 10.12.11.231, 10.12.102.35, 172.17.0.1 | Ubuntu 24.04.4 LTS     | 0.21.0        | Setup (unadopted) |
++---+------------------+--------------------------------+----------------------------------------+------------------------+---------------+-------------------+
+```
+
+Manage the service with `systemd`:
+
+#### Enable oak-agent
+
+```sh {% no-copy=true never-wrap=true %}
+sudo systemctl enable oak-agent
+```
+
+#### Disable oak-agent
+
+```sh {% no-copy=true never-wrap=true %}
+sudo systemctl disable oak-agent
+```
+
+
+## Building OAK Apps without an OAK device
+
+Self-hosted `oak-agent` can be used to build OAK Apps without an OAK4 device. This is useful for CI or for preparing
+`.oakapp` packages on a separate Linux host.
+
+If you want to install the built app on an OAK4 device afterward, the self-hosted agent must run on an `arm64`
+Linux machine.
+
+### Example: Build the UVC C++ example on self-hosted oak-agent and install it on an OAK4 device
+
+This example uses a `Raspberry Pi 5` as the self-hosted `oak-agent` host and an `OAK4` device as the deployment
+target.
+
+{% procedure %}
+{% procedure-step title="Install the self-hosted agent on Raspberry Pi 5" %}
+Use the {% link href="scroll-to://Installation" %}installation command above{% /link %}.
+{% /procedure-step %}
+
+{% procedure-step title="List available devices and connect oakctl to the self-hosted agent" %}
+```sh {% no-copy=true never-wrap=true %}
+oakctl device list
++---+------------------+--------------------------------+----------------------------------------+------------------------+---------------+-------------------+
+| # | Serial Number    | Device                         | Connection                             | OS                     | Agent Version | Setup             |
++=============================================================================================================================================================+
+| 1 | 0e40028535f13370 | Raspberry Pi 5 Model B Rev 1.1 | 10.12.11.231, 10.12.102.35, 172.17.0.1 | Ubuntu 24.04.4 LTS     | 0.21.0        | Setup (unadopted) |
++---+------------------+--------------------------------+----------------------------------------+------------------------+---------------+-------------------+
+| 2 | 2795412959       | Luxonis, Inc. OAK4-D R9        | 10.12.102.126, 172.23.136.130          | Luxonis OS RVC4 1.32.1 | 0.20.0        | Setup (unadopted) |
++---+------------------+--------------------------------+----------------------------------------+------------------------+---------------+-------------------+
+oakctl device connection set 1 # Connect to the first device
+```
+{% /procedure-step %}
+
+{% procedure-step title="Clone the oak-examples repository" %}
+This repository contains the UVC C++ example.
+
+```sh {% no-copy=true never-wrap=true %}
+git clone --depth 1 --branch main https://github.com/luxonis/oak-examples
+cd oak-examples
+git submodule update --init --recursive
+```
+{% /procedure-step %}
+
+{% procedure-step title="Build the UVC app" %}
+```sh {% no-copy=true never-wrap=true %}
+cd cpp/uvc
+oakctl app build .
+```
+{% /procedure-step %}
+
+{% procedure-step title="Install the built OAK App on the OAK4 device" %}
+```sh {% no-copy=true never-wrap=true %}
+oakctl app install *.oakapp -d 2
+```
+
+The `-d 2` argument selects the OAK4 device from the list above.
+{% /procedure-step %}
+
+{% procedure-step title="Check that the UVC app is running" %}
+```sh {% no-copy=true never-wrap=true %}
+oakctl app list -d 2
++---+--------+---------------------------------+---------+--------------+
+| E | App Id | Identifier                      | Status  | Frontend URL |
++=======================================================================+
+| * | d4ed4  | com.example.streaming.uvc:3.0.0 | running |              |
++---+--------+---------------------------------+---------+--------------+
+```
+{% /procedure-step %}
+{% /procedure %}
