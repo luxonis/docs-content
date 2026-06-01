@@ -5,9 +5,9 @@ description = "Record and replay data for easier development and testing."
 
 # Holistic Record and Replay
 
-To simplify development and later testing and debugging of your application, you can record and replay test data. This can be done without any changes to your code with the use of environmental variables and configuration files.
+To simplify development and later testing and debugging of your application, you can record and replay test data. This can be done without any changes to your code with the use of environmental variables and configuration files. You can create a holistic recording using the [holistic_record.py](article://software-v3.depthai.examples.record_replay.holistic_record) script and then replay it by setting the `DEPTHAI_REPLAY` environment variable to the path of the recording.
 
-Holistic record and replay works by recording data (messages) of source nodes used in an application ([Camera](article://software-v3.depthai.depthai-components.nodes.camera) and [IMU](article://software-v3.depthai.depthai-components.nodes.imu)) which can then be replayed as if the source nodes sent the same data again.
+Holistic record and replay works by recording the calibration, camera features information, and data (messages) of source nodes used in an application ([Camera](article://software-v3.depthai.depthai-components.nodes.camera) and [IMU](article://software-v3.depthai.depthai-components.nodes.imu)) which can then be replayed as if the source nodes sent the same data again.
 
 ## Holistic Record
 
@@ -52,8 +52,9 @@ In the above example, the `DEPTHAI_RECORD` environment variable is set to the re
 
 ```json
 {
-    "compressionLevel": 3,
     "outputDir": "recordings/",
+    "compressionLevel": 3,
+    "syncCameraOutputs": true,
     "videoEncoding": {
 	"enabled": true,
         "bitrate": 0,
@@ -65,8 +66,9 @@ In the above example, the `DEPTHAI_RECORD` environment variable is set to the re
 ```
 
 The configuration parameters are as follows:
- - `compressionLevel` configures the compression of the metadata. It ranges from 0 to 5 (inclusive) which corresponds to the following compression levels: `NONE`, `FASTEST`, `FAST`, `DEFAULT`, `SLOW`, `SLOWEST`
  - `outputDir` sets the output directory of the recording
+ - `compressionLevel` configures the compression of the metadata. It ranges from 0 to 5 (inclusive) which corresponds to the following compression levels: `NONE`, `FASTEST`, `FAST`, `DEFAULT`, `SLOW`, `SLOWEST`
+ - `syncCameraOutputs` enables camera output synchronization. This prevents dropped messages from causing issues when replaying into [StereoDepth](article://software-v3.depthai.depthai-components.nodes.stereo_depth) or similar nodes that require synchronized frames.
  - `videoEncoding` configures the [VideoEncoder](article://software-v3.depthai.depthai-components.nodes.video_encoder) that encodes the camera stream:
     - `enabled` enables the [VideoEncoder](article://software-v3.depthai.depthai-components.nodes.video_encoder). When `false`, the output of the [Camera](article://software-v3.depthai.depthai-components.nodes.camera) node is recorded which can decrease the device CPU usage while increasing bandwidth usage
     - `profile` sets the encoding profile
@@ -81,7 +83,7 @@ The configuration parameters are as follows:
 
 ## Holistic Replay
 
-Holistic replay replays recorded source streams. Similarly to holistic record it can be enabled in code:
+Holistic replay replays recorded source streams. It automatically loops the input streams and updates message timestamps and sequence numbers accordingly. Similarly to holistic record it can be enabled in code:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -113,5 +115,6 @@ DEPTHAI_REPLAY="./recordings/recording.tar" python3 application.py
 ## Limitations
 
 This functionality is a work in progress and comes with some limitations:
- - As it currently only records source node streams, replaying on a different device can produce unexpected results (e.g. as camera extrinsics are not recorded, `StereoDepth` can produce incorrect results if the calibration differs between the recording and replaying cameras)
+ - As replaying requires sending messages from the host to the device, using this functionality significantly reduces the fps of the pipeline.
+ - The frame timestamps can drift on each loop when replaying, as the loop timestamp offsets are calculated independently for each camera stream. This can cause issues with message synchronization after some time.
  - At this point in time, only single device pipelines can be holistically recorded and replayed.
