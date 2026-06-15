@@ -15,6 +15,18 @@ Typically, mismatches occur in input/output tensor shapes, names, or types.
 **SOLUTION**: Thoroughly check your model and the meaning of all conversion parameters and adjust them accordingly.
 You can help yourself with the [Netron](https://netron.app/) tool to study the characteristics of an ONNX model.
 
+### Model Converts but Predicts Incorrectly
+Conversion can succeed while runtime predictions are still wrong.
+This usually means the compiled model received the wrong input interpretation or that the outputs are being interpreted incorrectly.
+
+**SOLUTION**: Compare the same test image across the source framework, ONNX, and the converted model, then verify the following:
+- Input tensor name, shape, layout, and dtype match the source model.
+- `encoding.from` matches the source model's training-time color order and the runtime input matches `encoding.to`.
+- Normalization is applied exactly once. If conversion baked mean and scale into the exported model, do not repeat that normalization on the host.
+- An exported `config.json` with `mean: null` and `scale: null` can be correct; this often means preprocessing was already baked into the compiled model.
+- Resize, crop, and letterbox behavior still matches the original training or inference pipeline.
+- Class names, parser metadata, and `heads` configuration are present if the model requires semantic postprocessing.
+
 ### Incompatible Model Formats
 The source model format might not be supported by the conversion platform or the target format might not be compatible with certain features of the model.
 

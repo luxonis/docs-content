@@ -10,6 +10,7 @@ OAK devices support two depth families:
 
 - **{% link href="scroll-to://Stereo Depth" %}Stereo depth{% /link %}** (RVC2, RVC4) — depth from a stereo pair:
   - {% link href="scroll-to://Classical Stereo Depth" %}**Classical Stereo Depth**{% /link %} — {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %} node
+  - {% link href="scroll-to://GPUStereo" %}**GPUStereo**{% /link %} (RVC4) — {% link href="article://software-v3.depthai.depthai-components.nodes.gpu_stereo" %}GPUStereo{% /link %} node
   - {% link href="scroll-to://Neural Depth" %}**Neural Depth (LENS)**{% /link %} (RVC4) — {% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" %}NeuralDepth{% /link %} node
   - {% link href="scroll-to://Neural Assisted Stereo" %}**Neural Assisted Stereo**{% /link %} (RVC4)  — {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo{% /link %} node
 
@@ -30,6 +31,7 @@ OAK devices support two depth families:
 | Method                     | Typical / Ideal Use Case                                                                                                                   |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Classical Stereo Depth** | High-speed robotics, precise distance measurement, outdoor environments, well-textured scenes                                              |
+| **GPUStereo**              | High-quality point clouds on RVC4 when depth must run on arbitrary input resolutions         |
 | **Neural Depth (LENS)**    | Human or hand tracking, challenging environments with low texture or reflections (e.g., garages, warehouses), highest visual quality depth |
 | **Neural Assisted Stereo** | General-purpose depth, bin picking, object dimensioning, scenes requiring both robustness and high detail                                  |
 
@@ -63,6 +65,22 @@ triangulating pixel differences into real-world measurements. OAK cameras delive
 | **High detail** – detects very small objects and preserves full-resolution depth |                                                                             |
 | **Highly configurable** – many tuning parameters for specific use cases          |                                                                             |
 
+
+### GPUStereo
+
+On {% link href="article://hardware.platform.rvc.rvc4" %}**RVC4**{% /link %}, {% link href="article://software-v3.depthai.depthai-components.nodes.gpu_stereo" %}**GPUStereo**{% /link %} adds a GPU-based stereo option for synchronized stereo pairs. Its main advantage is that it can run depth on arbitrary input resolutions, which makes it a strong fit for high-quality point cloud generation.
+
+#### Key Characteristics
+- Concept: GPU-based stereo depth on RVC4 for synchronized stereo pairs.
+- Performance: Generally runs at a similar speed to Classical Stereo Depth while adding support for arbitrary input resolutions.
+- Resolution: Well suited to high-quality point clouds and pipelines where preserving more source-image detail matters.
+- Inputs and outputs: Accepts live camera outputs or already-rectified frames, and produces disparity and depth.
+
+| Strengths                                                                                   | Weaknesses                                                                                 |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Arbitrary input resolutions** – useful when point cloud quality depends on source detail  | **RVC4 only** – unavailable on earlier platforms                                           |
+| **Similar speed to Classical Stereo** – keeps a familiar throughput profile                 | **Smaller configuration surface** – fewer tuning controls than StereoDepth in `3.7.1`      |
+| **Flexible pipeline fit** – works well with non-standard or custom stereo input resolutions | **Still a stereo matcher** – low-texture or reflective scenes remain challenging           |
 
 ### Neural Depth
 
@@ -103,6 +121,7 @@ which pairs stereo accuracy with learned robustness.
 
 #### Key Characteristics
 - Concept: The depth information from the lower-resolution Neural Stereo output is injected directly into the input images of the stereo algorithm which then proceeds with feature matching, cost aggregation and disparity refinement steps of the full-resolution data.
+- Performance: On RVC4 `VPP` + `Neural Assisted Stereo` throughput of up to `50 FPS @ 1280x800` can be expected.
 - Produces a high-resolution, dense depth map that benefits from the pixel accuracy of the HW block and the contextual accuracy of the neural network.
 
 | Strengths                                                                                                                      | Weaknesses                                                                                                          |
@@ -149,6 +168,8 @@ OAK Viewer is a GUI application that allows you to easily evaluate the camera by
 {% grid style="6-6" gap="small" %}
 
 {% link-card href="article://software-v3.depthai.examples.stereo_depth.stereo_depth" title="StereoDepth example" text="Classical stereo with configurable modes" /%}
+
+{% link-card href="article://software-v3.depthai.examples.stereo_depth.gpu_stereo" title="GPUStereo example" text="RVC4 GPU stereo for high-quality point clouds at arbitrary input resolutions" /%}
 
 {% link-card href="article://software-v3.depthai.examples.stereo_depth.neural_assisted_stereo" title="Neural Assisted Stereo" text="Classical stereo with added NeuralDepth for better performance" /%}
 

@@ -8,32 +8,48 @@ title = "NN Archive"
 
 **NN Archive** is our own format that packages the **model executable(s)** and **configuration** files together into a `.tar.xz` archive.
 Configuration file encodes the architecture, pre- and post-processing, and other relevant information about the model required for seamless implementation across our ecosystem.
-For example, this simplifies specification of conversion parameters when converting the model with the **Modelconverter** tool,
+For example, this simplifies specification of conversion parameters when converting the model with the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter" %}ModelConverter{% /link %} tool or through {% link href="article://cloud.hubai.model-registry.detailed-conversion" %}Detailed Conversion in Hub{% /link %},
 or handling the pre- and post-processing when deploying the model in a **DepthAI** pipeline.
+
+{% alert status="info" %}
+An NN Archive always describes the model executable(s) stored inside it.
+If the archive contains an `ONNX` model, the values in `config.json` should match that `ONNX` model.
+If the archive contains a compiled `RVC` model, the values in `config.json` should describe that compiled model.
+{% /alert %}
 
 ## Model Executable(s)
 
-The model executable(s) constitutes the actual model used for inference.
-If the archive is destined for conversion, the file(s) needs to be in one of the **Modelconverter** supported formats:
+The model executable(s) constitute the actual model used for inference.
+If the archive is destined for conversion, the file(s) need to be in one of the formats supported by {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter" %}ModelConverter{% /link %}:
 - **ONNX** (`.onnx`),
 - **OpenVINO IR** (`.xml` and `.bin`), or
 - **TensorFlow Lite** (`.tflite`).
 
-If the archive is aimed for inference on our devices, the file needs to be in a **RVC compiled format** matching the requirements of the **RVC Platform** it's aimed to be ran on:
+If the archive is aimed for inference on our devices, the file needs to be in a **RVC compiled format** matching the requirements of the **RVC Platform** it is meant to run on:
 - **Binary Large Object** (`.blob` or `.superblob`) for RVC2 and RVC3 Platforms, or
 - **Deep Learning Container** (`.dlc`) for RVC4 Platform.
 
 ## Configuration
-`config.json` file encoding the **config scheme version** and a dictionary the representing model with **inputs**, **outputs**, **heads**, and **metadata** sections.
+`config.json` file encoding the **config scheme version** and a dictionary representing the model with **inputs**, **outputs**, **heads**, and **metadata** sections.
+
+### Where to get the values
+
+When building an `ONNX` NN Archive by hand, the most common sources of truth are:
+- the original training or inference code, for preprocessing and output semantics,
+- [Netron](https://netron.app/), for tensor names, shapes, and layouts,
+- and `onnxruntime`, for input and output names, shapes, and dtypes.
 
 ### Inputs
 This section configures the model's input stream(s).
 It's defined as a list of Input dicts. Each consists of the following fields:
-- **name** (str) - Name of the input layer.
-- **dtype** (str) - Input data type (_e.g._ 'float32').
+- **name** (str) - Name of the input layer. Copy this from the model stored in the archive.
+- **dtype** (str) - Input tensor data type (_e.g._ `float32` or `uint8`).
+This should match the datatype expected by the model input tensor.
 - **input_type** (str) - Type of input data ('raw' or 'image').
-- **shape** (list of ints) - Shape of the input data as a list of integers (_e.g._ [H,W], [H,W,C], [N,H,W,C], ...).
-- **layout** (str) - Lettercode interpretation of the input data dimensions (_e.g._, 'NCHW').
+- **shape** (list of ints) - Shape of the input data as a list of integers (_e.g._ `[H,W]`, `[H,W,C]`, `[N,H,W,C]`, ...).
+This should match the model input tensor shape exactly.
+- **layout** (str) - Lettercode interpretation of the input data dimensions (_e.g._ `NCHW`).
+This should match the order used by the model tensor shape.
 - **preprocessing** (dict) - Preprocessing applied to the input data.
     - **mean** (list of floats) - Mean values in channel order. Order depends on the order in which the model was trained on.
     - **scale** (list of floats) - Standardization values in channel order. Order depends on the order in which the model was trained on.
@@ -41,11 +57,19 @@ It's defined as a list of Input dicts. Each consists of the following fields:
     - **interleaved_to_planar** (bool): If True input to the model is interleaved (NHWC) else planar (NCHW). _Deprecated_, will be replaced by `dai_type` flag in future versions.
     - **dai_type** (str): DepthAI input type which is read by DepthAI to automatically setup the pipeline.
 
+{% alert status="note" %}
+`mean` and `scale` should describe the preprocessing expected by the model stored in the NN Archive.
+If your original preprocessing is `input = (input / 255.0 - mean) / std`, store `255 * mean` as `mean` and `255 * std` as `scale`.
+Do not swap mean and scale values when changing between `RGB` and `BGR`; only reorder the channels to match the encoding expected by the model.
+{% /alert %}
+
 ### Outputs
 This section configures the model's output stream(s).
 It's defined as a list of Output dicts. Each consists of the following fields:
 - **name** (str) - Name of the output layer.
-- **dtype** (str) - Data type of the output data (_e.g._ 'float32').
+- **dtype** (str) - Data type of the output data (_e.g._ `float32`).
+- **shape** (list of ints) - Shape of the output tensor.
+- **layout** (str) - Lettercode interpretation of the output tensor dimensions (_e.g._ `NC` or `NCHW`).
 
 ### Heads
 This section configures the post-processing steps applied to the model's output(s).
@@ -55,6 +79,7 @@ It's defined as a list of Head dicts. Each consists of the following fields:
 - **metadata** (dict): Head-specific metadata. Consult the [sourcecode](https://github.com/luxonis/luxonis-ml/blob/main/luxonis_ml/nn_archive/config_building_blocks/base_models/head_metadata.py) for more information.
 
 The Heads section is optional. If not defined, we assume raw output (no post-processing required).
+Use `heads` when the model output needs semantic interpretation, for example class names for classification or parser-specific metadata for detection or segmentation.
 
 ### Metadata
 This section represents model's metadata.
@@ -63,7 +88,8 @@ It's defined as a Metadata dict. It consists of the following fields:
 - **path** (str) - Path to the model executable (_e.g._ 'model.onnx').
 The path is relative to the archive root.
 In case of an OpenVINO IR model, provide here only the path to the `.xml` file and make sure that the `.bin` file is located in the same path.
-- **precision** (str) - Precision of the model's weights (_e.g._ 'float32').
+- **precision** (str) - Precision of the model's weights (_e.g._ `float32` or `float16`).
+This is the precision of the stored model file itself, not the datatype of individual input or output tensors.
 
 Additionally, feel free to add arbitrary fields to this section that help with understanding of the model.
 
@@ -74,7 +100,7 @@ In order to generate a NN Archive, follow the steps below:
 - prepare a model executable(s) by either training it from scratch or acquiring it from existing sources (beware of the model format).
 
 - prepare a `config.json`.
-Example configuration for a simple single input/output model without any pre- (mean=0, scale=1, reverse_channels=False) or post-processing requirements:
+Example configuration for a simple single input/output source `ONNX` model without any pre- (mean=0, scale=1, reverse_channels=False) or post-processing requirements:
 
 ```json
 {
@@ -115,8 +141,13 @@ Example configuration for a simple single input/output model without any pre- (m
         ],
         "outputs": [
             {
-                "name": "output_layer_name",
-                "dtype": "float32"
+                "name": "output",
+                "dtype": "float32",
+                "shape": [
+                    1,
+                    3
+                ],
+                "layout": "NC"
             }
         ],
         "heads": []
