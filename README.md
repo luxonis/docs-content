@@ -1,121 +1,192 @@
 # Luxonis Docs Content
 
-This repository owns authored documentation content and content-owned assets.
+This repository owns Luxonis documentation content and content-owned assets. Runtime code, React components, Worker deployment code, and shared rendering logic live in [`docs-runtime`](https://github.com/luxonis/docs-runtime).
 
-The current source snapshot was copied from the existing production docs content tree.
+## What belongs here
 
-## Local authoring
-
-Docs authors should not need host Node.js. Use Docker:
-
-```bash
-./start.sh develop
-```
-
-By default this uses:
+Content-owned inputs include:
 
 ```text
-ghcr.io/luxonis/docs-runtime-preview:latest
+docs/        authored Markdoc pages and navigation _data.toml files
+partials/    reusable Markdoc snippets
+assets/      images, fonts, robots.txt, and other content assets
+flows/       flow diagrams
+charts/      chart data
+faqs/        FAQ content
+swaggers/    OpenAPI/Swagger inputs
+config/      content/site configuration consumed by the bundle builder
 ```
 
-Pin another runtime image with:
+Do not add runtime React/Worker code here.
+
+## Requirements
+
+- Node.js 22+
+- npm
+- Docker, for the full website dev server
+
+Install dependencies:
 
 ```bash
-DOCS_RUNTIME_PREVIEW_IMAGE=ghcr.io/luxonis/docs-runtime-preview:<version> ./start.sh develop
+npm ci
 ```
 
-## Content bundle
+## Local checks and bundle build
 
-For local validation/build with host Node.js available:
+Validate content and build the content bundle:
 
 ```bash
 npm run check
 ```
 
-This writes a first-pass bundle to:
+Equivalent to:
+
+```bash
+npm run validate
+npm run build
+```
+
+The bundle is written to:
 
 ```text
 dist/content-bundle/
 ```
 
-The bundle currently preserves the existing content paths and includes an inventory manifest. Markdoc static analysis and translated/pre-rendered artifacts will be wired in through `docs-runtime`/`docs-core` tooling as the split progresses.
+The bundle currently includes the copied content tree plus generated runtime artifacts such as navigation, routing/frontmatter metadata, `llms.txt`, and `product-catalog.json`.
 
-## Full website dev mode
+## Local authoring / website preview
 
-When `docs-content` and `docs-runtime` are siblings in the same workspace, preview the actual website with live reload via:
+The current split-repo development flow uses the runtime repo tooling, not a published `ghcr.io/luxonis/docs-runtime-preview` image.
+
+From `docs-content`, run:
 
 ```bash
 npm run dev:website
 ```
 
-This starts the current docs website dev server in Docker, but live-mounts this content repo and the sibling runtime repo into it. Open:
+or, for compatibility with the old docs workflow:
+
+```bash
+./start.sh develop
+```
+
+Both commands use the `runtime/` submodule. On each start, `./start.sh` initializes it and updates it to `origin/main` when the submodule has no local changes. The effective command is:
+
+```bash
+node runtime/tools/dev-website.mjs --content-dir . --scaffold-dir ../docs develop
+```
+
+That script creates a Docker sandbox from the sibling legacy `../docs` checkout, live-mounts this content repo into it, live-mounts runtime files from the `runtime/` submodule, installs/caches dependencies in Docker volumes, and serves the site at:
 
 ```text
 http://localhost:3000
 ```
 
-Edits to content and mounted runtime files should trigger the existing docs watcher/reload behavior.
-
-Dev startup is cached with Docker named volumes for `node_modules` and npm cache. If `package.json` / `package-lock.json` did not change, npm install is skipped on later starts.
-
-Markdown/LLM artifact generation is skipped by default in dev for faster content reloads. Enable it only when needed:
+Common options:
 
 ```bash
+PORT=3001 npm run dev:website
 npm run dev:website -- --build-markdown
-# or
-DOCS_DEV_BUILD_MARKDOWN=true npm run dev:website
+npm run dev:website -- site-check
+./start.sh site-check
 ```
+
+Useful environment variables:
+
+```text
+PORT=3000                                 # host port
+DEV_WEBSITE_IMAGE=docker.io/library/node:22-alpine
+DOCS_DEV_BUILD_MARKDOWN=true             # generate markdown/LLM artifacts in dev
+```
+
+The dev server uses the legacy docs watcher and websocket reload path. Edits under mounted content/runtime paths should trigger a document rebuild and browser reload.
 
 ## Preview deployments
 
-Pull requests publish content bundles to R2 under:
+Pull requests run `.github/workflows/publish-preview.yml`.
+
+The workflow:
+
+1. Installs dependencies.
+2. Reads the latest production runtime alias from R2.
+3. Builds a preview content bundle.
+4. Uploads it to R2 under:
 
 ```text
-previews/content-pr-<pull-request-number>-<short-sha>/
+previews/content-pr-<pr-number>-<short-sha>/
 ```
 
-The preview URL posted to the PR uses the shared runtime Worker and preview hostname routing:
+5. Comments a preview URL:
 
 ```text
-https://content-pr-<pull-request-number>-<short-sha>.preview.docs.luxonis.com/
+https://content-pr-<pr-number>-<short-sha>.preview.docs.luxonis.com/
 ```
 
-No separate Worker is deployed per PR. Paths after the hostname should match production paths.
+The shared production Worker serves the preview bundle; no separate Worker is deployed for content PRs.
 
-Required GitHub secrets:
+## Production publishing
+
+Pushes to `main` and manual workflow runs publish production content via `.github/workflows/publish-production.yml`.
+
+The workflow:
+
+1. Builds the content bundle with `CONTENT_BUNDLE_TYPE=production`.
+2. Uploads immutable release files to:
 
 ```text
-CLOUDFLARE_API_TOKEN
+releases/<git-sha>/
+```
+
+3. Updates the production alias:
+
+```text
+aliases/production.json
+```
+
+The Worker reads this alias to resolve production content.
+
+## R2/Cloudflare configuration
+
+Required secrets:
+
+```text
 CLOUDFLARE_ACCOUNT_ID
+R2_ENDPOINT
 R2_ACCESS_KEY_ID
 R2_SECRET_ACCESS_KEY
 ```
 
-`R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` should be Cloudflare R2 S3 API credentials with write access to the docs content bucket. The workflow also accepts the existing `R2_ASSETS_ACCESS_KEY_ID` / `R2_ASSETS_SECRET_ACCESS_KEY` secret names as fallback.
+The workflows also accept legacy fallback secret names:
 
-Optional GitHub variables:
+```text
+R2_ASSETS_ACCESS_KEY_ID
+R2_ASSETS_SECRET_ACCESS_KEY
+```
+
+Common variables:
 
 ```text
 DOCS_CONTENT_BUCKET=docs-content
 DOCS_PREVIEW_BASE_DOMAIN=preview.docs.luxonis.com
-R2_UPLOAD_CONCURRENCY=12
+DOCS_PRODUCTION_ALIAS_KEY=aliases/production.json
+DOCS_RUNTIME_DATA_BUCKET=docs-runtime-data
+DOCS_RUNTIME_PRODUCTION_ALIAS_KEY=aliases/production-runtime.json
+R2_UPLOAD_CONCURRENCY=12    # preview default; production uses 24
 R2_UPLOAD_RETRIES=5
 ```
 
-The uploader uses the R2 S3-compatible API by default, which avoids spawning one Wrangler process per file and is much faster for large bundles.
+## Development submodule
 
-The S3 uploader reads each file into a retryable buffer before upload. This avoids AWS SDK `non-retryable streaming request` failures on transient R2 errors.
+`docs-runtime` is linked as a convenience submodule at:
 
-`R2_UPLOAD_CONCURRENCY` controls parallel S3 `PutObject` calls. Lower it if R2 starts throttling or memory usage is too high; raise it if uploads are stable and still too slow.
+```text
+runtime/
+```
 
-`R2_UPLOAD_RETRIES` controls per-file retry attempts with exponential backoff.
-
-## Runtime submodule
-
-`docs-runtime` is linked as a development submodule at `runtime/`:
+Initialize manually if needed:
 
 ```bash
 git submodule update --init --recursive
 ```
 
-Release builds should use pinned published runtime/core artifacts or a pinned runtime preview image.
+CI and production publishing do not depend on this submodule for serving content; they publish R2 bundles consumed by the deployed runtime Worker.

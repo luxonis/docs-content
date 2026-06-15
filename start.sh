@@ -1,12 +1,17 @@
 #!/usr/bin/env sh
 set -eu
 
-IMAGE="${DOCS_RUNTIME_PREVIEW_IMAGE:-ghcr.io/luxonis/docs-runtime-preview:latest}"
-PORT="${PORT:-3000}"
+# Compatibility wrapper for the old docs authoring command.
+# Use the runtime/ submodule so content development is pinned to the runtime
+# version recorded by this repo. The runtime tool creates a Docker sandbox from
+# ../docs, mounts this content repo, and serves http://localhost:3000 by default.
 
-exec docker run -ti --rm \
-  -w /content \
-  -v "$(pwd):/content" \
-  -p "${PORT}:3000" \
-  "$IMAGE" \
-  "${@:-develop}"
+git submodule update --init runtime
+
+if [ -n "$(git -C runtime status --porcelain)" ]; then
+  echo "runtime submodule has local changes; skipping automatic update" >&2
+else
+  git submodule update --remote --checkout runtime
+fi
+
+exec node runtime/tools/dev-website.mjs --content-dir . --scaffold-dir ../docs "$@"
