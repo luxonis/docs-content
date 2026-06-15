@@ -23,7 +23,7 @@ Do not add runtime React/Worker code here.
 
 - Node.js 22+
 - npm
-- Docker, only for the Docker authoring workflow
+- Docker, for the full website dev server
 
 Install dependencies:
 
@@ -54,47 +54,52 @@ dist/content-bundle/
 
 The bundle currently includes the copied content tree plus generated runtime artifacts such as navigation, routing/frontmatter metadata, `llms.txt`, and `product-catalog.json`.
 
-## Local authoring options
+## Local authoring / website preview
 
-### Docker authoring image
+The current split-repo development flow uses the runtime repo tooling, not a published `ghcr.io/luxonis/docs-runtime-preview` image.
 
-For content authors who do not want to use host Node.js:
-
-```bash
-./start.sh develop
-```
-
-This runs:
-
-```text
-ghcr.io/luxonis/docs-runtime-preview:latest
-```
-
-Override the image or port:
-
-```bash
-DOCS_RUNTIME_PREVIEW_IMAGE=ghcr.io/luxonis/docs-runtime-preview:<version> PORT=3001 ./start.sh develop
-```
-
-### Full website dev with sibling runtime repo
-
-If `docs-content` and `docs-runtime` are siblings in the same workspace:
+From `docs-content`, run:
 
 ```bash
 npm run dev:website
 ```
 
-This initializes/updates the `runtime/` submodule and starts the docs website dev server through `docs-runtime/tools/dev-website.mjs`, mounting this content repo. Open:
+or, for compatibility with the old docs workflow:
+
+```bash
+./start.sh develop
+```
+
+Both commands use the `runtime/` submodule. On each start, `./start.sh` initializes it and updates it to `origin/main` when the submodule has no local changes. The effective command is:
+
+```bash
+node runtime/tools/dev-website.mjs --content-dir . --scaffold-dir ../docs develop
+```
+
+That script creates a Docker sandbox from the sibling legacy `../docs` checkout, live-mounts this content repo into it, live-mounts runtime files from the `runtime/` submodule, installs/caches dependencies in Docker volumes, and serves the site at:
 
 ```text
 http://localhost:3000
 ```
 
-Pass through runtime dev options after `--`, for example:
+Common options:
 
 ```bash
+PORT=3001 npm run dev:website
 npm run dev:website -- --build-markdown
+npm run dev:website -- site-check
+./start.sh site-check
 ```
+
+Useful environment variables:
+
+```text
+PORT=3000                                 # host port
+DEV_WEBSITE_IMAGE=docker.io/library/node:22-alpine
+DOCS_DEV_BUILD_MARKDOWN=true             # generate markdown/LLM artifacts in dev
+```
+
+The dev server uses the legacy docs watcher and websocket reload path. Edits under mounted content/runtime paths should trigger a document rebuild and browser reload.
 
 ## Preview deployments
 
