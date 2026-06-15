@@ -11,7 +11,7 @@ To make full use of AI models on our devices, they must first be converted into 
 If you would like to understand what conversion is, why it is needed, and some of the key concepts involved, see the {% link href="article://software-v3.ai-inference.conversion" %}Conversion{% /link %} section.
 
 While Hub provides a fast and simplified option through the **Quick Conversion** tool, some workflows require deeper control.
-The **Detailed Conversion** workflow is designed for these more advanced use cases — offering fine-grained configuration parameters and version/variant management.
+The **Detailed Conversion** workflow is designed for these more advanced use cases, offering fine-grained configuration parameters and version/variant management.
 If you instead prefer a fast, one-off conversion with minimal setup, see the {% link href="article://cloud.hubai.quick-conversion" %}Quick Conversion{% /link %} section.
 
 ## Conversion
@@ -20,86 +20,136 @@ If you instead prefer a fast, one-off conversion with minimal setup, see the {% 
 It is assumed here that the models aimed for conversion have already been uploaded to Hub. If this step has not yet been completed, please refer to the {% link href="article://cloud.hubai.model-registry.upload-download" %}Model Upload{% /link %} guidelines.
 {% /alert %}
 
-To convert a model in Hub:
+{% alert status="info" %}
+For custom models, prefer uploading an **ONNX NN Archive** as the base model whenever possible.
+A source NN Archive acts as the source of truth for the model's tensor metadata, preprocessing, and optional postprocessing metadata (`heads`), which makes the conversion flow more predictable and usually produces a converted archive that is ready to use in DepthAI without manual edits.
+If you upload a raw `ONNX` file instead, Hub can infer parts of the tensor structure from the graph, but it cannot infer training-time preprocessing choices or semantic output metadata such as class names and parser selection.
+{% /alert %}
 
-- Open [**Hub**](https://hub.luxonis.com/ai) and navigate to the [**Models**](https://hub.luxonis.com/ai/models) section on the left sidebar.
-{% img src="cloud/hubai/open_2.webp" borderless=true preview=true maxWidth=100 /%}
+Step by step instructions:
 
-- Click on the icon of the desired model (public or private), scroll down to **Model Variants** section, and click on the **Convert** button next to the variant of interest.
-{% img src="cloud/hubai/convert_1.webp" borderless=true preview=true maxWidth=100 /%}
+{% procedure %}
+{% procedure-step title="Open the model variant" imageMaxWidth=760 %}
+Open [**Hub**](https://hub.luxonis.com/ai), navigate to the [**Models**](https://hub.luxonis.com/ai/models) section, open the desired model, scroll to **Model Variants**, and click **Convert** next to the variant you want to export.
 
-- This opens up a a pop-up window listing all the (RVC) platforms for which the model can be converted.
-Click on the platform of interest.
-Note that the options are dependent on the format of the uploaded model file.
-In brief, only the ONNX format allows conversion for all of the supported platforms.
-{% img src="cloud/hubai/convert_2.webp" borderless=true preview=true maxWidth=100 /%}
+{% img src="cloud/hubai/convert_1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
 
-- Next, you are asked to fill-in model descriptors and conversion parameters (some might be predefined if the Model File is a NN-Archive).
-Depending on the selected platform, you will be asked for:
-    - **Model Instance Name**: Name of the converted model displayed in Hub (_e.g._ RVC2).
-    - **Ir version** / **Snpe version**: Format version the model is converted to. For `RVC4`, make sure the selected SNPE version matches the target DepthAI and Luxonis OS combination; see the {% link href="article://software-v3.ai-inference.conversion.troubleshooting" %}SNPE compatibility table in Conversion Troubleshooting{% /link %}.
-    - **Disable Onnx Simplification (OPTIONAL)**: Select this option to disable ONNX model simplification (replacement of redundant operators with their constant outputs) during conversion.
-    - **Mo Args (OPTIONAL)**: For RVC2 and RVC3, the **OpenVINO Model Optimizer** is used to convert the model to IR format.
-    You can specify custom arguments here. In case of a conflict between custom and default arguments, custom ones will always take precedence.
-    See the [official documentation](https://docs.openvino.ai/2022.3/openvino_docs_MO_DG_Deep_Learning_Model_Optimizer_DevGuide.html) for more information.
-    - **Compile Tool Args (OPTIONAL)**: For RVC2, the **OpenVINO compile tool** is used to compile model for inference.
-    You can specify custom arguments here. In case of a conflict between custom and default arguments, custom ones will always take precedence.
-    See the [official documentation](https://docs.openvino.ai/2022.3/openvino_inference_engine_tools_compile_tool_README.html#running-the-compile-tool) for more information.
-    - **POT Target Device**: Target device for POT (RVC3 only). Preferably set to VPU but set to ANY if it fails.
-    - **Convert to blob**: Enable this option to export your model as a .blob instead of the default .superblob (see the {% link href="article://software-v3.ai-inference.conversion.concepts" %}Conversion Concepts{% /link %} section for details on both formats).
-    Use this option primarily when converting for DepthAI v2, where models must be compiled for a fixed number of SHAVEs (set manually using the slider below).
-    For DepthAI v3, it is strongly recommended to leave this option unchecked and use the default .superblob format instead.
-    - **Shape**: The input shape of the network.
-    - **Scale Values**: A list of scale values to be used for each channel (_e.g._ 123.675, 116.28, and 103.53 for ImageNet).
-    - **Mean Values**: A list of mean values to be used for each channel (_e.g._ 58.395, 57.12, and 57.375 for ImageNet).
-    - **Encoding From** / **Encoding To**: Transform the desired input channels order (_e.g._ from RGB to BGR or vice versa).
-    **Encoding From** defines the input channel order of the base model and the **Encoding To** the desired order of the converted model.
-    If the same order is passed for both, the model will be converted without any input channel order modification.
-    - **Quantization Data**: For RVC3 and RVC4 platform conversion, quantization is performed to reduce the model computational and memory costs (read more in the {% link href="article://software-v3.ai-inference.conversion.concepts" %}Conversion Concepts{% /link %} section).
-    This process requires example input data to be passed to the model.
-    There is currently no option to upload a custom quantization dataset but we offer some generic ones for you to choose from
-    (currated sets of 1024 images taken from the [Open Images V7](https://storage.googleapis.com/openimages/web/index.html) and [forklift-1](https://universe.roboflow.com/phantom/forklift-1) datasets).
-    To get the best possible quantization results, choose the one most similar to the model’s training dataset (or switch to local conversion using the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter" %}Modelconverter{% /link %} tool that allows specifying a custom quantization dataset):
-        - **Driving** - Images of streets and vehicles (OIv7 classes like Vehicle, Car, Traffic light, _etc._);
-        - **Food** - Images of fruit, vegetables, raw and prepared foods (OIv7 classes like Apple, Salad, Pizza, _etc._);
-        - **General** - A random subset of OIv7 images representing a diverse set of objects and scenes;
-        - **Indoors** - Images of indoor spaces (OIv7 classes like Table, Chair, Fireplace, _etc._);
-        - **Random** - Random-pixel images;
-        - **Warehouse** - Images of warehouse interiors (a random subset of forklift-1 images);
-    - **Max Quantization Images**: Maximum number of images to use in quantization.
-    - **Target Precision**: Target precision for quantization (RVC4 only). 
-    Two options are available: **FP16** (half-precision floating point quantization) and **INT8** (integer quantization).
-    Choose FP16 if you need a balance between speed and accuracy with minimal quantization effects, and INT8 if you want maximum performance and model compression, and are okay with potential minor accuracy trade-offs.
+{% procedure-step title="Choose the target platform" imageMaxWidth=760 %}
+Select the target `RVC` platform. The available targets depend on the uploaded base model format.
+In practice, `ONNX`-based model sources offer the broadest conversion support across platforms.
+
+{% img src="cloud/hubai/convert_2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Configure the conversion form" imageMaxWidth=760 %}
+Review the prefilled values and adjust them as needed.
+If the base model is a raw `ONNX` file, enter the source-model input settings manually.
+If the base model is an `ONNX` NN Archive, use its `config.json` as the source of truth and only change values if the archive metadata is incorrect.
+
+Use the reference sections below for the exact meaning of each field.
+
+{% img src="cloud/hubai/convert_3.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Export and confirm the result" imageMaxWidth=760 %}
+Click **Export** to start the conversion.
+The new model instance first appears as **Pending** and changes to **Success** when the export is ready.
+You can then download the converted archive or reference it directly through DepthAI.
+
+{% img src="cloud/hubai/convert_4.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+## Parameter Reference
+
+### Source-model input settings
+
+| Parameter | Category | Meaning |
+| --- | --- | --- |
+| `Shape` | Source model | Input shape expected by the source model |
+| `Mean Values` | Source model | Per-channel values subtracted from the input |
+| `Scale Values` | Source model | Per-channel divisors applied after mean subtraction |
+| `Encoding From` | Source model | Channel order expected by the source model |
+| `Encoding To` | Exported model | Channel order expected by the converted model at runtime |
+
+### Platform and export settings
+
+| Parameter | Category | Meaning |
+| --- | --- | --- |
+| `Model Instance Name` | Exported model | Name of the converted instance shown in Hub |
+| `Ir version` / `Snpe version` | Conversion process | Target conversion format or runtime version |
+| `Disable Onnx Simplification` | Conversion process | Disables `ONNX` graph simplification during conversion |
+| `Mo Args` | Conversion process | Extra OpenVINO Model Optimizer arguments for `RVC2` and `RVC3` |
+| `Compile Tool Args` | Conversion process | Extra OpenVINO compile tool arguments for `RVC2` |
+| `POT Target Device` | Conversion process | POT target device for `RVC3` |
+| `Convert to blob` | Exported model | Exports `.blob` instead of `.superblob` for `RVC2` |
+
+### Quantization settings
+
+| Parameter | Category | Meaning |
+| --- | --- | --- |
+| `Quantization Data` | Conversion process | Dataset used to calibrate quantized conversion |
+| `Max Quantization Images` | Conversion process | Maximum number of images used during quantization |
+| `Target Precision` | Conversion process | Precision target such as `FP16` or `INT8` for `RVC4` |
+
+In the Hub UI, you can choose from the generic datasets listed below:
+- **Driving** - Images of streets and vehicles (OIv7 classes like Vehicle, Car, Traffic light, _etc._)
+- **Food** - Images of fruit, vegetables, raw and prepared foods (OIv7 classes like Apple, Salad, Pizza, _etc._)
+- **General** - A random subset of OIv7 images representing a diverse set of objects and scenes
+- **Indoors** - Images of indoor spaces (OIv7 classes like Table, Chair, Fireplace, _etc._)
+- **Random** - Random-pixel images
+- **Warehouse** - Images of warehouse interiors (a random subset of forklift-1 images)
+
+If you need a custom quantization dataset, use the {% link href="article://cloud.hubai.model-registry.hubai-sdk" %}HubAI SDK{% /link %}.
+For more advanced conversion and quantization options, see the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter" %}ModelConverter{% /link %} documentation.
 
 {% alert status="note" %}
-During conversion, preprocessing is embedded into to the model structure. It is generally advised to fill in the relevant parameters (**Scale Values**, **Mean Values**, and **Encoding**) in a way so that the converted model expects BGR input without any additional scaling or mean shifting.
-The order of preprocessing operations is: 
+During conversion, source preprocessing is embedded into the exported model structure. It is generally advised to fill in the relevant parameters (**Scale Values**, **Mean Values**, and **Encoding**) in a way so that the converted model expects BGR input without any additional scaling or mean shifting.
+The order of preprocessing operations is:
 1. Reversing input channels;
-2. Substracting mean values; 
+2. Subtracting mean values;
 3. Dividing by scale values.
 
 Keep this in mind when manipulating inputs, _i.e._ mean and scale should follow the order of the original color encoding of the model.
+
+If your original preprocessing is `input = (input / 255.0 - mean) / std` and your runtime input is an 8-bit image in the `[0,255]` range, enter `Mean Values = 255 * mean` and `Scale Values = 255 * std`.
+For standard ImageNet RGB normalization, this means `Mean Values = [123.675, 116.28, 103.53]` and `Scale Values = [58.395, 57.12, 57.375]`.
+Do not swap mean and scale values when changing between `RGB` and `BGR`.
+Only reorder the channels to match the original source-model encoding.
+Geometric preprocessing such as resize, crop, or letterboxing is still your responsibility at runtime, so your input pipeline still needs to match the model's original preprocessing.
 {% /alert %}
 
-- Once done filling-in the parameters, click on the **Export** button. 
-This starts the conversion process by making a new model variant instance and sets its status marker to **Pending**. The conversion process will take a few minutes to complete, depending on the size and complexity of the model.
-{% img src="cloud/hubai/convert_3.webp" borderless=true preview=true maxWidth=100 /%}
+## Raw ONNX vs ONNX NN Archive
 
-- Conversion completion is marked by the **Success** status marker. 
-The model can now be downloaded or referenced through the DepthAI API (see the {% link href="article://software-v3.ai-inference.inference" %}Inference{% /link %} guidelines).
-{% img src="cloud/hubai/convert_4.webp" borderless=true preview=true maxWidth=100 /%}
+| Starting point | What Hub can determine automatically | What you still need to define |
+| --- | --- | --- |
+| Raw `ONNX` | Tensor structure from the graph | Training-time preprocessing choices and semantic output metadata such as class names and parser configuration |
+| `ONNX` NN Archive | Tensor metadata, preprocessing, and optional `heads` metadata from `config.json` | Export choices such as target platform and conversion-specific options |
+
+If you start from a correctly defined `ONNX` NN Archive, you normally should not edit the exported archive manually.
+It is expected that the exported archive differs from the source archive.
+For example, the model path changes from `model.onnx` to a compiled artifact such as `.superblob`, `.blob`, or `.dlc`, and `mean` / `scale` can become `null` because preprocessing was baked into the compiled model.
 
 
 ## Troubleshooting
 
 Not all models can be converted for the desired platform.
-You check the failed conversion logs as follows:
+You can inspect failed conversion logs as follows:
 
-- Find the failed conversion job in the **Failed Conversions** section and click on it's name.
-{% img src="cloud/hubai/failed_conversion_1.webp" borderless=true preview=true maxWidth=100 /%}
+{% procedure %}
+{% procedure-step title="Open the failed conversion job" imageMaxWidth=760 %}
+Find the failed job in the **Failed Conversions** section and open it.
 
-- Download the conversion logs by clicking on the **Logs** button in the top right corner or inspect them directly by scrolling the **Conversion process logs** at the bottom of the page.
-{% img src="cloud/hubai/failed_conversion_2.webp" borderless=true preview=true maxWidth=100 /%}
+{% img src="cloud/hubai/failed_conversion_1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Download or inspect the logs" imageMaxWidth=760 %}
+Use the **Logs** button in the top right corner to download the logs, or inspect the **Conversion process logs** section directly on the page.
+
+{% img src="cloud/hubai/failed_conversion_2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
 
 {% alert status="note" %}
 If export fails, corrections need to be made either to the model or the utilized conversion parameters. Please consult the {% link href="article://software-v3.ai-inference.conversion.troubleshooting" %}Conversion Troubleshooting{% /link %} page for more information.

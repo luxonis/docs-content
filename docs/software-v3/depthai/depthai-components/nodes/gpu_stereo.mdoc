@@ -1,0 +1,143 @@
+---
+title='GPUStereo'
+tags=['rvc4']
+---
+
+# GPUStereo
+
+GPUStereo computes disparity and depth from a synchronized stereo pair on the RVC4 GPU. It accepts either live camera outputs or already-rectified frames, with built-in rectification enabled by default.
+
+{% alert %}
+GPUStereo is only supported on **RVC4** devices and was added in **DepthAI 3.7.1**. You can guard runtime code with `device.isGpuStereoSupported()`.
+{% /alert %}
+
+## How to place it
+
+GPUStereo is a device node, so create the pipeline with a `dai.Device` instance.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+device = dai.Device()
+if not device.isGpuStereoSupported():
+    raise RuntimeError("GPUStereo is not supported on this device.")
+
+with dai.Pipeline(device) as pipeline:
+    cam_left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+    cam_right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+
+    gpu = pipeline.create(dai.node.GPUStereo)
+    cam_left.requestFullResolutionOutput().link(gpu.left)
+    cam_right.requestFullResolutionOutput().link(gpu.right)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+#include <depthai/depthai.hpp>
+
+auto device = std::make_shared<dai::Device>();
+if(!device->isGpuStereoSupported()) {
+    throw std::runtime_error("GPUStereo is not supported on this device.");
+}
+
+dai::Pipeline pipeline(device);
+auto camLeft = pipeline.create<dai::node::Camera>();
+auto camRight = pipeline.create<dai::node::Camera>();
+camLeft->build(dai::CameraBoardSocket::CAM_B);
+camRight->build(dai::CameraBoardSocket::CAM_C);
+
+auto gpu = pipeline.create<dai::node::GPUStereo>();
+camLeft->requestFullResolutionOutput()->link(gpu->left);
+camRight->requestFullResolutionOutput()->link(gpu->right);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node titles=["GPUStereo"] inputs=[{ "title": "left (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "right (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] outputs=[{ "title": "disparity (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "confidenceMap (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+- `disparity` outputs RAW16 disparity data.
+- `depth` outputs RAW16 depth data in the configured depth unit, millimeters by default.
+- `confidenceMap` outputs an 8-bit confidence map where lower values indicate lower-confidence matches.
+
+## Usage
+
+The public startup configuration for GPUStereo is intentionally small in `3.7.1`. `initialConfig` exposes `confidenceThreshold`, and you can disable internal rectification when providing already-rectified inputs.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+device = dai.Device()
+
+with dai.Pipeline(device) as pipeline:
+    cam_left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+    cam_right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+
+    gpu = pipeline.create(dai.node.GPUStereo)
+    cam_left.requestFullResolutionOutput().link(gpu.left)
+    cam_right.requestFullResolutionOutput().link(gpu.right)
+
+    gpu.initialConfig.setConfidenceThreshold(25)
+    # If your inputs are already rectified, disable internal rectification.
+    # gpu.setRectification(False)
+
+    disp_q = gpu.disparity.createOutputQueue()
+    depth_q = gpu.depth.createOutputQueue()
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+#include <depthai/depthai.hpp>
+
+auto device = std::make_shared<dai::Device>();
+dai::Pipeline pipeline(device);
+
+auto camLeft = pipeline.create<dai::node::Camera>();
+auto camRight = pipeline.create<dai::node::Camera>();
+camLeft->build(dai::CameraBoardSocket::CAM_B);
+camRight->build(dai::CameraBoardSocket::CAM_C);
+
+auto gpu = pipeline.create<dai::node::GPUStereo>();
+camLeft->requestFullResolutionOutput()->link(gpu->left);
+camRight->requestFullResolutionOutput()->link(gpu->right);
+
+gpu->initialConfig->setConfidenceThreshold(25);
+// If your inputs are already rectified, disable internal rectification.
+// gpu->setRectification(false);
+
+auto dispQ = gpu->disparity.createOutputQueue();
+auto depthQ = gpu->depth.createOutputQueue();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::GPUStereo" /%}
+{% /library-context %}
+
+## Examples of functionality
+
+- {% link href="article://software-v3.depthai.examples.stereo_depth.gpu_stereo" %}GPUStereo{% /link %} - Run GPU-accelerated stereo on RVC4 and visualize the disparity output.
+
+{% partial file="software/footer-short" /%}

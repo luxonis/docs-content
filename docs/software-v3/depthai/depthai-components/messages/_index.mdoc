@@ -62,6 +62,27 @@ with dai.Pipeline() as pipeline:
 
 ```
 
+## Remapping transformable messages
+
+Image-derived messages can carry an `ImgTransformation` that records how a stream was resized, cropped, rotated, aligned, or otherwise remapped in the pipeline. Messages that implement the {% link href="article://software-v3.depthai.api.cpp" scroll-to="dai::Transformable" %}`Transformable`{% /link %} interface can use that data to return a copy in another frame's coordinate system:
+
+```python
+remappedMessage = message.transformTo(targetTransformation)
+```
+
+In practice, `targetTransformation` usually comes from the destination {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %} that you want to draw on or compare against.
+
+DepthAI 3.7.1 exposes this flow on:
+
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.april_tags" %}AprilTags{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.segmentation_mask" %}SegmentationMask{% /link %}
+
+For segmentation outputs, note that `SegmentationMask.transformTo(...)` currently returns a copy without remapping mask pixels. When you need a mask in another coordinate system, align the source frames before generating the mask.
+
+
 <!-- ## Creating a message on an external MCU
 
 A message can also be created on an external MCU and sent to the device via {% link href="hw-catalog://SPIIn" %}SPIIn{% /link %} node. An demo of such functionality is the

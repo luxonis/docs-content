@@ -1,0 +1,70 @@
+---
+title='SegmentationParser'
+tags=['rvc4']
+---
+
+# SegmentationParser
+
+SegmentationParser node takes the raw output of a segmentation NN and applies per-pixel argmax to convert the raw output tensor into a single-channel segmentation mask, which is then output as a [SegmentationMask](article://software-v3.depthai.depthai-components.messages.segmentation_mask) message.
+Some segmentation NNs output the segmentation mask directly as a single-channel output, in which case the SegmentationParser node can be used to simply convert the raw output tensor into a SegmentationMask message without applying argmax.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+pipeline = dai.Pipeline()
+segmentation = pipeline.create(dai.node.SegmentationParser)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto segmentation = pipeline.create<dai::node::SegmentationParser>();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node titles=["Segmentation Parser"] inputs=[{ "title": "input (NNData)", "url":"article://software-v3.depthai.depthai-components.messages.nn_data" }] outputs=[{ "title": "out (SegmentationMask)", "url":"article://software-v3.depthai.depthai-components.messages.segmentation_mask" }] /%}
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+model = dai.NNModelDescription("luxonis/deeplab-v3-plus:512x512")
+pipeline = dai.Pipeline()
+camera = pipeline.create(dai.node.Camera).build()
+nn = pipeline.create(dai.node.NeuralNetwork).build(camera, model)
+parser = pipeline.create(dai.node.SegmentationParser).build(nn.out, model )
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::NNModelDescription model("luxonis/deeplab-v3-plus:512x512");
+dai::Pipeline pipeline;
+auto camera = pipeline.create<dai::node::Camera>()->build();
+auto nn = pipeline.create<dai::node::NeuralNetwork>()->build(camera, model);
+auto parser = pipeline.create<dai::node::SegmentationParser>()->build(nn->out, model);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Examples of functionality
+
+- [Semantic segmentation (Python)](https://github.com/luxonis/depthai-core/blob/main/examples/python/Segmentation/semantic_segmentation.py) - Run a DeepLabv3+ segmentation model and display the segmentation masks on a video stream.
+- [Segmentation examples (C++)](https://github.com/luxonis/depthai-core/tree/main/examples/cpp/Segmentation) - Browse the C++ segmentation examples in `depthai-core`.
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::SegmentationParser" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}
