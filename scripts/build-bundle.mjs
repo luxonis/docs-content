@@ -410,11 +410,15 @@ async function buildLibraryCache(inventory) {
   return { libraries: usedLibraries, usages: usages.length };
 }
 
-async function buildSiteStructure(inventory) {
+async function buildSiteStructure(inventory, language = "en") {
   const frontmatterByFile = {};
   const routes = {};
   const navigation = {};
-  const docsFiles = Object.keys(inventory).filter((it) => it.startsWith("docs/") && it.endsWith(".mdoc") && !it.startsWith("docs/zh/"));
+  const docsFiles = Object.keys(inventory).filter((it) => {
+    if (!(it.startsWith("docs/") && it.endsWith(".mdoc"))) return false;
+    if (language === "zh") return it.startsWith("docs/zh/");
+    return !it.startsWith("docs/zh/");
+  });
   for (const file of docsFiles) {
     const source = await readFile(file, "utf8");
     const frontmatter = parseFrontmatter(source);
@@ -447,14 +451,18 @@ for (const root of copiedRoots) {
 const sourceFileCache = await buildSourceFileCache(inventory);
 const libraryCache = await buildLibraryCache(inventory);
 const productCatalog = await fetchProductCatalog();
-const siteStructure = await buildSiteStructure(inventory);
+const siteStructure = await buildSiteStructure(inventory, "en");
+const zhSiteStructure = await buildSiteStructure(inventory, "zh");
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);
 await writeFile(path.join(outputDir, "routing.json"), `${JSON.stringify(siteStructure.routes, null, 2)}\n`);
+await writeFile(path.join(outputDir, "navigation.zh.json"), `${JSON.stringify(zhSiteStructure.navigation, null, 2)}\n`);
+await writeFile(path.join(outputDir, "frontmatter.zh.json"), `${JSON.stringify(zhSiteStructure.frontmatter, null, 2)}\n`);
+await writeFile(path.join(outputDir, "routing.zh.json"), `${JSON.stringify(zhSiteStructure.routes, null, 2)}\n`);
 await writeFile(path.join(outputDir, "product-catalog.json"), `${JSON.stringify(productCatalog, null, 2)}\n`);
 await writeFile(path.join(outputDir, "llms.txt"), generateLlmsTxt(siteStructure.navigation, productCatalog));
 
-for (const generated of ["navigation.json", "frontmatter.json", "routing.json", "product-catalog.json", "llms.txt"]) {
+for (const generated of ["navigation.json", "frontmatter.json", "routing.json", "navigation.zh.json", "frontmatter.zh.json", "routing.zh.json", "product-catalog.json", "llms.txt"]) {
   const file = path.join(outputDir, generated);
   inventory[generated] = { sha256: await hashFile(file), bytes: (await stat(file)).size };
 }
@@ -468,13 +476,13 @@ const manifest = {
   runtimeContract: 1,
   languages: { source: "en", localized: ["zh"] },
   roots: copiedRoots.filter((root) => existsSync(root)),
-  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", productCatalog: "product-catalog.json", llms: "llms.txt", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json` },
+  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", navigationZh: "navigation.zh.json", frontmatterZh: "frontmatter.zh.json", routingZh: "routing.zh.json", productCatalog: "product-catalog.json", llms: "llms.txt", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json` },
   inventory,
 };
 
 await writeFile(path.join(outputDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`Built content bundle at ${outputDir}`);
 console.log(`Files: ${Object.keys(inventory).length}`);
-console.log(`Generated navigation/routes/frontmatter for ${Object.keys(siteStructure.routes).length} pages`);
+console.log(`Generated navigation/routes/frontmatter for ${Object.keys(siteStructure.routes).length} en pages and ${Object.keys(zhSiteStructure.routes).length} zh pages`);
 console.log(`Cached ${Object.keys(sourceFileCache).length} source files`);
 console.log(`Cached library data for ${libraryCache.libraries?.length ?? 0} libraries used by ${libraryCache.usages ?? 0} library-context tags`);
