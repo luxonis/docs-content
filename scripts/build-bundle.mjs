@@ -7,6 +7,8 @@ import path from "node:path";
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
 const outputDir = process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle";
 const copiedRoots = ["docs", "partials", "faqs", "flows", "charts", "swaggers", "config", "changelog", "archive", "assets"];
+const sourceFileCacheRoot = "source-file-cache";
+const libraryCacheRoot = "library-cache";
 const PRODUCT_CATALOG_URLS = [
   process.env.PRODUCT_CATALOG_URL ?? "https://docs-assets.luxonis.com/product-catalog.json",
   process.env.PRODUCT_CATALOG_SNAPSHOT_URL ?? "https://docs-assets.luxonis.com/product-catalog-snapshot.json",
@@ -29,6 +31,10 @@ async function listFiles(root) {
 async function hashFile(filePath) {
   const bytes = await readFile(filePath);
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+function sha1sum(value) {
+  return createHash("sha1").update(value).digest("hex");
 }
 
 function parseFrontmatter(source) {
@@ -240,6 +246,170 @@ async function fetchProductCatalog() {
   return { products: [], ccms: {}, peripherals: {}, sensors: {} };
 }
 
+function collectSourceUrlsFromMdoc(source) {
+  return [...source.matchAll(/\bsrc-url\s*=\s*["']([^"']+)["']/g)]
+    .map((match) => match[1])
+    .filter((url) => /^https?:\/\//.test(url));
+}
+
+async function buildSourceFileCache(inventory) {
+  const docsFiles = Object.keys(inventory).filter((it) => it.endsWith(".mdoc"));
+  const urls = new Set();
+  for (const file of docsFiles) {
+    const source = await readFile(file, "utf8");
+    for (const url of collectSourceUrlsFromMdoc(source)) urls.add(url);
+  }
+
+  const cacheDir = path.join(outputDir, sourceFileCacheRoot);
+  await mkdir(cacheDir, { recursive: true });
+  const index = {};
+  const failures = [];
+
+  for (const url of [...urls].sort()) {
+    const cacheFile = `source-file-${sha1sum(url)}`;
+    const relativePath = `${sourceFileCacheRoot}/${cacheFile}`;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      const content = await response.text();
+      const filePath = path.join(outputDir, relativePath);
+      await writeFile(filePath, content);
+      index[url] = {
+        path: relativePath,
+        sha256: createHash("sha256").update(content).digest("hex"),
+        bytes: Buffer.byteLength(content),
+      };
+      inventory[relativePath] = { sha256: index[url].sha256, bytes: index[url].bytes };
+    } catch (error) {
+      failures.push(`${url}: ${error}`);
+    }
+  }
+
+  if (failures.length > 0) {
+    console.warn(`Failed to populate ${failures.length} source file cache entries:\n${failures.join("\n")}`);
+  }
+
+  const indexPath = path.join(outputDir, sourceFileCacheRoot, "index.json");
+  await writeFile(indexPath, `${JSON.stringify(index, null, 2)}\n`);
+  inventory[`${sourceFileCacheRoot}/index.json`] = { sha256: await hashFile(indexPath), bytes: (await stat(indexPath)).size };
+  return index;
+}
+
+function parseLibrariesToml(source) {
+  const libraries = {};
+  let current = null;
+  for (const rawLine of source.split("\n")) {
+    const line = rawLine.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    const section = line.match(/^\[([^\]]+)\]$/);
+    if (section) {
+      current = {};
+      libraries[section[1]] = current;
+      continue;
+    }
+    if (!current) continue;
+    const match = line.match(/^([A-Za-z0-9_.-]+)\s*=\s*(.+)$/);
+    if (!match) continue;
+    const [, key, rawValue] = match;
+    const value = parseTomlValue(rawValue.trim());
+    const parts = key.split(".");
+    let target = current;
+    for (const part of parts.slice(0, -1)) target = target[part] ??= {};
+    target[parts.at(-1)] = value;
+  }
+  return libraries;
+}
+
+function parseTomlValue(value) {
+  if (value.startsWith("[") && value.endsWith("]")) {
+    return [...value.matchAll(/["']([^"']+)["']/g)].map((match) => match[1]);
+  }
+  const stringMatch = value.match(/^["'](.*)["']$/);
+  if (stringMatch) return stringMatch[1];
+  if (value === "true") return true;
+  if (value === "false") return false;
+  if (/^-?\d+(\.\d+)?$/.test(value)) return Number(value);
+  return value;
+}
+
+function collectLibraryUsagesFromMdoc(source) {
+  return [...source.matchAll(/\{\%\s*library-context\b([^%]*)\%\}/g)].map((match) => {
+    const attrs = match[1];
+    const library = attrs.match(/\blibrary\s*=\s*["']([^"']+)["']/)?.[1];
+    const version = attrs.match(/\bversion\s*=\s*["']([^"']+)["']/)?.[1];
+    const daiVersion = attrs.match(/\bdaiVersion\s*=\s*(\d+)/)?.[1];
+    return library ? { library, version, daiVersion: daiVersion ? Number(daiVersion) : undefined } : null;
+  }).filter(Boolean);
+}
+
+async function buildLibraryCache(inventory) {
+  if (!existsSync("config/libraries.toml")) return {};
+  const libraries = parseLibrariesToml(await readFile("config/libraries.toml", "utf8"));
+  const docsFiles = Object.keys(inventory).filter((it) => it.endsWith(".mdoc"));
+  const usages = [];
+  for (const file of docsFiles) {
+    const source = await readFile(file, "utf8");
+    usages.push(...collectLibraryUsagesFromMdoc(source).map((usage) => ({ ...usage, file })));
+  }
+
+  const cacheDir = path.join(outputDir, libraryCacheRoot);
+  await mkdir(path.join(cacheDir, "manifests"), { recursive: true });
+  await mkdir(path.join(cacheDir, "schemas"), { recursive: true });
+  const configPath = path.join(cacheDir, "config.json");
+  await writeFile(configPath, `${JSON.stringify(libraries, null, 2)}\n`);
+  inventory[`${libraryCacheRoot}/config.json`] = { sha256: await hashFile(configPath), bytes: (await stat(configPath)).size };
+
+  const usedLibraries = [...new Set(usages.map((usage) => usage.library))].filter((library) => libraries[library]);
+  const manifests = {};
+  for (const library of usedLibraries) {
+    const response = await fetch(`https://docs-assets.luxonis.com/libs/${library}/manifest.json`);
+    if (!response.ok) throw new Error(`Failed to fetch manifest for ${library}: ${response.status} ${response.statusText}`);
+    const manifest = await response.json();
+    manifests[library] = manifest;
+    const manifestPath = path.join(cacheDir, "manifests", `${library}.json`);
+    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    inventory[`${libraryCacheRoot}/manifests/${library}.json`] = { sha256: await hashFile(manifestPath), bytes: (await stat(manifestPath)).size };
+  }
+
+  const schemaVersionsByLibrary = new Map();
+  for (const usage of usages) {
+    const libraryInfo = libraries[usage.library];
+    const manifest = manifests[usage.library];
+    if (!libraryInfo || !manifest) continue;
+    const versions = schemaVersionsByLibrary.get(usage.library) ?? new Set();
+    if (usage.version) versions.add(usage.version);
+    if (libraryInfo["default-version"]) versions.add(libraryInfo["default-version"]);
+    if (manifest.latestVersion) versions.add(manifest.latestVersion);
+    if (usage.library === "depthai" || usage.library === "depthai-core") {
+      const v2Version = manifest.versions?.find((version) => version.startsWith(usage.library === "depthai" ? "2" : "v2"));
+      if (v2Version) versions.add(v2Version);
+    }
+    if (usage.library === "depthai" && usage.daiVersion === 2) versions.add("2.30.0.0");
+    schemaVersionsByLibrary.set(usage.library, versions);
+  }
+
+  for (const [library, versions] of schemaVersionsByLibrary) {
+    for (const version of [...versions].filter(Boolean)) {
+      const response = await fetch(`https://docs-assets.luxonis.com/libs/${library}/${version}/schema`);
+      if (!response.ok) {
+        console.warn(`Failed to cache schema for ${library} ${version}: ${response.status} ${response.statusText}`);
+        continue;
+      }
+      const content = await response.text();
+      const schemaDir = path.join(cacheDir, "schemas", library, encodeURIComponent(version));
+      await mkdir(schemaDir, { recursive: true });
+      const schemaPath = path.join(schemaDir, "schema");
+      await writeFile(schemaPath, content);
+      inventory[`${libraryCacheRoot}/schemas/${library}/${encodeURIComponent(version)}/schema`] = {
+        sha256: createHash("sha256").update(content).digest("hex"),
+        bytes: Buffer.byteLength(content),
+      };
+    }
+  }
+
+  return { libraries: usedLibraries, usages: usages.length };
+}
+
 async function buildSiteStructure(inventory) {
   const frontmatterByFile = {};
   const routes = {};
@@ -274,6 +444,8 @@ for (const root of copiedRoots) {
   }
 }
 
+const sourceFileCache = await buildSourceFileCache(inventory);
+const libraryCache = await buildLibraryCache(inventory);
 const productCatalog = await fetchProductCatalog();
 const siteStructure = await buildSiteStructure(inventory);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
@@ -296,7 +468,7 @@ const manifest = {
   runtimeContract: 1,
   languages: { source: "en", localized: ["zh"] },
   roots: copiedRoots.filter((root) => existsSync(root)),
-  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", productCatalog: "product-catalog.json", llms: "llms.txt" },
+  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", productCatalog: "product-catalog.json", llms: "llms.txt", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json` },
   inventory,
 };
 
@@ -304,3 +476,5 @@ await writeFile(path.join(outputDir, "manifest.json"), `${JSON.stringify(manifes
 console.log(`Built content bundle at ${outputDir}`);
 console.log(`Files: ${Object.keys(inventory).length}`);
 console.log(`Generated navigation/routes/frontmatter for ${Object.keys(siteStructure.routes).length} pages`);
+console.log(`Cached ${Object.keys(sourceFileCache).length} source files`);
+console.log(`Cached library data for ${libraryCache.libraries?.length ?? 0} libraries used by ${libraryCache.usages ?? 0} library-context tags`);
