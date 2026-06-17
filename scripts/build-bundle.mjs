@@ -65,12 +65,13 @@ function humanizeSegment(segment) {
   return segment.replace(/[-_]/g, " ");
 }
 
-function routeFromFile(file, frontmatter) {
+function routeFromFile(file, frontmatter, language = "en") {
   const withoutDocs = file.replace(/^docs\/(en|zh)\//, "").replace(/^docs\//, "");
   let route = withoutDocs.replace(/\.mdoc$/, "").replace(/\/_index$/, "").replace(/\/index$/, "");
   if (route === "_index" || route === "index" || route === "") route = "index";
   const id = route.split("/").filter(Boolean).join(".");
-  const urlPath = id === "index" ? "/" : `/${route}/`.replace(/\/+/g, "/");
+  const basePath = id === "index" ? "/" : `/${route}/`.replace(/\/+/g, "/");
+  const urlPath = language === "zh" ? `/zh${basePath === "/" ? "" : basePath}` : basePath;
   return { id, path: urlPath, route };
 }
 
@@ -86,15 +87,17 @@ function makeNavNode(localId, id, urlPath, hasPage = false) {
   };
 }
 
-function addRoute(root, file, frontmatter, sourcePath) {
-  const route = routeFromFile(file, frontmatter);
+function addRoute(root, file, frontmatter, sourcePath, language = "en") {
+  const route = routeFromFile(file, frontmatter, language);
   const segments = route.id.split(".");
   let level = root;
   let currentPath = "";
   for (const [index, segment] of segments.entries()) {
     currentPath = currentPath ? `${currentPath}/${segment}` : segment;
     const id = segments.slice(0, index + 1).join(".");
-    level[segment] ??= makeNavNode(segment, id, id === "index" ? "/" : `/${currentPath}/`, false);
+    const basePath = id === "index" ? "/" : `/${currentPath}/`;
+    const nodePath = language === "zh" ? `/zh${basePath === "/" ? "" : basePath}` : basePath;
+    level[segment] ??= makeNavNode(segment, id, nodePath, false);
     if (index === segments.length - 1) {
       const node = level[segment];
       node.link = {
@@ -410,18 +413,22 @@ async function buildLibraryCache(inventory) {
   return { libraries: usedLibraries, usages: usages.length };
 }
 
-async function buildSiteStructure(inventory) {
+async function buildSiteStructure(inventory, language = "en") {
   const frontmatterByFile = {};
   const routes = {};
   const navigation = {};
-  const docsFiles = Object.keys(inventory).filter((it) => it.startsWith("docs/") && it.endsWith(".mdoc") && !it.startsWith("docs/zh/"));
+  const docsFiles = Object.keys(inventory).filter((it) => {
+    if (!(it.startsWith("docs/") && it.endsWith(".mdoc"))) return false;
+    if (language === "zh") return it.startsWith("docs/zh/");
+    return !it.startsWith("docs/zh/");
+  });
   for (const file of docsFiles) {
     const source = await readFile(file, "utf8");
     const frontmatter = parseFrontmatter(source);
     frontmatterByFile[file] = frontmatter;
-    const route = routeFromFile(file, frontmatter);
+    const route = routeFromFile(file, frontmatter, language);
     routes[route.id] = { ...route, file, frontmatter };
-    addRoute(navigation, file, frontmatter, file);
+    addRoute(navigation, file, frontmatter, file, language);
   }
   await applyDirConfig(navigation);
   updateChildrenCounts(navigation);
