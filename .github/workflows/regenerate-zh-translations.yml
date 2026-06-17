@@ -1,0 +1,130 @@
+name: Regenerate zh translations
+
+on:
+  workflow_dispatch:
+    inputs:
+      translation_r2_prefix:
+        description: 'Target R2 prefix for translation cache'
+        required: true
+        type: string
+        default: 'v1'
+      full_regeneration:
+        description: 'Regenerate all docs and partials'
+        required: true
+        type: boolean
+        default: true
+      translate_paths:
+        description: 'Optional comma-separated docs/*.mdoc paths (used only if full_regeneration=false)'
+        required: false
+        type: string
+        default: ''
+      translate_partial_paths:
+        description: 'Optional comma-separated partials/*.mdoc paths (used only if full_regeneration=false)'
+        required: false
+        type: string
+        default: ''
+      publish_bundle:
+        description: 'Upload rebuilt content bundle to R2'
+        required: true
+        type: boolean
+        default: true
+      update_production_alias:
+        description: 'Point production alias at the rebuilt bundle'
+        required: true
+        type: boolean
+        default: true
+
+jobs:
+  regenerate-zh:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      deployments: write
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || secrets.R2_ASSETS_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || secrets.R2_ASSETS_SECRET_ACCESS_KEY }}
+      R2_ASSETS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || secrets.R2_ASSETS_ACCESS_KEY_ID }}
+      R2_ASSETS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || secrets.R2_ASSETS_SECRET_ACCESS_KEY }}
+      TRANSLATION_R2_BUCKET: docs-translations
+      TRANSLATION_R2_PREFIX: ${{ github.event.inputs.translation_r2_prefix }}
+      FULL_REGENERATION: ${{ github.event.inputs.full_regeneration }}
+      TRANSLATE_PATHS: ${{ github.event.inputs.translate_paths }}
+      TRANSLATE_PARTIAL_PATHS: ${{ github.event.inputs.translate_partial_paths }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DOCS_CONTENT_BUCKET: ${{ vars.DOCS_CONTENT_BUCKET || 'docs-content' }}
+      DOCS_PRODUCTION_ALIAS_KEY: ${{ vars.DOCS_PRODUCTION_ALIAS_KEY || 'aliases/production.json' }}
+      CONTENT_RELEASE_ID: ${{ github.sha }}
+      DOCS_R2_PREFIX: releases/${{ github.sha }}
+      R2_UPLOAD_METHOD: s3
+      R2_UPLOAD_CONCURRENCY: ${{ vars.R2_UPLOAD_CONCURRENCY || '24' }}
+      R2_UPLOAD_RETRIES: ${{ vars.R2_UPLOAD_RETRIES || '5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Regenerate zh translations
+        run: npm run translate:zh
+      - name: Build content bundle with zh outputs
+        env:
+          CONTENT_BUNDLE_TYPE: production
+          CONTENT_RELEASE_ID: ${{ env.CONTENT_RELEASE_ID }}
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zh-regenerated-content-bundle
+          path: dist/content-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zh-translated-source-tree
+          path: |
+            docs/zh
+            partials/zh
+      - name: Upload rebuilt content bundle to R2
+        if: github.event.inputs.publish_bundle == 'true'
+        run: npm run upload:bundle:r2
+      - name: Update production alias
+        if: github.event.inputs.publish_bundle == 'true' && github.event.inputs.update_production_alias == 'true'
+        run: npm run update:production-alias
+      - name: Create GitHub deployment
+        if: github.event.inputs.publish_bundle == 'true' && github.event.inputs.update_production_alias == 'true'
+        id: deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const deployment = await github.rest.repos.createDeployment({
+              owner,
+              repo,
+              ref: context.sha,
+              task: 'regenerate-zh-translations',
+              auto_merge: false,
+              required_contexts: [],
+              environment: 'docs-production-content',
+              description: 'Luxonis docs zh translations regenerated and published',
+              production_environment: true,
+            });
+            core.setOutput('deployment_id', String(deployment.data.id));
+      - name: Mark deployment success
+        if: success() && steps.deployment.outputs.deployment_id != ''
+        uses: actions/github-script@v7
+        env:
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
+          RELEASE_ID: ${{ env.CONTENT_RELEASE_ID }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            await github.rest.repos.createDeploymentStatus({
+              owner,
+              repo,
+              deployment_id: Number(process.env.DEPLOYMENT_ID),
+              state: 'success',
+              environment_url: 'https://beta-docs.luxonis.com/zh/',
+              log_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
+              description: `zh translations published in content bundle: ${process.env.RELEASE_ID}`,
+              auto_inactive: false,
+            });
