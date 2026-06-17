@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { glob } from 'glob';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 
 const SOURCE_LANGUAGE = 'en';
@@ -205,7 +204,7 @@ await translateTree({
 console.log('zh translation generation complete');
 
 async function translateTree({ sourceRoot, targetRoot, onlyPaths, skipPrefix, kind }) {
-  const allFiles = (await glob('**/*.mdoc', { cwd: sourceRoot })).filter(rel => !rel.startsWith(skipPrefix));
+  const allFiles = (await listMdocFiles(sourceRoot)).filter(rel => !rel.startsWith(skipPrefix));
   const selected = onlyPaths === undefined ? allFiles : allFiles.filter(rel => onlyPaths.includes(rel));
   if (selected.length === 0) {
     console.log(`No ${kind} selected for translation`);
@@ -321,6 +320,25 @@ function parseCsv(value) {
   if (value === undefined) return undefined;
   if (value.trim() === '') return [];
   return value.split(',').map(part => part.trim()).filter(Boolean);
+}
+
+async function listMdocFiles(root) {
+  const files = [];
+  await visit('');
+  return files.sort();
+
+  async function visit(relativeDir) {
+    const currentDir = path.join(root, relativeDir);
+    const entries = await fs.readdir(currentDir, { withFileTypes: true });
+    for (const entry of entries) {
+      const relativePath = relativeDir ? path.join(relativeDir, entry.name) : entry.name;
+      if (entry.isDirectory()) {
+        await visit(relativePath);
+      } else if (entry.isFile() && entry.name.endsWith('.mdoc')) {
+        files.push(relativePath.split(path.sep).join('/'));
+      }
+    }
+  }
 }
 
 function sha256(value) {
