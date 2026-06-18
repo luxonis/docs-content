@@ -60,8 +60,7 @@ jobs:
           CHANGED_PARTIALS=$(git diff HEAD~1 HEAD --name-only | grep '^partials/.*\.mdoc$' | sed 's|^partials/||' | tr '\n' ',' | sed 's|,$||' || true)
           echo "TRANSLATE_PATHS=${CHANGED_DOCS}" >> "$GITHUB_ENV"
           echo "TRANSLATE_PARTIAL_PATHS=${CHANGED_PARTIALS}" >> "$GITHUB_ENV"
-      - name: Regenerate zh translations (manual full/targeted)
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.regenerate_translations == 'true'
+      - name: Generate complete zh translation tree
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
@@ -69,21 +68,7 @@ jobs:
           R2_ASSETS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || secrets.R2_ASSETS_SECRET_ACCESS_KEY }}
           TRANSLATION_R2_BUCKET: docs-translations
           TRANSLATION_R2_PREFIX: v1
-          FULL_REGENERATION: ${{ github.event.inputs.full_regeneration }}
-          TRANSLATE_PATHS: ${{ github.event.inputs.translate_paths }}
-          TRANSLATE_PARTIAL_PATHS: ${{ github.event.inputs.translate_partial_paths }}
-        run: npm run translate:zh
-      - name: Regenerate zh translations (push incremental)
-        if: github.event_name == 'push' && (env.TRANSLATE_PATHS != '' || env.TRANSLATE_PARTIAL_PATHS != '')
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_ASSETS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || secrets.R2_ASSETS_ACCESS_KEY_ID }}
-          R2_ASSETS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || secrets.R2_ASSETS_SECRET_ACCESS_KEY }}
-          TRANSLATION_R2_BUCKET: docs-translations
-          TRANSLATION_R2_PREFIX: v1
-          TRANSLATE_PATHS: ${{ env.TRANSLATE_PATHS }}
-          TRANSLATE_PARTIAL_PATHS: ${{ env.TRANSLATE_PARTIAL_PATHS }}
+          FULL_REGENERATION: 'true'
         run: npm run translate:zh
       - name: Build production bundle
         env:
