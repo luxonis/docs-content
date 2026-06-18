@@ -1,0 +1,122 @@
+---
+title = "USB Power Cycle"
+description = "Instructions on how to power cycle a USB device on Raspberry Pi, Linux, and Windows."
+---
+# USB Power Cycle
+Sometimes OAK devices can stop responding over USB and show errors such as:
+
+`[error] X_LINK_DEVICE_NOT_FOUND`
+
+In some cases, this means the device is still powered but the USB connection has stalled.
+Traditionally, the only way to recover is to physically unplug and re-plug the USB cable.
+
+This page explains how to perform a USB power cycle in software instead — effectively simulating a cable re-plug.
+
+## Raspberry Pi (tested on Pi 5)
+
+**1. Install required packages**
+```bash
+sudo apt update && sudo apt full-upgrade -y
+sudo apt install -y git build-essential libusb-1.0-0-dev
+```
+
+**2. Build and install uhubctl 2.6.0-dev**
+```bash
+cd ~
+git clone https://github.com/mvp/uhubctl.git
+cd uhubctl
+make
+sudo make install          # installs to /usr/local/sbin/
+uhubctl --version          # expect 2.6.0-dev or newer
+```
+
+**3. Create the power-cycle script**
+```bash
+sudo nano /usr/local/sbin/usb-powercycle.sh
+```
+**Paste:** (this is for Pi 5; for others check [here](https://github.com/mvp/uhubctl?tab=readme-ov-file#raspberry-pi-5) *(it's a bit confusing)*)
+```bash
+#!/usr/bin/env bash
+set -e
+# Pi 5: USB 3 hubs are IDs 2 and 4; both share the 5 V rail
+for H in 2 4; do
+  uhubctl -l "$H" -a off -p all || true
+done
+sleep 2
+for H in 2 4; do
+  uhubctl -l "$H" -a on -p all || true
+done
+```
+Save (**Ctrl+O**, **Enter**) and exit (**Ctrl+X**), then:
+```bash
+sudo chmod +x /usr/local/sbin/usb-powercycle.sh
+```
+
+**4. Test**
+```bash
+sudo /usr/local/sbin/usb-powercycle.sh
+```
+The OAK (or any test device) should turn off for ~2 s and then on again.  
+`lsusb` will show the device disappear and re-enumerate.
+
+---
+
+## Linux (Ubuntu 24.04)
+
+> **Important:** Most laptops and desktops do not support true USB-port power switching. While Raspberry Pi devices have built-in USB hubs that support this feature, standard laptops/desktops typically don't. We advise using hardware alternatives listed below for reliable USB power cycling.
+
+### USB power cycle (using uhubctl)
+{% alert status="info"%}
+This method only works if your laptop or external USB hub supports per-port power switching (check with the `ppps` flag).
+{% /alert %}
+
+**Install uhubctl:**
+```bash
+sudo apt update
+sudo apt install -y git build-essential libusb-1.0-0-dev uhubctl
+```
+
+**Check if port power switching is supported:**
+```bash
+sudo uhubctl
+```
+Look for a line that ends with `ppps`
+
+**Example usage:**
+```bash
+sudo uhubctl -l [hub-number] -p [port-number] -a off
+sleep 2
+sudo uhubctl -l [hub-number] -p [port-number] -a on
+```
+
+You can wrap this into a script (`usb-reboot.sh`) to automate the process:
+```bash
+sudo nano /usr/local/sbin/usb-reboot.sh
+```
+Paste:
+```bash
+#!/usr/bin/env bash
+set -e
+uhubctl -l [hub-number] -p [port-number] -a off || true
+sleep 2
+uhubctl -l [hub-number] -p [port-number] -a on || true
+```
+Then make it executable:
+```bash
+sudo chmod +x /usr/local/sbin/usb-reboot.sh
+```
+Run:
+```bash
+sudo /usr/local/sbin/usb-powercycle.sh
+```
+
+### Hardware Options for Reliable USB Power Cycle
+If your system does not support per-port power switching, you can use an external USB hub that does.  
+These hubs allow you to run the same `uhubctl` or vendor-specific commands to fully power cycle an OAK device.
+Supported hubs for `uhubctl` can be found [here](https://github.com/mvp/uhubctl?tab=readme-ov-file#compatible-usb-hubs).
+
+## Windows
+{% alert status="info"%}
+Windows does not allow cutting 5 V power on its built-in USB root hubs and also does not support `uhubctl`.  
+You will need to use a USB hub that supports per-port power switching and is compatible with Windows.
+{% /alert %}
