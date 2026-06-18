@@ -1,0 +1,107 @@
+---
+title = "PTP synchronization"
+description = "Use PTP to distribute a shared clock across supported Ethernet-connected RVC4 devices."
+---
+
+# PTP synchronization
+
+PTP synchronization distributes time over Ethernet so supported devices can share a common clock without a dedicated trigger wire. It is useful when direct FSYNC wiring is impractical, but the deployment still needs clock-aligned capture scheduling.
+
+{% video youtube-id="txYDSPn9v-I" /%}
+
+
+### Principles and theory
+
+PTP synchronizes device clocks over Ethernet instead of distributing a dedicated electrical trigger. On supported RVC4 platforms, the synchronized device clock can then be used as the timing source for scheduled frame starts across multiple devices.
+
+### When to use it
+
+Use PTP synchronization when:
+
+- devices communicate over Ethernet and cannot share a convenient FSYNC wire
+- cable runs or switch-based topologies make direct daisy-chaining impractical
+- the deployment needs clock-aligned capture scheduling across more than one device
+
+### Support and constraints
+
+PTP scales better than direct FSYNC wiring, but it is less accurate than a shared hardware trigger because timing is distributed through the network path. It also depends on network equipment that correctly handles PTP traffic.
+
+{% pick-panel default="RVC4" %}
+{% option title="RVC2" /%}
+{% option title="RVC4" /%}
+
+{% pp-content for="RVC2" %}
+### RVC2 implementation
+
+RVC2 does not use Ethernet-based PTP for this synchronization workflow. When an RVC2 deployment needs aligned exposure starts, use {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}hardware synchronization (FSYNC){% /link %}; when software grouping is sufficient, use {% link href="article://hardware.platform.deploy.data-sync.time-based-sync" %}time based synchronization{% /link %}.
+{% /pp-content %}
+
+{% pp-content for="RVC4" %}
+### RVC4 implementation
+
+RVC4 supports PTP-based device time synchronization on supported Ethernet deployments. Configure one device as the PTP master, keep the others as slaves, and then enable `TIME_PTP` frame sync in the application so sensors use the shared clock as their timing source.
+
+{% alert title="Current sensor support" status="warning" %}
+PTP frame sync currently works only on `OG05` sensors from the latest batch. If PTP does not work in your setup, contact luxonis support.
+{% /alert %}
+
+{% alert title="PTP network equipment" status="warning" %}
+PTP sync only works when the network switch supports PTP traffic. We have tested the following switches and confirmed that they work with OAK4 PTP sync:
+
+- **TP-Link TL-SG1005P**
+- **Ubiquiti Flex 2.5G PoE**
+- **TP-Link TL-SG1008P**
+
+Other switches may also work if they explicitly support PTP packet handling, but those models are typically more expensive and harder to configure. We recommend using one of the validated switches above.
+
+{% /alert %}
+
+### Observed sync accuracy
+
+In our OAK4-CS test setup, we observed the following sync deltas:
+
+| Setup | Mean sync delta | p99 sync delta |
+| --- | --- | --- |
+| 2x OAK4-CS | 10 us | 100 us |
+| 3x OAK4-CS | <15 us | >100 us |
+
+These numbers are indicative rather than guaranteed. Actual sync accuracy depends on switch behavior, topology, and network load.
+
+### Setting it up
+
+On the master device:
+
+```bash
+luxonis-ptp-config enable
+luxonis-ptp-config mode master
+```
+
+On slave devices:
+
+```bash
+luxonis-ptp-config enable
+luxonis-ptp-config mode slave
+```
+
+If camera configuration has been overridden from the default, also run this on every participating device:
+
+```bash
+luxonis-ptp-config sync_frames true
+```
+
+In application code, enable:
+
+```python
+cam.initialControl.setFrameSyncMode(dai.CameraControl.FrameSyncMode.TIME_PTP)
+```
+
+This tells the camera to use the PTP-synchronized device clock as the source for frame timing. Once all devices share the same PTP time base, their sensors can start exposure on the same network-synchronized schedule.
+
+You can find minimal runnable examples for PTP sync in our `depthai-core` repository:
+
+- {% link href="https://github.com/luxonis/depthai-core/blob/examples/minimal_fsync_and_ptp_examples/examples/python/Misc/MultiDevice/ptp_frame_sync_minimal.py" %}Python PTP example{% /link %}
+- {% link href="https://github.com/luxonis/depthai-core/blob/examples/minimal_fsync_and_ptp_examples/examples/cpp/Misc/MultiDevice/ptp_frame_sync_minimal.cpp" %}C++ PTP example{% /link %}
+
+{% /pp-content %}
+
+{% /pick-panel %}

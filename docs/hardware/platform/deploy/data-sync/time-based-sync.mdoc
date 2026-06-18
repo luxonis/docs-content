@@ -1,0 +1,37 @@
+---
+title = "Time Based Synchronization"
+description = "Use timestamps to group camera frames, sensor data, derived messages, and mixed-rate streams on Luxonis devices."
+---
+
+# Time Based Synchronization
+
+**Time based synchronization groups data by timestamps rather than by a shared trigger line**. It does not alter the start of frame capture or sensor readout. Instead, it groups messages whose timestamps fall within half a period of the reading frequency. It is the most broadly applicable synchronization method and is often the baseline even when a deployment also uses {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}hardware synchronization (FSYNC){% /link %} on supported RVC2 devices and all RVC4 devices, or {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}PTP synchronization{% /link %} on supported RVC4 Ethernet deployments. Sensor data, including IMU streams, is synchronized through this same time-based workflow, typically by grouping messages with the {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync node{% /link %}.
+
+{% img src="hardware/deploy/time-sync-animation.gif" /%}
+
+### Principles and theory
+
+Time based synchronization compares message timestamps instead of driving capture from a shared FSYNC wire. On Luxonis devices, camera frame timestamps are assigned at the MIPI Start of Frame (SoF) event, so all software grouping decisions should be interpreted relative to that moment. This method does not move exposure start, frame capture, or sensor sampling; it only groups messages after they are produced. For the underlying exposure and timestamp timing, see {% link href="article://hardware.platform.deploy.data-sync" scroll-to="Frame capture graphs" %}Frame capture graphs{% /link %}.
+
+### When to use it
+
+Use time based synchronization when:
+
+- you need to group outputs produced from the same image frame
+- streams run at different FPS and cannot be driven by one trigger cadence
+- sensor data such as IMU packets must be matched to image frames within a tolerance window
+- the pipeline needs host-visible timestamps instead of direct sensor trigger wiring
+
+### Support and constraints
+
+Timestamp-based grouping can include non-image messages such as IMU or other sensor outputs, but it works by selecting acceptable time windows rather than forcing simultaneous exposure. In practice, messages are grouped when their timestamps fall within half a period of the reading frequency.
+
+### RVC2 and RVC4 implementation
+
+RVC2 and RVC4 use the same timestamp-based approach for same-device message grouping. When a deployment also uses {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}hardware synchronization (FSYNC){% /link %}, note that FSYNC applies to supported RVC2 devices and all RVC4 devices. {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}PTP synchronization{% /link %} applies only to RVC4 Ethernet deployments. In both cases, time based synchronization remains the baseline method for grouping camera streams, derived outputs, and sensor data inside a single pipeline.
+
+- Use timestamps to group camera frames, frame-derived outputs, and sensor data that belong to the same capture window.
+- Use timestamps when streams run at different rates, when sensor data must be matched to image frames within a tolerance window, or when messages need to be compared on the host.
+- Use the {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync node{% /link %} for in-pipeline grouping of camera, IMU, and other sensor streams, or host logic when you need custom matching rules.
+
+Time based synchronization relies on DepthAI continuously syncing the device clock to the host clock. For more detail on that behavior, see {% link href="article://software-v3.depthai.depthai-components.device" scroll-to="Device-Clock-Host clock syncing" %}device clock and host clock syncing{% /link %}.
