@@ -24,14 +24,12 @@ Starting with OS version 1.18 (released in September 2025), OAK cameras are pre-
 
 Your device offers multiple update methods so you can update it from different parts of the system, maintain compatibility across OS versions, and have a reliable fallback if one method fails. **We suggest reading through all the steps and warnings before executing the commands.**
 
-Jump to method:
+{% pick-panel default="Update From Host (keep data)" %}
+{% option title="Update From Host (keep data)" /%}
+{% option title="Update From Device (keep data)" /%}
+{% option title="Full OS Flash (wipe data)" /%}
 
-- {% link href="scroll-to://Update from host (keep data)" %}Update from host (keep data){% /link %}
-- {% link href="scroll-to://Update from device (keep data)" %}Update from device (keep data){% /link %}
-- {% link href="scroll-to://Full OS Flash (wipe data)" %}Full OS Flash (wipe data){% /link %}
-- {% link href="scroll-to://Update OS with Recovery (last resort)" %}Update OS with Recovery (last resort){% /link %}
-
-### Update from host (keep data)
+{% pp-content for="Update From Host (keep data)" %}
 
 You can update your device from host (eg. your PC) using `oakctl` host command line tool. This allows you to:
  - **update and preserve data** - does not delete user data on the device
@@ -61,8 +59,6 @@ Wait for the update to complete. The device will reboot automatically after the 
 
 #### Example output
 
-<!-- Note: The `os_version` variable should be updated in `config/documentation.toml`. -->
-
 ```bash
 $ oakctl device update
 > Do you want to update to the latest firmware? Yes
@@ -72,14 +68,16 @@ $ oakctl device update
 ✔ Device is back online.
 ✔ Device updated successfully!
 Device Info:
-  OS:   Luxonis OS RVC4 {{ $os_version }}
+  OS:   Luxonis OS RVC4 1.23.1
   Architecture:  linux/arm64
   Model:  Luxonis, Inc. KalamaP OAK4-D R2
-	Platform:  rvc4
+  Platform:  rvc4
 
 ```
 
-### Update from device (keep data)
+{% /pp-content %}
+
+{% pp-content for="Update From Device (keep data)" %}
 
 You can update your device by using SSH or ADB to login and then using `agentconfd` command line tool. This enables you to:
  - **update and preserve data** - does not delete user data on the device
@@ -94,22 +92,24 @@ Updating via **agentconfd** is only supported for OAK4 devices with **OS 1.4 and
 #### Option 1: Update using URL
 ```bash
 # ADB/SSH into the device first, then on device run:
-agentconfd update https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-{{ $os_version }}.zip
+agentconfd update https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.23.1.zip
 reboot  # reboot device after update
 ```
 
 #### Option 2: Update using a downloaded OTA update file
-1. Download the [OTA update file](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-{{ $os_version }}.zip) for the **latest {{ $os_version }} version** (other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}).
-2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
+1. Download the [OTA update file](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.23.1.zip) for the **latest 1.23.1 version** (other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}).
+2. Copy the downloaded `full_update_luxonis_ext4-1.23.1.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide" scroll-to="OAK4 Getting Started-Advanced" %}Direct access to the device{% /link %}.
 3. SSH or ADB into the camera and run the following commands **on the device**:
 
 ```bash
 # ADB/SSH into the device first, then on device run:
-agentconfd update /data/full_update_luxonis_ext4-{{ $os_version }}.zip
+agentconfd update /data/full_update_luxonis_ext4-1.23.1.zip
 reboot  # reboot device after update
 ```
 
-### Full OS Flash (wipe data)
+{% /pp-content %}
+
+{% pp-content for="Full OS Flash (wipe data)" %}
 
 You can flash a new OS onto your device form host using `oakctl` command line tool. This allows you to: 
  - update the OS, **completely wiping all user data** in the process
@@ -131,12 +131,12 @@ Do **not** interrupt the flashing process, as it can lead to bricking the device
 
 #### Option 1: Flash using URL
 ```bash
-oakctl device flash https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-{{ $os_version }}.tar.xz
+oakctl device flash https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.23.1.tar.xz
 ```
 
 #### Option 2: Flash using a downloaded file
 
-1. First, **download** the [full-flash .tar.xz image](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-{{ $os_version }}.tar.xz) (latest {{ $os_version }}, other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}) and **extract** it (e.g. with 7-Zip/WinRAR/`tar`).
+1. First, **download** the [full-flash .tar.xz image](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.23.1.tar.xz) (latest 1.23.1, other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}) and **extract** it (e.g. with 7-Zip/WinRAR/`tar`).
 
 2. Perform the **full OS flash** using {% link href="article://software-v3.oak-apps.oakctl" %}**oakctl**{% /link %} and the path to the downloaded file.
 
@@ -144,33 +144,69 @@ oakctl device flash https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTIO
 oakctl device flash <path-to-downloaded-image>
 ```
 
+{% collapse title="Troubleshooting" %}
 #### If you're getting errors when doing a Full OS Flash
-
-It might be because the **USB is sometimes unreliable in EDL mode**. Make sure:
+it might be because the **USB is sometimes unreliable in EDL mode**. Make sure 
  - the USB cable and port are USB3 capable
  - you use a high quality USB3 cable
  - you try out all possible USB-C cable orientations (with power cycles in between)
  - to try different USB ports on your PC
 
-### Update OS with Recovery (last resort)
+{% /collapse %}
+
+
+
+<!-- 1. Disconnect the power supply and USB connection (Important - has to be USB3.0)
+2. Connect the power supply While pressing down the `USB_BOOT` button
+3. Connect the USB cable to the device
+
+{% pick-panel default="OAK4 D" %}
+{% option title="OAK4 D" /%}
+{% option title="OAK4-S / SR" /%}
+{% option title="OAK4-LR" /%}
+{% pp-content for="OAK4 D" %}
+Location of the `USB_PORT` (reset) button on the OAK4 D:
+{% img src="hardware/oak4/reset-button/oak4-d.webp" /%}
+{% /pp-content %}
+{% pp-content for="OAK4-S / SR" %}
+Location of the `USB_PORT` (reset) button on the OAK4-S and OAK4-SR:
+{% img src="hardware/oak4/reset-button/oak4-s.webp" /%}
+{% /pp-content %}
+{% pp-content for="OAK4-LR" %}
+Location of the `USB_PORT` (reset) button on the OAK4-LR:
+{% img src="hardware/oak4/reset-button/oak4-lr.webp" /%}
+{% /pp-content %}
+{% /pick-panel %} -->
+{% /pp-content %}
+
+{% /pick-panel %}
+
+{% collapse title="Update OS with Recovery (last resort)" %}
 
 {% alert status="error" title="Warning!" %}
 This should be used only if the other methods don't work. Be careful to write commands correctly, because mistakes might **brick the system**. If you want to update OS from 0.x to 1.x, you'll need to use Full OS Flash, otherwise your device will not boot anymore.
 {% /alert %}
 
-1. Download the [OTA update file](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-{{ $os_version }}.zip) for the **latest version** (other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}).
-2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
+1. Download the [OTA update file](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.23.1.zip) for the **latest version** (other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}).
+2. Copy the downloaded `full_update_luxonis_ext4-1.23.1.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide" scroll-to="OAK4 Getting Started-Advanced" %}Direct access to the device{% /link %}.
 3. SSH or ADB into the camera and run the following commands **on the device**:
 
 ```bash
 # ADB/SSH into the device first, then on device run:
-recovery --wipe_cache --update_package=/data/full_update_luxonis_ext4-{{ $os_version }}.zip
+recovery --wipe_cache --update_package=/data/full_update_luxonis_ext4-1.23.1.zip
 reboot
 ```
+{% /collapse %}
+
+
+{% alert status="info" title="Troubleshooting" %}
+If you run into issues, check your OS version with `oakctl version`, then review the {% link href="scroll-to://Changelog" %}**Changelog**{% /link %} for known issues in that release.
+{% /alert %}
+
 
 ### Enabling SSH
 
-In some newer OS versions SSH is disabled by default (OS versions 1.18 and later). To enable it, you first need to connect to the device via {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}ADB{% /link %} and enable the SSH.
+In some newer OS versions SSH is disabled by default (OS versions 1.18 and later). To enable it, you first need to connect to the device via {% link href="article://hardware.platform.deploy.oak4-deployment-guide" scroll-to="OAK4 Getting Started-Advanced-ADB" %}ADB{% /link %} and enable the SSH.
 
 - Download the [sshd_config file](https://gist.githubusercontent.com/Erol444/ad1f7ad04a0499b5c85801682321f989/raw/3b6d806b518faffcf3dea059c56e416785568aa3/sshd_config) - right-click and save as `sshd_config`.
 - Open terminal and push the downloaded file to the device by running
@@ -195,154 +231,25 @@ Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}*
 {% /alert %}
 
 ## Changelog
-### 1.33.0
-(5 June 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.33.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.33.0.tar.xz)
-* **Boot in powersave mode if limited input power (less than 25W) available**  
-* **Add temperature measurement feature for dot projector in STM32 firmware**  
-* **Enable/add custom UVC extensions (XUs) in kernel**  
-* **Implement max ISO for auto exposure**  
-* **Bump `agentconfd` to `v1.12.0`:**  
-  * Support power profiles for limited power mode
-* **Bump `oak-agent` to `v0.22.1`:**  
-  * Fixes for container filling up disk space  
-* **Remove/fix frame duration override for PTP when exposure is at maximum**
-* **Fix long boot time if no USB-C cable plugged in:**
-  * Regression introduced in `1.32.0` with USB ETH feature  
-  * Fix color rendering for OV9782 sensor
-
-### 1.32.1
-(19 May 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.32.1.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.32.1.tar.xz)
-* **Add basic support for iToF VD55H1 for OAK4-Lite**  
-* **Add UVC still image capture support**  
-* **Add USB Ethernet (NCM) support**  
-* **Power profiles:**  
-  * Introduce power profiles for +50 °C, +25 °C and -25 °C for OAK4-Lite PoE variant  
-  * Persist last user-selected power profiles during reboot  
-  * Board-specific USB power limits in bootloader (blink red LED if not enough input power, but have minimum required setting power for each board individually)  
-* **Bump oakctl version to `v0.20.0`, oak-agent to `v0.20.0` and agentconfd to `v1.11.0`**  
-* **For developers:**  
-  * Expose CCI I2C as a normal I2C device (for easier development purposes)
-* **Stop logging `logcat` file to persistent storage as it fills up disk space too quickly**  
-  * Regression introduced in `1.28.0`  
-* **Split/refactor OAK4-Lite device into two variants: USB and PoE**  
-* **Fix OV9782 sensor driver on OAK4-D**
-
-### 1.31.2
-(7 May 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.31.2.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.31.2.tar.xz)
-* **Update `agentconfd` daemon to `v1.10.1`**
-  * Added M8 detect support for OAK4-LITE
-  * Added basic power profiles to limit peak power draw to `15 W` for OAK4-LITE
-* **Update `oak-agent` to `v0.19.1` and `oakctl` to `v0.20.0`**
-  * Added support for new flags on `oakctl device update` (`--url`, `--path`, `--local`)
-* **Fix cropping in HFR mode on the IMX586 sensor**
-* **Fix IMU orientations and unify them across all devices**
-* **Fix persistent logs filling up disk space indefinitely**
-  * Regression introduced in `1.28.0`
-* **Add USB PD power querying and contracting support in the bootloader**
-  * The red LED now blinks when the power source cannot supply at least `25 W`
-
-### 1.30.1
-(10 Apr 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.30.1.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.30.1.tar.xz)
-* **Added basic support for new board type: OAK4-LITE**
-* **Added IMX586 4K@60 FPS support**
-* **Update NN models to 1.2.2410**
-* **Add M8 WiFi dongle support (Ezurio)**
-* **Update agentconfd to `v1.9.1`:**
-  * Add WiFi support
-* **Fixed blooming issue on some OV9282 CCMs**
-* **Propagate DNS updates to running containers without the need for restart (by moving DNS ownership to `systemd-resolved`)**
-* **For developers:**
-  * Exposed sensor mode HDR, HFR, FOV to DepthAI  
-  * Correctly working DepthAI image transformations for non full FOV sensor modes  
-  * Correctly working sensor images alignment in non full FOV modes
-
-### 1.29.2
-(8 Apr 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.29.2.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.29.2.tar.xz)
-* **Enable required Linux kernel features (cgroups, namespaces, netfilter, IPVS) to improve container support for Docker and K3s**  
-* **Exposed negotiated USB PD (Power Delivery) voltage and current through sysfs**  
-* **Implemented persistent logging with compression and rotation (kernel, logcat, systemd journal)**  
-* **Updated agentconfd daemon to `v1.8.1`, cli to `v1.6.0`, and messages to `v1.6.0`**  
-* **Updated oak-agent to `v0.18.6` and oakctl to `v0.18.6`**
-* **Added INA700 `measurement_target` parameter in device tree for easier use with agentconfd**
-* **Fixed busybox wget to correctly use CA certificates**
-* **Standardized kernel versioning (clean version string without custom suffixes)**
-
-### 1.27.1
-(3 Mar 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.27.1.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.27.1.tar.xz)
-* **Add support for the OG05B1B sensor over 2 MIPI lanes on OAK4-D**  
-  * 2592x1944 @ 45 FPS  
-  * 1920x1080 @ 90 FPS  
-* **Enable stereo microphone support with PulseAudio configuration:**  
-  * `regular0` \- PAL\_STREAM\_DEEP\_BUFFER (post-processing with echo cancellation enabled)  
-  * `regular1` \- PAL\_STREAM\_RAW  
-  * `regular2` \- PAL\_STREAM\_LOW\_LATENCY  
-* **Update OG05B10 tuning profiles**  
-* **Update depthai-gate with DAI USB support**
-* **Fix USB enumeration when connected to USB-PD. Properly enumerates as USB3 instead of USB2**  
-  * Configure TPS to work on interrupt  
-  * Improve TPS driver logic by better interrupt handling  
-  * Improve TPS start sequence when connected on USB-PD  
-* **Fix non-working WinUSB descriptor.**  
-* **Improve OG05B10 driver to match FSYNC value from STM signal generator**
-
-### 1.25.3
-(19 Feb 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.25.3.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.25.3.tar.xz)
-
-- **Add Camera PTP feature to synchronize camera frames**
-  - Update Ethernet driver to custom rtl8125 with PTP support
-- **Enable 12 MHz camera clock**
-- **Add TLS support in wget using OpenSSL**
-- **Update SNPE library to `v2.41`**
-- **Add USB burst mode on Luxons USB descriptor interfaces**
-- **Update oak-agent to `v0.18.3`**
-- **Update oak-ctl to `v0.18.2`**
-- **Update agentconfd to `v1.7.1`:**
-  - Add configurable oak-agent paths in SetupParameters (conf_dir, conf_file, and apps conf dir)
-- **Fix occasional two-stream camera crash**
-- **Simplify CAMX camera pipeline by removing redundant use-cases**
-
-### 1.24.0
-(2 Feb 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.24.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.24.0.tar.xz)
-- **Add OG05B10 sensor tuning for PZ029 CCM used on the OAK4-D device**
-- **Update depthai-gate to `0.0.26`**
-- **Improve camera synchronization logic using FSYNC over STM**
-  - Allow loading custom firmware for debugging purposes  
-  - Improve error handling  
-  - Remove GPIO control  
-  - Remove kernel loading and unloading on startup  
-  - Unload the kernel only on unrecoverable failure  
-  - Dynamically detect STM bus and address  
-  - Add a command to show dynamically detected I2C bus and address  
-  - Detect the device in bootloader mode  
-  - Add missing STM FSYNC pin  
-  - Add external I/O FSYNC pin data  
-  - Rename STM LED limit fields  
-  - Add shutdown hooks  
-  - Add closest frequency query  
-  - Add ioctl: set camera data with fixed-point decimal FPS  
-  - Rename LED limit variables  
-  - Update STM firmware  
-  - Fix: automatic downgrading to match STM firmware with the kernel driver  
-  - Fix: retry flashing if STM gets stuck in bootloader mode  
-  - Fix: force reflashing if STM firmware is broken  
-- **Update agentconfd daemon from `v1.6.2` to `v1.6.5`, with the following changes:**  
-  - Added M8 detect line on the dev kit  
-  - Fix static IP rollback after 3 minutes  
-  - Fix a potential bug where the `/etc/agentconfd/.update_status.json` file could be temporarily empty  
-  - Fix agentconfd update --status  
-  - Fix OTA update status to enter the Error state on boot after abrupt power loss during an OTA update  
-- **Fix: Make OTA robust against power cycles during OTA updates, which was not applied correctly in the `1.19.0` release**
-
-
 
 ### 1.23.1
 
 (8 Jan 2026) – [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.23.1.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.23.1.tar.xz)  
+
+{% alert status="info" title="Known Issue: Windows 11 limitation" %}
+`oakctl device flash` doesn't work on Windows 11 because the tool ships an unsigned WinUsb driver that the OS rejects for security reasons. Flashing still works on Windows 10.
+{% /alert %}
+
  - **OG05B10 tuning apply fix**
 
 ### 1.23.0
 
-(25 Dec 2025) – [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.23.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.23.0.tar.xz)  
+(25 Dec 2025) – [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.23.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.23.0.tar.xz)
+
+{% alert status="info" title="Known Issue: Windows 11 limitation" %}
+`oakctl device flash` doesn't work on Windows 11 because the tool ships an unsigned WinUsb driver that the OS rejects for security reasons. Flashing still works on Windows 10.
+{% /alert %}
+
 - **OG05B10 sensor:**
   - Move to 4 lane DPHY MIPI
     - 2592x1944@60
@@ -358,6 +265,7 @@ Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}*
 
 (1 Dec 2025) – [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.21.1.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.21.1.tar.xz)  
 
+
 - **Updated frame timestamp handling to remove the qtime_to_boottime calculation, fixing frame timestamp generation for DAI**
 - **Added Luxonis USB interfaces**  
   - Interface 3: Luxonis DepthAI Gate  
@@ -368,6 +276,10 @@ Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}*
 ### 1.20.5
 
 (27 Oct 2025) – [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.20.5.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.20.5.tar.xz)
+
+{% alert status="info" title="Known Issue" %}
+Setting a static IP on OS version **1.20.5** will not work due to a fault in this release. If you're using this version, we strongly recommend {% link href="article://software-v3.sw-stack.luxonis-os" scroll-to="Luxonis OS-Updating OS" %}upgrading to a newer OS{% /link %} before attempting to configure a static IP.
+{% /alert %}
 
 - **Introduce a feature to limit the maximum exposure time**
 - **Expose HDR control parameters: Exposure Ratio & Tone Weight**
@@ -406,6 +318,10 @@ Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}*
 ### 1.18.3
 
 (4 Sep 2025) – [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4_debug-1.18.3.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4_debug-1.18.3.tar.xz)
+
+{% alert status="info" title="Major startup changes in OS version 1.18 and later" %}
+Starting with OS version 1.18, OAK cameras are pre-configured for local use with **SSH password access disabled by default** to improve security, while `oakctl` access is set up to work without password. **If you update from an older OS version, you will lose SSH access**. To restore it, you'll need to reconfigure your camera through [setup.luxonis.com](https://setup.luxonis.com/).
+{% /alert %}
 
 - **Fix missing ethernet phy on devkit R3**
 - **Disable fastboot via factory reset button on OAK4-S**
@@ -514,6 +430,11 @@ Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}*
 ### 1.11.0
 
 (22nd of May) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4_debug-1.11.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4_debug-1.11.0.tar.xz)
+
+{% alert status="info" title="Compatibility" %}
+Updating via Ethernet using **oakctl** is only supported for OAK4 devices with **OS 1.11 and later**. If you have an older OS version, please connect the device via USB.
+In case of issues, please refer to the Full OS Flash section.
+{% /alert %}
 
 - **New Features:**
   - Expose eeproms to device agnostic paths for calibration and baseboard eeproms at `/sys/bus/nvmem/devices/calibration-eeprom/nvmem` and `/sys/bus/nvmem/devices/baseboard-eeprom/nvmem`
