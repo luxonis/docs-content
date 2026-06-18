@@ -18,12 +18,18 @@ if [ "$COMMAND" != "develop" ]; then
 fi
 
 if [ "$DOCS_RUNTIME_DIR" = "runtime" ]; then
-  git submodule update --init runtime
-
-  if [ -n "$(git -C runtime status --porcelain)" ]; then
-    echo "runtime submodule has local changes; skipping automatic update" >&2
+  if [ "${DOCS_SKIP_RUNTIME_UPDATE:-}" = "1" ]; then
+    echo "DOCS_SKIP_RUNTIME_UPDATE=1; skipping runtime submodule update" >&2
   else
-    git submodule update --remote --checkout runtime
+    if ! git -C runtime rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      git submodule update --init runtime
+    fi
+
+    if [ -n "$(git -C runtime status --porcelain)" ]; then
+      echo "runtime submodule has local changes; skipping automatic update" >&2
+    else
+      git submodule update --remote --checkout runtime
+    fi
   fi
 fi
 

@@ -30,29 +30,6 @@ Install content dependencies when running checks/builds locally:
 npm ci
 ```
 
-## Local checks and bundle build
-
-Validate content and build the content bundle:
-
-```bash
-npm run check
-```
-
-Equivalent to:
-
-```bash
-npm run validate
-npm run build
-```
-
-The bundle is written to:
-
-```text
-dist/content-bundle/
-```
-
-The bundle currently includes the copied content tree plus generated runtime artifacts such as navigation, routing/frontmatter metadata, `llms.txt`, and `product-catalog.json`.
-
 ## Local authoring / website preview
 
 The local preview uses the `runtime/` submodule from this repo. It does **not** require a sibling checkout of the legacy `luxonis/docs` repository.
@@ -85,6 +62,7 @@ DOCS_RUNTIME_DIR=runtime                  # runtime submodule path
 CONTENT_RELEASE_ID=local                  # local content release id
 DOCS_DEV_IMAGE=docker.io/library/node:22-alpine
 DOCS_DEV_NO_DOCKER=1                      # run with local Node instead of Docker
+DOCS_SKIP_RUNTIME_UPDATE=1                # do not update/checkout runtime submodule
 DOCS_DEV_PROGRESS_MS=5000                 # progress log interval while builds run
 ```
 
