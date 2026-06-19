@@ -70,7 +70,7 @@ function pickUpdateFields(instance) {
     "sync_interval",
     "token_id",
   ];
-  return Object.fromEntries(allowed.filter((key) => instance[key] !== undefined).map((key) => [key, instance[key]]));
+  return Object.fromEntries(allowed.filter((key) => instance[key] !== undefined && instance[key] !== null).map((key) => [key, instance[key]]));
 }
 
 async function api(method, url, body) {
