@@ -492,12 +492,11 @@ async function buildAiSearchDocuments(inventory, routes) {
       kind: "docs",
       source: route.file,
     };
-    inventory[searchPath] = { sha256: await hashFile(absolutePath), bytes: (await stat(absolutePath)).size };
+    // Search documents are uploaded to the dedicated AI Search R2 bucket, not the content bundle bucket.
   }
 
   const metadataPath = path.join(outputDir, aiSearchRoot, "metadata.json");
   await writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`);
-  inventory[`${aiSearchRoot}/metadata.json`] = { sha256: await hashFile(metadataPath), bytes: (await stat(metadataPath)).size };
   return metadata;
 }
 
@@ -546,7 +545,7 @@ const manifest = {
   runtimeContract: 1,
   languages: { source: "en", localized: ["zh"] },
   roots: copiedRoots.filter((root) => existsSync(root)),
-  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", navigationZh: "navigation.zh.json", frontmatterZh: "frontmatter.zh.json", routingZh: "routing.zh.json", productCatalog: "product-catalog.json", llms: "llms.txt", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json`, aiSearchMetadata: `${aiSearchRoot}/metadata.json` },
+  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", navigationZh: "navigation.zh.json", frontmatterZh: "frontmatter.zh.json", routingZh: "routing.zh.json", productCatalog: "product-catalog.json", llms: "llms.txt", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json` },
   inventory,
 };
 

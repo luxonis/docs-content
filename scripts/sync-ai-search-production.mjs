@@ -3,23 +3,20 @@
 const accountId = requiredEnv("CLOUDFLARE_ACCOUNT_ID");
 const apiToken = process.env.CF_API_TOKEN_SEARCH_EDIT ?? requiredEnv("CLOUDFLARE_API_TOKEN");
 const instanceName = process.env.CLOUDFLARE_AI_SEARCH_INSTANCE ?? "luxonis-docs-production";
-const releasePrefix = requiredEnv("DOCS_R2_PREFIX").replace(/^\/+|\/+$/g, "");
+const searchBucket = process.env.DOCS_SEARCH_BUCKET ?? "docs-search-embeding";
 const apiBase = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai-search/instances/${encodeURIComponent(instanceName)}`;
 
 const includeItems = [
-  `${releasePrefix}/ai-search/en/**/*.md`,
-  `/${releasePrefix}/ai-search/en/**/*.md`,
+  "ai-search/en/**/*.md",
+  "/ai-search/en/**/*.md",
 ];
 const excludeItems = [
-  "previews/**",
-  "/previews/**",
-  "releases/*/docs/zh/**",
-  "/releases/*/docs/zh/**",
-  `${releasePrefix}/ai-search/metadata.json`,
-  `/${releasePrefix}/ai-search/metadata.json`,
+  "ai-search/metadata.json",
+  "/ai-search/metadata.json",
 ];
 
 console.log(`Configuring Cloudflare AI Search instance ${instanceName}`);
+console.log(`Source bucket: ${searchBucket}`);
 console.log(`Include: ${includeItems.join(", ")}`);
 
 const current = await api("GET", apiBase);
@@ -29,12 +26,12 @@ await api("PUT", apiBase, {
   ...pickUpdateFields(instance),
   id: instance.id ?? instanceName,
   type: instance.type ?? "r2",
-  source: instance.source ?? process.env.DOCS_CONTENT_BUCKET ?? "docs-content",
-  source_params: {
-    ...(instance.source_params ?? {}),
+  source: searchBucket,
+  source_params: Object.fromEntries(Object.entries({
+    r2_jurisdiction: instance.source_params?.r2_jurisdiction,
     include_items: includeItems,
     exclude_items: excludeItems,
-  },
+  }).filter(([, value]) => value !== undefined && value !== null)),
   custom_metadata: [
     { field_name: "route", data_type: "text" },
     { field_name: "lang", data_type: "text" },
