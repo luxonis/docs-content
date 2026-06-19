@@ -460,13 +460,14 @@ function stripMdocForSearch(source) {
     .trim();
 }
 
-async function buildAiSearchDocuments(inventory, routes) {
+async function buildAiSearchDocuments(inventory, routes, productCatalog) {
   const metadata = {};
   const root = path.join(outputDir, aiSearchRoot, "en");
   await mkdir(root, { recursive: true });
 
   for (const route of Object.values(routes).sort((left, right) => left.path.localeCompare(right.path))) {
     if (!route.file || route.file.startsWith("docs/zh/") || route.frontmatter?.redirect_to || route.id === "404") continue;
+    if (route.path === "/_demo/" || route.path.startsWith("/_demo/")) continue;
 
     const source = await readFile(route.file, "utf8");
     const title = route.frontmatter?.title ?? route.id;
@@ -474,15 +475,7 @@ async function buildAiSearchDocuments(inventory, routes) {
     const content = stripMdocForSearch(source);
     const searchPath = searchDocumentPath(route);
     const absolutePath = path.join(outputDir, searchPath);
-    await mkdir(path.dirname(absolutePath), { recursive: true });
-    await writeFile(
-      absolutePath,
-      [
-        `# ${title}`,
-        description ? `\n${description}` : "",
-        content ? `\n${content}` : "",
-      ].filter(Boolean).join("\n"),
-    );
+    await writeSearchDocument(absolutePath, title, description, content);
 
     metadata[searchPath] = {
       route: route.path,
@@ -495,9 +488,57 @@ async function buildAiSearchDocuments(inventory, routes) {
     // Search documents are uploaded to the dedicated AI Search R2 bucket, not the content bundle bucket.
   }
 
+  for (const product of productSearchEntries(productCatalog)) {
+    const searchPath = `${aiSearchRoot}/en/hardware/products/${encodeURIComponent(product.name)}/index.md`;
+    const absolutePath = path.join(outputDir, searchPath);
+    await writeSearchDocument(absolutePath, product.name, product.description, product.content);
+    metadata[searchPath] = {
+      route: `/hardware/products/${product.name}`,
+      title: product.name,
+      lang: "en",
+      section: "hardware",
+      kind: "product",
+      source: "product-catalog.json",
+    };
+  }
+
   const metadataPath = path.join(outputDir, aiSearchRoot, "metadata.json");
   await writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`);
   return metadata;
+}
+
+async function writeSearchDocument(absolutePath, title, description, content) {
+  await mkdir(path.dirname(absolutePath), { recursive: true });
+  await writeFile(
+    absolutePath,
+    [
+      `# ${title}`,
+      description ? `\n${description}` : "",
+      content ? `\n${content}` : "",
+    ].filter(Boolean).join("\n"),
+  );
+}
+
+function productSearchEntries(productCatalog) {
+  return (Array.isArray(productCatalog?.products) ? productCatalog.products : [])
+    .filter((product) => product && typeof product.name === "string")
+    .map((product) => {
+      const fields = [
+        product.name,
+        product.description,
+        product.rvc ? `RVC: ${product.rvc}` : undefined,
+        product.status ? `Status: ${product.status}` : undefined,
+        product.type ? `Type: ${product.type}` : undefined,
+        product.series ? `Series: ${product.series}` : undefined,
+        product.features ? `Features: ${JSON.stringify(product.features)}` : undefined,
+        product.specs ? `Specs: ${JSON.stringify(product.specs)}` : undefined,
+      ];
+      return {
+        name: product.name,
+        description: product.description,
+        content: fields.filter(Boolean).join("\n"),
+      };
+    });
 }
 
 await rm(outputDir, { recursive: true, force: true });
@@ -521,7 +562,7 @@ const libraryCache = await buildLibraryCache(inventory);
 const productCatalog = await fetchProductCatalog();
 const siteStructure = await buildSiteStructure(inventory, "en");
 const zhSiteStructure = await buildSiteStructure(inventory, "zh");
-const aiSearchMetadata = await buildAiSearchDocuments(inventory, siteStructure.routes);
+const aiSearchMetadata = await buildAiSearchDocuments(inventory, siteStructure.routes, productCatalog);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);
 await writeFile(path.join(outputDir, "routing.json"), `${JSON.stringify(siteStructure.routes, null, 2)}\n`);
