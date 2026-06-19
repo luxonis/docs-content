@@ -207,7 +207,6 @@ function metadataFor(file) {
   return Object.fromEntries(
     Object.entries({
       route: searchMetadata.route,
-      title: searchMetadata.title,
       lang: searchMetadata.lang,
       section: searchMetadata.section,
       kind: searchMetadata.kind,
