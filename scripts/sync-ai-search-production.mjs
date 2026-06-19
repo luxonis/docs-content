@@ -6,10 +6,16 @@ const instanceName = process.env.CLOUDFLARE_AI_SEARCH_INSTANCE ?? "luxonis-docs-
 const releasePrefix = requiredEnv("DOCS_R2_PREFIX").replace(/^\/+|\/+$/g, "");
 const apiBase = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai-search/instances/${encodeURIComponent(instanceName)}`;
 
-const includeItems = [`/${releasePrefix}/ai-search/en/**/*.md`];
+const includeItems = [
+  `${releasePrefix}/ai-search/en/**/*.md`,
+  `/${releasePrefix}/ai-search/en/**/*.md`,
+];
 const excludeItems = [
+  "previews/**",
   "/previews/**",
+  "releases/*/docs/zh/**",
   "/releases/*/docs/zh/**",
+  `${releasePrefix}/ai-search/metadata.json`,
   `/${releasePrefix}/ai-search/metadata.json`,
 ];
 
