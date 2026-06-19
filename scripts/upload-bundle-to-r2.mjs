@@ -29,7 +29,7 @@ if (!existsSync(bundleDir)) {
 }
 
 const aiSearchMetadata = await readAiSearchMetadata();
-const files = await listFiles(bundleDir);
+const files = (await listFiles(bundleDir)).filter((file) => !relativeBundlePath(file).startsWith("ai-search/"));
 const manifest = files.find((file) => relativeBundlePath(file) === "manifest.json");
 const uploadFiles = manifest ? files.filter((file) => file !== manifest) : files;
 
