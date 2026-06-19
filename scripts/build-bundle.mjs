@@ -9,6 +9,7 @@ const outputDir = process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle";
 const copiedRoots = ["docs", "partials", "faqs", "flows", "charts", "swaggers", "config", "changelog", "archive", "assets"];
 const sourceFileCacheRoot = "source-file-cache";
 const libraryCacheRoot = "library-cache";
+const aiSearchRoot = "ai-search";
 const PRODUCT_CATALOG_URLS = [
   process.env.PRODUCT_CATALOG_URL ?? "https://docs-assets.luxonis.com/product-catalog.json",
   process.env.PRODUCT_CATALOG_SNAPSHOT_URL ?? "https://docs-assets.luxonis.com/product-catalog-snapshot.json",
@@ -435,6 +436,71 @@ async function buildSiteStructure(inventory, language = "en") {
   return { navigation, frontmatter: frontmatterByFile, routes };
 }
 
+function searchDocumentPath(route) {
+  const normalized = route.path.replace(/^\/+|\/+$/g, "");
+  return normalized ? `${aiSearchRoot}/en/${normalized}/index.md` : `${aiSearchRoot}/en/index.md`;
+}
+
+function stripMdocForSearch(source) {
+  return source
+    .replace(/^---\s*\n[\s\S]*?\n---\s*/m, "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\{#.*?\}/g, " ")
+    .replace(/\{%\s*\/?[A-Za-z0-9_-]+(?:\s+[^%]*?)?\/?\s*%\}/g, " ")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+async function buildAiSearchDocuments(inventory, routes) {
+  const metadata = {};
+  const root = path.join(outputDir, aiSearchRoot, "en");
+  await mkdir(root, { recursive: true });
+
+  for (const route of Object.values(routes).sort((left, right) => left.path.localeCompare(right.path))) {
+    if (!route.file || route.file.startsWith("docs/zh/") || route.frontmatter?.redirect_to || route.id === "404") continue;
+
+    const source = await readFile(route.file, "utf8");
+    const title = route.frontmatter?.title ?? route.id;
+    const description = route.frontmatter?.description;
+    const content = stripMdocForSearch(source);
+    const searchPath = searchDocumentPath(route);
+    const absolutePath = path.join(outputDir, searchPath);
+    await mkdir(path.dirname(absolutePath), { recursive: true });
+    await writeFile(
+      absolutePath,
+      [
+        `# ${title}`,
+        description ? `\n${description}` : "",
+        content ? `\n${content}` : "",
+      ].filter(Boolean).join("\n"),
+    );
+
+    metadata[searchPath] = {
+      route: route.path,
+      title,
+      lang: "en",
+      section: route.path.split("/").filter(Boolean)[0] ?? "home",
+      kind: "docs",
+      source: route.file,
+    };
+    inventory[searchPath] = { sha256: await hashFile(absolutePath), bytes: (await stat(absolutePath)).size };
+  }
+
+  const metadataPath = path.join(outputDir, aiSearchRoot, "metadata.json");
+  await writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`);
+  inventory[`${aiSearchRoot}/metadata.json`] = { sha256: await hashFile(metadataPath), bytes: (await stat(metadataPath)).size };
+  return metadata;
+}
+
 await rm(outputDir, { recursive: true, force: true });
 await mkdir(outputDir, { recursive: true });
 
@@ -456,6 +522,7 @@ const libraryCache = await buildLibraryCache(inventory);
 const productCatalog = await fetchProductCatalog();
 const siteStructure = await buildSiteStructure(inventory, "en");
 const zhSiteStructure = await buildSiteStructure(inventory, "zh");
+const aiSearchMetadata = await buildAiSearchDocuments(inventory, siteStructure.routes);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);
 await writeFile(path.join(outputDir, "routing.json"), `${JSON.stringify(siteStructure.routes, null, 2)}\n`);
@@ -479,7 +546,7 @@ const manifest = {
   runtimeContract: 1,
   languages: { source: "en", localized: ["zh"] },
   roots: copiedRoots.filter((root) => existsSync(root)),
-  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", navigationZh: "navigation.zh.json", frontmatterZh: "frontmatter.zh.json", routingZh: "routing.zh.json", productCatalog: "product-catalog.json", llms: "llms.txt", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json` },
+  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", navigationZh: "navigation.zh.json", frontmatterZh: "frontmatter.zh.json", routingZh: "routing.zh.json", productCatalog: "product-catalog.json", llms: "llms.txt", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json`, aiSearchMetadata: `${aiSearchRoot}/metadata.json` },
   inventory,
 };
 
@@ -489,3 +556,4 @@ console.log(`Files: ${Object.keys(inventory).length}`);
 console.log(`Generated navigation/routes/frontmatter for ${Object.keys(siteStructure.routes).length} en pages and ${Object.keys(zhSiteStructure.routes).length} zh pages`);
 console.log(`Cached ${Object.keys(sourceFileCache).length} source files`);
 console.log(`Cached library data for ${libraryCache.libraries?.length ?? 0} libraries used by ${libraryCache.usages ?? 0} library-context tags`);
+console.log(`Generated ${Object.keys(aiSearchMetadata).length} AI Search documents`);

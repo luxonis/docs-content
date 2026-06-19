@@ -28,6 +28,7 @@ if (!existsSync(bundleDir)) {
   process.exit(1);
 }
 
+const aiSearchMetadata = await readAiSearchMetadata();
 const files = await listFiles(bundleDir);
 const manifest = files.find((file) => relativeBundlePath(file) === "manifest.json");
 const uploadFiles = manifest ? files.filter((file) => file !== manifest) : files;
@@ -134,6 +135,7 @@ async function uploadOneWithS3(file, key) {
       // attempt makes retries reliable. Keep concurrency moderate to bound memory.
       Body: await readFile(file),
       ContentType: contentTypeFor(file),
+      Metadata: metadataFor(file),
     }),
   );
 }
@@ -189,6 +191,28 @@ function createS3Client() {
       secretAccessKey,
     },
   });
+}
+
+async function readAiSearchMetadata() {
+  const metadataPath = path.join(bundleDir, "ai-search", "metadata.json");
+  if (!existsSync(metadataPath)) return {};
+  return JSON.parse(await readFile(metadataPath, "utf8"));
+}
+
+function metadataFor(file) {
+  const relativePath = relativeBundlePath(file);
+  const searchMetadata = aiSearchMetadata[relativePath];
+  if (!searchMetadata) return undefined;
+
+  return Object.fromEntries(
+    Object.entries({
+      route: searchMetadata.route,
+      lang: searchMetadata.lang,
+      section: searchMetadata.section,
+      kind: searchMetadata.kind,
+      release_id: process.env.CONTENT_RELEASE_ID,
+    }).filter(([, value]) => typeof value === "string" && value.length > 0),
+  );
 }
 
 function contentTypeFor(file) {
