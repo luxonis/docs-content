@@ -66,7 +66,7 @@ async function uploadMany(paths, limit, stats) {
       } catch (error) {
         failures.push({ file, error });
         console.error(`Failed AI Search upload: ${relativeSearchPath(file)}`);
-        console.error(error instanceof Error ? error.message : String(error));
+        console.error(formatS3Error(error));
       }
     }
   }
@@ -90,7 +90,7 @@ async function uploadOneIfChanged(file) {
     const head = await s3Client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
     if (head.Metadata?.sha256 === sha256) return false;
   } catch (error) {
-    if (!isNotFound(error)) throw error;
+    if (!isHeadObjectMiss(error)) throw error;
   }
 
   await s3Client.send(
@@ -194,6 +194,17 @@ function contentTypeFor(file) {
   return "application/octet-stream";
 }
 
-function isNotFound(error) {
-  return error?.$metadata?.httpStatusCode === 404 || error?.name === "NotFound" || error?.Code === "NoSuchKey";
+function isHeadObjectMiss(error) {
+  // R2 sometimes reports a missing object from HeadObject as UnknownError with a 404 status.
+  // Treat HeadObject failures as a cache miss unless it is clearly an auth error.
+  const status = error?.$metadata?.httpStatusCode;
+  if (status === 401 || status === 403) return false;
+  return status === 404 || error?.name === "NotFound" || error?.Code === "NoSuchKey" || error?.name === "UnknownError";
+}
+
+function formatS3Error(error) {
+  if (!(error instanceof Error)) return String(error);
+  const metadata = error.$metadata ? ` metadata=${JSON.stringify(error.$metadata)}` : "";
+  const code = error.Code || error.code || error.name;
+  return `${code}: ${error.message}${metadata}`;
 }
