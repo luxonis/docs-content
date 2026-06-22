@@ -16,6 +16,7 @@ const API_KEY = process.env.OPENROUTER_API_KEY ?? '';
 const FULL_REGENERATION = process.env.FULL_REGENERATION === 'true';
 const TRANSLATE_PATHS = parseCsv(process.env.TRANSLATE_PATHS);
 const TRANSLATE_PARTIAL_PATHS = parseCsv(process.env.TRANSLATE_PARTIAL_PATHS);
+const TRANSLATION_R2_FALLBACK_PREFIXES = parseCsv(process.env.TRANSLATION_R2_FALLBACK_PREFIXES) ?? [];
 const SHOULD_USE_REMOTE_CACHE = Boolean(
   process.env.R2_ENDPOINT &&
   process.env.R2_ASSETS_ACCESS_KEY_ID &&
@@ -287,17 +288,21 @@ async function writeLocalCache(filePath, entry) {
 
 async function readRemoteCache(cacheKey, sourceHash) {
   if (!s3) return null;
-  try {
-    const object = await s3.send(new GetObjectCommand({
-      Bucket: process.env.TRANSLATION_R2_BUCKET,
-      Key: `${process.env.TRANSLATION_R2_PREFIX ?? 'v1'}/${TARGET_LANGUAGE}/${cacheKey}.json`,
-    }));
-    const body = await streamToString(object.Body);
-    const entry = JSON.parse(body);
-    return entry.sourceHash === sourceHash ? entry : null;
-  } catch {
-    return null;
+  const prefixes = [process.env.TRANSLATION_R2_PREFIX ?? 'v1', ...TRANSLATION_R2_FALLBACK_PREFIXES];
+  for (const prefix of prefixes) {
+    try {
+      const object = await s3.send(new GetObjectCommand({
+        Bucket: process.env.TRANSLATION_R2_BUCKET,
+        Key: `${prefix}/${TARGET_LANGUAGE}/${cacheKey}.json`,
+      }));
+      const body = await streamToString(object.Body);
+      const entry = JSON.parse(body);
+      if (entry.sourceHash === sourceHash) return entry;
+    } catch {
+      // Try the next configured cache prefix.
+    }
   }
+  return null;
 }
 
 async function writeRemoteCache(cacheKey, entry) {
