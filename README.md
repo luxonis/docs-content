@@ -134,6 +134,20 @@ On-demand translations are handled by the runtime Worker and runtime data bucket
 
 Use [Markdoc VSCode snippets](https://app.clickup.com/9015044440/v/dc/8cndaar-5895/8cndaar-16315) for faster development
 
+### Open the current page in your browser
+
+If the docs site is running on `http://localhost:3000` and you have a documentation file open in VS Code, you can open the corresponding page in your default browser by running the `Open current doc in browser` task from [`.vscode/tasks.json`](./.vscode/tasks.json).
+
+To bind it to a keyboard shortcut, press `F1` and write and select `Open Keyboard Shortcuts (JSON)` and then add :
+
+```json
+  {
+    "key": "ctrl+alt+o",
+    "command": "workbench.action.tasks.runTask",
+    "args": "Open current doc in browser"
+  }
+```
+
 ##  Test data
 
 Create a folder `test-data` under `assets`.
