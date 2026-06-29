@@ -12,20 +12,26 @@ title="OAK4 Advanced"
 
 {% pp-content for="SSH" %}
 
-### Connecting with ethernet
-{% img src="hardware/deploy/oak4-powering-internet.webp" preview=true /%}
-### Enabling SSH
+### Connecting with PoE+ or USB
+
+You can power your camera either from through {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" scroll-to="OAK4 Getting Started-Power the camera" %}PoE+ or with USB{% /link %}. If you power from USB and want SSH access, you must enable sharing of PC network connection to camera with 
+
+```bash
+oakctl usbd enable  # run on host PC
+```
+
+### Enabling SSH on the camera
 By default SSH access via password is disabled on devices running OS version 1.18 and newer. **There are two ways of enabling it**:
  - Setting up the camera with {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" scroll-to="OAK4 Getting Started-Optional: Connect to Luxonis Hub"%}**Luxonis Hub**{% /link %} or {% link href="scroll-to://Local Setup" %}**locally**{% /link %} enables SSH access with the given password,
  - **executing `oakctl device unlock` on host computer** while device is connected on the same network ({% link href="article://software-v3.oak-apps.oakctl" %}download and install oakctl{% /link %}).
 
 ### Usage
-To access the device via SSH, you will need to know its IP address. You can find it by connecting the device to your network and checking the
-DHCP leases on your router, or using a network scanning tool like `nmap` or some IP scanner app. Alternately you can also run `oakctl list` to find OAK devices in your local network.
+To access the device via SSH, you will need to know its IP address. You can find it by running `oakctl list` to find OAK devices in your local network. Alternately you can also check the
+DHCP leases on your router, or using a network scanning tool like `nmap` or some IP scanner app.
 
 ```bash
-# SSH into the the device
-$ ssh root@IP_ADDRESS
+$ oakctl list  # Find IPs of OAK devices in your local network
+$ ssh root@IP_ADDRESS  # SSH into the the device
 ```
 
 To transfer a file to the device you can use `scp`:
@@ -40,12 +46,10 @@ $ scp -r folder/ root@IP_ADDRESS:/data/
 
 {% pp-content for="ADB" %}
 
-### Connecting with USB (only for ADB debug connection)
+### Connecting with USB-C
+ADB is available only over USB. Connect the camera directly to a USB 3.0 port that can provide at least 15 W; otherwise, the camera may not power on. {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" scroll-to="OAK4 Getting Started-Power the camera"%}See alternative powering options{% /link %}.   
 
-{% img src="hardware/deploy/oak4-over-usb.webp" preview=true /%}
-<!-- oak4-powering2.png should be added back when we add support for USB-C power -->
-### Power:
-OAK4 can draw up to 25W (peaks), so connecting it directly to a computer USB port may cause crashes and is not supported. Our {% link href="hw-catalog://Y-adapter" %}Y-Adapter{% /link %} is also incompatible due to the high power demand. We recommend powering via PoE+ (802.3at, 30W) injector/switch.
+{% img src="hardware/deploy/oak4-over-usb.drawio.png" preview=true /%}
 
 ### Communication:
 When connected to the computer via USB-C, OAK4 will be detected as a USB device and will be accessible via ADB ([Android Debug Bridge](https://developer.android.com/tools/adb)). This is useful for debugging and development purposes, but **does not allow running depthAI and oakctl scripts**.
