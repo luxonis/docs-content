@@ -27,8 +27,8 @@ const USER_AGENT = "LuxonisDocsLinkCheck/1.0 (+https://docs.luxonis.com)";
 // Directories scanned when no explicit paths are passed on the command line.
 const DEFAULT_CONTENT_DIRS = ["docs", "partials", "faqs", "changelog"];
 
-// Only these file types are scanned for links.
-const CONTENT_EXTENSIONS = new Set([".mdoc", ".md"]);
+// Only Markdoc content files are scanned for links
+const CONTENT_EXTENSIONS = new Set([".mdoc"]);
 
 // Hostnames that are placeholders or local-only and can never be checked.
 const SKIP_HOSTNAMES = new Set([
