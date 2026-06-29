@@ -1,0 +1,44 @@
+name: External links
+
+on:
+  pull_request:
+  schedule:
+    # Weekly full sweep to catch link rot in content nobody is currently editing.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  # On a PR, only check links in the content files that the PR touches, so an
+  # unrelated pre-existing dead link elsewhere can't block the merge.
+  changed:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check external links in changed content
+        run: |
+          git fetch --no-tags origin "$GITHUB_BASE_REF"
+          git diff --name-only --diff-filter=ACMR "origin/$GITHUB_BASE_REF...HEAD" -- '*.mdoc' '*.md' > changed-files.txt
+          if [ ! -s changed-files.txt ]; then
+            echo "No content files changed; nothing to check."
+            exit 0
+          fi
+          echo "Changed content files:"
+          sed 's/^/  /' changed-files.txt
+          xargs node scripts/check-external-links.mjs < changed-files.txt
+
+  # Scheduled / manual full sweep across the whole content tree.
+  full:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/check-external-links.mjs
