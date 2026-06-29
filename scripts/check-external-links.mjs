@@ -1,10 +1,6 @@
 #!/usr/bin/env node
 // Checks external (http/https) links found in content for dead targets.
 //
-// Ported from docs PR #764 (fix/validate-external-links). Instead of walking
-// rendered Markdoc output, this scans the `.mdoc` source directly for external
-// URLs, which is more robust for a content-only repo and needs no runtime.
-//
 // HTTP semantics intentionally match the original checker:
 //   - try HEAD first, fall back to a ranged GET (some hosts reject HEAD),
 //   - only a *confirmed* dead status (404/410) is a failure,
