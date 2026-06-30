@@ -30,6 +30,18 @@ Install content dependencies when running checks/builds locally:
 npm ci
 ```
 
+## Checking external links
+
+Validate that external (`http`/`https`) links in the content are not dead (HTTP 404/410):
+
+```bash
+npm run check:links
+# or directly:
+node scripts/check-external-links.mjs
+```
+
+With no arguments it scans the main content directories (`docs`, `partials`, `faqs`, `changelog`); pass file or directory paths to check a subset or to include other folders. The same check runs automatically on every PR (against the files the PR changes) and as a weekly full sweep, via `.github/workflows/external-links.yml`.
+
 ## Local authoring / website preview
 
 The local preview uses the `runtime/` submodule from this repo. It does **not** require a sibling checkout of the legacy `luxonis/docs` repository.
