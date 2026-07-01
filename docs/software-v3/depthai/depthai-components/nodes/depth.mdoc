@@ -1,0 +1,276 @@
+---
+title='Depth'
+tags=['rvc2','rvc4']
+---
+
+# Depth
+
+Depth is a composite node that produces a depth map (and a companion confidence map) from a single, unified API. It selects and wires one of several depth backends based on device capabilities and your requested constraints, so you do not need to assemble different node graphs for each platform or algorithm.
+
+Under the hood, Depth may resolve to [StereoDepth](article://software-v3.depthai.depthai-components.nodes.stereo_depth), [NeuralDepth](article://software-v3.depthai.depthai-components.nodes.neural_depth), [NeuralAssistedStereo](article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo), [GPUStereo](article://software-v3.depthai.depthai-components.nodes.gpu_stereo), or [ToF](article://software-v3.depthai.depthai-components.nodes.tof). Depth also handles depth alignment through the same API via `setAlignTo()`.
+
+{% alert %}
+Depth **requires a connected device**. It queries device capabilities to resolve a backend, and a host-only pipeline throws at construction or first wiring.
+{% /alert %}
+
+## How to place it
+
+Create the pipeline with a `dai.Device` instance (or pass a device when creating the pipeline).
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+with dai.Pipeline() as pipeline:
+    depth = pipeline.create(dai.node.Depth)
+    depthQueue = depth.depth.createOutputQueue()
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+#include <depthai/depthai.hpp>
+
+dai::Pipeline pipeline;
+auto depth = pipeline.create<dai::node::Depth>();
+auto depthQueue = depth->depth().createOutputQueue();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+Depth exposes two public outputs. Stereo camera inputs are sourced internally — the node discovers existing [Camera](article://software-v3.depthai.depthai-components.nodes.camera) nodes on the device's first stereo pair and creates any missing cameras at the pipeline top level.
+
+{% depthai-node titles=["Depth"] inputs=[] outputs=[{ "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "confidence (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+- **`depth`** — Depth map from the active backend. When `setAlignTo()` is used, this output is aligned to the target image.
+- **`confidence`** — Confidence-like map from the active backend. Stays in the backend's native frame of reference (not aligned). For the ToF backend, this is amplitude.
+
+There are no public graph input ports. Use `setAlignTo()` before first output access to align depth to another camera output (for example, a color stream).
+
+## Backend selection
+
+With `Algorithm.AUTO` (the default), Depth picks the best backend the device can run, given your target FPS and stereo resolution.
+
+| Algorithm | Underlying node | Platform | Notes |
+|---|---|---|---|
+| `STEREO` | StereoDepth | All | Always available as a baseline. |
+| `NEURAL` | NeuralDepth | RVC4 | Model auto-selected from the device model catalog. |
+| `NEURAL_ASSISTED_STEREO` | NeuralAssistedStereo | RVC4 | Stereo + neural assist. |
+| `GPU_STEREO` | GPUStereo | RVC4 | Requires `device.isGpuStereoSupported()`. |
+| `TOF` | ToF | All | Requires a connected ToF sensor. |
+
+**Platform defaults with `AUTO`:**
+
+- **RVC4** — Scans backends in priority order: NeuralDepth → NeuralAssistedStereo → StereoDepth → GPUStereo, matching FPS and resolution constraints.
+- **Other platforms** — Uses ToF when a ToF sensor is connected; otherwise StereoDepth.
+
+{% alert status="info" %}
+On RVC4, `AUTO` never selects ToF. Pin `Algorithm.TOF` explicitly on devices with a ToF sensor if you want that backend.
+{% /alert %}
+
+## Configuration
+
+All configuration must happen **before** the first `depth` or `confidence` output access. Lazy wiring freezes configuration — calling `build()` or setters afterward throws.
+
+Use `build()` to set FPS, resolution, algorithm, and config:
+
+| API | Effect |
+|---|---|
+| `build(fps=None)` | Set target stereo FPS only (`AUTO` algorithm). |
+| `build(algorithm, fps=None, stereo_size=None)` | Set algorithm and optional FPS / stereo frame size. |
+| `build(algorithm, config, fps=None, stereo_size=None)` | Pin both algorithm and config. `algorithm` must not be `AUTO`. |
+
+You can also use individual setters: `setAlgorithm()`, `setConfig()`, and `setAlignTo()`.
+
+**Config type** (`algorithm` → accepted config):
+
+- `NEURAL` → `DeviceModelZoo` (for example `NEURAL_DEPTH_SMALL`)
+- `STEREO` → `StereoDepth.PresetMode` (for example `DEFAULT`)
+- `NEURAL_ASSISTED_STEREO`, `GPU_STEREO`, `TOF` → no config (`None` / `std::monostate`)
+
+### FPS and resolution inference
+
+FPS and resolution are inferred independently from, in order:
+
+1. Explicit `build()` arguments (`fps`, `stereo_size`)
+2. Existing left/right Camera nodes on the first stereo pair (matching requested output size)
+3. Device defaults (30 FPS; resolution from camera features)
+
+If both FPS and resolution are pinned but no backend can serve both, Depth throws. Otherwise, **resolution is preserved** and FPS may be relaxed to the best available profile.
+
+### Introspection
+
+| Getter | Returns |
+|---|---|
+| `getRequestedAlgorithm()` | Algorithm you set (default `AUTO`). |
+| `getRequestedConfig()` | Config you pinned, or `None` if auto. |
+| `getResolvedAlgorithm()` | Algorithm actually wired (valid after first `depth` access). |
+| `getResolvedConfig()` | Config actually used (valid after first `depth` access). |
+
+To reproduce an `AUTO` selection, read the resolved values after one run and pin them on a second node:
+
+```python
+depth.build(depth.getResolvedAlgorithm(), depth.getResolvedConfig())
+```
+
+## Depth alignment
+
+Call `setAlignTo()` before first output access to align the depth output to another image source (for example, a color camera output). Only `depth` is aligned; `confidence` stays in the backend frame.
+
+Depth picks the alignment path automatically:
+
+| Platform / backend | Alignment path |
+|---|---|
+| RVC2 + `STEREO` | StereoDepth native (`inputAlignTo`) |
+| RVC2 + other backends | Host [ImageAlign](article://software-v3.depthai.depthai-components.nodes.image_align) |
+| RVC4 (all backends) | On-device ImageAlign |
+
+```python
+colorOut = colorCam.requestOutput((1280, 800))
+depth.setAlignTo(colorOut)
+```
+
+## Usage
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+with dai.Pipeline() as pipeline:
+    # Zero-config AUTO — best backend for the device
+    depth = pipeline.create(dai.node.Depth)
+
+    # Constrained AUTO
+    # depth.build(fps=30, stereo_size=(640, 400))
+
+    # Pin backend, auto-config
+    # depth.build(dai.node.Depth.Algorithm.STEREO)
+
+    # Fully explicit
+    # depth.build(
+    #     dai.node.Depth.Algorithm.NEURAL,
+    #     dai.DeviceModelZoo.NEURAL_DEPTH_SMALL,
+    #     fps=30,
+    # )
+
+    depthQueue = depth.depth.createOutputQueue()
+    confidenceQueue = depth.confidence.createOutputQueue()
+
+    pipeline.build()
+    print("Resolved:", depth.getResolvedAlgorithm(), depth.getResolvedConfig())
+
+    pipeline.start()
+    while pipeline.isRunning():
+        depthFrame = depthQueue.get()
+        # process depthFrame
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+#include <depthai/depthai.hpp>
+
+dai::Pipeline pipeline;
+auto depth = pipeline.create<dai::node::Depth>();
+
+// Pin backend with auto-config
+// depth->build(dai::node::Depth::Algorithm::STEREO);
+
+auto depthQueue = depth->depth().createOutputQueue();
+auto confidenceQueue = depth->confidence().createOutputQueue();
+
+pipeline.build();
+std::cout << "Resolved algorithm: " << static_cast<int>(depth->getResolvedAlgorithm()) << std::endl;
+
+pipeline.start();
+while(pipeline.isRunning()) {
+    auto depthFrame = depthQueue->get<dai::ImgFrame>();
+    // process depthFrame
+}
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+### Reusing existing cameras
+
+If you already have left/right Camera nodes on the device's first stereo pair, Depth reuses them and matches their size and FPS. Your cameras stay outside Depth's subtree.
+
+```python
+left = pipeline.create(dai.node.Camera).build(stereoPair.left, (640, 400), 30)
+right = pipeline.create(dai.node.Camera).build(stereoPair.right, (640, 400), 30)
+
+depth = pipeline.create(dai.node.Depth)  # infers 640x400 @ 30 from cameras
+```
+
+## RVC4 AUTO resolution reference
+
+On a fully capable RVC4 device, `AUTO` resolves common (resolution, FPS) combinations approximately as follows. NEURAL rows use a tensor-cover band around each model's native size; other backends use a simple max-resolution cap. The FPS gate is `targetFps × 0.9`.
+
+{% table-root style="overflow-x: auto; white-space: nowrap"%}
+{% table-header %}
+{% table-row %}
+{% table-header-cell %} Resolution {% /table-header-cell %}
+{% table-header-cell %} 5 FPS {% /table-header-cell %}
+{% table-header-cell %} 15 FPS {% /table-header-cell %}
+{% table-header-cell %} 30 FPS {% /table-header-cell %}
+{% table-header-cell %} 60 FPS {% /table-header-cell %}
+{% /table-row %}
+{% /table-header %}
+{% table-body %}
+{% table-row %}{% table-cell %} 320×240 {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 480×300 {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `480X300` {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 640×400 {% /table-cell %}{% table-cell %} NEURAL `864X540` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `480X300` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 640×480 {% /table-cell %}{% table-cell %} NEURAL `864X540` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 960×600 {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 1280×720 {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 1280×800 {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 1920×1080 {% /table-cell %}{% table-cell %} GPU_STEREO {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 2592×1944 {% /table-cell %}{% table-cell %} GPU_STEREO {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% /table-row %}
+{% /table-body %}
+{% /table-root %}
+
+`*` — No profile meets the FPS gate at that resolution; AUTO relaxes FPS and picks the resolution-fitting profile with the highest available FPS (typically GPU_STEREO at ~5 FPS).
+
+If NeuralDepth or NeuralAssistedStereo is unavailable, NEURAL/NAS cells fall back to StereoDepth presets. If GPUStereo is unavailable, high-resolution rows fall back to StereoDepth `FAST_ACCURACY`.
+
+## Advanced backend tuning
+
+Depth does not expose every tuning knob of each backend. For advanced configuration, pin a specific backend and use the dedicated node documentation:
+
+- [StereoDepth](article://software-v3.depthai.depthai-components.nodes.stereo_depth)
+- [NeuralDepth](article://software-v3.depthai.depthai-components.nodes.neural_depth)
+- [NeuralAssistedStereo](article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo)
+- [GPUStereo](article://software-v3.depthai.depthai-components.nodes.gpu_stereo)
+- [ToF](article://software-v3.depthai.depthai-components.nodes.tof)
+
+For depth accuracy guidance, see {% link href="article://hardware.platform.depth.depth-accuracy" %}Depth Accuracy{% /link %}.
+
+## Examples of functionality
+
+- [Unified Depth](article://software-v3.depthai.examples.depth.unified_depth) — Visualize depth and confidence from the unified Depth node; exercise `build()` overloads via CLI.
+
+## Reference
+
+The Depth node API is documented in depthai-core at `include/depthai/pipeline/node/Depth.hpp`. The generated API reference below will appear after the next depthai-core schema update.
+
+<!-- {% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::Depth" /%}
+{% /library-context %} -->
+
+{% partial file="software/footer-short" /%}
