@@ -1,0 +1,118 @@
+---
+title="OAK4 Offline and Production Setup"
+---
+
+# OAK4 Offline and Production Setup
+
+Use this guide when the OAK4 should not have direct internet access, when the host and device are both offline, or when you need a repeatable production-line workflow for many devices.
+
+Before you begin:
+
+- install {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl`{% /link %} on the host PC
+- decide how you will reach the device: Ethernet or USB with {% link href="article://software-v3.oak-apps.oakctl" scroll-to="USB Internet Sharing" %}`oakctl usbd`{% /link %}
+- if you need direct access for file transfer or on-device commands, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Connect to the camera through SSH or ADB{% /link %}
+
+## Host has internet, device does not
+
+If the host PC can reach the internet but the OAK4 cannot, let `oakctl` download the update on the host first and then transfer it to the device.
+
+If you are connected over USB instead of Ethernet, first enable {% link href="article://software-v3.oak-apps.oakctl" scroll-to="USB Internet Sharing" %}`oakctl usbd`{% /link %} on the host so `oakctl` can reach the device over USB networking.
+
+```bash
+# Update to the latest stable OS without requiring internet on the device
+oakctl device update --local
+
+# Choose a specific target version and still download it on the host first
+oakctl device update --local --select
+```
+
+If you already have a packaged app, install it from a local `*.oakapp` file:
+
+```bash
+oakctl app install ./dist/my-app.oakapp
+```
+
+By default, the installed app is enabled and starts automatically on boot.
+
+## Host and device are both offline
+
+In a fully offline environment, download the required artifacts on another connected machine first, move them to the provisioning PC, and then install them from files.
+
+### Update the OS from a local file
+
+If the device is reachable by `oakctl`, you can update directly from the host:
+
+```bash
+oakctl device update --path ./full_update_luxonis_ext4-<version>.zip
+```
+
+If you are connected over USB and want to explicitly copy the OTA file onto the device first, use ADB:
+
+```bash
+oakctl adb root
+oakctl adb push ./full_update_luxonis_ext4-<version>.zip /data/
+oakctl adb shell
+agentconfd update /data/full_update_luxonis_ext4-<version>.zip
+reboot
+```
+
+For more OS update methods and compatibility notes, see {% link href="article://software-v3.sw-stack.luxonis-os" scroll-to="Luxonis OS-Updating OS" %}Luxonis OS{% /link %}.
+
+### Install or update an app from a file
+
+Prepare the final `*.oakapp` package in advance, copy it to the provisioning PC, and install it locally:
+
+```bash
+oakctl app install ./dist/my-app.oakapp
+```
+
+If an app with the same identifier is already installed, `oakctl app install` updates it by default.
+
+## Production workflow for many devices
+
+For a repeatable rollout across many devices, prepare one approved artifact set and apply the same flow to each unit before it goes on the line:
+
+- one target OS OTA file, for example `full_update_luxonis_ext4-<version>.zip`
+- one approved app package, for example `my-app.oakapp`
+- the password or local setup values you want on every device
+- a network plan: DHCP or a unique static IP per device
+
+When multiple devices are connected at the same time, use `-d` to target a specific device by serial number, IP address, or list index:
+
+```bash
+oakctl device update -d <serial-or-ip> --path ./full_update_luxonis_ext4-<version>.zip --yes
+oakctl app install -d <serial-or-ip> ./dist/my-app.oakapp
+```
+
+A practical per-device flow is:
+
+- power the device and discover it with `oakctl list`
+- if needed, run {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup" %}Local Setup{% /link %} to set the password locally without Hub
+- update the device to the approved OS version
+- install the prebuilt `*.oakapp` package
+- apply the intended network configuration
+- verify the expected OS version, app, and IP address before deployment
+
+## Network settings
+
+If the deployment network uses DHCP, the device will request an address automatically. If you need a custom IP plan, connect through {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}SSH or ADB{% /link %} and configure a unique static IP on each device:
+
+```bash
+agentconfd configure 192.168.10.101,255.255.255.0,192.168.10.1
+```
+
+To switch the device back to DHCP:
+
+```bash
+agentconfd configure dhcp
+```
+
+To keep DHCP but override DNS:
+
+```bash
+agentconfd configure dhcp --dns 10.12.102.2
+```
+
+You can also set the static IP during {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup" %}Local Setup{% /link %}. For the full networking walkthrough, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Set static IP" %}Set static IP{% /link %}.
+
+{% partial file="software/footer-short" /%}
