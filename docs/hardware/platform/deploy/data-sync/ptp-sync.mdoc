@@ -24,7 +24,7 @@ slot_index = ptp_time_since_epoch / frame_period
 Each participating device computes the same `slot_index` from the same PTP-synchronized clock, so they all aim for the same N-th capture slot.
 
 
-A PID regulator in the camera stack then nudges the sensor rate slightly above or below the requested FPS until the sensor locks to that slot schedule. For example, a 30 FPS stream may temporarily run a little faster or slower to remove phase error, then continue tracking the shared cadence. After that, the {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync node{% /link %} still pairs the nearest frames together, but it is working on frames whose exposure starts were already driven from the same network-synchronized timeline.
+A PID regulator in the camera stack then nudges the sensor rate slightly above or below the requested FPS until the sensor locks to that slot schedule. For example, a 30 FPS stream may temporarily run a little faster or slower to remove phase error, then continue tracking the shared cadence. After that, the {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync node{% /link %} still pairs the nearest frames together, but it is working on frames whose capture timing was already driven from the same network-synchronized timeline.
 
 ### When to use it
 
@@ -51,10 +51,10 @@ RVC2 does not use Ethernet-based PTP for this synchronization workflow. When an 
 {% pp-content for="RVC4" %}
 ### RVC4 implementation
 
-RVC4 supports PTP-based device time synchronization on supported Ethernet deployments. Configure one device as the PTP master, keep the others as slaves, and then enable `TIME_PTP` frame sync in the application so sensors use the shared clock as their timing source and converge onto the same frame slots.
+RVC4 supports PTP-based device time synchronization on supported Ethernet deployments. Configure one device as the PTP master, keep the others as slaves, and then enable `TIME_PTP` frame sync in the application so sensors use the shared clock as their timing source and converge onto the same frame slots. **By default, this aligns end of exposure**; if your workflow needs start-of-exposure alignment instead, that sync point can be changed.
 
 {% alert title="Current sensor support" status="warning" %}
-PTP frame sync currently works only on `OG05` sensors from the latest batch. If PTP does not work in your setup, contact luxonis support.
+PTP frame was tested on `OG05`, `IMX586`, `OV9282` sensors from the latest batch. If PTP does not work in your setup, contact Luxonis support.
 {% /alert %}
 
 {% alert title="PTP network equipment" status="warning" %}
@@ -109,10 +109,10 @@ cam.initialControl.setFrameSyncMode(dai.CameraControl.FrameSyncMode.TIME_PTP)
 
 This tells the camera to use the PTP-synchronized device clock as the source for frame timing. The camera stack then continuously adjusts the actual sensor cadence around the requested FPS so each device stays locked to the same slot on the shared timeline. The {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync node{% /link %} can then group the nearest matching frames from those already aligned captures.
 
-You can find minimal runnable examples for PTP sync in our `depthai-core` repository:
+PTP sync and external FSYNC use the same `depthai-core` examples. For PTP, run them with the `--ptp-sync` flag:
 
-- {% link href="https://github.com/luxonis/depthai-core/blob/examples/minimal_fsync_and_ptp_examples/examples/python/Misc/MultiDevice/ptp_frame_sync_minimal.py" %}Python PTP example{% /link %}
-- {% link href="https://github.com/luxonis/depthai-core/blob/examples/minimal_fsync_and_ptp_examples/examples/cpp/Misc/MultiDevice/ptp_frame_sync_minimal.cpp" %}C++ PTP example{% /link %}
+- {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/Misc/MultiDevice/multi_device_frame_sync.py" %}Python multi-device frame sync example{% /link %}
+- {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/cpp/Misc/MultiDevice/multi_device_frame_sync.cpp" %}C++ multi-device frame sync example{% /link %}
 
 {% /pp-content %}
 
