@@ -47,9 +47,9 @@ For more information, see {% link href="article://hardware.platform.deploy.oak4-
 
 ## OS update
 
-First download the OTA file to the host from {% link href="article://software-v3.sw-stack.luxonis-os" %}Luxonis OS{% /link %}.
+First download the OTA file to the host from {% link href="article://software-v3.sw-stack.luxonis-os" scroll-to="Luxonis OS-Changelog" %}Luxonis OS{% /link %}. If a fixed target version is already present on the host, you can use that file for the OS update instead.
 
-Connect the camera over USB, copy the OTA file onto the device, then run the update on the device:
+Copy the OTA file onto the device, then run the update on the device:
 
 
 ```bash
@@ -57,28 +57,23 @@ oakctl adb root
 oakctl adb push ./full_update_luxonis_ext4-<version>.zip /data/
 oakctl adb shell
 agentconfd update /data/full_update_luxonis_ext4-<version>.zip
-reboot
+# then reboot the camera by reconnecting the power
 ```
 
 For more compatibility notes, see {% link href="article://software-v3.sw-stack.luxonis-os" scroll-to="Luxonis OS-Updating OS" %}Luxonis OS{% /link %}.
 
-## App update / installation
-
-Prepare the final `*.oakapp` package in advance, copy it to the provisioning PC, and install it locally:
-
-```bash
-oakctl app install ./dist/my-app.oakapp
-```
-
-If an app with the same identifier is already installed, `oakctl app install` updates it by default.
-
 ## Network settings
 
-### 1. Generate the setup command
+Choose how you want to prepare the setup command that sets the password, SSH state, and IP configuration.
 
-If you want one setup command that includes the new password, SSH enabled or disabled, and IP settings, use {% link href="https://setup.luxonis.com" %}setup.luxonis.com{% /link %}:
+{% pick-panel default="Generate command in web GUI" %}
+{% option title="Generate command in web GUI" /%}
+{% option title="Build the command manually" /%}
 
-1. Put the device into setup mode as described in {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup" %}Local Setup{% /link %}.
+{% pp-content for="Generate command in web GUI" %}
+Use this path if you want one generated command that includes the new password, SSH enabled or disabled, and IP settings:
+
+1. Put the device into setup mode with `oakctl start-setup`
 1. Open {% link href="https://setup.luxonis.com" %}setup.luxonis.com{% /link %}.
 1. Open `Advanced setup using CLI`.
 1. Fill in the values you want for:
@@ -86,36 +81,60 @@ If you want one setup command that includes the new password, SSH enabled or dis
    - SSH enabled or disabled
    - DHCP or static IP settings
 1. Copy the generated terminal command.
+1. Run the generated terminal command on the host PC while the device is still in setup mode.
 
 This is the easiest way to keep setup values consistent across multiple devices. If each device needs a unique static IP, regenerate the command for each unit or adjust only the IP-related values between runs.
+{% /pp-content %}
 
-### 2. Apply the setup command
-
-Run the generated terminal command on the host PC while the device is still in setup mode. This applies the password, SSH setting, and network configuration you selected.
-
-For production benches, this is usually the preferred path because it applies all setup values in one step. If each device needs a different static IP, regenerate the command per unit or update only the IP-related values before running it.
-
-### Manual network fallback
-
-If the deployment network uses DHCP, the device will request an address automatically. If you need to change networking manually afterward, connect through {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}SSH or ADB{% /link %} and configure a unique static IP on each device:
+{% pp-content for="Build the command manually" %}
+Use this path if you want to assemble the setup command yourself instead of generating it in the browser. Put the device into setup mode as described in {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup" %}Local Setup{% /link %}
 
 ```bash
-agentconfd configure 192.168.10.101,255.255.255.0,192.168.10.1
+oakctl start-setup
 ```
 
-To switch the device back to DHCP:
+then run `oakctl device setup apply` on the host PC with the flags you need.
+
+Enable SSH and keep DHCP:
 
 ```bash
-agentconfd configure dhcp
+oakctl device setup apply -p <password> --dont-check-internet
 ```
 
-To keep DHCP but override DNS:
+Enable SSH and set a static IP:
 
 ```bash
-agentconfd configure dhcp --dns 10.12.102.2
+oakctl device setup apply -p <password> \
+  --static-ip 192.168.10.101,255.255.255.0,192.168.10.1 \
+  --dont-check-internet
 ```
 
-You can also set the static IP during {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup" %}Local Setup{% /link %}. For the full networking walkthrough, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Set static IP" %}Set static IP{% /link %}.
+Disable SSH and set a static IP:
+
+```bash
+oakctl device setup apply -p <password> \
+  --no-ssh \
+  --static-ip 192.168.10.101,255.255.255.0,192.168.10.1 \
+  --dont-check-internet
+```
+
+Add `--dns 10.12.102.2` if you need to override DNS. If multiple devices are available, add `-d <serial-or-ip>` to target the correct unit. If each device needs a unique static IP, adjust only the `--static-ip` value between runs. 
+{% /pp-content %}
+{% /pick-panel %}
+
+For the full local setup walkthrough, additional command-line options, changing networking afterward, and SSH or ADB access details, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" %}OAK4 Advanced{% /link %}.
+
+
+## App update / installation
+
+Prepare the built `*.oakapp` package in advance (follow {% link href="article://software-v3.oak-apps.oakctl"%}oakctl app building guide{% /link %} if you need to build your app). Then copy the package to the provisioning PC and install it locally:
+
+```bash
+oakctl app install ./dist/my-app.oakapp
+```
+
+If an app with the same identifier is already installed, `oakctl app install` updates it by default.
+By default, a newly installed app is enabled and running, so it will start automatically when the camera boots. Use `--enable=false` if you do not want that behavior.
 
 ## Production workflow for many devices
 
