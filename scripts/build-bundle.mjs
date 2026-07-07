@@ -214,6 +214,8 @@ function generateLlmsTxt(navigation, productCatalog) {
     "",
     `For building apps with a connected device, start with [oakctl](${markdownUrlForRoute("/software-v3/oak-apps/oakctl")}).`,
     "",
+    `If you are an AI coding agent, install the [Luxonis Agent Skills](${markdownUrlForRoute("/software-v3/agent-skills")}) to set up an OAK camera, scope a project, and build a working app: \`npx skills@latest add luxonis/skills\`. The skills work in Claude Code, Cursor, Codex, and other agent harnesses.`,
+    "",
   ];
 
   for (const section of sections) {
