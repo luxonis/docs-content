@@ -1,13 +1,7 @@
 #!/usr/bin/env node
-// Uploads the shared library-cache (API schemas) to a release-independent prefix in R2.
-//
-// Schemas are large (~23MB) and immutable per (library, version), so they live once at
-// r2://<bucket>/library-cache/ and are shared across every content release instead of being
-// duplicated into each releases/<id>/ bundle. This decouples library/schema updates from content
-// rebuilds and keeps per-release bundles small.
-//
-// Objects are content-addressable by version, so existing schema objects are skipped (HEAD check);
-// only new versions are uploaded. index.json is always refreshed.
+// Uploads the shared library-cache (API schemas) to r2://<bucket>/library-cache/, shared across all
+// releases. Schemas are immutable per (library, version) so existing ones are skipped; index.json
+// is always refreshed.
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -66,8 +60,7 @@ async function uploadMany(paths, limit) {
 async function uploadOne(file) {
   const rel = relative(file);
   const key = `${prefix}/${rel}`;
-  // Schema objects are immutable by (library, version) — skip if already present. index.json is a
-  // build-specific manifest and is always refreshed.
+  // Schemas are immutable; only index.json is rewritten each build.
   const immutable = rel !== "index.json";
   if (immutable && (await objectExists(key))) {
     skipped += 1;
