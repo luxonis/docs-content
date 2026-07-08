@@ -6,6 +6,7 @@ import path from "node:path";
 
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
 const outputDir = process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle";
+const sharedLibraryCacheDir = process.env.SHARED_LIBRARY_CACHE_DIR ?? "dist/library-cache";
 const copiedRoots = ["docs", "partials", "faqs", "flows", "charts", "swaggers", "config", "changelog", "archive", "assets"];
 const sourceFileCacheRoot = "source-file-cache";
 const libraryCacheRoot = "library-cache";
@@ -358,7 +359,9 @@ async function buildLibraryCache(inventory) {
 
   const cacheDir = path.join(outputDir, libraryCacheRoot);
   await mkdir(path.join(cacheDir, "manifests"), { recursive: true });
-  await mkdir(path.join(cacheDir, "schemas"), { recursive: true });
+  await rm(sharedLibraryCacheDir, { recursive: true, force: true });
+  await mkdir(path.join(sharedLibraryCacheDir, "schemas"), { recursive: true });
+  const sharedInventory = {};
   const configPath = path.join(cacheDir, "config.json");
   await writeFile(configPath, `${JSON.stringify(libraries, null, 2)}\n`);
   inventory[`${libraryCacheRoot}/config.json`] = { sha256: await hashFile(configPath), bytes: (await stat(configPath)).size };
@@ -400,18 +403,21 @@ async function buildLibraryCache(inventory) {
         continue;
       }
       const content = await response.text();
-      const schemaDir = path.join(cacheDir, "schemas", library, encodeURIComponent(version));
+      const schemaDir = path.join(sharedLibraryCacheDir, "schemas", library, encodeURIComponent(version));
       await mkdir(schemaDir, { recursive: true });
       const schemaPath = path.join(schemaDir, "schema");
       await writeFile(schemaPath, content);
-      inventory[`${libraryCacheRoot}/schemas/${library}/${encodeURIComponent(version)}/schema`] = {
+      sharedInventory[`schemas/${library}/${encodeURIComponent(version)}/schema`] = {
         sha256: createHash("sha256").update(content).digest("hex"),
         bytes: Buffer.byteLength(content),
       };
     }
   }
 
-  return { libraries: usedLibraries, usages: usages.length };
+  const sharedIndexPath = path.join(sharedLibraryCacheDir, "index.json");
+  await writeFile(sharedIndexPath, `${JSON.stringify({ schemaVersion: 1, objects: sharedInventory }, null, 2)}\n`);
+
+  return { libraries: usedLibraries, usages: usages.length, sharedSchemas: Object.keys(sharedInventory).length };
 }
 
 async function buildSiteStructure(inventory, language = "en") {
@@ -596,4 +602,5 @@ console.log(`Files: ${Object.keys(inventory).length}`);
 console.log(`Generated navigation/routes/frontmatter for ${Object.keys(siteStructure.routes).length} en pages and ${Object.keys(zhSiteStructure.routes).length} zh pages`);
 console.log(`Cached ${Object.keys(sourceFileCache).length} source files`);
 console.log(`Cached library data for ${libraryCache.libraries?.length ?? 0} libraries used by ${libraryCache.usages ?? 0} library-context tags`);
+console.log(`Wrote ${libraryCache.sharedSchemas ?? 0} shared library schemas to ${sharedLibraryCacheDir} (uploaded separately, not in the content bundle)`);
 console.log(`Generated ${Object.keys(aiSearchMetadata).length} AI Search documents`);
