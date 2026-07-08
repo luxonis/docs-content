@@ -5,13 +5,21 @@ tags=['rvc2','rvc4']
 
 # Depth
 
-Depth is a composite node that produces a depth map (and a companion confidence map) from a single, unified API. It selects and wires one of several depth backends based on device capabilities and your requested constraints, so you do not need to assemble different node graphs for each platform or algorithm.
+Depth is here to unify and simplify how you get depth from Luxonis depth-enabled devices — across **RVC2**, **RVC4**, and every future Luxonis platform. One node, one API: create `Depth`, request a depth map (and a companion confidence map), and let Depth handle the rest. You no longer need to learn which sensors on your device are best for depth, how to combine them, which algorithm fits your hardware, when neural depth beats classical stereo, or which preset to pair with each backend. Depth abstracts those choices away — it picks the best sensors or sensor combination, the matching backend, and the right config for your device and constraints, then wires the graph for you.
 
-Under the hood, Depth may resolve to [StereoDepth](article://software-v3.depthai.depthai-components.nodes.stereo_depth), [NeuralDepth](article://software-v3.depthai.depthai-components.nodes.neural_depth), [NeuralAssistedStereo](article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo), [GPUStereo](article://software-v3.depthai.depthai-components.nodes.gpu_stereo), or [ToF](article://software-v3.depthai.depthai-components.nodes.tof). Depth also handles depth alignment through the same API via `setAlignTo()`.
+On each device, Depth starts from the depth-capable hardware available — a stereo pair, a ToF sensor, or both — and routes through the backend that fits. Under the hood, that may resolve to [StereoDepth](article://software-v3.depthai.depthai-components.nodes.stereo_depth), [NeuralDepth](article://software-v3.depthai.depthai-components.nodes.neural_depth), [NeuralAssistedStereo](article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo), [GPUStereo](article://software-v3.depthai.depthai-components.nodes.gpu_stereo), or [ToF](article://software-v3.depthai.depthai-components.nodes.tof). Depth also handles depth alignment through the same API via `setAlignTo()`.
 
-{% alert %}
-Depth **requires a connected device**. It queries device capabilities to resolve a backend, and a host-only pipeline throws at construction or first wiring.
+Depth also tells you what it chose. After wiring, `getResolvedAlgorithm()` and `getResolvedConfig()` return the auto-selected algorithm and config — inspect them, store them for later, or pin them explicitly on the next run if you like the result. That readout is also your map to the underlying backend: when you need finer control over filters, presets, or model settings, use the resolved values to build the pipeline with [StereoDepth](article://software-v3.depthai.depthai-components.nodes.stereo_depth), [NeuralDepth](article://software-v3.depthai.depthai-components.nodes.neural_depth), or the matching node directly, without going through Depth. See {% link href="scroll-to://Introspection" %}Introspection{% /link %} and {% link href="scroll-to://Advanced backend tuning" %}Advanced backend tuning{% /link %}.
+
+{% alert status="info" %}
+The algorithms and configs Depth selects automatically may change between DepthAI releases as we refine what works best on each platform. Treat Depth as an ever-evolving source of the best possible depth for Luxonis devices — it improves with every DepthAI upgrade.
 {% /alert %}
+
+## General logic
+
+Depth is designed to work out of the box with **no user input** — create the node and it picks the best sensors, backend, and config for your device. You can also pass a few basic constraints, such as **FPS** and **resolution**, and Depth handles the internal sensor and algorithm selection to satisfy them.
+
+When you pin FPS, Depth keeps the output rate **exactly** at the value you requested. **Output resolution may differ** from what you asked for: each backend has native and supported sizes, and Depth selects the best-fitting profile for your target. Depth itself carries all the information about the resolution and coordinate system the depth map lives in, so downstream DepthAI nodes can ingest it directly.
 
 ## How to place it
 
@@ -105,7 +113,7 @@ FPS and resolution are inferred independently from, in order:
 2. Existing left/right Camera nodes on the first stereo pair (matching requested output size)
 3. Device defaults (30 FPS; resolution from camera features)
 
-If both FPS and resolution are pinned but no backend can serve both, Depth throws. Otherwise, **resolution is preserved** and FPS may be relaxed to the best available profile.
+If both FPS and resolution are pinned but no backend can serve both, Depth throws. Otherwise, **FPS is kept at the requested value** and the **output resolution** is chosen from the best-fitting native or supported profile of the selected backend — which may differ from your requested size.
 
 ### Introspection
 
@@ -220,7 +228,7 @@ depth = pipeline.create(dai.node.Depth)  # infers 640x400 @ 30 from cameras
 
 ## RVC4 AUTO resolution reference
 
-On a fully capable RVC4 device, `AUTO` resolves common (resolution, FPS) combinations approximately as follows. NEURAL rows use a tensor-cover band around each model's native size; other backends use a simple max-resolution cap. The FPS gate is `targetFps × 0.9`.
+On a fully capable RVC4 device (all backends available, full NeuralDepth model catalog), `AUTO` resolves common (resolution, FPS) combinations approximately as follows. NEURAL rows use a tensor-cover band (≈ ±√2 around the model's native size); other backends use a simple max-resolution cap. The FPS gate is `targetFps × 0.9`.
 
 {% table-root style="overflow-x: auto; white-space: nowrap"%}
 {% table-header %}
@@ -234,20 +242,20 @@ On a fully capable RVC4 device, `AUTO` resolves common (resolution, FPS) combina
 {% /table-header %}
 {% table-body %}
 {% table-row %}{% table-cell %} 320×240 {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% /table-row %}
-{% table-row %}{% table-cell %} 480×300 {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `480X300` {% /table-cell %}{% table-cell %} NEURAL `384X240` {% /table-cell %}{% /table-row %}
-{% table-row %}{% table-cell %} 640×400 {% /table-cell %}{% table-cell %} NEURAL `864X540` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `480X300` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
-{% table-row %}{% table-cell %} 640×480 {% /table-cell %}{% table-cell %} NEURAL `864X540` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
-{% table-row %}{% table-cell %} 960×600 {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
-{% table-row %}{% table-cell %} 1280×720 {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
-{% table-row %}{% table-cell %} 1280×800 {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 480×300 {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `480X300` {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 640×400 {% /table-cell %}{% table-cell %} NEURAL `864X540` {% /table-cell %}{% table-cell %} NEURAL `864X540` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `480X300` {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 640×480 {% /table-cell %}{% table-cell %} NEURAL `864X540` {% /table-cell %}{% table-cell %} NEURAL `864X540` {% /table-cell %}{% table-cell %} NEURAL `576X360` {% /table-cell %}{% table-cell %} NEURAL `480X300` {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 960×600 {% /table-cell %}{% table-cell %} NEURAL `1056X660` {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 1280×720 {% /table-cell %}{% table-cell %} NEURAL `1248X780` {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
+{% table-row %}{% table-cell %} 1280×800 {% /table-cell %}{% table-cell %} NEURAL `1248X780` {% /table-cell %}{% table-cell %} NEURAL `960X600` {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% table-cell %} NEURAL_ASSISTED_STEREO {% /table-cell %}{% /table-row %}
 {% table-row %}{% table-cell %} 1920×1080 {% /table-cell %}{% table-cell %} GPU_STEREO {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% /table-row %}
 {% table-row %}{% table-cell %} 2592×1944 {% /table-cell %}{% table-cell %} GPU_STEREO {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% table-cell %} GPU_STEREO* {% /table-cell %}{% /table-row %}
 {% /table-body %}
 {% /table-root %}
 
-`*` — No profile meets the FPS gate at that resolution; AUTO relaxes FPS and picks the resolution-fitting profile with the highest available FPS (typically GPU_STEREO at ~5 FPS).
+`*` — No profile meets the FPS gate at that resolution, so AUTO drops the FPS gate and picks the resolution-fitting profile with the highest available FPS (GPU_STEREO, ~5 FPS). These are best-effort, not guaranteed at the requested FPS.
 
-If NeuralDepth or NeuralAssistedStereo is unavailable, NEURAL/NAS cells fall back to StereoDepth presets. If GPUStereo is unavailable, high-resolution rows fall back to StereoDepth `FAST_ACCURACY`.
+If NeuralDepth or NeuralAssistedStereo is unavailable, NEURAL/NAS cells fall back to `STEREO` (preset by FPS: `DEFAULT` when required FPS ≤ 16, else `FAST_ACCURACY`/`FAST_DENSITY` when required FPS ≤ 30), subject to StereoDepth's 1280×1280 cap. If GPUStereo is unavailable, high-resolution rows fall back to the last-resort `STEREO` `FAST_ACCURACY` (resolution beyond StereoDepth's cap is served best-effort).
 
 ## Advanced backend tuning
 
