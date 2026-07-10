@@ -16,7 +16,7 @@ The same process as in the video is described below in more detail.
 
 ## Power the camera
 
-OAK4 cameras can be powered in two ways:
+OAK4 cameras can be powered in a variety of ways:
 
 {% pick-panel default="PoE+" %}
 {% option title="PoE+" /%}
@@ -36,6 +36,8 @@ For a **USB-C only connection**, we recommend a **30W** power supply. The host U
 **If your host computer's USB port cannot provide enough power**, you can still use USB-C for communication while powering the camera over PoE+. In this case USB-A can also be used on host side as it handles only communication, but still make sure that it is USB port 3.0
 
 {% img src="hardware/deploy/oak4-over-usb-poepower.drawio.png" /%}
+
+You can also split power and data the other way around: power the camera over **USB-C** from a host or power bank, and use the **network** for data and optional internet connectivity. In that setup, USB-C is used only for power while the camera communicates over Ethernet or a supported {% link href="article://hardware.platform.deploy.oak4-wifi" %}Wi-Fi adapter{% /link %}.
 
 For the best experience **we recommend connecting the camera to the internet**. You can do that by sharing host PC internet connection by: 
 1. Install {% link href="article://software-v3.oak-apps.oakctl" %}oakctl{% /link %} to your host PC.
@@ -126,9 +128,45 @@ Jump to symptom:
 - {% link href="scroll-to://Orange light (device issue)" %}Orange light (device issue){% /link %}
 - {% link href="scroll-to://Reset button malfunction" %}Reset button malfunction{% /link %}
 
-### Environment not set up correctly
+### Outdated host or device software
 
-TODO
+Outdated software is one of the most common causes of setup failures, discovery problems, unexpected LED behavior, and Hub setup issues. Before spending time on deeper troubleshooting, update the host tools and the device first.
+
+If you are using Python examples, custom scripts, or any other host application built on DepthAI, update the `depthai` package in the same environment where you run your code:
+
+```bash
+# Linux / macOS
+python3 -m pip install --upgrade --force-reinstall depthai
+
+# Windows
+python -m pip install --upgrade --force-reinstall depthai
+```
+
+Then update the host tools:
+
+- Update `oakctl` with `oakctl self-update`.
+- Update OAK Viewer to the latest version and restart it after the update.
+
+Update the OS using `oakctl`:
+
+- Download and install oakctl
+{% partial file="software/oakctl/install-oakctl" /%}
+
+- Run the following command to update the OS on your OAK4 device:
+
+```bash
+oakctl device update
+```
+
+Follow the prompts to select the device and input the device password. The tool will automatically download the latest OS version and flash it to the device.
+
+After the update is complete, the device will reboot.
+
+If issues persist:
+
+- Reboot the host computer and reconnect the camera.
+- If updating with `oakctl` fails, do a {% link href="article://software-v3.sw-stack.luxonis-os" %}Full Luxonis OS Flash{% /link %}.
+
 
 ### Bad cables
 
@@ -152,31 +190,6 @@ signal compliance. In such cases, OAK4 flashes red before booting and turning bl
 It is possible that your device has an older OS version that behaves differently - **blinks out of the box or does not light up at all**. In that case it is recommended to update the OS to the latest version. 
 
 If LED behavior does not match this guide, continue with {% link href="scroll-to://Outdated host or device software" %}Outdated host or device software{% /link %}.
-
-### Outdated host or device software
-
-Outdated `oakctl`, OAK Viewer, or device OS can cause unexpected LED behavior, discovery problems, or Hub setup failures.
-
-Update the OS using `oakctl`:
-
-- Download and install oakctl
-{% partial file="software/oakctl/install-oakctl" /%}
-
-- Run the following command to update the OS on your OAK4 device:
-
-```bash
-oakctl device update
-```
-
-Follow the prompts to select the device and input the device password. The tool will automatically download the latest OS version and flash it to the device.
-
-After the update is complete, the device will reboot.
-
-If issues persist:
-
-- Update the host tool with `oakctl self-update`.
-- Restart OAK Viewer after updating the device.
-- If updating with `oakctl` fails, do a {% link href="article://software-v3.sw-stack.luxonis-os" %}Full Luxonis OS Flash{% /link %}.
 
 ### Device discovery problems
 
@@ -232,6 +245,7 @@ If the device disconnects randomly, drops to USB2 speeds, or becomes unreliable 
 - If the host port cannot provide enough power, power the camera over PoE+ and use USB only for communication like shown in the {% link href="scroll-to://Power the camera" %}Power the camera{% /link %} section.
 - Secure the cable so vibration or movement cannot momentarily interrupt the link.
 - If the problem remains, try another host or a powered USB3 hub to rule out host-controller instability.
+- If an M8 peripheral is connected, USB data is automatically routed to the M8 connector. In that state, USB-C can still provide power, but USB-C data is unavailable until the M8 peripheral is disconnected. For connector details, see {% link href="article://hardware.platform.deploy.oak4-m8-interface" %}OAK4 M8 Interface Guide{% /link %}.
 
 ### Yellow light (throttled performance)
 
