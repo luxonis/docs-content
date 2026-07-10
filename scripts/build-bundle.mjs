@@ -11,6 +11,17 @@ const copiedRoots = ["docs", "partials", "faqs", "flows", "charts", "swaggers", 
 const sourceFileCacheRoot = "source-file-cache";
 const libraryCacheRoot = "library-cache";
 const aiSearchRoot = "ai-search";
+// English -> Chinese nav title map from translate-zh.mjs; if absent, zh nav falls back to English.
+const NAV_TITLES_FILE = path.join(process.env.TRANSLATION_CACHE_DIR ?? ".cache/translations", "zh", "nav-titles.json");
+
+async function loadNavTitles() {
+  if (!existsSync(NAV_TITLES_FILE)) return {};
+  try {
+    return JSON.parse(await readFile(NAV_TITLES_FILE, "utf8"));
+  } catch {
+    return {};
+  }
+}
 const PRODUCT_CATALOG_URLS = [
   process.env.PRODUCT_CATALOG_URL ?? "https://docs-assets.luxonis.com/product-catalog.json",
   process.env.PRODUCT_CATALOG_SNAPSHOT_URL ?? "https://docs-assets.luxonis.com/product-catalog-snapshot.json",
@@ -120,7 +131,7 @@ function addRoute(root, file, frontmatter, sourcePath, language = "en") {
   }
 }
 
-async function applyDirConfig(root, docsDir = "docs", nodes = root, rel = "") {
+async function applyDirConfig(root, docsDir = "docs", nodes = root, rel = "", navTitles = {}) {
   const dataPath = path.join(docsDir, rel, "_data.toml");
   let config = null;
   if (existsSync(dataPath)) config = parseDirConfig(await readFile(dataPath, "utf8"));
@@ -137,9 +148,10 @@ async function applyDirConfig(root, docsDir = "docs", nodes = root, rel = "") {
     const childDataPath = path.join(docsDir, childRel, "_data.toml");
     if (existsSync(childDataPath)) {
       const childConfig = parseDirConfig(await readFile(childDataPath, "utf8"));
-      if (childConfig.sidebarName) node.link.text = childConfig.sidebarName;
+      // Localize the sidebar group title from the nav-titles map, falling back to English.
+      if (childConfig.sidebarName) node.link.text = navTitles[childConfig.sidebarName] ?? childConfig.sidebarName;
     }
-    await applyDirConfig(root, docsDir, node.navigation ?? {}, childRel);
+    await applyDirConfig(root, docsDir, node.navigation ?? {}, childRel, navTitles);
   }
 }
 
@@ -422,7 +434,7 @@ async function buildLibraryCache(inventory) {
   return { libraries: usedLibraries, usages: usages.length, sharedSchemas: Object.keys(sharedInventory).length };
 }
 
-async function buildSiteStructure(inventory, language = "en") {
+async function buildSiteStructure(inventory, language = "en", navTitles = {}) {
   const frontmatterByFile = {};
   const routes = {};
   const navigation = {};
@@ -439,7 +451,7 @@ async function buildSiteStructure(inventory, language = "en") {
     routes[route.id] = { ...route, file, frontmatter };
     addRoute(navigation, file, frontmatter, file, language);
   }
-  await applyDirConfig(navigation);
+  await applyDirConfig(navigation, "docs", navigation, "", navTitles);
   updateChildrenCounts(navigation);
   return { navigation, frontmatter: frontmatterByFile, routes };
 }
@@ -568,8 +580,9 @@ for (const root of copiedRoots) {
 const sourceFileCache = await buildSourceFileCache(inventory);
 const libraryCache = await buildLibraryCache(inventory);
 const productCatalog = await fetchProductCatalog();
+const navTitlesZh = await loadNavTitles();
 const siteStructure = await buildSiteStructure(inventory, "en");
-const zhSiteStructure = await buildSiteStructure(inventory, "zh");
+const zhSiteStructure = await buildSiteStructure(inventory, "zh", navTitlesZh);
 const aiSearchMetadata = await buildAiSearchDocuments(inventory, siteStructure.routes, productCatalog);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);
