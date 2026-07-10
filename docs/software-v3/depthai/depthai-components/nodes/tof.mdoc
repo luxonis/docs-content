@@ -113,10 +113,20 @@ To disable all host-side filters:
 
 ```python
 filters_cfg = dai.ImageFiltersConfig()
-filters_cfg.setMedianFilter(dai.MedianFilter.MEDIAN_OFF)
-filters_cfg.enableTemporalFilter = False
-filters_cfg.enableSpeckleFilter = False
-filters_cfg.enableSpatialFilter = False
+filters_cfg.insertFilter(dai.node.ImageFilters.MedianFilterParams.MEDIAN_OFF)
+
+temporal = dai.node.ImageFilters.TemporalFilterParams()
+temporal.enable = False
+filters_cfg.insertFilter(temporal)
+
+speckle = dai.node.ImageFilters.SpeckleFilterParams()
+speckle.enable = False
+filters_cfg.insertFilter(speckle)
+
+spatial = dai.node.ImageFilters.SpatialFilterParams()
+spatial.enable = False
+filters_cfg.insertFilter(spatial)
+
 filters_cfg_q.send(filters_cfg)
 ```
 
@@ -206,9 +216,11 @@ MAX_DIST_100MHZ_M = (phaseUnwrappingLevel + 1) * 1.498 + (phaseUnwrapErrorThresh
 {% option title="RVC4" /%}
 {% pp-content for="RVC4" %}
 
-ToF node contains an internal base decode stage (`ToFBase`), which performs filtering **on-device** in the phase domain before depth is computed. The outputs are `depth`, `intensity`, `rawData`, and `confidence`. No data is transferred to the host for filtering.
+ToF node contains an internal base decode stage (`ToFBase`), which performs filtering **on-device** in the phase domain before depth is computed. The outputs are `depth`, `intensity`, `raw`, and `confidence`. No data is transferred to the host for filtering.
 
-You can also use `ToFBase` directly to access the raw decoded outputs before any filtering:
+`rawDepth` and `phase` are RVC2-only outputs — connecting them on RVC4 raises a runtime error. Conversely, `confidence` is not produced on RVC2; the node streams `amplitude` data into it instead and logs a warning if you connect it there.
+
+<!-- You can also use `ToFBase` directly to access the raw decoded outputs before any filtering:
 
 ```python
 pipeline = dai.Pipeline()
@@ -224,7 +236,7 @@ cam.raw.link(tof_base.rawInput)
 
 raw_q   = tof_base.raw.createOutputQueue()
 depth_q = tof_base.depth.createOutputQueue()
-```
+``` -->
 
 {% /pp-content %}
 {% /pick-panel %}
