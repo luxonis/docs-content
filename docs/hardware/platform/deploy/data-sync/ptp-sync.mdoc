@@ -53,6 +53,10 @@ RVC2 does not use Ethernet-based PTP for this synchronization workflow. When an 
 
 RVC4 supports PTP-based device time synchronization on supported Ethernet deployments. Configure one device as the PTP master, keep the others as slaves, and then enable `TIME_PTP` frame sync in the application so sensors use the shared clock as their timing source and converge onto the same frame slots. **By default, this aligns end of exposure**; if your workflow needs start-of-exposure alignment instead, that sync point can be changed.
 
+{% alert title="Minimum versions" status="info" %}
+PTP frame synchronization requires DepthAI `3.8.0` and OS `1.35.0` or higher.
+{% /alert %}
+
 {% alert title="Current sensor support" status="warning" %}
 PTP frame was tested on `OG05`, `IMX586`, `OV9282` sensors from the latest batch. If PTP does not work in your setup, contact Luxonis support.
 {% /alert %}
@@ -64,18 +68,32 @@ PTP sync only works when the network switch supports PTP traffic. We have tested
 - **Ubiquiti Flex 2.5G PoE (4-port variant)**
 - **TP-Link TL-SG1008P**
 
-In our testing, the 8-port Ubiquiti variant did not work because it blocked PTP traffic. Other switches may also work if they explicitly support PTP packet handling, but those models are typically more expensive and harder to configure. We recommend using one of the validated switches above.
+In our testing, the 8-port Ubiquiti variant did not work because it blocked PTP traffic. Other switches may also work if they explicitly support PTP packet handling.
+
+For better sync performance, use a PTP-capable switch that can prioritize PTP packets and re-timestamp PTP packets by updating the timing correction for packet residence time inside the switch. We have tested this type of setup with a **MikroTik CRS312-4C+8XG** switch.
 
 {% /alert %}
 
 ### Observed sync accuracy
 
-In our OAK4-CS test setup, we observed the following sync deltas:
+In our two OAK4-CS (with OG05B10 sensors) test setup, we observed the following sync deltas:
 
 | Setup | Mean sync delta | p99 sync delta |
 | --- | --- | --- |
 | 2x OAK4-CS | 10 us | 100 us |
-| 3x OAK4-CS | <15 us | >100 us |
+
+In a higher-load test setup, eight OAK4-D devices (with IMX586 sensors) were connected through a MikroTik CRS312-4C+8XG switch configured for PTP traffic prioritization and hardware re-timestamping. The devices used different video encoding modes to vary Ethernet load. As expected, higher network congestion increased delay variation and degraded PTP synchronization accuracy. Note that for multi-device PTP deployments, **video encoding is recommended** instead of streaming raw frames because lower network load helps preserve PTP performance.
+
+| Encoding | Resolution | Average delta | p99 delta |
+| --- | --- | --- | --- |
+| MJPEG | 640x480 | 113.80 us | 198.47 us |
+| MJPEG | 1280x720 | 394.79 us | 829.00 us |
+| H.264 | 640x480 | 58.96 us | 92.04 us |
+| H.264 | 1280x720 | 63.25 us | 100.67 us |
+| H.264 | 1920x1080 | 74.38 us | 115.11 us |
+| H.265 | 640x480 | 73.89 us | 122.69 us |
+| H.265 | 1280x720 | 62.69 us | 95.82 us |
+| H.265 | 1920x1080 | 80.77 us | 120.62 us |
 
 These numbers are indicative rather than guaranteed. Actual sync accuracy depends on switch behavior, topology, and network load.
 
