@@ -62,65 +62,52 @@ For more compatibility notes, see {% link href="article://software-v3.sw-stack.l
 
 ## Network settings
 
-Choose how you want to prepare the setup command that sets the password, SSH state, and IP configuration.
-
-{% pick-panel default="Generate command in web GUI" %}
-{% option title="Generate command in web GUI" /%}
-{% option title="Build the command manually" /%}
-
-{% pp-content for="Generate command in web GUI" %}
-Use this path if you want one generated command that includes the new password, SSH enabled or disabled, and IP settings:
-
-1. Put the device into setup mode with `oakctl start-setup`
-1. Open {% link href="https://setup.luxonis.com" %}setup.luxonis.com{% /link %}.
-1. Open `Advanced setup using CLI`.
-1. Fill in the values you want for:
-   - new password
-   - SSH enabled or disabled
-   - DHCP or static IP settings
-1. Copy the generated terminal command.
-1. Run the generated terminal command on the host PC while the device is still in setup mode.
-
-This is the easiest way to keep setup values consistent across multiple devices. If each device needs a unique static IP, regenerate the command for each unit or adjust only the IP-related values between runs.
-{% /pp-content %}
-
-{% pp-content for="Build the command manually" %}
-Use this path if you want to assemble the setup command yourself instead of generating it in the browser. Put the device into setup mode as described in {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup" %}Local Setup{% /link %}
+Connect over USB and open an ADB shell as described in {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Connect to the camera through SSH or ADB{% /link %}, then run:
 
 ```bash
-oakctl start-setup
+adb devices
+adb root
+adb shell
 ```
 
-then run `oakctl device setup apply` on the host PC with the flags you need.
+{% alert status="info" title="Static and DHCP switching is in development" %}
+Changing between static IP and DHCP from the ADB console is still in development and will be documented here when the workflow is ready.
+{% /alert %}
 
-Enable SSH and keep DHCP:
+On the device, remount `/etc` as read-write before changing SSH settings:
 
 ```bash
-oakctl device setup apply -p <password> --dont-check-internet
+mount -o remount,rw /etc
 ```
 
-Enable SSH and set a static IP:
+Set a password and allow SSH password login:
 
 ```bash
-oakctl device setup apply -p <password> \
-  --static-ip 192.168.10.101,255.255.255.0,192.168.10.1 \
-  --dont-check-internet
+passwd
+grep -Eq '^#?PasswordAuthentication' /etc/ssh/sshd_config && \
+  sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config || \
+  echo 'PasswordAuthentication yes' >> /etc/ssh/sshd_config
+grep -Eq '^#?PermitRootLogin' /etc/ssh/sshd_config && \
+  sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config || \
+  echo 'PermitRootLogin yes' >> /etc/ssh/sshd_config
+reboot
 ```
 
-Disable SSH and set a static IP:
+Disable password-based root SSH login:
 
 ```bash
-oakctl device setup apply -p <password> \
-  --no-ssh \
-  --static-ip 192.168.10.101,255.255.255.0,192.168.10.1 \
-  --dont-check-internet
+grep -Eq '^#?PasswordAuthentication' /etc/ssh/sshd_config && \
+  sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config || \
+  echo 'PasswordAuthentication no' >> /etc/ssh/sshd_config
+grep -Eq '^#?PermitRootLogin' /etc/ssh/sshd_config && \
+  sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config || \
+  echo 'PermitRootLogin no' >> /etc/ssh/sshd_config
+reboot
 ```
 
-Add `--dns 10.12.102.2` if you need to override DNS. If multiple devices are available, add `-d <serial-or-ip>` to target the correct unit. If each device needs a unique static IP, adjust only the `--static-ip` value between runs. 
-{% /pp-content %}
-{% /pick-panel %}
+Reboot after SSH-related config changes so the updated `sshd_config` is applied. If multiple devices are connected over USB, use `adb -s <adb-serial> root` and `adb -s <adb-serial> shell` to target the correct unit.
 
-For the full local setup walkthrough, additional command-line options, changing networking afterward, and SSH or ADB access details, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" %}OAK4 Advanced{% /link %}.
+For the full ADB access walkthrough, changing networking afterward, and SSH details, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" %}OAK4 Advanced{% /link %}.
 
 
 ## App update / installation
@@ -141,7 +128,6 @@ For a repeatable rollout across many devices, prepare one approved artifact set 
 - one target OS OTA file, for example `full_update_luxonis_ext4-<version>.zip`
 - one approved app package, for example `my-app.oakapp`
 - the password or local setup values you want on every device
-- a network plan: DHCP or a unique static IP per device
 
 When multiple devices are connected at the same time, perform the OS update over ADB on the USB-connected unit, then use `-d` for the later `oakctl` commands such as app installation:
 
@@ -152,10 +138,9 @@ oakctl app install -d <serial-or-ip> ./dist/my-app.oakapp
 A practical per-device flow is:
 
 - power the device and discover it with `oakctl list`
-- if needed, generate a local setup command with {% link href="https://setup.luxonis.com" %}setup.luxonis.com{% /link %} to set the password, SSH mode, and IP settings consistently
+- if needed, prepare the SSH and password settings you want to apply consistently
 - update the device to the approved OS version over ADB
 - install the prebuilt `*.oakapp` package
-- apply the intended network configuration
 - verify the expected OS version, app, and IP address before deployment
 
 {% partial file="software/footer-short" /%}
