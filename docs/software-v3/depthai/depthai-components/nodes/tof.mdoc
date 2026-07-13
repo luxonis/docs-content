@@ -35,6 +35,13 @@ auto tof = pipeline.create<dai::node::ToF>();
 {% /pp-content %}
 {% /pick-panel %}
 
+## Inputs and Outputs
+
+{% depthai-node titles=["ToF"] inputs=[{ "title": "inputConfig (ToFConfig)", "url":"article://software-v3.depthai.depthai-components.messages.tof_config" }] outputs=[{ "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "amplitude (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "intensity (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "confidence (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "raw (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "rawDepth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "phase (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+
+- `rawDepth` and `phase` are RVC2-only outputs.
+- `raw` and `confidence` are RVC4-only outputs.
+
 ## ToF Profiles
 
 The recommended way to configure the ToF node is through **profiles**. A profile sets defaults for a given operating range without requiring manual tuning of low-level parameters. Profiles are **unified across RVC2 and RVC4**.
@@ -81,7 +88,13 @@ auto tof = pipeline.create<dai::node::ToF>()->build(
 {% option title="RVC2" /%}
 {% pp-content for="RVC2" %}
 
-On RVC2, the ToF node outputs `depth`, `amplitude`, `intensity`, `rawDepth`, and `phase`. The `depth` output is then filtered on the host by the **ImageFilters** node. RVC2 profiles combine the host-side filter presets with the internal ToF settings.
+On RVC2, the `depth` output is filtered on the host by the **ImageFilters** node. RVC2 profiles combine the host-side filter presets with the internal ToF settings. The outputs are:
+
+- **`depth`** (uint16, mm)
+- **`amplitude`** (uint16)
+- **`intensity`** (uint8)
+- **`rawDepth`** (uint16, mm)
+- **`phase`** (float32)
 
 ### RVC2 ToF settings
 
@@ -216,9 +229,13 @@ MAX_DIST_100MHZ_M = (phaseUnwrappingLevel + 1) * 1.498 + (phaseUnwrapErrorThresh
 {% option title="RVC4" /%}
 {% pp-content for="RVC4" %}
 
-ToF node contains an internal base decode stage (`ToFBase`), which performs filtering **on-device** in the phase domain before depth is computed. The outputs are `depth`, `intensity`, `raw`, and `confidence`. No data is transferred to the host for filtering.
+ToF node contains an internal base decode stage (`ToFBase`), which performs filtering **on-device** in the phase domain before depth is computed. No data is transferred to the host for filtering. The outputs are:
 
-`rawDepth` and `phase` are RVC2-only outputs — connecting them on RVC4 raises a runtime error. Conversely, `confidence` is not produced on RVC2; the node streams `amplitude` data into it instead and logs a warning if you connect it there.
+- **`depth`** (uint16, mm)
+- **`amplitude`** (uint8, log-compressed)
+- **`intensity`** (uint8, log-compressed)
+- **`confidence`** (uint8, log-compressed)
+- **`raw`** (packed, sensor-native format)
 
 <!-- You can also use `ToFBase` directly to access the raw decoded outputs before any filtering:
 
