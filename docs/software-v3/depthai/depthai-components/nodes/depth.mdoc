@@ -71,7 +71,7 @@ With `Algorithm.AUTO` (the default), Depth picks the best backend the device can
 | `STEREO` | StereoDepth | All | Always available as a baseline. |
 | `NEURAL` | NeuralDepth | RVC4 | Model auto-selected from the device model catalog. |
 | `NEURAL_ASSISTED_STEREO` | NeuralAssistedStereo | RVC4 | Stereo + neural assist. |
-| `GPU_STEREO` | GPUStereo | RVC4 | Requires GPU with stereo. |
+| `GPU_STEREO` | GPUStereo | RVC4 | Requires device with GPU. |
 | `TOF` | ToF | All | Requires a connected ToF sensor. |
 
 **Platform defaults with `AUTO`:**
@@ -122,10 +122,16 @@ If both FPS and resolution are pinned but no backend can serve both, Depth throw
 | `getResolvedAlgorithm()` | Algorithm actually wired (valid after first `depth` access). |
 | `getResolvedConfig()` | Config actually used (valid after first `depth` access). |
 
-To reproduce an `AUTO` selection, read the resolved values after one run and pin them on a second node:
+To reproduce an `AUTO` selection, read the resolved values after one run and pin them on a second node in a subsequent run:
 
 ```python
-depth.build(depth.getResolvedAlgorithm(), depth.getResolvedConfig())
+# First run: resolve and save the values
+resolved_algorithm = depth.getResolvedAlgorithm()
+resolved_config = depth.getResolvedConfig()
+
+# Subsequent run: reuse them on a new Depth node
+depth = pipeline.create(dai.node.Depth)
+depth.build(resolved_algorithm, resolved_config)
 ```
 
 ## Depth alignment
