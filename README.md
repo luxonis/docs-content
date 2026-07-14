@@ -21,42 +21,30 @@ Do not add runtime React/Worker code here.
 
 ## Requirements
 
-- Node.js 22+
-- npm
-- Docker, for the full website dev server
+- Docker, for local website preview (`npm run dev:website` / `./start.sh develop`)
+- Node.js 22+ and npm, for local content checks and bundle builds outside Docker
 
-Install dependencies:
+Install content dependencies when running checks/builds locally:
 
 ```bash
 npm ci
 ```
 
-## Local checks and bundle build
+## Checking external links
 
-Validate content and build the content bundle:
-
-```bash
-npm run check
-```
-
-Equivalent to:
+Validate that external (`http`/`https`) links in the content are not dead (HTTP 404/410):
 
 ```bash
-npm run validate
-npm run build
+npm run check:links
+# or directly:
+node scripts/check-external-links.mjs
 ```
 
-The bundle is written to:
-
-```text
-dist/content-bundle/
-```
-
-The bundle currently includes the copied content tree plus generated runtime artifacts such as navigation, routing/frontmatter metadata, `llms.txt`, and `product-catalog.json`.
+With no arguments it scans the main content directories (`docs`, `partials`, `faqs`, `changelog`); pass file or directory paths to check a subset or to include other folders. The same check runs automatically on every PR (against the files the PR changes) and as a weekly full sweep, via `.github/workflows/external-links.yml`.
 
 ## Local authoring / website preview
 
-The current split-repo development flow uses the runtime repo tooling, not a published `ghcr.io/luxonis/docs-runtime-preview` image.
+The local preview uses the `runtime/` submodule from this repo. It does **not** require a sibling checkout of the legacy `luxonis/docs` repository.
 
 From `docs-content`, run:
 
@@ -70,123 +58,165 @@ or, for compatibility with the old docs workflow:
 ./start.sh develop
 ```
 
-Both commands use the `runtime/` submodule. On each start, `./start.sh` initializes it and updates it to `origin/main` when the submodule has no local changes. The effective command is:
-
-```bash
-node runtime/tools/dev-website.mjs --content-dir . --scaffold-dir ../docs develop
-```
-
-That script creates a Docker sandbox from the sibling legacy `../docs` checkout, live-mounts this content repo into it, live-mounts runtime files from the `runtime/` submodule, installs/caches dependencies in Docker volumes, and serves the site at:
+The dev wrapper runs the runtime Worker in Docker, mounts this content repo, builds a file-backed local content bundle, and serves it at:
 
 ```text
-http://localhost:3000
+http://127.0.0.1:3000
 ```
 
-Common options:
-
-```bash
-PORT=3001 npm run dev:website
-npm run dev:website -- --build-markdown
-npm run dev:website -- site-check
-./start.sh site-check
-```
+Local R2 upload is skipped. On the first run or after structural changes, the full content bundle is rebuilt. When a single `docs/**/*.mdoc` page changes, the dev server updates only that page in the local bundle and reloads connected browser clients over a dev WebSocket.
 
 Useful environment variables:
 
 ```text
-PORT=3000                                 # host port
-DEV_WEBSITE_IMAGE=docker.io/library/node:22-alpine
-DOCS_DEV_BUILD_MARKDOWN=true             # generate markdown/LLM artifacts in dev
+PORT=3000                                 # host/dev server port
+DOCS_RUNTIME_DIR=runtime                  # runtime submodule path
+CONTENT_RELEASE_ID=local                  # local content release id
+DOCS_DEV_IMAGE=docker.io/library/node:22-alpine
+DOCS_DEV_NO_DOCKER=1                      # run with local Node instead of Docker
+DOCS_SKIP_RUNTIME_UPDATE=1                # do not update/checkout runtime submodule
+DOCS_DEV_PROGRESS_MS=5000                 # progress log interval while builds run
 ```
 
-The dev server uses the legacy docs watcher and websocket reload path. Edits under mounted content/runtime paths should trigger a document rebuild and browser reload.
+Pressing `Ctrl+C` stops and removes the Docker container so the port is released.
 
-## Preview deployments
+## Syntax
 
-Pull requests run `.github/workflows/publish-preview.yml`.
+__Markdoc__ (https://markdoc.dev/docs/syntax)
 
-The workflow:
+If using VSCode - install the extension from the marketplace: [VS Marketplace Link](https://marketplace.visualstudio.com/items?itemName=Stripe.markdoc-language-support)
 
-1. Installs dependencies.
-2. Reads the latest production runtime alias from R2.
-3. Builds a preview content bundle.
-4. Uploads it to R2 under:
+It supports many things
+->
+ - [Nodes (aka components)](https://markdoc.dev/docs/nodes)
+ - [Tags](https://markdoc.dev/docs/tags)
+ - [Variables](https://markdoc.dev/docs/variables)
+ - [Functions](https://markdoc.dev/docs/functions)
 
-```text
-previews/content-pr-<pr-number>-<short-sha>/
+
+Runtime Markdoc schema and custom nodes live in the runtime submodule, mainly under [`runtime/packages/docs-core/src/schema/`](./runtime/packages/docs-core/src/schema/).
+
+## Doing Screenshots
+
+### Website
+- use Chrome DevTools
+- Toggle Device Toolbar
+- set DPR to 3.0
+- ensure all you are interested in is visible
+- (three dots) - Capture full size screenshot
+
+## Images
+
+Convert to webp (which is widely supported except by IE). Use `cwebp` in `tools/`.
+
+## Diagrams
+
+Some of the diagrams are drawn with [Excalidraw VS Code plugin](https://marketplace.visualstudio.com/items?itemName=pomdtr.excalidraw-editor). If a file has a `.excalidraw.png` ending, you can edit it after installing this plugin. Its a preferred way of editing and adding diagrams.
+
+## Naming conventions
+ - All OAK camera names in docs should be written in "short marketing" naming style. All names in this style can be found in [this](https://docs.google.com/spreadsheets/d/10E2V1Di6QByx-1RaXrfumk7kdZ_nvTlmMeeoumW3bnM/edit?gid=0#gid=0) table. 
+
+## Technical Details
+
+### UI library
+
+[Chakra UI](https://chakra-ui.com/docs/)
+
+### API reference generator (doxygen)
+
+-> generates Python & C++ API reference
+
+Needs to be manually triggered in [Github Actions](https://github.com/luxonis/docs/actions/workflows/cron-libraries.yml) -> `Run Workflow`. After triggering you'll have to **wait at least for half an hour** before changes are deployed.
+
+### Syntax
+To see full syntax reference of Markdoc: https://app.clickup.com/9015044440/v/dc/8cndaar-5895/8cndaar-7295
+
+
+### Full-Text search
+
+https://github.com/wilsonzlin/edgesearch
+
+### Translation Cache
+
+On-demand translations are handled by the runtime Worker and runtime data buckets. Runtime translation code and configuration live in [`docs-runtime`](https://github.com/luxonis/docs-runtime), not in this content repository.
+
+## Productivity
+
+### Markdoc VSCode snippets
+
+Use [Markdoc VSCode snippets](https://app.clickup.com/9015044440/v/dc/8cndaar-5895/8cndaar-16315) for faster development
+
+### Open the current page in your browser
+
+If the docs site is running on `http://localhost:3000` and you have a documentation file open in VS Code, you can open the corresponding page in your default browser by running the `Open current doc in browser` task from [`.vscode/tasks.json`](./.vscode/tasks.json).
+
+To bind it to a keyboard shortcut, press `F1` and write and select `Open Keyboard Shortcuts (JSON)` and then add :
+
+```json
+  {
+    "key": "ctrl+alt+o",
+    "command": "workbench.action.tasks.runTask",
+    "args": "Open current doc in browser"
+  }
 ```
 
-5. Comments a preview URL:
+##  Test data
 
-```text
-https://content-pr-<pr-number>-<short-sha>.preview.docs.luxonis.com/
-```
+Create a folder `test-data` under `assets`.
 
-The shared production Worker serves the preview bundle; no separate Worker is deployed for content PRs.
+Place there:
+  - `agent-releases.json`
+    - to mock list of agent versions
+    - format is available at [robothub.luxonis.com/api/software-v3/depthai/agent](https://robothub.luxonis.com/api/software-v3/depthai/agent)
+  - `robothub-frontend-components.json`
+    - in `controller` repo, obtain by running
+      ```bash
+      yarn workspace @luxonis/agent run gen-doc:frontend-sdk-components
+      ```
+      output can be found at
+      `agent/dist/analyzed_frontend-sdk-components.json`
+  - `robothub-frontend-api.json`
+    - in `controller` repo, obtain by running
+      ```bash
+      yarn workspace @luxonis/agent run gen-doc:frontend-sdk
+      ```
+      output can be found at
+      `agent/dist/analyzed_frontend-sdk.json`
+  - `robothub.json`
+    - in `controller` repo, obtain by running
+      ```bash
+      yarn workspace @luxonis/agent run gen-doc:robothub
+      ```
+      output can be found at
+      `agent/dist/robothub.json`
 
-## Production publishing
+## Typesense Service
 
-Pushes to `main` and manual workflow runs publish production content via `.github/workflows/publish-production.yml`.
+This repository uses Typesense for documentation search indexing, and the service is also retained because it supports embeddings generation for the AI chat product.
 
-The workflow:
+Run the local Typesense service by executing the following steps (Docker must be installed and running):
 
-1. Builds the content bundle with `CONTENT_BUNDLE_TYPE=production`.
-2. Uploads immutable release files to:
+1. **Create Docker Volume (if not already created):**
+   ```sh
+   docker volume create typesense-db
+   ```
 
-```text
-releases/<git-sha>/
-```
+2. **Set API Key:**
+   The default API key is `xyz`, but it can be overridden by setting the `TYPESENSE_API_KEY` environment variable.
 
-3. Updates the production alias:
+   To generate a random API key and store it in a `.env` file, run:
+   ```sh
+   echo "TYPESENSE_API_KEY=$(openssl rand -base64 32)" >> .env 
+   ```
 
-```text
-aliases/production.json
-```
+3. **Run the Typesense Server:**
+   Replace `<YOUR_API_KEY>` with your actual API key in the following command:
+   ```sh
+   docker run --name typesense-db -d -p 8108:8108 --mount type=volume,src=typesense-db,target=/data typesense/typesense:0.25.0 --data-dir /data --api-key=<YOUR_API_KEY> --restart=always
+   ```
 
-The Worker reads this alias to resolve production content.
+4. **Check Server Status:**
+   You can check the status of the server by visiting [http://localhost:8108/health](http://localhost:8108/health) in your browser.
 
-## R2/Cloudflare configuration
-
-Required secrets:
-
-```text
-CLOUDFLARE_ACCOUNT_ID
-R2_ENDPOINT
-R2_ACCESS_KEY_ID
-R2_SECRET_ACCESS_KEY
-```
-
-The workflows also accept legacy fallback secret names:
-
-```text
-R2_ASSETS_ACCESS_KEY_ID
-R2_ASSETS_SECRET_ACCESS_KEY
-```
-
-Common variables:
-
-```text
-DOCS_CONTENT_BUCKET=docs-content
-DOCS_PREVIEW_BASE_DOMAIN=preview.docs.luxonis.com
-DOCS_PRODUCTION_ALIAS_KEY=aliases/production.json
-DOCS_RUNTIME_DATA_BUCKET=docs-runtime-data
-DOCS_RUNTIME_PRODUCTION_ALIAS_KEY=aliases/production-runtime.json
-R2_UPLOAD_CONCURRENCY=12    # preview default; production uses 24
-R2_UPLOAD_RETRIES=5
-```
-
-## Development submodule
-
-`docs-runtime` is linked as a convenience submodule at:
-
-```text
-runtime/
-```
-
-Initialize manually if needed:
-
-```bash
-git submodule update --init --recursive
-```
-
-CI and production publishing do not depend on this submodule for serving content; they publish R2 bundles consumed by the deployed runtime Worker.
+5. **Build Search Indexes:**
+   Search indexing is owned by the runtime/build pipeline. Use the runtime repository tooling for search index development.
