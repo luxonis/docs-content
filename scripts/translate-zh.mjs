@@ -31,6 +31,10 @@ const SHOULD_USE_REMOTE_CACHE = Boolean(
 const PIPELINE_VERSION = 'v2-structural-validation';
 // Retries when the model's output breaks Markdoc structure.
 const MAX_TRANSLATION_ATTEMPTS = Number(process.env.TRANSLATION_MAX_ATTEMPTS ?? '4');
+// Stronger model tried per-file after MODEL exhausts its retries. Set empty to disable escalation.
+const FALLBACK_MODEL = process.env.TRANSLATION_FALLBACK_MODEL ?? 'google/gemini-2.5-flash';
+// Total attempts per API call for transient failures (network drops, 429, 5xx).
+const NETWORK_MAX_RETRIES = Number(process.env.TRANSLATION_NETWORK_RETRIES ?? '5');
 // English -> Chinese nav title map, consumed by build-bundle.mjs.
 const NAV_TITLES_FILE = path.join(CACHE_DIR, TARGET_LANGUAGE, 'nav-titles.json');
 const NAV_TITLES_SYSTEM_PROMPT = `You translate short UI navigation labels for technical documentation from English to Simplified Chinese.
@@ -228,10 +232,10 @@ async function main() {
   await translateNavTitles();
 
   if (failedFiles.length > 0) {
-    console.error(`\n${failedFiles.length} file(s) failed Markdoc structure validation and were NOT written:`);
-    for (const failure of failedFiles) console.error(`  - ${failure.path} (${failure.reason})`);
-    console.error('These need a fresh translation run (or manual attention). Exiting non-zero.');
-    process.exitCode = 1;
+    console.warn(`\n${failedFiles.length} file(s) failed Markdoc structure validation and were NOT written:`);
+    for (const failure of failedFiles) console.warn(`  - ${failure.path} (${failure.reason})`);
+    console.warn('These pages fall back to English until a later run translates them cleanly.');
+    console.log('zh translation generation complete (with fallbacks)');
   } else {
     console.log('zh translation generation complete');
   }
@@ -367,60 +371,87 @@ async function getTranslatedContent({ source, relPath }) {
 }
 
 async function translateViaApi(content, relPath = 'content') {
-  const messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    { role: 'user', content },
-  ];
-
+  // Try MODEL first; if it can't produce valid Markdoc after its retries, escalate the
+  // same file to FALLBACK_MODEL (a stronger model) before giving up.
+  const models = [MODEL, ...(FALLBACK_MODEL && FALLBACK_MODEL !== MODEL ? [FALLBACK_MODEL] : [])];
   let lastTranslated = null;
   let lastProblem = null;
-  for (let attempt = 1; attempt <= MAX_TRANSLATION_ATTEMPTS; attempt++) {
-    const translated = await callChatCompletion(messages);
-    const problem = validateMarkdocStructure(content, translated);
-    if (!problem) {
-      return translated.endsWith('\n') ? translated : `${translated}\n`;
-    }
 
-    lastTranslated = translated;
-    lastProblem = problem;
-    console.warn(`  ⚠ ${relPath}: Markdoc structure mismatch (attempt ${attempt}/${MAX_TRANSLATION_ATTEMPTS}): ${problem.summary}`);
-    if (attempt < MAX_TRANSLATION_ATTEMPTS) {
-      messages.push({ role: 'assistant', content: translated });
-      messages.push({ role: 'user', content: correctiveMessage(problem) });
+  for (const model of models) {
+    const messages = [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content },
+    ];
+    for (let attempt = 1; attempt <= MAX_TRANSLATION_ATTEMPTS; attempt++) {
+      const translated = await callChatCompletion(messages, { model });
+      const problem = validateMarkdocStructure(content, translated);
+      if (!problem) {
+        if (model !== MODEL) console.log(`  ✓ ${relPath}: translated with fallback model ${model}`);
+        return translated.endsWith('\n') ? translated : `${translated}\n`;
+      }
+
+      lastTranslated = translated;
+      lastProblem = problem;
+      console.warn(`  ⚠ ${relPath} [${model}]: Markdoc structure mismatch (attempt ${attempt}/${MAX_TRANSLATION_ATTEMPTS}): ${problem.summary}`);
+      if (attempt < MAX_TRANSLATION_ATTEMPTS) {
+        messages.push({ role: 'assistant', content: translated });
+        messages.push({ role: 'user', content: correctiveMessage(problem) });
+      }
+    }
+    if (model === MODEL && models.length > 1) {
+      console.warn(`  ↻ ${relPath}: escalating to fallback model ${FALLBACK_MODEL}`);
     }
   }
 
   const error = new Error(
-    `Markdoc structure validation failed after ${MAX_TRANSLATION_ATTEMPTS} attempts: ${lastProblem?.summary}`,
+    `Markdoc structure validation failed after trying ${models.join(', ')}: ${lastProblem?.summary}`,
   );
   error.lastTranslated = lastTranslated;
   error.problem = lastProblem;
   throw error;
 }
 
-async function callChatCompletion(messages, { json = false } = {}) {
-  const response = await fetch(API_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${API_KEY}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://docs.luxonis.com',
-      'X-Title': 'Luxonis Docs Content Translation',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.1,
-      ...(json ? { response_format: { type: 'json_object' } } : {}),
-      messages,
-    }),
+async function callChatCompletion(messages, { json = false, model = MODEL } = {}) {
+  const body = JSON.stringify({
+    model,
+    temperature: 0.1,
+    ...(json ? { response_format: { type: 'json_object' } } : {}),
+    messages,
   });
-  if (!response.ok) {
-    throw new Error(`Translation API failed: ${response.status} ${await response.text()}`);
+  const headers = {
+    'Authorization': `Bearer ${API_KEY}`,
+    'Content-Type': 'application/json',
+    'HTTP-Referer': 'https://docs.luxonis.com',
+    'X-Title': 'Luxonis Docs Content Translation',
+  };
+
+  // Retry transient failures (network drops, 429, 5xx) with exponential backoff; fail fast
+  // on permanent errors (4xx other than 429).
+  let lastError = null;
+  for (let attempt = 1; attempt <= NETWORK_MAX_RETRIES; attempt++) {
+    try {
+      const response = await fetch(API_URL, { method: 'POST', headers, body });
+      if (response.ok) {
+        const payload = await response.json();
+        const text = payload.choices?.[0]?.message?.content?.trim();
+        if (text) return text;
+        lastError = new Error('Translation API returned empty content');
+      } else if (response.status === 429 || response.status >= 500) {
+        lastError = new Error(`Translation API ${response.status}: ${(await response.text()).slice(0, 200)}`);
+      } else {
+        throw new Error(`Translation API failed: ${response.status} ${await response.text()}`);
+      }
+    } catch (error) {
+      if (error.message?.startsWith('Translation API failed:')) throw error; // permanent
+      lastError = error; // network / transient
+    }
+    if (attempt < NETWORK_MAX_RETRIES) {
+      const delayMs = 1000 * 2 ** (attempt - 1);
+      console.warn(`  … API call failed (${lastError?.message ?? 'unknown'}); retry ${attempt}/${NETWORK_MAX_RETRIES - 1} in ${delayMs}ms`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
   }
-  const payload = await response.json();
-  const text = payload.choices?.[0]?.message?.content?.trim();
-  if (!text) throw new Error('Translation API returned empty content');
-  return text;
+  throw new Error(`Translation API unreachable after ${NETWORK_MAX_RETRIES} attempts: ${lastError?.message ?? 'unknown error'}`);
 }
 
 // Markdoc structural validation: compare a signature of every {% ... %} tag between source
