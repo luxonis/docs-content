@@ -14,7 +14,7 @@ const TARGET_LANGUAGE = 'zh';
 const DOCS_DIR = 'docs';
 const PARTIALS_DIR = 'partials';
 const CACHE_DIR = process.env.TRANSLATION_CACHE_DIR ?? '.cache/translations';
-const MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-2.5-flash-lite';
+const MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-2.5-flash';
 const API_URL = process.env.TRANSLATION_API_URL ?? 'https://openrouter.ai/api/v1/chat/completions';
 const API_KEY = process.env.OPENROUTER_API_KEY ?? '';
 const FULL_REGENERATION = process.env.FULL_REGENERATION === 'true';
@@ -31,8 +31,6 @@ const SHOULD_USE_REMOTE_CACHE = Boolean(
 const PIPELINE_VERSION = 'v2-structural-validation';
 // Retries when the model's output breaks Markdoc structure.
 const MAX_TRANSLATION_ATTEMPTS = Number(process.env.TRANSLATION_MAX_ATTEMPTS ?? '4');
-// Stronger model tried per-file after MODEL exhausts its retries. Set empty to disable escalation.
-const FALLBACK_MODEL = process.env.TRANSLATION_FALLBACK_MODEL ?? 'google/gemini-2.5-flash';
 // Total attempts per API call for transient failures (network drops, 429, 5xx).
 const NETWORK_MAX_RETRIES = Number(process.env.TRANSLATION_NETWORK_RETRIES ?? '5');
 // English -> Chinese nav title map, consumed by build-bundle.mjs.
@@ -371,49 +369,40 @@ async function getTranslatedContent({ source, relPath }) {
 }
 
 async function translateViaApi(content, relPath = 'content') {
-  // Try MODEL first; if it can't produce valid Markdoc after its retries, escalate the
-  // same file to FALLBACK_MODEL (a stronger model) before giving up.
-  const models = [MODEL, ...(FALLBACK_MODEL && FALLBACK_MODEL !== MODEL ? [FALLBACK_MODEL] : [])];
+  const messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content },
+  ];
   let lastTranslated = null;
   let lastProblem = null;
 
-  for (const model of models) {
-    const messages = [
-      { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content },
-    ];
-    for (let attempt = 1; attempt <= MAX_TRANSLATION_ATTEMPTS; attempt++) {
-      const translated = await callChatCompletion(messages, { model });
-      const problem = validateMarkdocStructure(content, translated);
-      if (!problem) {
-        if (model !== MODEL) console.log(`  ✓ ${relPath}: translated with fallback model ${model}`);
-        return translated.endsWith('\n') ? translated : `${translated}\n`;
-      }
-
-      lastTranslated = translated;
-      lastProblem = problem;
-      console.warn(`  ⚠ ${relPath} [${model}]: Markdoc structure mismatch (attempt ${attempt}/${MAX_TRANSLATION_ATTEMPTS}): ${problem.summary}`);
-      if (attempt < MAX_TRANSLATION_ATTEMPTS) {
-        messages.push({ role: 'assistant', content: translated });
-        messages.push({ role: 'user', content: correctiveMessage(problem) });
-      }
+  for (let attempt = 1; attempt <= MAX_TRANSLATION_ATTEMPTS; attempt++) {
+    const translated = await callChatCompletion(messages);
+    const problem = validateMarkdocStructure(content, translated);
+    if (!problem) {
+      return translated.endsWith('\n') ? translated : `${translated}\n`;
     }
-    if (model === MODEL && models.length > 1) {
-      console.warn(`  ↻ ${relPath}: escalating to fallback model ${FALLBACK_MODEL}`);
+
+    lastTranslated = translated;
+    lastProblem = problem;
+    console.warn(`  ⚠ ${relPath}: Markdoc structure mismatch (attempt ${attempt}/${MAX_TRANSLATION_ATTEMPTS}): ${problem.summary}`);
+    if (attempt < MAX_TRANSLATION_ATTEMPTS) {
+      messages.push({ role: 'assistant', content: translated });
+      messages.push({ role: 'user', content: correctiveMessage(problem) });
     }
   }
 
   const error = new Error(
-    `Markdoc structure validation failed after trying ${models.join(', ')}: ${lastProblem?.summary}`,
+    `Markdoc structure validation failed after ${MAX_TRANSLATION_ATTEMPTS} attempts: ${lastProblem?.summary}`,
   );
   error.lastTranslated = lastTranslated;
   error.problem = lastProblem;
   throw error;
 }
 
-async function callChatCompletion(messages, { json = false, model = MODEL } = {}) {
+async function callChatCompletion(messages, { json = false } = {}) {
   const body = JSON.stringify({
-    model,
+    model: MODEL,
     temperature: 0.1,
     ...(json ? { response_format: { type: 'json_object' } } : {}),
     messages,
