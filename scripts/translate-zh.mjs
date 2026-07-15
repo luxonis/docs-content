@@ -45,8 +45,8 @@ Rules:
 
 // Files that failed structure validation after retries (reported at the end).
 const failedFiles = [];
+// Counts cache hits vs live API translations for the end-of-run summary.
 const cacheStats = { hits: 0, api: 0 };
-let remoteReadErrorLogged = false;
 const SYSTEM_PROMPT = `You are a professional translator specializing in technical documentation.
 Translate the following Markdoc content from English to Simplified Chinese.
 
@@ -213,13 +213,6 @@ const s3 = SHOULD_USE_REMOTE_CACHE
 export { validateMarkdocStructure, tagSignature, extractMarkdocTags, stripCodeForValidation };
 
 async function main() {
-  if (SHOULD_USE_REMOTE_CACHE) {
-    console.log(`Remote translation cache: ENABLED (bucket "${process.env.TRANSLATION_R2_BUCKET}", prefix "${process.env.TRANSLATION_R2_PREFIX ?? 'v1'}", fallbacks [${TRANSLATION_R2_FALLBACK_PREFIXES.join(', ')}]).`);
-  } else {
-    const missing = ['R2_ENDPOINT', 'R2_ASSETS_ACCESS_KEY_ID', 'R2_ASSETS_SECRET_ACCESS_KEY', 'TRANSLATION_R2_BUCKET'].filter((v) => !process.env[v]);
-    console.warn(`⚠ Remote translation cache DISABLED — missing env: ${missing.join(', ')}. Every run re-translates all files via the API (local cache is empty on a fresh checkout).`);
-  }
-
   await translateTree({
     sourceRoot: DOCS_DIR,
     targetRoot: path.join(DOCS_DIR, TARGET_LANGUAGE),
@@ -263,9 +256,9 @@ async function translateTree({ sourceRoot, targetRoot, onlyPaths, skipPrefix, ki
     const targetPath = path.join(targetRoot, relPath);
     const source = await fs.readFile(sourcePath, 'utf8');
     const displayPath = `${sourceRoot}/${relPath}`;
-    let translated;
+    let result;
     try {
-      translated = await getTranslatedContent({ source, relPath: displayPath });
+      result = await getTranslatedContent({ source, relPath: displayPath });
     } catch (error) {
       if (error.problem) {
         // Don't overwrite the existing file with broken Markdoc; report it at the end.
@@ -276,8 +269,8 @@ async function translateTree({ sourceRoot, targetRoot, onlyPaths, skipPrefix, ki
       throw error;
     }
     await fs.mkdir(path.dirname(targetPath), { recursive: true });
-    await fs.writeFile(targetPath, translated, 'utf8');
-    console.log(`Translated ${displayPath} -> ${targetPath}`);
+    await fs.writeFile(targetPath, result.translated, 'utf8');
+    console.log(`${result.fromCache ? 'Cached    ' : 'Translated'} ${displayPath}${result.fromCache ? '' : ` -> ${targetPath} (API)`}`);
   }
 }
 
@@ -360,13 +353,13 @@ async function getTranslatedContent({ source, relPath }) {
   const localCachePath = path.join(CACHE_DIR, TARGET_LANGUAGE, `${cacheKey}.json`);
 
   const local = await readLocalCache(localCachePath, sourceHash);
-  if (local) { cacheStats.hits++; return local.translated; }
+  if (local) { cacheStats.hits++; return { translated: local.translated, fromCache: true }; }
 
   const remote = await readRemoteCache(cacheKey, sourceHash);
   if (remote) {
     cacheStats.hits++;
     await writeLocalCache(localCachePath, remote);
-    return remote.translated;
+    return { translated: remote.translated, fromCache: true };
   }
 
   if (!API_KEY) {
@@ -378,7 +371,7 @@ async function getTranslatedContent({ source, relPath }) {
   const entry = { sourceHash, translated, relPath, target: TARGET_LANGUAGE, model: MODEL, createdAt: new Date().toISOString() };
   await writeLocalCache(localCachePath, entry);
   await writeRemoteCache(cacheKey, entry);
-  return translated;
+  return { translated, fromCache: false };
 }
 
 async function translateViaApi(content, relPath = 'content') {
@@ -589,16 +582,8 @@ async function readRemoteCache(cacheKey, sourceHash) {
       const body = await streamToString(object.Body);
       const entry = JSON.parse(body);
       if (entry.sourceHash === sourceHash) return entry;
-    } catch (error) {
-      // A missing object is a normal cache miss; anything else (auth, bucket, endpoint)
-      // is a misconfiguration that would make EVERY read miss — surface it once.
-      const name = error?.name ?? '';
-      const status = error?.$metadata?.httpStatusCode;
-      const isMiss = name === 'NoSuchKey' || name === 'NotFound' || status === 404;
-      if (!isMiss && !remoteReadErrorLogged) {
-        remoteReadErrorLogged = true;
-        console.warn(`⚠ Remote cache read error (bucket "${process.env.TRANSLATION_R2_BUCKET}"): ${name || error?.message}. All reads will miss until this is fixed.`);
-      }
+    } catch {
+      // Try the next configured cache prefix.
     }
   }
   return null;
