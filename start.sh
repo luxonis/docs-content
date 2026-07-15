@@ -21,14 +21,23 @@ if [ "$DOCS_RUNTIME_DIR" = "runtime" ]; then
   if [ "${DOCS_SKIP_RUNTIME_UPDATE:-}" = "1" ]; then
     echo "DOCS_SKIP_RUNTIME_UPDATE=1; skipping runtime submodule update" >&2
   else
-    if ! git -C runtime rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-      git submodule update --init runtime
+    RUNTIME_TOPLEVEL=""
+    if [ -d runtime ]; then
+      RUNTIME_TOPLEVEL="$(git -C runtime rev-parse --show-toplevel 2>/dev/null || true)"
+    fi
+
+    if [ "$RUNTIME_TOPLEVEL" != "$CONTENT_DIR/runtime" ]; then
+      if [ -e runtime ]; then
+        echo "runtime exists but is not an initialized submodule; removing stale directory before submodule init" >&2
+        rm -rf runtime
+      fi
+      git submodule update --init --depth 1 runtime
     fi
 
     if [ -n "$(git -C runtime status --porcelain)" ]; then
       echo "runtime submodule has local changes; skipping automatic update" >&2
     else
-      git submodule update --remote --checkout runtime
+      git submodule update --remote --checkout --depth 1 runtime
     fi
   fi
 fi
