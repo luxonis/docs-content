@@ -28,7 +28,7 @@ const SHOULD_USE_REMOTE_CACHE = Boolean(
   process.env.TRANSLATION_R2_BUCKET,
 );
 // Part of the cache key; bump to invalidate cached translations after pipeline changes.
-const PIPELINE_VERSION = 'v2-structural-validation';
+const PIPELINE_VERSION = 'v3-frontmatter-validation';
 // Retries when the model's output breaks Markdoc structure.
 const MAX_TRANSLATION_ATTEMPTS = Number(process.env.TRANSLATION_MAX_ATTEMPTS ?? '4');
 // Total attempts per API call for transient failures (network drops, 429, 5xx).
@@ -210,7 +210,7 @@ const s3 = SHOULD_USE_REMOTE_CACHE
     })
   : null;
 
-export { validateMarkdocStructure, tagSignature, extractMarkdocTags, stripCodeForValidation };
+export { validateMarkdocStructure, validateFrontmatter, tagSignature, extractMarkdocTags, stripCodeForValidation };
 
 async function main() {
   await translateTree({
@@ -384,7 +384,7 @@ async function translateViaApi(content, relPath = 'content') {
 
   for (let attempt = 1; attempt <= MAX_TRANSLATION_ATTEMPTS; attempt++) {
     const translated = await callChatCompletion(messages);
-    const problem = validateMarkdocStructure(content, translated);
+    const problem = validateMarkdocStructure(content, translated) ?? validateFrontmatter(content, translated);
     if (!problem) {
       return translated.endsWith('\n') ? translated : `${translated}\n`;
     }
@@ -486,6 +486,46 @@ function tagSignature(body) {
   return `TAG:${name}|self=${selfClosing}|keys=${attrKeys.join(',')}|bare=${bareValues.join(',')}`;
 }
 
+// Frontmatter validation: the leading --- … --- block must survive translation with the same
+// TOML keys and [[table]] headers (only their VALUES may be translated). Catches the model
+// dropping the block, splitting it, or mangling arrays-of-tables so it leaks into the page body.
+function frontmatterBlock(text) {
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  return match ? match[1] : null;
+}
+
+function frontmatterSignature(block) {
+  const sig = [];
+  for (const line of block.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    if (/^\[\[?[A-Za-z0-9_.-]+\]?\]$/.test(trimmed)) sig.push(`TBL:${trimmed}`); // [table] / [[table]]
+    else {
+      const key = trimmed.match(/^([A-Za-z0-9_-]+)\s*=/);
+      if (key) sig.push(`KEY:${key[1]}`);
+    }
+  }
+  return sig;
+}
+
+function validateFrontmatter(source, translated) {
+  const sourceBlock = frontmatterBlock(source);
+  if (sourceBlock === null) return null; // no frontmatter in source → nothing to check
+  const translatedBlock = frontmatterBlock(translated);
+  if (translatedBlock === null) {
+    return { kind: 'frontmatter', summary: 'translation is missing the leading frontmatter block (--- … ---)' };
+  }
+  const sourceSig = frontmatterSignature(sourceBlock);
+  const translatedSig = frontmatterSignature(translatedBlock);
+  if (sourceSig.length !== translatedSig.length || sourceSig.some((v, i) => v !== translatedSig[i])) {
+    return {
+      kind: 'frontmatter',
+      summary: `frontmatter keys/tables changed [${sourceSig.join(' ')}] → [${translatedSig.join(' ')}]`,
+    };
+  }
+  return null;
+}
+
 function validateMarkdocStructure(source, translated) {
   const sourceTags = extractMarkdocTags(stripCodeForValidation(source));
   const translatedTags = extractMarkdocTags(stripCodeForValidation(translated));
@@ -537,6 +577,16 @@ function correctiveMessage(problem) {
     'and/or/notNull(...), {% else /%}, {% loop ... /%}. Only human-readable prose and the VALUES of ' +
     'human-readable attributes (title, default, alt, label) may be in Chinese. Do not add, drop, ' +
     'merge, split, rename, or reorder any tag.';
+  if (problem.kind === 'frontmatter') {
+    return (
+      `Your previous translation broke the frontmatter block: ${problem.summary}.\n` +
+      `The document MUST start with a single --- … --- block containing the exact same TOML keys and ` +
+      `[[table]] headers as the source, each on its own line (e.g. keep "[[variant_options]]" and ` +
+      `"name = " and "default = true" as separate lines). Only translate human-readable VALUES ` +
+      `(title, description, describe). Never merge frontmatter lines, never drop the closing ---, ` +
+      `never create a second frontmatter block. Re-output the ENTIRE translated document again.`
+    );
+  }
   if (problem.kind === 'count') {
     const dropped = (problem.missingTags ?? []).map((raw) => `  {% ${raw} %}`).join('\n');
     const droppedBlock = dropped
