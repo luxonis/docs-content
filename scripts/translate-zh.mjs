@@ -45,7 +45,6 @@ Rules:
 
 // Files that failed structure validation after retries (reported at the end).
 const failedFiles = [];
-// Diagnostics: cache effectiveness + one-time remote-read-error surfacing.
 const cacheStats = { hits: 0, api: 0 };
 let remoteReadErrorLogged = false;
 const SYSTEM_PROMPT = `You are a professional translator specializing in technical documentation.
