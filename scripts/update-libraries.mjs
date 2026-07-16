@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 import { readFile } from "node:fs/promises";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import * as TOML from "@ltd/j-toml";
 import semver from "semver";
 
 const bucket = process.env.DOCS_ASSETS_BUCKET ?? "docs-assets";
 const configPath = process.env.LIBRARIES_CONFIG_PATH ?? "config/libraries.toml";
+// Safety cap: on a fresh bucket every version is "missing", which could queue
+// hundreds of heavy analysis builds. Raise via env to backfill in batches.
+const maxAnalyzeDispatch = Number(process.env.MAX_ANALYZE_DISPATCH ?? "25");
+// Sources we know how to generate an API schema for (see analyze-library.mjs).
+const ANALYZABLE_SOURCES = new Set(["pypi", "github-releases"]);
 
 function env(...names) {
   for (const name of names) {
@@ -107,9 +112,76 @@ async function versionsForLibrary(library) {
   }
 }
 
+async function schemaExists(client, libraryKey, version) {
+  try {
+    await client.send(
+      new HeadObjectCommand({ Bucket: bucket, Key: `libs/${libraryKey}/${version}/schema` }),
+    );
+    return true;
+  } catch (error) {
+    if (error?.name === "NotFound" || error?.$metadata?.httpStatusCode === 404) return false;
+    throw error;
+  }
+}
+
+// Trigger the task-library-analyze workflow for one {library, version}. Uses
+// workflow_dispatch, which fires even when authenticated with GITHUB_TOKEN.
+async function dispatchAnalysis(libraryKey, version) {
+  if (dryRun) {
+    console.log(`  (dry run) would dispatch analysis for ${libraryKey}@${version}`);
+    return true;
+  }
+  const repo = env("GITHUB_REPOSITORY") ?? "luxonis/docs-content";
+  const ref = env("GITHUB_REF_NAME") ?? "main";
+  const token = env("GITHUB_TOKEN");
+  if (!token) {
+    console.warn(`  skipping dispatch for ${libraryKey}@${version}: GITHUB_TOKEN not set`);
+    return false;
+  }
+  const response = await fetch(
+    `https://api.github.com/repos/${repo}/actions/workflows/task-library-analyze.yml/dispatches`,
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      body: JSON.stringify({ ref, inputs: { library: libraryKey, version } }),
+    },
+  );
+  if (!response.ok) {
+    console.warn(
+      `  failed to dispatch analysis for ${libraryKey}@${version}: ${response.status} ${response.statusText}`,
+    );
+    return false;
+  }
+  console.log(`  dispatched analysis for ${libraryKey}@${version}`);
+  return true;
+}
+
+// For each library: versions missing a schema in R2, plus configured branches
+// (which are moving targets and are always re-analyzed).
+async function schemaTargetsForLibrary(client, libraryKey, library, versions) {
+  if (!ANALYZABLE_SOURCES.has(library.source)) return [];
+  const targets = [];
+  for (const version of versions) {
+    if (dryRun || !(await schemaExists(client, libraryKey, version))) {
+      targets.push(version);
+    }
+  }
+  for (const branch of library.branches ?? []) {
+    targets.push(branch);
+  }
+  return targets;
+}
+
 const config = TOML.parse(await readFile(configPath, "utf8"), 1.0, "section");
 const dryRun = process.env.DRY_RUN === "true";
 const r2 = dryRun ? null : buildR2Client();
+
+let dispatched = 0;
+let skipped = 0;
 
 for (const [libraryKey, library] of Object.entries(config)) {
   console.log(`Updating ${libraryKey}...`);
@@ -133,5 +205,22 @@ for (const [libraryKey, library] of Object.entries(config)) {
 
   console.log(
     `Updated ${libraryKey}: latestVersion=${manifest.latestVersion ?? "null"}, versions=${versions.length}`,
+  );
+
+  // Queue schema analysis for versions that don't have one yet.
+  const targets = await schemaTargetsForLibrary(r2, libraryKey, library, versions);
+  for (const version of targets) {
+    if (dispatched >= maxAnalyzeDispatch) {
+      skipped++;
+      continue;
+    }
+    if (await dispatchAnalysis(libraryKey, version)) dispatched++;
+  }
+}
+
+console.log(`Schema analysis dispatched: ${dispatched}`);
+if (skipped > 0) {
+  console.log(
+    `Schema analysis skipped ${skipped} version(s) due to MAX_ANALYZE_DISPATCH=${maxAnalyzeDispatch}; re-run to continue backfilling.`,
   );
 }
