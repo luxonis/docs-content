@@ -55,46 +55,77 @@ RVC4 supports PTP-based device time synchronization on supported Ethernet deploy
 
 {% alert title="Luxonis OS requirement" status="warning" %}
 For PTP synchronization, update RVC4 devices to **Luxonis OS `1.35.0` or newer**. If your device is running an older OS version, follow the {% link href="article://software-v3.sw-stack.luxonis-os" %}Luxonis OS update guide{% /link %} first.
+
 {% /alert %}
 
 {% alert title="Current sensor support" status="warning" %}
 PTP frame was tested on `OG05`, `IMX586`, `OV9282` sensors from the latest batch. If PTP does not work in your setup, contact Luxonis support.
 {% /alert %}
 
-{% alert title="PTP network equipment" status="warning" %}
+### PTP network equipment
 PTP sync only works when the network switch supports PTP traffic. We have tested the following switches and confirmed that they work with OAK4 PTP sync:
 
+- **MikroTik CRS312-4C+8XG (Used in our tests but needs to be used in combination with PoE+ injectors)**
 - **TP-Link TL-SG1005P**
 - **Ubiquiti Flex 2.5G PoE (4-port variant)**
 - **TP-Link TL-SG1008P**
 
-In our testing, the 8-port Ubiquiti variant did not work because it blocked PTP traffic. Other switches may also work if they explicitly support PTP packet handling, but those models are typically more expensive and harder to configure. We recommend using one of the validated switches above.
+In our testing, the 8-port Ubiquiti variant did not work because it blocked PTP traffic. Other switches may also work if they explicitly support PTP packet handling. For better sync performance, use a PTP-capable switch that can **prioritize PTP packets and re-timestamp PTP packets by updating the timing correction** for packet residence time inside the switch. We have tested this type of setup with a **MikroTik CRS312-4C+8XG** switch.
 
-{% /alert %}
+#### Switch prioritization details
+
+When the switch supports traffic classification rules, configure it to prioritize **all IEEE 1588 Ethernet frames** by matching the Ethernet protocol (EtherType / MAC Protocol) value `0x88F7`.
+
+Then map that traffic to **traffic class `7`** and use **strict prioritization** for that class. In practice, this means the rule should apply to every IEEE 1588 frame regardless of its PTP message type, rather than only to selected Sync, Follow_Up, Delay_Req, or Delay_Resp packets.
+
+Each switch configures these capabilities differently, so the exact menu names, rule fields, and queue settings vary by vendor and model. If you need help mapping these requirements to a specific switch, contact Luxonis support for guidance.
 
 ### Observed sync accuracy
+In our two OAK4-CS (with OG05B10 sensors) test setup, we observed the following sync deltas:
 
-In our OAK4-CS test setup, we observed the following sync deltas:
-
-| Setup | Mean sync delta | p99 sync delta |
+| Setup | Avarage sync delta | p99 sync delta |
 | --- | --- | --- |
-| 2x OAK4-CS | 10 us | 100 us |
-| 3x OAK4-CS | <15 us | >100 us |
+| 2x OAK4-CS | 64.12 us | 237.00 us |
+
+In a higher-load test setup, eight OAK4-D devices (with IMX586 sensors) were connected through a MikroTik CRS312-4C+8XG switch configured for PTP traffic prioritization and hardware re-timestamping. The devices used different video encoding modes to vary Ethernet load. As expected, higher network congestion increased delay variation and degraded PTP synchronization accuracy. Note that for multi-device PTP deployments, **video encoding is recommended** instead of streaming raw frames because lower network load helps preserve PTP performance.
+
+| Encoding | Resolution | Average delta | p99 delta |
+| --- | --- | --- | --- |
+| MJPEG | 640x480 | 113.80 us | 198.47 us |
+| MJPEG | 1280x720 | 394.79 us | 829.00 us |
+| H.264 | 640x480 | 58.96 us | 92.04 us |
+| H.264 | 1280x720 | 63.25 us | 100.67 us |
+| H.264 | 1920x1080 | 74.38 us | 115.11 us |
+| H.265 | 640x480 | 73.89 us | 122.69 us |
+| H.265 | 1280x720 | 62.69 us | 95.82 us |
+| H.265 | 1920x1080 | 80.77 us | 120.62 us |
+| H.265 | 4000x3000 | 83.97 us | 142.39 us |
 
 These numbers are indicative rather than guaranteed. Actual sync accuracy depends on switch behavior, topology, and network load.
 
+CAM_A synchronization delta over time for 4000x3000 H.265:
+
+{% img src="hardware/deploy/ptp_sync_accuracy_graph.png" alt="CAM_A synchronization delta over time for 4000x3000 H.265" /%}
+
+All CAMs synchronization delta over time for CAM_A=1080p, CAM_B/CAM_C=1280×800 H.265:
+
+{% img src="hardware/deploy/ptp_sync_accuracy_graph_all.png" alt="CAM_A synchronization delta over time for 8 OAK4-D (all CAMs) @ CAM_A=1080p, CAM_B/CAM_C=1280×800 H.265" /%}
+
+
 ### Setting it up
 
-On the master device:
+SSH onto the master device and enable master mode:
 
 ```bash
+ssh root@IP_ADDRESS  # SSH into the the master device
 luxonis-ptp-config enable
 luxonis-ptp-config mode master
 ```
 
-On slave devices:
+SSH onto the slave device and enable slave mode:
 
 ```bash
+ssh root@IP_ADDRESS  # SSH into the the slave device
 luxonis-ptp-config enable
 luxonis-ptp-config mode slave
 ```
@@ -113,7 +144,12 @@ cam.initialControl.setFrameSyncMode(dai.CameraControl.FrameSyncMode.TIME_PTP)
 
 This tells the camera to use the PTP-synchronized device clock as the source for frame timing. The camera stack then continuously adjusts the actual sensor cadence around the requested FPS so each device stays locked to the same slot on the shared timeline. The {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync node{% /link %} can then group the nearest matching frames from those already aligned captures.
 
-PTP sync and external FSYNC use the same `depthai-core` examples. For PTP, run them with the `--ptp-sync` flag:
+PTP sync and external FSYNC use the same `depthai-core` examples (follow instructions in [README](https://github.com/luxonis/depthai-core/blob/main/examples/README.md) to prepare your environment for running). For PTP, run them with the `--ptp-sync` flag:
+
+```bash
+# first follow README to prepare your environment, then
+python3 examples/python/Misc/MultiDevice/multi_device_frame_sync.py --ptp-sync  # for Python
+```
 
 - {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/Misc/MultiDevice/multi_device_frame_sync.py" %}Python multi-device frame sync example{% /link %}
 - {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/cpp/Misc/MultiDevice/multi_device_frame_sync.cpp" %}C++ multi-device frame sync example{% /link %}
