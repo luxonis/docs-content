@@ -41,6 +41,10 @@ https://github.com/luxonis/oak-examples
 Preserve the existing functionality, explain any manual follow-up needed, and call out places where RVC4 may require a different runtime workflow.
 ```
 
+{% alert status="info" title="Using an AI coding agent?" %}
+If you are porting with an AI coding agent, {% link href="article://software-v3.agent-tools.agent-skills" %}Luxonis Agent Skills{% /link %} can speed up device connection, setup, and troubleshooting while you validate the migration on real hardware.
+{% /alert %}
+
 Before moving on, it is worth verifying that the new DepthAI v3 code still works on your existing RVC2 device. That gives you a stable baseline before you change the hardware platform.
 
 ## Step 2: Keep the same v3 code, but change how you run it on RVC4
@@ -101,6 +105,52 @@ This is one of the biggest practical benefits of the move to RVC4:
 - Use **peripheral** mode when the device is part of a larger host-driven system.
 - Use **standalone** mode when you want the device to behave more like an independent edge computer.
 
+### Peripheral mode
+
+Peripheral mode has basically not changed since RVC2. You still run the application from the host machine and keep the device connected while the host controls execution.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% option title="C++" /%}
+{% pp-content for="Python" %}
+
+```bash
+# Navigate to the project root folder and then
+python3 -m venv venv  # only for Linux / MacOS
+source venv/bin/activate
+pip install -r requirements.txt
+python3 main.py
+```
+
+{% /pp-content %}
+{% pp-content for="C++" %}
+
+```bash
+# Linux, example with CMake
+cmake -S . -B build
+cmake --build build
+./build/<your-binary-name>
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+If your existing RVC2 C++ project already uses a different host-side build system, you can usually keep that same flow on RVC4 in peripheral mode.
+
+### Standalone mode
+
+Standalone mode is the big new RVC4 option. The device runs the application itself, so you package it as an OAK App and deploy it with `oakctl`. 
+
+For standalone apps, you need to set up the app filesystem and `oakapp.toml` before running `oakctl app run .`. For a minimal example, see the {% link href="article://software-v3.template" %}template app{% /link %}.
+
+
+```bash
+# Navigate to the project root folder and then
+oakctl app run .
+```
+
+The deploy command is the same for Python and C++ standalone apps. What changes is the app filesystem contents and the build steps you define in `oakapp.toml`.
+
 For a deeper explanation, see the {% link href="article://software-v3.depthai.tutorials.standalone" %}Standalone mode tutorial{% /link %}.
 
 ## Step 4: Set up the RVC4 device first
@@ -121,12 +171,15 @@ Use these pages for the detailed walkthrough:
 - {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}
 - {% link href="article://cloud.hub.connect-oak" %}Connect OAK4 to Luxonis Hub{% /link %}
 
-## Next
+## Next Steps
 
-At this point, you should have:
+At this point, you should now have:
 
 - a DepthAI v3 version of your application
-- a working RVC4 device setup
-- a clear choice between peripheral and standalone operation
+- a clear understanding of how peripheral and standalone workflows differ on RVC4
+- a concrete starting point for running the app either from the host or through `oakctl`
 
-This is the first part of the migration. We will build on this in the next part of the tutorial.
+From here, choose the path that matches what you want to do next:
+
+- If you want to move into device-managed deployment, {% link href="article://cloud.hub.connect-oak" %}set up your device with Luxonis Hub{% /link %}, build out the app filesystem with the {% link href="article://software-v3.template" %}template app{% /link %}, refine the package with {% link href="article://software-v3.oak-apps.configuration" %}`oakapp.toml` configuration{% /link %}, and then {% link href="article://cloud.features.application-management.uploading-applications" %}publish your app{% /link %} so it is ready for workspace deployment.
+- If you want to keep the familiar host-driven workflow, use the {% link href="article://software-v3.depthai.examples" %}DepthAI v3 examples{% /link %} to validate your migrated app behavior on RVC4 in peripheral mode.
