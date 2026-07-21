@@ -1,0 +1,132 @@
+---
+title = "Going from RVC2 to RVC4"
+description = "Learn how to move an existing DepthAI workflow from an RVC2-based OAK device to an RVC4-based OAK device."
+---
+
+# Going from RVC2 to RVC4
+
+Moving from an [RVC2](article://hardware.platform.rvc.rvc2) device to an [RVC4](article://hardware.platform.rvc.rvc4) device is usually a two-step migration:
+
+- Move your application to DepthAI v3.
+- Change how you run and manage it on RVC4.
+
+The first step is the important one. [RVC2](article://hardware.platform.rvc.rvc2) platforms can run both DepthAI v2 and DepthAI v3, while [RVC4](article://hardware.platform.rvc.rvc4) platforms run only DepthAI v3. In practice, that means your first milestone is not "make it run on RVC4", but "make it run on DepthAI v3".
+
+Once your code is on DepthAI v3, the same codebase should generally run on both RVC2 and RVC4. The remaining differences are mostly about device setup and runtime workflow.
+
+## Step 1: Port from DepthAI v2 to DepthAI v3
+
+If your current RVC2 project still uses DepthAI v2, start with the {% link href="article://software-v3.depthai.tutorials.v2-vs-v3" %}DepthAI V3 Porting Guide{% /link %}.
+
+That guide covers the API changes in detail, including:
+
+- removal of explicit XLink nodes
+- moving from `dai.Device(pipeline)` style startup to `pipeline.start()`
+- queue creation changes
+- migrating older camera usage toward the newer `Camera` node workflow
+
+{% alert status="info" title="Practical shortcut" %}
+If you want the fastest path, ask an AI coding agent to port your project using the {% link href="article://software-v3.depthai.tutorials.v2-vs-v3" %}porting guide{% /link %} and current {% link href="https://github.com/luxonis/oak-examples" %}`oak-examples`{% /link %} DepthAI v3 examples as reference.
+{% /alert %}
+
+Example prompt:
+
+```text
+Port this DepthAI v2 project to DepthAI v3. Keep the same language and behavior where possible. Use the Luxonis DepthAI V3 Porting Guide:
+https://docs.luxonis.com/software-v3/depthai/tutorials/v2-vs-v3/
+
+Use current DepthAI v3 examples from:
+https://github.com/luxonis/oak-examples
+
+Preserve the existing functionality, explain any manual follow-up needed, and call out places where RVC4 may require a different runtime workflow.
+```
+
+Before moving on, it is worth verifying that the new DepthAI v3 code still works on your existing RVC2 device. That gives you a stable baseline before you change the hardware platform.
+
+## Step 2: Keep the same v3 code, but change how you run it on RVC4
+
+After the DepthAI v2 to v3 port is done, the RVC2-to-RVC4 jump is usually much smaller. In most cases, the same DepthAI v3 codebase can be used on both platforms.
+
+What changes more noticeably is how you operate the device. On RVC2, many workflows are centered around a host machine connecting to the camera, uploading the pipeline, and controlling execution from the host side. On RVC4, controlling and running applications should primarily be done with {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl`{% /link %}.
+
+Minimal command flow:
+
+```bash
+oakctl list
+oakctl connect
+oakctl app run /path/to/app
+oakctl app list
+oakctl app logs <app-id>
+```
+
+What those commands do:
+
+- `oakctl list` finds available OAK4 devices on your network.
+- `oakctl connect` opens a session to the device when you want to target it directly.
+- `oakctl app run /path/to/app` builds, uploads, and starts an OAK App on the device.
+- `oakctl app list` shows installed apps and their state.
+- `oakctl app logs <app-id>` lets you inspect runtime output and debug issues.
+
+For the full command set, installation details, and packaging expectations, see the {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl` documentation{% /link %}.
+
+## Step 3: Understand peripheral and standalone mode
+
+The other important shift is that RVC4 supports both **peripheral** and **standalone** workflows.
+
+- **Peripheral** mode means a host computer connects to the device, uploads the pipeline or app assets, and controls execution from the outside.
+- **Standalone** mode means the device runs the application on its own and can start it automatically on boot, without depending on a host computer to launch it.
+
+{% grid style="6-6" gap="small" %}
+
+{% large-card title="Standalone vs Peripheral" %}
+
+| Compatibility | Standalone¹ | Peripheral² |
+| ------------- | ------------| ----------- |
+| RVC4          | ✅          | ✅          |
+| RVC2          | 🚫          | ✅          |
+
+
+1. **Standalone**: The App is run only on the camera. Apps are deployed via {% link href="article://software-v3.oak-apps.oakctl" %}**oakctl**{% /link %}.
+
+2. **Peripheral**: The App runs on the camera, but the host computer remains connected to it over a TCP socket.
+
+{% /large-card %}
+{% img src="software/standalone-vs-peripheral.excalidraw.svg" max-width="500" preview=true /%}
+{% /grid %}
+
+For users coming from RVC2, the familiar workflow is usually peripheral mode. That is still possible on RVC4, but RVC4 also gives you a strong standalone option because the device itself runs Linux and can manage applications directly.
+
+This is one of the biggest practical benefits of the move to RVC4:
+
+- Use **peripheral** mode when the device is part of a larger host-driven system.
+- Use **standalone** mode when you want the device to behave more like an independent edge computer.
+
+For a deeper explanation, see the {% link href="article://software-v3.depthai.tutorials.standalone" %}Standalone mode tutorial{% /link %}.
+
+## Step 4: Set up the RVC4 device first
+
+Before you can settle into a normal RVC4 workflow, you need to set up the device.
+
+In practice, the common flow starts in {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %} and then continues through {% link href="article://cloud.hub.connect-oak" %}Luxonis Hub device setup{% /link %}. The short version is:
+
+- install OAK Viewer
+- connect the device and start the adoption flow
+- set the device password and review advanced options
+- finish adoption so the device is ready for normal management
+
+If you want the RVC4 device to behave more like an RVC2 device from a host computer, pay attention to the **DepthAI Peripheral Mode** option during setup.
+
+Use these pages for the detailed walkthrough:
+
+- {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}
+- {% link href="article://cloud.hub.connect-oak" %}Connect OAK4 to Luxonis Hub{% /link %}
+
+## Next
+
+At this point, you should have:
+
+- a DepthAI v3 version of your application
+- a working RVC4 device setup
+- a clear choice between peripheral and standalone operation
+
+This is the first part of the migration. We will build on this in the next part of the tutorial.
