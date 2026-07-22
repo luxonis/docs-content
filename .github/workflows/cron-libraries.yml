@@ -1,0 +1,28 @@
+name: CRON - Update libraries
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *' # once per day at 03:00 UTC
+
+jobs:
+  update-libraries:
+    runs-on: ubuntu-22.04
+    name: Update libraries
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DOCS_ASSETS_BUCKET: ${{ vars.DOCS_ASSETS_BUCKET || 'docs-assets' }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_ASSETS_ACCESS_KEY_ID: ${{ secrets.R2_ASSETS_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+      R2_ASSETS_SECRET_ACCESS_KEY: ${{ secrets.R2_ASSETS_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run update:libraries

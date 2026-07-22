@@ -6,7 +6,7 @@ description = "The DepthAI Device API manages OAK cameras and RAE robots, handli
 # Device
 
 Device class represents a single Luxonis' hardware device (OAK camera or RAE robot). On all of our devices there's a powerful Robotics Vision Core
-([RVC](https://docs.luxonis.com/projects/hardware/en/latest/pages/rvc/rvc2.html#rvc2)). The RVC is optimized for performing AI inference, CV operations, and
+([RVC](article://hardware.platform.rvc.rvc2)). The RVC is optimized for performing AI inference, CV operations, and
 for processing sensory inputs (eg. stereo depth, video encoders, etc.).
 
 ## Device API
@@ -38,6 +38,29 @@ with depthai.Device(device_info) as device:
     # ...
 ```
 
+## Health check
+
+DepthAI `3.8.0` adds a quick health check API you can run from the host before starting your main application logic. Use it to validate device status, connection type, bandwidth, power supply behavior, calibration, camera sensors, IR sensors, and any reported issues.
+
+The health check runs against a `DeviceInfo`, so you can select a target device first and then execute the diagnostic:
+
+```python
+import depthai as dai
+from datetime import timedelta
+
+device_infos = dai.Device.getAllConnectedDevices()
+config = dai.HealthCheckConfig(
+    powerSupplyCheckDuration=timedelta(seconds=20)
+)
+
+metrics = dai.Device.performHealthCheck(device_infos[0], config)
+print(metrics)
+```
+
+Increase `powerSupplyCheckDuration` when you want a longer validation window for power-constrained or deployment-style setups.
+
+- See the full example: {% link href="article://software-v3.depthai.examples.misc.health_check" %}Health Check{% /link %}
+
 ## Clock
 
 The depthai clock `dai.Clock.now()` (Python) or `dai::Clock::now()` (C++) is a monotonic clock that is used for timestamps in the depthai library. It is derived from [`std::chrono::steady_clock`](https://en.cppreference.com/w/cpp/chrono/steady_clock) and is not affected by system time changes (eg. NTP sync).
@@ -55,15 +78,15 @@ and can be configured via API (example script below).
 
 Device clocks are synced at below 500µs accuracy for PoE cameras, and below 200µs accuracy for USB cameras at 1σ (standard deviation) with host clock.
 
-{% img src="software/depthai/clock-syncing.png" preview=true /%}
+{% img src="software/depthai/clock-syncing.webp" preview=true /%}
 
-Above is a graph representing the accuracy of the device clock with respect to the host clock. We had 3 devices connected (OAK PoE cameras), all were hardware synchronized using [FSYNC Y-adapter](https://shop.luxonis.com/products/fsync-y-adapter/).
+Above is a graph representing the accuracy of the device clock with respect to the host clock. We had 3 devices connected (OAK PoE cameras), all were hardware synchronized using [FSYNC Y-adapter](https://shop.luxonis.com/products/fsync-y-adapter).
 Raspberry Pi (the host) had an interrupt pin connected to the FSYNC line, so at the start of each frame the interrupt happened and the host clock was recorded. Then we compared frame (synced) timestamps with
 host timestamps and computed the standard deviation. For the histogram above we ran this test for approximately 3 hours.
 
 Below is a graph representing the difference between the device and host clock. The graph shows the difference between the device and host clock over time. The graph is a result of the same test as the previous one.
 
-{% img src="software/depthai/timestamp-difference.png" preview=true /%}
+{% img src="software/depthai/timestamp-difference.webp" preview=true /%}
 
 ```python
 # Configure host clock syncing example

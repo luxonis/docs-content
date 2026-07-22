@@ -3,14 +3,18 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+
+// True when run directly; false when imported (e.g. by tests), so import stays side-effect free.
+const IS_MAIN = import.meta.url === pathToFileURL(process.argv[1] ?? '').href;
 
 const SOURCE_LANGUAGE = 'en';
 const TARGET_LANGUAGE = 'zh';
 const DOCS_DIR = 'docs';
 const PARTIALS_DIR = 'partials';
 const CACHE_DIR = process.env.TRANSLATION_CACHE_DIR ?? '.cache/translations';
-const MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-2.5-flash-lite';
+const MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-2.5-flash';
 const API_URL = process.env.TRANSLATION_API_URL ?? 'https://openrouter.ai/api/v1/chat/completions';
 const API_KEY = process.env.OPENROUTER_API_KEY ?? '';
 const FULL_REGENERATION = process.env.FULL_REGENERATION === 'true';
@@ -23,6 +27,26 @@ const SHOULD_USE_REMOTE_CACHE = Boolean(
   process.env.R2_ASSETS_SECRET_ACCESS_KEY &&
   process.env.TRANSLATION_R2_BUCKET,
 );
+// Part of the cache key; bump to invalidate cached translations after pipeline changes.
+const PIPELINE_VERSION = 'v3-frontmatter-validation';
+// Retries when the model's output breaks Markdoc structure.
+const MAX_TRANSLATION_ATTEMPTS = Number(process.env.TRANSLATION_MAX_ATTEMPTS ?? '4');
+// Total attempts per API call for transient failures (network drops, 429, 5xx).
+const NETWORK_MAX_RETRIES = Number(process.env.TRANSLATION_NETWORK_RETRIES ?? '5');
+// English -> Chinese nav title map, consumed by build-bundle.mjs.
+const NAV_TITLES_FILE = path.join(CACHE_DIR, TARGET_LANGUAGE, 'nav-titles.json');
+const NAV_TITLES_SYSTEM_PROMPT = `You translate short UI navigation labels for technical documentation from English to Simplified Chinese.
+Return ONLY a JSON object that maps each exact English input string to its Simplified Chinese translation.
+Rules:
+- Keep product names, acronyms, and identifiers unchanged: RVC, RVC2, RVC3, RVC4, IMU, USB, PoE, OAK, ToF, CCM, CCMs, FFC, SoM, API, SDK, AI, CV, LED, IP.
+- Translate only the generic/prose words; leave the identifiers above verbatim.
+- Do NOT add, remove, or reorder keys. Every input string must appear as a key, spelled exactly as given.
+- Output strictly valid JSON with no markdown fences, comments, or extra text.`;
+
+// Files that failed structure validation after retries (reported at the end).
+const failedFiles = [];
+// Counts cache hits vs live API translations for the end-of-run summary.
+const cacheStats = { hits: 0, api: 0 };
 const SYSTEM_PROMPT = `You are a professional translator specializing in technical documentation.
 Translate the following Markdoc content from English to Simplified Chinese.
 
@@ -186,23 +210,38 @@ const s3 = SHOULD_USE_REMOTE_CACHE
     })
   : null;
 
-await translateTree({
-  sourceRoot: DOCS_DIR,
-  targetRoot: path.join(DOCS_DIR, TARGET_LANGUAGE),
-  onlyPaths: FULL_REGENERATION ? undefined : TRANSLATE_PATHS,
-  skipPrefix: `${TARGET_LANGUAGE}/`,
-  kind: 'docs',
-});
+export { validateMarkdocStructure, validateFrontmatter, tagSignature, extractMarkdocTags, stripCodeForValidation };
 
-await translateTree({
-  sourceRoot: PARTIALS_DIR,
-  targetRoot: path.join(PARTIALS_DIR, TARGET_LANGUAGE),
-  onlyPaths: FULL_REGENERATION ? undefined : TRANSLATE_PARTIAL_PATHS,
-  skipPrefix: `${TARGET_LANGUAGE}/`,
-  kind: 'partials',
-});
+async function main() {
+  await translateTree({
+    sourceRoot: DOCS_DIR,
+    targetRoot: path.join(DOCS_DIR, TARGET_LANGUAGE),
+    onlyPaths: FULL_REGENERATION ? undefined : TRANSLATE_PATHS,
+    skipPrefix: `${TARGET_LANGUAGE}/`,
+    kind: 'docs',
+  });
 
-console.log('zh translation generation complete');
+  await translateTree({
+    sourceRoot: PARTIALS_DIR,
+    targetRoot: path.join(PARTIALS_DIR, TARGET_LANGUAGE),
+    onlyPaths: FULL_REGENERATION ? undefined : TRANSLATE_PARTIAL_PATHS,
+    skipPrefix: `${TARGET_LANGUAGE}/`,
+    kind: 'partials',
+  });
+
+  await translateNavTitles();
+
+  console.log(`Cache summary: ${cacheStats.hits} served from cache, ${cacheStats.api} translated via API.`);
+
+  if (failedFiles.length > 0) {
+    console.warn(`\n${failedFiles.length} file(s) failed Markdoc structure validation and were NOT written:`);
+    for (const failure of failedFiles) console.warn(`  - ${failure.path} (${failure.reason})`);
+    console.warn('These pages fall back to English until a later run translates them cleanly.');
+    console.log('zh translation generation complete (with fallbacks)');
+  } else {
+    console.log('zh translation generation complete');
+  }
+}
 
 async function translateTree({ sourceRoot, targetRoot, onlyPaths, skipPrefix, kind }) {
   const allFiles = (await listMdocFiles(sourceRoot)).filter(rel => !rel.startsWith(skipPrefix));
@@ -216,63 +255,358 @@ async function translateTree({ sourceRoot, targetRoot, onlyPaths, skipPrefix, ki
     const sourcePath = path.join(sourceRoot, relPath);
     const targetPath = path.join(targetRoot, relPath);
     const source = await fs.readFile(sourcePath, 'utf8');
-    const translated = await getTranslatedContent({ source, relPath: `${sourceRoot}/${relPath}` });
+    const displayPath = `${sourceRoot}/${relPath}`;
+    let result;
+    try {
+      result = await getTranslatedContent({ source, relPath: displayPath });
+    } catch (error) {
+      if (error.problem) {
+        // Don't overwrite the existing file with broken Markdoc; report it at the end.
+        console.error(`  ✗ ${displayPath}: ${error.message} — leaving existing translation untouched.`);
+        failedFiles.push({ path: displayPath, reason: error.problem.summary });
+        continue;
+      }
+      throw error;
+    }
     await fs.mkdir(path.dirname(targetPath), { recursive: true });
-    await fs.writeFile(targetPath, translated, 'utf8');
-    console.log(`Translated ${sourceRoot}/${relPath} -> ${targetPath}`);
+    await fs.writeFile(targetPath, result.translated, 'utf8');
+    console.log(`${result.fromCache ? 'Cached    ' : 'Translated'} ${displayPath}${result.fromCache ? '' : ` -> ${targetPath} (API)`}`);
   }
+}
+
+// Translate every `sidebar_name` from docs/**/_data.toml into an English -> Chinese map.
+// These group headers aren't part of any .mdoc page, so build-bundle.mjs applies this map.
+async function translateNavTitles() {
+  const names = await collectSidebarNames(DOCS_DIR);
+  if (names.length === 0) return;
+
+  let map;
+  try {
+    map = await getTranslatedNavTitles(names);
+  } catch (error) {
+    console.error(`  ✗ nav titles: ${error.message} — keeping existing nav-titles map.`);
+    failedFiles.push({ path: `${DOCS_DIR}/**/_data.toml (sidebar_name)`, reason: error.message });
+    return;
+  }
+
+  await fs.mkdir(path.dirname(NAV_TITLES_FILE), { recursive: true });
+  await fs.writeFile(NAV_TITLES_FILE, `${JSON.stringify(map, null, 2)}\n`, 'utf8');
+  console.log(`Translated ${names.length} navigation title(s) -> ${NAV_TITLES_FILE}`);
+}
+
+async function collectSidebarNames(root) {
+  const names = new Set();
+  const dataFiles = await listFilesNamed(root, '_data.toml');
+  for (const file of dataFiles) {
+    const source = await fs.readFile(file, 'utf8');
+    const match = source.match(/sidebar_name\s*=\s*["']([^"']+)["']/m);
+    if (match) names.add(match[1]);
+  }
+  return [...names].sort();
+}
+
+async function getTranslatedNavTitles(names) {
+  const cacheKey = sha256(JSON.stringify({ kind: 'nav-titles', names, target: TARGET_LANGUAGE, model: MODEL, pipeline: PIPELINE_VERSION }));
+  const localCachePath = path.join(CACHE_DIR, TARGET_LANGUAGE, `nav-${cacheKey}.json`);
+  const namesHash = sha256(JSON.stringify(names));
+
+  const local = await readLocalCache(localCachePath, namesHash);
+  if (local) return local.map;
+
+  if (!API_KEY) {
+    throw new Error('Missing OPENROUTER_API_KEY and no cached nav-title translations');
+  }
+
+  const messages = [
+    { role: 'system', content: NAV_TITLES_SYSTEM_PROMPT },
+    { role: 'user', content: JSON.stringify(names, null, 2) },
+  ];
+  let lastError = null;
+  for (let attempt = 1; attempt <= MAX_TRANSLATION_ATTEMPTS; attempt++) {
+    const text = await callChatCompletion(messages, { json: true });
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      lastError = 'response was not valid JSON';
+      messages.push({ role: 'assistant', content: text });
+      messages.push({ role: 'user', content: 'That was not valid JSON. Return ONLY a valid JSON object mapping each exact English input string to its Chinese translation.' });
+      continue;
+    }
+    const missing = names.filter((name) => typeof parsed[name] !== 'string' || parsed[name].trim() === '');
+    if (missing.length === 0) {
+      const map = Object.fromEntries(names.map((name) => [name, parsed[name]]));
+      await writeLocalCache(localCachePath, { sourceHash: namesHash, map, target: TARGET_LANGUAGE, model: MODEL, createdAt: new Date().toISOString() });
+      return map;
+    }
+    lastError = `missing/empty translations for: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? '…' : ''}`;
+    console.warn(`  ⚠ nav titles: ${lastError} (attempt ${attempt}/${MAX_TRANSLATION_ATTEMPTS})`);
+    messages.push({ role: 'assistant', content: text });
+    messages.push({ role: 'user', content: `Your JSON was missing translations for these keys: ${JSON.stringify(missing)}. Return the COMPLETE JSON object with every input string as a key.` });
+  }
+  throw new Error(`nav-title translation failed after ${MAX_TRANSLATION_ATTEMPTS} attempts: ${lastError}`);
 }
 
 async function getTranslatedContent({ source, relPath }) {
   const sourceHash = sha256(source);
-  const cacheKey = sha256(JSON.stringify({ relPath, sourceHash, target: TARGET_LANGUAGE, model: MODEL, prompt: SYSTEM_PROMPT_HASH }));
+  const cacheKey = sha256(JSON.stringify({ relPath, sourceHash, target: TARGET_LANGUAGE, model: MODEL, prompt: SYSTEM_PROMPT_HASH, pipeline: PIPELINE_VERSION }));
   const localCachePath = path.join(CACHE_DIR, TARGET_LANGUAGE, `${cacheKey}.json`);
 
   const local = await readLocalCache(localCachePath, sourceHash);
-  if (local) return local.translated;
+  if (local) { cacheStats.hits++; return { translated: local.translated, fromCache: true }; }
 
   const remote = await readRemoteCache(cacheKey, sourceHash);
   if (remote) {
+    cacheStats.hits++;
     await writeLocalCache(localCachePath, remote);
-    return remote.translated;
+    return { translated: remote.translated, fromCache: true };
   }
 
   if (!API_KEY) {
     throw new Error(`Missing OPENROUTER_API_KEY and no cached translation for ${relPath}`);
   }
 
-  const translated = await translateViaApi(source);
+  cacheStats.api++;
+  const translated = await translateViaApi(source, relPath);
   const entry = { sourceHash, translated, relPath, target: TARGET_LANGUAGE, model: MODEL, createdAt: new Date().toISOString() };
   await writeLocalCache(localCachePath, entry);
   await writeRemoteCache(cacheKey, entry);
-  return translated;
+  return { translated, fromCache: false };
 }
 
-async function translateViaApi(content) {
-  const response = await fetch(API_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${API_KEY}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': 'https://docs.luxonis.com',
-      'X-Title': 'Luxonis Docs Content Translation',
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.1,
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content },
-      ],
-    }),
-  });
-  if (!response.ok) {
-    throw new Error(`Translation API failed: ${response.status} ${await response.text()}`);
+async function translateViaApi(content, relPath = 'content') {
+  const messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'user', content },
+  ];
+  let lastTranslated = null;
+  let lastProblem = null;
+
+  for (let attempt = 1; attempt <= MAX_TRANSLATION_ATTEMPTS; attempt++) {
+    const translated = await callChatCompletion(messages);
+    const problem = validateMarkdocStructure(content, translated) ?? validateFrontmatter(content, translated);
+    if (!problem) {
+      return translated.endsWith('\n') ? translated : `${translated}\n`;
+    }
+
+    lastTranslated = translated;
+    lastProblem = problem;
+    console.warn(`  ⚠ ${relPath}: Markdoc structure mismatch (attempt ${attempt}/${MAX_TRANSLATION_ATTEMPTS}): ${problem.summary}`);
+    if (attempt < MAX_TRANSLATION_ATTEMPTS) {
+      messages.push({ role: 'assistant', content: translated });
+      messages.push({ role: 'user', content: correctiveMessage(problem) });
+    }
   }
-  const json = await response.json();
-  const translated = json.choices?.[0]?.message?.content?.trim();
-  if (!translated) throw new Error('Translation API returned empty content');
-  return translated.endsWith('\n') ? translated : `${translated}\n`;
+
+  const error = new Error(
+    `Markdoc structure validation failed after ${MAX_TRANSLATION_ATTEMPTS} attempts: ${lastProblem?.summary}`,
+  );
+  error.lastTranslated = lastTranslated;
+  error.problem = lastProblem;
+  throw error;
+}
+
+async function callChatCompletion(messages, { json = false } = {}) {
+  const body = JSON.stringify({
+    model: MODEL,
+    temperature: 0.1,
+    ...(json ? { response_format: { type: 'json_object' } } : {}),
+    messages,
+  });
+  const headers = {
+    'Authorization': `Bearer ${API_KEY}`,
+    'Content-Type': 'application/json',
+    'HTTP-Referer': 'https://docs.luxonis.com',
+    'X-Title': 'Luxonis Docs Content Translation',
+  };
+
+  // Retry transient failures (network drops, 429, 5xx) with exponential backoff; fail fast
+  // on permanent errors (4xx other than 429).
+  let lastError = null;
+  for (let attempt = 1; attempt <= NETWORK_MAX_RETRIES; attempt++) {
+    try {
+      const response = await fetch(API_URL, { method: 'POST', headers, body });
+      if (response.ok) {
+        const payload = await response.json();
+        const text = payload.choices?.[0]?.message?.content?.trim();
+        if (text) return text;
+        lastError = new Error('Translation API returned empty content');
+      } else if (response.status === 429 || response.status >= 500) {
+        lastError = new Error(`Translation API ${response.status}: ${(await response.text()).slice(0, 200)}`);
+      } else {
+        throw new Error(`Translation API failed: ${response.status} ${await response.text()}`);
+      }
+    } catch (error) {
+      if (error.message?.startsWith('Translation API failed:')) throw error; // permanent
+      lastError = error; // network / transient
+    }
+    if (attempt < NETWORK_MAX_RETRIES) {
+      const delayMs = 1000 * 2 ** (attempt - 1);
+      console.warn(`  … API call failed (${lastError?.message ?? 'unknown'}); retry ${attempt}/${NETWORK_MAX_RETRIES - 1} in ${delayMs}ms`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  throw new Error(`Translation API unreachable after ${NETWORK_MAX_RETRIES} attempts: ${lastError?.message ?? 'unknown error'}`);
+}
+
+// Markdoc structural validation: compare a signature of every {% ... %} tag between source
+// and translation. Translated string values (title, alt, ...) are blanked so they don't count,
+// but changes to tag names, attribute keys, self-closing, or code expressions are caught.
+const CONTROL_FLOW_TAGS = new Set(['if', 'else', 'elseif', 'loop', 'for']);
+
+function stripCodeForValidation(text) {
+  return text
+    .replace(/```[\s\S]*?```/g, '\n') // fenced code blocks (example markdoc etc.)
+    .replace(/`[^`\n]*`/g, ''); // inline code
+}
+
+function extractMarkdocTags(text) {
+  const re = /\{%\s*([\s\S]*?)\s*%\}/g;
+  const tags = [];
+  let match;
+  while ((match = re.exec(text)) !== null) {
+    tags.push(match[1].replace(/\s+/g, ' ').trim());
+  }
+  return tags;
+}
+
+function tagSignature(body) {
+  if (body.startsWith('/')) return `CLOSE:${body.replace(/\s+/g, '')}`;
+  const name = body.split(/[\s/]/)[0];
+  const withoutStrings = body.replace(/"[^"]*"/g, '""').replace(/'[^']*'/g, "''");
+  const isControlFlow = CONTROL_FLOW_TAGS.has(name);
+  const hasFunctionCall = /[A-Za-z_]\w*\s*\(/.test(withoutStrings);
+  if (isControlFlow || hasFunctionCall) {
+    // Pure code expression — nothing translatable, so compare it verbatim.
+    return `CODE:${body.replace(/\s+/g, ' ')}`;
+  }
+  const selfClosing = /\/\s*$/.test(body);
+  const attrKeys = [...withoutStrings.matchAll(/([A-Za-z_][\w-]*)\s*=/g)].map((m) => m[1]).sort();
+  const bareValues = [...withoutStrings.matchAll(/=\s*([^"'\s%/]+)/g)].map((m) => m[1]).sort();
+  return `TAG:${name}|self=${selfClosing}|keys=${attrKeys.join(',')}|bare=${bareValues.join(',')}`;
+}
+
+// Frontmatter validation: the leading --- … --- block must survive translation with the same
+// TOML keys and [[table]] headers (only their VALUES may be translated). Catches the model
+// dropping the block, splitting it, or mangling arrays-of-tables so it leaks into the page body.
+function frontmatterBlock(text) {
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  return match ? match[1] : null;
+}
+
+function frontmatterSignature(block) {
+  const sig = [];
+  for (const line of block.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed === '' || trimmed.startsWith('#')) continue;
+    if (/^\[\[?[A-Za-z0-9_.-]+\]?\]$/.test(trimmed)) sig.push(`TBL:${trimmed}`); // [table] / [[table]]
+    else {
+      const key = trimmed.match(/^([A-Za-z0-9_-]+)\s*=/);
+      if (key) sig.push(`KEY:${key[1]}`);
+    }
+  }
+  return sig;
+}
+
+function validateFrontmatter(source, translated) {
+  const sourceBlock = frontmatterBlock(source);
+  if (sourceBlock === null) return null; // no frontmatter in source → nothing to check
+  const translatedBlock = frontmatterBlock(translated);
+  if (translatedBlock === null) {
+    return { kind: 'frontmatter', summary: 'translation is missing the leading frontmatter block (--- … ---)' };
+  }
+  const sourceSig = frontmatterSignature(sourceBlock);
+  const translatedSig = frontmatterSignature(translatedBlock);
+  if (sourceSig.length !== translatedSig.length || sourceSig.some((v, i) => v !== translatedSig[i])) {
+    return {
+      kind: 'frontmatter',
+      summary: `frontmatter keys/tables changed [${sourceSig.join(' ')}] → [${translatedSig.join(' ')}]`,
+    };
+  }
+  return null;
+}
+
+function validateMarkdocStructure(source, translated) {
+  const sourceTags = extractMarkdocTags(stripCodeForValidation(source));
+  const translatedTags = extractMarkdocTags(stripCodeForValidation(translated));
+  const sourceSigs = sourceTags.map(tagSignature);
+  const translatedSigs = translatedTags.map(tagSignature);
+
+  if (sourceSigs.length !== translatedSigs.length) {
+    const countBySignature = (sigs, raws) => {
+      const map = new Map();
+      sigs.forEach((sig, i) => {
+        if (!map.has(sig)) map.set(sig, { count: 0, raw: raws[i] });
+        map.get(sig).count++;
+      });
+      return map;
+    };
+    const sourceMap = countBySignature(sourceSigs, sourceTags);
+    const translatedMap = countBySignature(translatedSigs, translatedTags);
+    const missingTags = [];
+    for (const [sig, info] of sourceMap) {
+      const have = translatedMap.get(sig)?.count ?? 0;
+      for (let k = 0; k < info.count - have; k++) missingTags.push(info.raw);
+    }
+    return {
+      kind: 'count',
+      summary: `Markdoc tag count ${sourceSigs.length} → ${translatedSigs.length}`,
+      sourceTags,
+      translatedTags,
+      missingTags,
+    };
+  }
+  for (let i = 0; i < sourceSigs.length; i++) {
+    if (sourceSigs[i] !== translatedSigs[i]) {
+      return {
+        kind: 'tag',
+        index: i,
+        summary: `tag #${i + 1}: {% ${sourceTags[i]} %} → {% ${translatedTags[i]} %}`,
+        sourceTag: sourceTags[i],
+        translatedTag: translatedTags[i],
+      };
+    }
+  }
+  return null;
+}
+
+function correctiveMessage(problem) {
+  const preserve =
+    'Reproduce EVERY Markdoc {% ... %} tag EXACTLY as in the source — identical tag names, ' +
+    'attribute names, self-closing markers, and code expressions such as first(...), equals(...), ' +
+    'and/or/notNull(...), {% else /%}, {% loop ... /%}. Only human-readable prose and the VALUES of ' +
+    'human-readable attributes (title, default, alt, label) may be in Chinese. Do not add, drop, ' +
+    'merge, split, rename, or reorder any tag.';
+  if (problem.kind === 'frontmatter') {
+    return (
+      `Your previous translation broke the frontmatter block: ${problem.summary}.\n` +
+      `The document MUST start with a single --- … --- block containing the exact same TOML keys and ` +
+      `[[table]] headers as the source, each on its own line (e.g. keep "[[variant_options]]" and ` +
+      `"name = " and "default = true" as separate lines). Only translate human-readable VALUES ` +
+      `(title, description, describe). Never merge frontmatter lines, never drop the closing ---, ` +
+      `never create a second frontmatter block. Re-output the ENTIRE translated document again.`
+    );
+  }
+  if (problem.kind === 'count') {
+    const dropped = (problem.missingTags ?? []).map((raw) => `  {% ${raw} %}`).join('\n');
+    const droppedBlock = dropped
+      ? `\nYou DROPPED these exact Markdoc tags — put every one of them back, unchanged:\n${dropped}\n`
+      : '';
+    return (
+      `Your previous translation changed the number of Markdoc tags ` +
+      `(source has ${problem.sourceTags.length}, your output had ${problem.translatedTags.length}). ` +
+      `This will break the page.${droppedBlock}` +
+      `A common mistake is converting a {% link href="URL" %}text{% /link %} tag into a Markdown ` +
+      `link like [text](URL) — NEVER do that; keep it as a {% link %} … {% /link %} tag and only ` +
+      `translate the visible text. Re-output the ENTIRE translated document again. ${preserve}`
+    );
+  }
+  return (
+    `Your previous translation corrupted a Markdoc tag and will break the page.\n` +
+    `  SOURCE (correct):    {% ${problem.sourceTag} %}\n` +
+    `  YOUR OUTPUT (wrong): {% ${problem.translatedTag} %}\n` +
+    `Re-output the ENTIRE translated document again. ${preserve}`
+  );
 }
 
 async function readLocalCache(filePath, sourceHash) {
@@ -346,6 +680,25 @@ async function listMdocFiles(root) {
   }
 }
 
+// Recursively find files with an exact basename, skipping the generated zh/ subtree.
+async function listFilesNamed(root, basename) {
+  const files = [];
+  await visit(root);
+  return files.sort();
+
+  async function visit(dir) {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.name === TARGET_LANGUAGE && entry.isDirectory()) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await visit(full);
+      else if (entry.isFile() && entry.name === basename) files.push(full);
+    }
+  }
+}
+
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex');
 }
+
+if (IS_MAIN) await main();
