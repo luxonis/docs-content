@@ -1,0 +1,486 @@
+from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
+
+import pytest
+
+import tools.pydoctor_reference.export_pydoctor_reference as exporter
+from tools.pydoctor_reference.export_pydoctor_reference import (
+    HtmlTreeBuilder,
+    PageTarget,
+    field_label_and_type,
+    format_function_signature,
+    html_cells,
+    html_rows,
+    render_docstring_html,
+    should_render_empty_page_placeholder,
+)
+
+
+class FakeDocumentable:
+    def __init__(
+        self,
+        full_name: str,
+        source_path: Path,
+        privacy_class: object,
+        parent: "FakeDocumentable | None" = None,
+    ) -> None:
+        self._full_name = full_name
+        self.source_path = source_path
+        self.privacyClass = privacy_class
+        self.parent = parent
+
+    def fullName(self) -> str:
+        return self._full_name
+
+
+def test_build_page_members_includes_direct_module_members(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    public = object()
+    monkeypatch.setattr(
+        exporter,
+        "model",
+        SimpleNamespace(PrivacyClass=SimpleNamespace(PUBLIC=public)),
+    )
+    monkeypatch.setattr(exporter, "member_sort_key", lambda obj: obj.fullName())
+    source_path = Path("pkg/module.py")
+    module = FakeDocumentable("pkg.module", source_path, public)
+    function = FakeDocumentable(
+        "pkg.module.function", source_path, public, parent=module
+    )
+    class_ = FakeDocumentable("pkg.module.Class", source_path, public, parent=module)
+    method = FakeDocumentable(
+        "pkg.module.Class.method", source_path, public, parent=class_
+    )
+    system = SimpleNamespace(
+        allobjects={obj.fullName(): obj for obj in (module, function, class_, method)}
+    )
+
+    members = exporter.build_page_members(
+        system,
+        [module],
+        SimpleNamespace(package="pkg"),
+    )
+
+    assert [obj.fullName() for obj in members[module.fullName()]] == [
+        "pkg.module.Class",
+        "pkg.module.function",
+    ]
+
+
+def test_field_label_and_type_handles_wbr() -> None:
+    html = (
+        '<table class="fieldTable">'
+        '<tr class="fieldStart"><td class="fieldName" colspan="2">Parameters</td></tr>'
+        '<tr><td class="fieldArgContainer">'
+        '<span class="fieldArg">base<wbr></wbr>_dir:</span><code>Path</code>'
+        "</td><td>Directory relative paths are resolved against.</td></tr>"
+        "</table>"
+    )
+
+    parser = HtmlTreeBuilder()
+    parser.feed(html)
+    parser.close()
+
+    rows = html_rows(parser.root.children[0])
+    label, type_text = field_label_and_type(html_cells(rows[1])[0], "Parameters")
+
+    assert label == "base_dir"
+    assert type_text == "Path"
+
+
+def test_render_docstring_html_renders_markdoc_links_and_headings() -> None:
+    lookup = {
+        "pkg.foo": PageTarget(
+            rel_path=PurePosixPath("pkg/foo.mdoc"),
+            article_path="docs.pkg.pkg.foo",
+            page_title="foo",
+        )
+    }
+    html = """
+    <div>
+      <p>See <a href="pkg.foo.html" title="pkg.foo">Foo</a>.</p>
+      <div class="rst-topic rst-contents">
+        <p class="rst-topic-title">Table of Contents</p>
+        <ul class="rst-simple">
+          <li><a href="#section">Section</a></li>
+        </ul>
+      </div>
+      <div class="rst-section">
+        <h2 class="heading"><a href="#section">Section</a></h2>
+        <p>Body</p>
+      </div>
+    </div>
+    """
+
+    result = render_docstring_html(
+        html,
+        page_lookup=lookup,
+        current_page_title="bar",
+        current_article_path="docs.pkg.pkg.bar",
+        current_heading_level=1,
+    )
+
+    assert (
+        '{% link href="article://docs.pkg.pkg.foo" %}Foo{% /link %}' in result.content
+    )
+    assert "Table of Contents" in result.content
+    assert (
+        '{% link href="article://docs.pkg.pkg.bar" '
+        'scroll-to="bar-Section" %}Section{% /link %}'
+    ) in result.content
+    assert "## Section" in result.content
+
+
+def test_render_docstring_html_same_page_root_link_is_not_unresolved() -> None:
+    lookup = {
+        "pkg.bar": PageTarget(
+            rel_path=PurePosixPath("pkg/bar.mdoc"),
+            article_path="docs.pkg.pkg.bar",
+            page_title="bar",
+        )
+    }
+    html = '<p>Import from <code><a href="pkg.bar.html" title="pkg.bar">pkg.bar</a></code>.</p>'
+
+    result = render_docstring_html(
+        html,
+        page_lookup=lookup,
+        current_page_title="bar",
+        current_article_path="docs.pkg.pkg.bar",
+        current_heading_level=1,
+    )
+
+    assert result.unresolved_targets == ()
+    assert "Import from" in result.content
+
+
+def test_render_docstring_html_class_link_targets_module_anchor() -> None:
+    lookup = {
+        "pkg.foo": PageTarget(
+            rel_path=PurePosixPath("pkg/foo.mdoc"),
+            article_path="docs.pkg.pkg.foo",
+            page_title="foo",
+        ),
+        "pkg.foo.Thing": PageTarget(
+            rel_path=PurePosixPath("pkg/foo.mdoc"),
+            article_path="docs.pkg.pkg.foo",
+            page_title="foo",
+            scroll_id="foo-Classes-Thing",
+        ),
+    }
+    html = '<p>See <a href="pkg.foo.html#Thing" title="pkg.foo.Thing">Thing</a>.</p>'
+
+    result = render_docstring_html(
+        html,
+        page_lookup=lookup,
+        current_page_title="bar",
+        current_article_path="docs.pkg.pkg.bar",
+        current_heading_level=1,
+    )
+
+    assert (
+        '{% link href="article://docs.pkg.pkg.foo" '
+        'scroll-to="foo-Classes-Thing" %}Thing{% /link %}'
+    ) in result.content
+
+
+def test_render_docstring_html_same_page_nested_anchor_uses_heading_path() -> None:
+    lookup = {
+        "pkg.foo": PageTarget(
+            rel_path=PurePosixPath("pkg/foo.mdoc"),
+            article_path="docs.pkg.pkg.foo",
+            page_title="foo",
+        )
+    }
+    html = '<p>Jump to <a href="#Examples">Examples</a>.</p>'
+
+    result = render_docstring_html(
+        html,
+        page_lookup=lookup,
+        current_page_title="foo",
+        current_article_path="docs.pkg.pkg.foo",
+        current_heading_path=("Classes", "Thing"),
+        current_heading_level=3,
+    )
+
+    assert (
+        '{% link href="article://docs.pkg.pkg.foo" '
+        'scroll-to="foo-Classes-Thing-Examples" %}Examples{% /link %}'
+    ) in result.content
+
+
+def test_render_docstring_html_contents_topic_flattens_nested_links() -> None:
+    lookup = {
+        "pkg.foo": PageTarget(
+            rel_path=PurePosixPath("pkg/foo.mdoc"),
+            article_path="docs.pkg.pkg.foo",
+            page_title="foo",
+        ),
+        "pkg.bar": PageTarget(
+            rel_path=PurePosixPath("pkg/bar.mdoc"),
+            article_path="docs.pkg.pkg.bar",
+            page_title="bar",
+        ),
+    }
+    html = """
+    <div>
+      <div class="rst-topic rst-contents">
+        <p class="rst-topic-title">Table of Contents</p>
+        <ul class="rst-simple">
+          <li><a href="#foo"><code><a href="pkg.foo.html" title="pkg.foo">Foo</a></code></a></li>
+        </ul>
+      </div>
+      <div class="rst-section">
+        <h2 class="heading"><code><a href="pkg.foo.html" title="pkg.foo">Foo</a></code></h2>
+      </div>
+    </div>
+    """
+
+    result = render_docstring_html(
+        html,
+        page_lookup=lookup,
+        current_page_title="bar",
+        current_article_path="docs.pkg.pkg.bar",
+        current_heading_level=1,
+    )
+
+    assert (
+        '{% link href="article://docs.pkg.pkg.bar" scroll-to="bar-Foo" %}Foo{% /link %}'
+    ) in result.content
+    assert (
+        '{% link href="article://docs.pkg.pkg.foo" %}Foo{% /link %}'
+    ) not in result.content
+
+
+def test_render_docstring_html_omits_undocumented_placeholders() -> None:
+    lookup = {
+        "pkg.bar": PageTarget(
+            rel_path=PurePosixPath("pkg/bar.mdoc"),
+            article_path="docs.pkg.pkg.bar",
+            page_title="bar",
+        )
+    }
+    html = """
+    <div>
+      <p class="undocumented">Undocumented</p>
+      <table class="fieldTable">
+        <tr class="fieldStart"><td class="fieldName" colspan="2">Returns</td></tr>
+        <tr>
+          <td><code>Self</code></td>
+          <td><p class="undocumented">Undocumented</p></td>
+        </tr>
+      </table>
+    </div>
+    """
+
+    result = render_docstring_html(
+        html,
+        page_lookup=lookup,
+        current_page_title="bar",
+        current_article_path="docs.pkg.pkg.bar",
+        current_heading_level=1,
+    )
+
+    assert "No docstring provided." not in result.content
+    assert result.content == "**Returns**\n\n- `Self`"
+
+
+def test_should_render_empty_page_placeholder_only_for_truly_empty_pages() -> None:
+    assert should_render_empty_page_placeholder(
+        page_markdown="",
+        has_child_pages=False,
+        member_sections=[],
+    )
+    assert not should_render_empty_page_placeholder(
+        page_markdown="Overview",
+        has_child_pages=False,
+        member_sections=[],
+    )
+    assert not should_render_empty_page_placeholder(
+        page_markdown="",
+        has_child_pages=True,
+        member_sections=[],
+    )
+    assert not should_render_empty_page_placeholder(
+        page_markdown="",
+        has_child_pages=False,
+        member_sections=["## Classes", "", "### Foo"],
+    )
+
+
+def test_format_function_signature_renders_python_def() -> None:
+    assert (
+        format_function_signature(
+            name="__init__",
+            full_name="pkg.mod.Class.__init__",
+            signature="__init__(self, value: int) -> None",
+        )
+        == "def __init__(value: int) -> None:"
+    )
+
+
+def test_export_includes_explicit_private_module_and_annotated_metadata(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    package_dir = tmp_path / "sample_pkg"
+    package_dir.mkdir()
+    (package_dir / "__init__.py").write_text(
+        '''"""Public package docs."""
+
+def public_function(value: int) -> int:
+    """Return the supplied value."""
+    return value
+''',
+        encoding="utf-8",
+    )
+    (package_dir / "__main__.py").write_text(
+        '''"""Command-line interface."""
+
+from typing import Annotated
+
+def command(
+    force: Annotated[
+        bool,
+        Parameter(alias="-f", negative=""),
+    ] = False,
+) -> None:
+    """Run the command.
+
+    Args:
+        force: Run even when the destination exists.
+    """
+''',
+        encoding="utf-8",
+    )
+    data_dir = package_dir / "data"
+    data_dir.mkdir()
+    (data_dir / "__init__.py").write_text('"""Data helpers."""\n', encoding="utf-8")
+    output_dir = tmp_path / "export"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "export_pydoctor_reference.py",
+            "--package",
+            "sample_pkg",
+            "--source-root",
+            str(tmp_path),
+            "--source-path",
+            str(package_dir),
+            "--project-name",
+            "Sample",
+            "--article-root",
+            "docs.sample",
+            "--output-dir",
+            str(output_dir),
+            "--source-ref",
+            "v1.2.3",
+            "--source-sha",
+            "a" * 40,
+            "--include-module",
+            "sample_pkg.__main__",
+            "--page-title",
+            "sample_pkg.__main__=CLI reference",
+            "--strict",
+        ],
+    )
+
+    exporter.main()
+
+    reference_root = output_dir
+    package_page = (reference_root / "_index.mdoc").read_text(encoding="utf-8")
+    cli_page = (reference_root / "__main__.mdoc").read_text(encoding="utf-8")
+    navigation = (reference_root / "_data.toml").read_text(encoding="utf-8")
+
+    assert "# Sample API Reference" in package_page
+    assert "Source version: `v1.2.3` (commit `" + "a" * 40 + "`)" in package_page
+    assert "public_function" in package_page
+    assert "# CLI reference" in cli_page
+    assert "def command(" in cli_page
+    assert "Run even when the destination exists." in cli_page
+    assert '"__main__"' in navigation
+    assert '"data"' in navigation
+    assert (reference_root / "data" / "_index.mdoc").is_file()
+
+
+def test_parse_dotted_names_rejects_modules_outside_package() -> None:
+    with pytest.raises(SystemExit, match="must be inside sample_pkg"):
+        exporter.parse_dotted_names(
+            ["other_pkg.cli"],
+            option_name="--include-module",
+            package="sample_pkg",
+        )
+
+
+def test_strict_export_fails_on_render_time_pydoctor_diagnostics(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    package_dir = tmp_path / "sample_pkg"
+    package_dir.mkdir()
+    (package_dir / "__init__.py").write_text(
+        '''def public_function() -> None:
+    """Reference an unresolved `missing_target`."""
+''',
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "export_pydoctor_reference.py",
+            "--package",
+            "sample_pkg",
+            "--source-root",
+            str(tmp_path),
+            "--source-path",
+            str(package_dir),
+            "--project-name",
+            "Sample",
+            "--article-root",
+            "docs.sample",
+            "--output-dir",
+            str(tmp_path / "export"),
+            "--strict",
+        ],
+    )
+
+    with pytest.raises(SystemExit, match="pydoctor emitted warnings"):
+        exporter.main()
+
+
+def test_output_dir_is_the_exact_reference_tree(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    package_dir = tmp_path / "sample_pkg"
+    package_dir.mkdir()
+    (package_dir / "__init__.py").write_text(
+        '"""Sample package."""\n', encoding="utf-8"
+    )
+    output_dir = tmp_path / "generated-reference"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "export_pydoctor_reference.py",
+            "--package",
+            "sample_pkg",
+            "--source-root",
+            str(tmp_path),
+            "--source-path",
+            str(package_dir),
+            "--project-name",
+            "Sample",
+            "--article-root",
+            "docs.sample",
+            "--output-dir",
+            str(output_dir),
+        ],
+    )
+
+    exporter.main()
+
+    assert (output_dir / "_index.mdoc").is_file()
+    assert not (output_dir / "reference").exists()
