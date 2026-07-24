@@ -78,6 +78,8 @@ oakctl connect 10.0.1.24
 
 Optionally, you can store your device's password using `--with-password` flag. This will prevent you from entering the password every time the session expires.
 
+A connection to a device can be inspected using `oakctl device connection get`, or cleared with `oakctl device connection unset`.
+
 ### Find devices
 
 `oakctl` allows you to interact with your devices that have oak-agent installed. You can list all available devices (found on your network)
@@ -145,6 +147,7 @@ Some environment variables are set in each app by default:
 | `OAKAGENT_CONTAINER_ID` | Container ID (may differ from App ID if the app was updated). |
 | `OAKAGENT_APP_IDENTIFIER` | App identifier from `oakapp.toml`. |
 | `OAKAGENT_APP_VERSION` | App version from `oakapp.toml`. |
+| `DEPTHAI_CACHE_DIR` | Path to the DepthAI cache directory; prefer to not modify manually. |
 | `DEPTHAI_ZOO_MODELS_PATH` | Path to DepthAI Zoo models directory; set based on `depthai_models` field in `oakapp.toml`; prefer to not modify manually. |
 | `DEPTHAI_ZOO_CACHE_PATH` | Path to DepthAI Zoo cache directory; used for caching downloaded models; prefer to not modify manually. |
 | `DEPTHAI_ZOO_INTERNET_CHECK` | Enable internet connectivity check for model downloads; set based on `depthai_models` field in `oakapp.toml`; prefer to not modify manually. |
@@ -199,7 +202,7 @@ All app control commands accept both full and truncated App IDs as long as they 
 
 #### App control flow
 
-The basic commands to control the app are `start`, `stop`, and `delete`. First, let's **start the app**:
+The basic commands to control the app are `start`, `stop`, and `uninstall`. First, let's **start the app**:
 
 ```bash
 $ oakctl app start 612a745c-8d68-4264-a3d6-d06d14275ef5
@@ -240,7 +243,7 @@ Stopping app 612a745c-8d68-4264-a3d6-d06d14275ef5 ...
 
 And here is how you can **delete the app**:
 ```bash
-$ oakctl app delete 612a745c-8d68-4264-a3d6-d06d14275ef5
+$ oakctl app uninstall 612a745c-8d68-4264-a3d6-d06d14275ef5
 Deleting app 612a745c-8d68-4264-a3d6-d06d14275ef5 ...
   App has been deleted!
 ```
@@ -255,6 +258,8 @@ You can also disable the app with the `disable` command:
 ```bash
 oakctl app disable <app-id>
 ```
+
+Note that some app commands such as `start`, `restart`, `stop`, `uninstall`, `enable`, and `disable` support a flag `--all` (or `-a` for short) instead of a specific app ID to perform their action on all apps installed on the device.
 
 To interactively attach to the already running App on the device use the `exec` command:
 ```bash
@@ -406,7 +411,7 @@ oakctl device update --url=[URL]
 oakctl device update --path=[PATH]
 ```
 
-Update command works only if the device is connected to the internet.
+The update command works only if the device is connected to the internet.
 If yours is not, the flag `--local` can be used to download the file locally on your machine and then transfer it to the device once download is complete:
 ```bash
 oakctl device update --local
@@ -433,22 +438,21 @@ This command will prompt you to set a password.
 #### Device Flash
 You can flash the device (USB only) with a new Luxonis OS image using the following command:
 ```bash
-oakctl device flash [<path-to-tar.xz>]
+oakctl device reflash [<path-to-tar.xz>]
 ```
 
 Path to the `*.tar.xz` image is optional; if not specified, the latest stable image will be downloaded and flashed. For detailed flashing and OS update instructions see {% link href="article://software-v3.sw-stack.luxonis-os" %}updating OS page{% /link %}.
 
 ## oak-agent
 
-`oak-agent` is a service that runs on the OAK4 device and manages the containers. It's responsible:
-
-- Managing apps, running containers
-- Communicating with the `oakctl` tool
-- Communicating with the Hub (cloud platform)
+`oak-agent` is a service that runs on the OAK4 device and manages the containers. It's responsible for:
+- managing apps, running containers;
+- communicating with the `oakctl` tool;
+- communicating with the Hub (cloud platform).
 
 ### Containers
 
-oak-agent uses `runc` as a lightweight container runtime, which is also what Docker/Podman uses. 
+`oak-agent` uses `runc` as a lightweight container runtime, which is also what Docker/Podman uses. 
 We opted-in for `runc` because it's lightweight and gives us full control over the container lifecycle.
 
 ## Release Notes for oakctl and oak-agent
