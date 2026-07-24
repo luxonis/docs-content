@@ -16,6 +16,8 @@ The first step is the important one. [RVC2](article://hardware.platform.rvc.rvc2
 
 Once your code runs on DepthAI v3, you can usually keep most of the same codebase for both RVC2 and RVC4. The remaining work is typically limited to a few platform-specific code paths, re-exporting AI models for RVC4 if your application uses AI, and updating how the application is deployed and managed on the device.
 
+
+
 {% procedure %}
 
 {% procedure-step title="Port your application from DepthAI v2 to DepthAI v3" %}
@@ -30,7 +32,7 @@ That guide covers the API changes in detail, including:
 - migrating older camera usage toward the newer `Camera` node workflow
 
 {% alert status="info" title="Practical shortcut" %}
-If you want the fastest path, ask an AI coding agent to port your project using the {% link href="article://software-v3.depthai.tutorials.v2-vs-v3" %}porting guide{% /link %} and current {% link href="https://github.com/luxonis/oak-examples" %}`oak-examples`{% /link %} DepthAI v3 examples as reference.
+If you want the fastest path, ask an AI coding agent to port your project using the {% link href="article://software-v3.depthai.tutorials.v2-vs-v3" %}porting guide{% /link %} and current {% link href="https://github.com/luxonis/oak-examples" %}`oak-examples`{% /link %} DepthAI v3 examples as reference. If you are porting with an AI coding agent, {% link href="article://software-v3.agent-tools.agent-skills" %}Luxonis Agent Skills{% /link %} can speed up device connection, setup, and troubleshooting while you validate the migration on real hardware.
 {% /alert %}
 
 Example prompt:
@@ -59,10 +61,6 @@ Port the attached Python script from DepthAI v2 to DepthAI v3.
     Try your run with the connected camera and by running main.py from host till you get the expected result
 
 ```
-
-{% alert status="info" title="Using an AI coding agent?" %}
-If you are porting with an AI coding agent, {% link href="article://software-v3.agent-tools.agent-skills" %}Luxonis Agent Skills{% /link %} can speed up device connection, setup, and troubleshooting while you validate the migration on real hardware.
-{% /alert %}
 
 Before moving on, it is worth verifying that the new DepthAI v3 code still works on your existing RVC2 device. That gives you a stable baseline before you change the hardware platform.
 
@@ -103,26 +101,26 @@ In the simplest case, you keep the same source model and export a new RVC4-ready
 
 If the model is already in **Hub AI**, you can convert it directly there. If it is not in Hub AI yet, first {% link href="article://cloud.hubai.model-registry.upload-download" %}upload the model{% /link %} and then follow the same conversion flow.
 
-{% pick-panel default="1. Open the model variant" %}
-{% option title="1. Open the model variant" /%}
-{% option title="2. Choose the target platform" /%}
-{% option title="3. Configure the conversion form" /%}
-{% option title="4. Export and confirm the result" /%}
+{% pick-panel default="1.Open the model variant" %}
+{% option title="1.Open the model variant" /%}
+{% option title="2.Choose the target platform" /%}
+{% option title="3.Configure the conversion form" /%}
+{% option title="4.Export and confirm the result" /%}
 
-{% pp-content for="1. Open the model variant" %}
+{% pp-content for="1.Open the model variant" %}
 In [**Hub AI**](https://hub.luxonis.com/ai), open [**Models**](https://hub.luxonis.com/ai/models), select the model you want to reuse, scroll to **Model Variants**, and click **Convert** next to the variant you want to export.
 
 {% img src="cloud/hubai/convert_1.webp" preview=true screenshot=true /%}
 {% /pp-content %}
 
-{% pp-content for="2. Choose the target platform" %}
+{% pp-content for="2.Choose the target platform" %}
 Select the target `RVC` platform. The available targets depend on the uploaded base model format.
 In practice, `ONNX`-based model sources offer the broadest conversion support across platforms.
 
 {% img src="cloud/hubai/convert_2.webp" preview=true screenshot=true /%}
 {% /pp-content %}
 
-{% pp-content for="3. Configure the conversion form" %}
+{% pp-content for="3.Configure the conversion form" %}
 Review the prefilled values and adjust only what needs to change.
 If the base model is a raw `ONNX` file, enter the source-model input settings manually.
 If the base model is an `ONNX` NN Archive, use its `config.json` as the source of truth and override values only if the archive metadata is incorrect.
@@ -132,7 +130,7 @@ Use the reference sections below for the exact meaning of each field.
 {% img src="cloud/hubai/convert_3.webp" preview=true screenshot=true /%}
 {% /pp-content %}
 
-{% pp-content for="4. Export and confirm the result" %}
+{% pp-content for="4.Export and confirm the result" %}
 Click **Export** to start the conversion.
 The new model instance first appears as **Pending** and changes to **Success** when the converted artifact is ready.
 Once it finishes, you can download the archive or reference it directly from DepthAI.
@@ -147,32 +145,6 @@ For the full workflow, troubleshooting and platform-specific conversion settings
 
 {% /procedure-step %}
 
-{% procedure-step title="Change how you manage the device on RVC4" %}
-
-What changes noticeably is how you operate the device. On RVC2, many workflows are centered around a host machine connecting to the camera, uploading the pipeline, and controlling execution from the host side. On RVC4, controlling and running applications should primarily be done with {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl`{% /link %}.
-
-Minimal command flow:
-
-```bash
-oakctl list
-oakctl connect
-oakctl app run /path/to/app
-oakctl app list
-oakctl app logs <app-id>
-```
-
-What those commands do:
-
-- `oakctl list` finds available OAK4 devices on your network.
-- `oakctl connect` opens a session to the device when you want to target it directly.
-- `oakctl app run /path/to/app` builds, uploads, and starts an OAK App on the device.
-- `oakctl app list` shows installed apps and their state.
-- `oakctl app logs <app-id>` lets you inspect runtime output and debug issues.
-
-For the full command set, installation details, and packaging expectations, see the {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl` documentation{% /link %}.
-
-
-{% /procedure-step %}
 
 {% procedure-step title="Running apps in peripheral and standalone mode" %}
 
@@ -252,6 +224,33 @@ oakctl app run .
 The deploy command is the same for Python and C++ standalone apps. What changes is the app filesystem contents and the build steps you define in `oakapp.toml`.
 
 For a deeper explanation, see the {% link href="article://software-v3.depthai.tutorials.standalone" %}Standalone mode tutorial{% /link %}.
+
+{% /procedure-step %}
+
+{% procedure-step title="Change how you manage the device on RVC4" %}
+
+What changes noticeably is how you operate the device. On RVC2, many workflows are centered around a host machine connecting to the camera, uploading the pipeline, and controlling execution from the host side. On RVC4, controlling and running applications should primarily be done with {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl`{% /link %}.
+
+Minimal command flow:
+
+```bash
+oakctl list
+oakctl connect
+oakctl app run /path/to/app
+oakctl app list
+oakctl app logs <app-id>
+```
+
+What those commands do:
+
+- `oakctl list` finds available OAK4 devices on your network.
+- `oakctl connect` opens a session to the device when you want to target it directly.
+- `oakctl app run /path/to/app` builds, uploads, and starts an OAK App on the device.
+- `oakctl app list` shows installed apps and their state.
+- `oakctl app logs <app-id>` lets you inspect runtime output and debug issues.
+
+For the full command set, installation details, and packaging expectations, see the {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl` documentation{% /link %}.
+
 
 {% /procedure-step %}
 
