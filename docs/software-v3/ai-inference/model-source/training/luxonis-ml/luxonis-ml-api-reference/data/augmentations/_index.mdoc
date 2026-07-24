@@ -1,0 +1,85 @@
+---
+title = "augmentations"
+description = "Generated API reference for luxonis_ml.data.augmentations."
+layout = "article"
+---
+
+# augmentations
+
+Python API: `luxonis_ml.data.augmentations`
+
+Augmentation engines and custom transforms for LDF samples.
+
+This package provides the augmentation interface used by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %}. The default implementation is {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.albumentations_engine" scroll-to="albumentations_engine-Classes-AlbumentationsEngine" %}AlbumentationsEngine{% /link %}, which adapts LDF labels to Albumentations targets before transformation and converts them back after transformation.
+
+Augmentation configuration is a list of records. Each record contains a `name` identifying an Albumentations transform or a transform registered in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom" scroll-to="custom-Attributes-TRANSFORMATIONS" %}TRANSFORMATIONS{% /link %}, optional `params`, optional `use_for_resizing`, and optional stage filtering through `apply_on_stages`. When `apply_on_stages` is omitted, the transform applies to `"train"`.
+
+```python
+[
+    {"name": "HorizontalFlip", "params": {"p": 0.5}},
+    {
+        "name": "Mosaic4",
+        "params": {"height": 640, "width": 640, "p": 1.0},
+    },
+]
+```
+
+The engine groups transforms by behavior rather than preserving the exact input order:
+
+1. Batch transforms, such as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mixup" scroll-to="mixup-Classes-MixUp" %}MixUp{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mosaic" scroll-to="mosaic-Classes-Mosaic4" %}Mosaic4{% /link %}.
+2. Spatial transforms, such as Albumentations dual transforms.
+3. Custom basic transforms.
+4. Pixel-only transforms.
+
+Resize handling is part of the engine. A transform marked with `use_for_resizing` is used as the resize stage; otherwise the engine falls back to a regular resize or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.letterbox_resize" scroll-to="letterbox_resize-Classes-LetterboxResize" %}LetterboxResize{% /link %}, depending on the loader's aspect-ratio setting. If the selected resize transform has probability `p < 1`, it stays in the resize stage and the remaining probability mass is filled by the default resize in an always-on `OneOf`. The resize stage is applied before pixel-only transforms when downscaling saves work, and after pixel-only transforms when upscaling or preserving size.
+
+Standard Albumentations flip transforms such as `HorizontalFlip`, `VerticalFlip`, and `Transpose` flip keypoint coordinates but do not swap semantic left/right keypoint labels. For symmetric keypoint structures, use the Luxonis custom transforms {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.symmetric_keypoints_flip" scroll-to="symmetric_keypoints_flip-Classes-HorizontalSymmetricKeypointsFlip" %}HorizontalSymmetricKeypointsFlip{% /link %}, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.symmetric_keypoints_flip" scroll-to="symmetric_keypoints_flip-Classes-VerticalSymmetricKeypointsFlip" %}VerticalSymmetricKeypointsFlip{% /link %}, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.symmetric_keypoints_flip" scroll-to="symmetric_keypoints_flip-Classes-TransposeSymmetricKeypoints" %}TransposeSymmetricKeypoints{% /link %}.
+
+Batch transforms multiply the number of source samples required by the loader. For example, a pipeline that contains {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mixup" scroll-to="mixup-Classes-MixUp" %}MixUp{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mosaic" scroll-to="mosaic-Classes-Mosaic4" %}Mosaic4{% /link %} requires 8 = 2⋅4 samples for each augmented output.
+
+Custom augmentation engines can be added by subclassing {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.base_engine" scroll-to="base_engine-Classes-AugmentationEngine" %}AugmentationEngine{% /link %}. Subclasses are automatically registered in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.base_engine" scroll-to="base_engine-Attributes-AUGMENTATION_ENGINES" %}AUGMENTATION_ENGINES{% /link %}.
+
+## Custom Transforms
+
+Custom transforms follow Albumentations conventions. Subclass an appropriate base class such as `DualTransform` or `ImageOnlyTransform`, implement the target methods needed by your labels, register the class in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom" scroll-to="custom-Attributes-TRANSFORMATIONS" %}luxonis_ml.data.augmentations.custom.TRANSFORMATIONS{% /link %}, and reference the class name in loader configuration.
+
+```python
+from albumentations import DualTransform
+from luxonis_ml.data.augmentations.custom import TRANSFORMATIONS
+
+class CustomTransform(DualTransform):
+    def apply(self, image, **kwargs):
+        return image
+
+    def apply_to_mask(self, mask, **kwargs):
+        return mask
+
+    def apply_to_bboxes(self, bboxes, **kwargs):
+        return bboxes
+
+    def apply_to_keypoints(self, keypoints, **kwargs):
+        return keypoints
+
+TRANSFORMATIONS.register(module=CustomTransform)
+
+augmentation_config = [
+    {"name": "CustomTransform", "params": {"p": 1.0}},
+]
+```
+
+## Engine Interface
+
+A custom engine should subclass {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.base_engine" scroll-to="base_engine-Classes-AugmentationEngine" %}AugmentationEngine{% /link %} and implement:
+
+- `__init__` to consume output size, class count, configuration, aspect-ratio behavior, pipeline stage, and target metadata;
+- `apply` to transform a batch of images and labels and return the transformed values;
+- `batch_size` to tell {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %} how many source samples are needed per augmented output.
+
+## Child Pages
+
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom" %}custom{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.albumentations_engine" %}albumentations_engine{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.base_engine" %}base_engine{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.batch_compose" %}batch_compose{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.batch_transform" %}batch_transform{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.utils" %}utils{% /link %}
