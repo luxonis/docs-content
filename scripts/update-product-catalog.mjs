@@ -59,6 +59,16 @@ const normalizePeripheralType = (str) => {
   return peripheralTypes.includes(type) ? type : "unknown";
 };
 
+const sensorTypeLabels = {
+  tof: "ToF",
+  itof: "iToF",
+};
+
+const normalizeSensorType = (str) => {
+  const type = normalizeString(str).toLowerCase();
+  return sensorTypeLabels[type] ?? type;
+};
+
 // Explicit support level from the sheet ('none' | 'partial' | 'full'); undefined
 // when the cell is empty/unknown so the docs UI falls back to inferring support
 // from the presence of resolutions (see sensorSupportIcon in the runtime).
@@ -156,7 +166,7 @@ function buildSensors(sensorsRows) {
         shutter: normalizeShutter(it.get("Shutter")),
         size: normalizeString(it.get("Sensor size")),
         pixelSize: Number(it.get("Pixel size")),
-        type: normalizeString(it.get("Type")),
+        type: normalizeSensorType(it.get("Type")),
         rvc2Resolutions: parseResolutions(it.get("RVC2 resolutions")),
         rvc2Drivers: it.get("RVC2 driver")
           ? String(it.get("RVC2 driver"))
