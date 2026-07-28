@@ -1,0 +1,183 @@
+---
+title = "datasets"
+description = "Generated API reference for luxonis_ml.data.datasets."
+layout = "article"
+---
+
+# datasets
+
+Python API: `luxonis_ml.data.datasets`
+
+Dataset handles, records, metadata, and storage abstractions for LDF.
+
+This package owns the persistent Luxonis Data Format (LDF) dataset contract. The primary entry point is {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset" %}LuxonisDataset{% /link %}, which creates or opens a dataset and provides methods for adding records, defining splits, setting class order and keypoint skeletons, merging or cloning datasets, exporting datasets, and synchronizing remote media.
+
+The exact annotation payload schemas live in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" %}luxonis_ml.data.datasets.annotation{% /link %}. This package-level documentation focuses on dataset lifecycle and storage.
+
+Table of Contents
+
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets" scroll-to="datasets-Dataset%20Lifecycle" %}Dataset Lifecycle{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets" scroll-to="datasets-Creation%20and%20Append%20Modes" %}Creation and Append Modes{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets" scroll-to="datasets-Dataset%20Records" %}Dataset Records{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets" scroll-to="datasets-Storage%20Layout" %}Storage Layout{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets" scroll-to="datasets-Cloning%2C%20Merging%2C%20and%20Synchronization" %}Cloning, Merging, and Synchronization{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets" scroll-to="datasets-Class%20Ordering" %}Class Ordering{% /link %}
+
+## Dataset Lifecycle
+
+A dataset is identified by `dataset_name` and optional storage settings. Constructing {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset" %}LuxonisDataset{% /link %} opens an existing dataset when one is present, or initializes a new one when no matching dataset exists.
+
+```python
+from luxonis_ml.data import BucketStorage, LuxonisDataset
+
+dataset = LuxonisDataset(
+    "parking_lot",
+    bucket_storage=BucketStorage.LOCAL,
+)
+```
+
+Typical mutation flow:
+
+1. Yield {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" scroll-to="annotation-Classes-DatasetRecord" %}DatasetRecord{% /link %}-compatible dictionaries from an iterable.
+2. Pass the iterable to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-add" %}LuxonisDataset.add{% /link %}.
+3. Call {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-make_splits" %}LuxonisDataset.make_splits{% /link %} to define split membership.
+4. Optionally clone, merge, export, push, pull, inspect, sanitize, or delete through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset" %}LuxonisDataset{% /link %} methods or the CLI.
+
+```python
+def records():
+    yield {
+        "file": "path/to/image.jpg",
+        "task_name": "detection",
+        "annotation": {
+            "class": "car",
+            "boundingbox": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.3,
+                "h": 0.4,
+            },
+        },
+    }
+
+dataset.add(records())
+dataset.make_splits({"train": 0.8, "val": 0.1, "test": 0.1})
+```
+
+{% alert status="info" title="Note" %}
+Although `"train"`, `"val"`, and `"test"` are conventional split names, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-make_splits" %}LuxonisDataset.make_splits{% /link %} accepts arbitrary split names when a project needs custom views.
+{% /alert %}
+
+## Creation and Append Modes
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset" %}LuxonisDataset{% /link %} creates local datasets by default. Pass `bucket_storage=BucketStorage.GCS`, `BucketStorage.S3`, or another supported storage backend to create a remote-backed dataset. Remote datasets keep the same local metadata structure as local datasets, while media files are synchronized with object storage.
+
+Opening an existing dataset with the same name reuses it. To force a clean local dataset, pass `delete_local=True`. To force a clean remote dataset, delete both sides with `delete_local=True` and `delete_remote=True` before adding records.
+
+```python
+dataset = LuxonisDataset(
+    "parking_lot",
+    bucket_storage=BucketStorage.LOCAL,
+    delete_local=True,
+)
+dataset.add(records(), batch_size=100_000_000)
+dataset.make_splits((0.8, 0.1, 0.1))
+```
+
+To append new data, open the dataset with `delete_local=False` and call {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-add" %}LuxonisDataset.add{% /link %} again. New annotation records are appended, while records for media with the same informational UUID replace previous annotations for that media item.
+
+The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-add" %}LuxonisDataset.add{% /link %} `batch_size` controls how many annotation records are buffered before writing a Parquet shard. For remote datasets, the same batch boundary also controls when media and annotation shards are pushed to cloud storage.
+
+## Dataset Records
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-add" %}LuxonisDataset.add{% /link %} accepts any iterable yielding {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" scroll-to="annotation-Classes-DatasetRecord" %}DatasetRecord{% /link %}-compatible items. A record may use `"file"` for a single source or `"files"` for multiple synchronized sources.
+
+**Record-level fields**
+
+| Field | Meaning |
+| --- | --- |
+| `file` | Path to a single media source. |
+| `files` | Mapping from source names to synchronized media paths. |
+| `task_name` | Optional group name used by loaders and metadata. |
+| `annotation` | Optional annotation payload validated by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" scroll-to="annotation-Classes-Detection" %}Detection{% /link %}. |
+
+Multi-source records preserve source names for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %}, allowing training code to receive dictionaries such as `{"rgb": ..., "depth": ...}`.
+
+{% alert status="info" title="See Also" %}
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" scroll-to="annotation-Classes-DatasetRecord" %}DatasetRecord{% /link %} for record validation, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" scroll-to="annotation-Classes-Detection" %}Detection{% /link %} for payload grouping, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" %}luxonis_ml.data.datasets.annotation{% /link %} for detailed annotation schemas.
+{% /alert %}
+
+## Storage Layout
+
+By default, local datasets live under `LUXONISML_BASE_PATH / data / LUXONISML_TEAM_ID / datasets / dataset_name`. The default base path is `Path.home() / "luxonis_ml"` and the default team identifier is `"offline"`.
+
+**Dataset storage layout**
+
+| Path | Contents |
+| --- | --- |
+| `annotations/*.parquet` | Parquet shards containing media paths, source names, task names, class names, instance IDs, task types, serialized annotation payloads, and UUIDs. |
+| `media/` | Local copies of remote media. Local-only datasets may keep this directory empty and continue referencing the original files. |
+| `metadata/metadata.json` | Dataset metadata, source descriptors, class mappings, task metadata, categorical encodings, skeleton definitions, and LDF version metadata. |
+| `metadata/splits.json` | Mapping from split names to dataset sample identifiers. |
+
+Remote datasets use the same local metadata structure and synchronize media and annotation state with the configured object store.
+
+{% alert status="warning" title="Warning" %}
+Deletion flags control local and remote state independently. To recreate a remote dataset completely, pass `delete_local=True` and `delete_remote=True`. To rebuild a damaged local copy from an existing remote dataset, pass `delete_local=True` and `delete_remote=False`.
+{% /alert %}
+
+## Cloning, Merging, and Synchronization
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-clone" %}LuxonisDataset.clone{% /link %} creates a copy under a new dataset name. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-merge_with" %}LuxonisDataset.merge_with{% /link %} combines two datasets either in place or into a new dataset.
+
+```python
+clone = dataset.clone(new_dataset_name="parking_lot_clone")
+
+dataset1.merge_with(dataset2, inplace=True)
+
+merged = dataset1.merge_with(
+    dataset2,
+    inplace=False,
+    new_dataset_name="parking_lot_merged",
+)
+```
+
+Remote synchronization is explicit and controlled by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.enums" scroll-to="enums-Classes-UpdateMode" %}UpdateMode{% /link %}:
+
+```python
+from luxonis_ml.data import BucketStorage, UpdateMode
+
+dataset.pull_from_cloud(update_mode=UpdateMode.MISSING)
+dataset.push_to_cloud(
+    bucket_storage=BucketStorage.GCS,
+    update_mode=UpdateMode.ALL,
+)
+```
+
+{% alert status="warning" title="Important" %}
+Annotation shards and metadata are always synchronized. Media update mode controls whether all media files or only missing media files are transferred.
+{% /alert %}
+
+## Class Ordering
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-set_class_order_per_task" %}LuxonisDataset.set_class_order_per_task{% /link %} applies a view-time class order per task without rewriting stored metadata. The provided mapping must use exact task names and exact class names already present in the dataset.
+
+```python
+dataset.set_class_order_per_task(
+    {
+        "vehicle_detection": ["car", "motorcycle"],
+        "color_segmentation": ["background", "red", "green", "blue"],
+    }
+)
+```
+
+Call this before constructing {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %}, because loader initialization uses the dataset's active class ordering. If later additions introduce new classes, call {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-set_class_order_per_task" %}set_class_order_per_task{% /link %} again with the complete desired order.
+
+## Child Pages
+
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" %}annotation{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.base_dataset" %}base_dataset{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" %}luxonis_dataset{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.metadata" %}metadata{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.migration" %}migration{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.source" %}source{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.utils" %}utils{% /link %}
