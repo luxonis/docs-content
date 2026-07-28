@@ -137,6 +137,31 @@ const parseImageFrom = (data) => {
   return null;
 };
 
+const numericField = (key, value) => {
+  const trimmed = normalizeString(value);
+  if (trimmed.length === 0) return {};
+
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? { [key]: parsed } : {};
+};
+
+const parseDrivers = (drivers) => {
+  if (!drivers) return undefined;
+
+  const entries = String(drivers)
+    .trim()
+    .split("\n")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+    .reduce((acc, entry) => {
+      const [key, value] = entry.split("=");
+      const name = normalizeString(key);
+      return name.length > 0 ? Object.assign(acc, numericField(name, value)) : acc;
+    }, {});
+
+  return Object.keys(entries).length > 0 ? entries : undefined;
+};
+
 const parseResolutions = (resolutions) => {
   if (!resolutions) return undefined;
   return String(resolutions)
@@ -149,8 +174,8 @@ const parseResolutions = (resolutions) => {
       return {
         name: normalizeString(name),
         resolution: normalizeString(resolution),
-        maxFps: Number(maxFps),
-        mipiLanes: Number(mipiLanes),
+        ...numericField("maxFps", maxFps),
+        ...numericField("mipiLanes", mipiLanes),
         mode: normalizeString(mode),
       };
     });
@@ -168,18 +193,7 @@ function buildSensors(sensorsRows) {
         pixelSize: Number(it.get("Pixel size")),
         type: normalizeSensorType(it.get("Type")),
         rvc2Resolutions: parseResolutions(it.get("RVC2 resolutions")),
-        rvc2Drivers: it.get("RVC2 driver")
-          ? String(it.get("RVC2 driver"))
-              .trim()
-              .split("\n")
-              .map((entry) => entry.trim())
-              .filter((entry) => entry.length > 0)
-              .reduce((acc, entry) => {
-                const [key, value] = entry.split("=");
-                acc[normalizeString(key)] = value ? Number(value) : undefined;
-                return acc;
-              }, {})
-          : {},
+        rvc2Drivers: parseDrivers(it.get("RVC2 driver")),
         rvc4Resolutions: parseResolutions(it.get("RVC4 resolutions")),
         ...(rvc2Support ? { rvc2Support } : {}),
         ...(rvc4Support ? { rvc4Support } : {}),
