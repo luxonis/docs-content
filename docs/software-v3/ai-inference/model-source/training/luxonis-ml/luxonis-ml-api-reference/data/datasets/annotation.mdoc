@@ -30,32 +30,61 @@ Dataset ingestion starts with {% link href="article://software-v3.ai-inference.m
 
 Single-source records use `"file"`:
 
-```python
+```json
 {
-    "file": "path/to/image.jpg",
-    "task_name": "detection",
-    "annotation": {
-        "class": "car",
-        "boundingbox": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4},
-    },
+  "file": "path/to/image.jpg",
+  "task_name": "detection",
+
+  "sample_metadata": {
+    "record_id": 123,
+    "camera": "left",
+    "tags": ["night", "warehouse"]
+  },
+
+  "annotation": {
+    "class": "car",
+    "boundingbox": {
+      "x": 0.1,
+      "y": 0.2,
+      "w": 0.3,
+      "h": 0.4
+    }
+  }
 }
 ```
 
 Multi-source records use `"files"`:
 
-```python
+```json
 {
-    "files": {
-        "rgb": "path/to/rgb.png",
-        "depth": "path/to/depth.png",
-    },
-    "task_name": "detection",
-    "annotation": {
-        "class": "person",
-        "boundingbox": {"x": 0.1, "y": 0.1, "w": 0.3, "h": 0.4},
-    },
+  "files": {
+    "rgb": "path/to/rgb.png",
+    "depth": "path/to/depth.png"
+  },
+  "task_name": "detection",
+
+  "sample_metadata": {
+    "sequence": "loading_dock_07",
+    "frame": 42
+  },
+
+  "annotation": {
+    "class": "person",
+    "boundingbox": {
+      "x": 0.1,
+      "y": 0.1,
+      "w": 0.3,
+      "h": 0.4
+    }
+  }
 }
 ```
+
+**Record-level metadata** lives in `sample_metadata`. It describes the whole sample: capture IDs, UI tags, source-system identifiers, camera names, frame numbers, timestamps, or other values that should travel with the sample. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %} exposes it through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.typing" scroll-to="typing-Classes-LoaderOutput-Attributes-metadata" %}LoaderOutput.metadata{% /link %}.
+
+**Annotation metadata** lives in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" scroll-to="annotation-Classes-Detection-Attributes-metadata" %}Detection.metadata{% /link %}. It is converted into label tasks such as `"detection/metadata/weather"` and is meant to be consumed by training code as annotation labels.
+
+**Frontend note:** `sample_metadata` is sample data, not an annotation target.
 
 Task names group annotations that should be consumed together. If no `task_name` is provided, the empty string `""` is used. Loader label keys therefore follow `"task_name/task_type"` and default-task keys start with `"/"`.
 
@@ -422,6 +451,35 @@ Combine classification annotations into a multi-hot label vector.
 
 Dataset record containing file paths and an optional annotation.
 
+A record is the unit of ingestion for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-Methods-add" %}LuxonisDataset.add{% /link %}. It may point to one media source through `file` or to multiple synchronized sources through `files`.
+
+`sample_metadata` stores **record-level metadata**. It is preserved by native import/export and returned by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %} as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.typing" scroll-to="typing-Classes-LoaderOutput-Attributes-metadata" %}LoaderOutput.metadata{% /link %}. It is intentionally separate from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" scroll-to="annotation-Classes-Detection-Attributes-metadata" %}Detection.metadata{% /link %}, which creates annotation metadata label tasks.
+
+{% alert status="info" title="Example" %}
+```json
+{
+  "file": "images/frame_001.jpg",
+  "task_name": "detection",
+
+  "sample_metadata": {
+    "record_id": 123,
+    "camera": "left",
+    "tags": ["night", "warehouse"]
+  },
+
+  "annotation": {
+    "class": "person",
+    "boundingbox": {
+      "x": 0.1,
+      "y": 0.2,
+      "w": 0.3,
+      "h": 0.4
+    }
+  }
+}
+```
+{% /alert %}
+
 #### Methods
 
 ##### decode_metadata
@@ -430,7 +488,15 @@ Dataset record containing file paths and an optional annotation.
 def decode_metadata(value: Any) -> Params:
 ```
 
+Decode serialized record metadata into a dictionary.
 
+**Parameters**
+
+- `value` (`Any`): A metadata dictionary, serialized JSON object, empty string, or `None`.
+
+**Returns**
+
+- `Params`: Decoded metadata when the value is a dictionary-like JSON object; otherwise an empty dictionary.
 
 ##### to_parquet_rows
 
@@ -498,7 +564,7 @@ File paths keyed by source name.
 
 ##### sample_metadata
 
-
+JSON-like metadata for the whole sample. Values should be JSON-serializable. Missing metadata defaults to an empty dictionary.
 
 ##### task_name
 
@@ -766,15 +832,15 @@ This class support parsing segmentation masks from multiple input formats:
 >>> rle = SegmentationAnnotation(
 ...     height=4,
 ...     width=4,
-...     counts=b'11213ON0'
+...     counts=b"11213ON0",
 ... )
 >>> mask = SegmentationAnnotation(
 ...     mask=np.array(
 ...         [
-...            [0, 1, 0, 0],
-...            [1, 1, 0, 0],
-...            [0, 0, 0, 0],
-...            [0, 0, 1, 1],
+...             [0, 1, 0, 0],
+...             [1, 1, 0, 0],
+...             [0, 0, 0, 0],
+...             [0, 0, 1, 1],
 ...         ]
 ...     )
 ... )
