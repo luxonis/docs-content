@@ -8,6 +8,10 @@ layout = "article"
 
 Python API: `luxonis_ml.data.utils.parquet`
 
+Parquet row helpers for Luxonis Data Format annotations.
+
+Most users should interact with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.annotation" scroll-to="annotation-Classes-DatasetRecord-Attributes-sample_metadata" %}DatasetRecord.sample_metadata{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.typing" scroll-to="typing-Classes-LoaderOutput-Attributes-metadata" %}LoaderOutput.metadata{% /link %}. This module documents the lower-level storage shape: `sample_metadata` is stored in parquet as serialized JSON text and decoded back to a dictionary when records are loaded or exported.
+
 ## Classes
 
 ### ParquetFileManager
@@ -15,6 +19,8 @@ Python API: `luxonis_ml.data.utils.parquet`
 Manage append-style writes across partitioned parquet files.
 
 Rows are buffered in memory and flushed to the current parquet file. A new file is selected every `num_rows` writes. Filenames are zero-padded numeric counters such as `0000000000.parquet`.
+
+Existing parquet shards that do not have `sample_metadata` are read as if every row contained `"{}"`. This keeps older LDF datasets compatible with record-level metadata.
 
 #### Methods
 
@@ -36,8 +42,11 @@ Manage writing rows into partitioned parquet files.
 ...     "instance_id": 0,
 ...     "task_type": "boundingbox",
 ...     "annotation": "{}",
+...     "sample_metadata": "{}",
 ... }
->>> manager = ParquetFileManager("/tmp/ldf-parquet-example", num_rows=2)
+>>> manager = ParquetFileManager(
+...     "/tmp/ldf-parquet-example", num_rows=2
+... )
 >>> manager.num_rows
 2
 ```
@@ -104,6 +113,21 @@ Number of rows currently buffered or loaded from the current file.
 
 Single annotation row written to parquet.
 
+{% alert status="info" title="Example" %}
+```python
+{
+    "file": "/data/images/frame_001.jpg",
+    "source_name": "image",
+    "task_name": "detection",
+    "class_name": "person",
+    "instance_id": 0,
+    "task_type": "boundingbox",
+    "annotation": '{"x":0.1,"y":0.2,"w":0.3,"h":0.4}',
+    "sample_metadata": '{"record_id":123,"camera":"left"}',
+}
+```
+{% /alert %}
+
 #### Attributes
 
 ##### annotation
@@ -124,7 +148,7 @@ Optional instance identifier.
 
 ##### sample_metadata
 
-Optional serialized metadata JSON for the entire sample.
+Serialized JSON object for **record-level metadata**. Empty metadata is stored as `"{}"`.
 
 ##### source_name
 
@@ -141,3 +165,5 @@ Optional task type.
 ## Attributes
 
 ### DEFAULT_METADATA
+
+Serialized empty metadata object used for old or missing metadata rows.
