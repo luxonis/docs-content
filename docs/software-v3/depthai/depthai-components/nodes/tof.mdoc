@@ -1,11 +1,12 @@
 ---
 title='ToF'
-tags=['rvc2']
+description = "The ToF node converts raw Time-of-Flight sensor data into depth and exposes both base and filtered outputs."
+tags=['rvc2','rvc4']
 ---
 
 # ToF
 
-The `ToF` node converts raw Time-of-Flight sensor data into depth and exposes both base and filtered outputs. It is available on devices with integrated ToF sensors, such as:
+The `ToF` node converts raw Time-of-Flight sensor data into depth and exposes both base and filtered outputs. It is available on **RVC2 and RVC4** devices with integrated ToF sensors, such as:
 
 - [OAK-D ToF](https://shop.luxonis.com/products/oak-d-sr-poe)
 - [OAK-FFC ToF 33D](https://shop.luxonis.com/products/oak-ffc-tof-33d)
@@ -38,51 +39,74 @@ auto tof = pipeline.create<dai::node::ToF>();
 
 ## Inputs and Outputs
 
-{% depthai-node size="medium" titles=["ToF"]
-inputs=[
-  { "title": "tofBaseInputConfig (ToFConfig)", "url":"article://software-v3.depthai.depthai-components.messages.tof_config" },
-  { "title": "imageFiltersInputConfig (ImageFiltersConfig)", "url":"article://software-v3.depthai.depthai-components.messages.image_filters_config" }
-]
-outputs=[
-  { "title": "rawDepth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
-  { "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
-  { "title": "amplitude (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
-  { "title": "intensity (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
-  { "title": "phase (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }
-] /%}
+{% depthai-node titles=["ToF"] inputs=[{ "title": "inputConfig (ToFConfig)", "url":"article://software-v3.depthai.depthai-components.messages.tof_config" }] outputs=[{ "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "amplitude (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "intensity (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "confidence (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "raw (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "rawDepth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "phase (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
 
-## DepthAI v3 ToF architecture
+- `rawDepth` and `phase` are RVC2-only outputs.
+- `raw` and `confidence` are RVC4-only outputs.
 
-DepthAI v3 ToF pipelines are best understood as two layers:
+## ToF Profiles
 
-1. **ToF base decode**
-   Converts sensor measurements into base signals (`rawDepth`, `amplitude`, `intensity`, `phase`) and handles ToF-specific decode settings such as phase unwrapping.
-2. **Filtering stage**
-   Produces filtered depth output (`depth`) using ToF-oriented filtering presets and runtime filter configuration.
+The recommended way to configure the ToF node is through **profiles**. A profile sets defaults for a given operating range without requiring manual tuning of low-level parameters. Profiles are **unified across RVC2 and RVC4**.
 
-On **RVC2**, the filtering stage is host-run.
+| Profile | Approx. range | Typical use-case |
+| --- | --- | --- |
+| `LOW_RANGE` | ~10 cm to 1.5 m | Short-range applications such as bin picking |
+| `MID_RANGE` *(default)* | ~10 cm to 5 m | General-purpose / universal profile |
+| `HIGH_RANGE` | from ~3 m and further | Long-range sensing |
 
 
-## Setup differences on ToF cameras
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+pipeline = dai.Pipeline()
 
-Many OAK depth examples assume a classic stereo layout (one color camera + mono stereo pair on `CAM_*` sockets).
-ToF cameras are typically used as a **ToF + color camera** setup (two functional camera sources), where depth comes from `dai.node.ToF`, not from `StereoDepth`.
+tof = pipeline.create(dai.node.ToF)
+tof.build(
+    boardSocket=dai.CameraBoardSocket.AUTO,
+    profile=dai.ToFConfig.Profile.MID_RANGE,
+    fps=FPS,
+)
+```
+{% /pp-content %}
 
-Common integration pitfall in generic apps:
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
 
-- Do not treat the ToF sensor as a normal color preview source.
-- Do not auto-create default mono stereo-pair streams on ToF-only devices.
-- Build depth from `ToF`, and add a color stream only if needed (for example, alignment/overlay).
+auto tof = pipeline.create<dai::node::ToF>()->build(
+    dai::CameraBoardSocket::AUTO,
+    dai::ToFConfig::Profile::MID_RANGE
+);
+```
+{% /pp-content %}
+{% /pick-panel %}
 
-## ToF settings
+
+## Architecture and outputs
+
+{% pick-panel default="RVC4" %}
+{% option title="RVC2" /%}
+{% pp-content for="RVC2" %}
+
+On RVC2, the `depth` output is filtered on the host by the **ImageFilters** node. RVC2 profiles combine the host-side filter presets with the internal ToF settings. The outputs are:
+
+- **`depth`** (uint16, mm)
+- **`amplitude`** (uint16)
+- **`intensity`** (uint8)
+- **`rawDepth`** (uint16, mm)
+- **`phase`** (float32)
+
+### RVC2 ToF settings
 
 Common base decode settings (from [`ToFConfig`](article://software-v3.depthai.depthai-components.messages.tof_config)):
 
-- **Optical correction**: converts radial distance to depth (Z-map) so behavior matches stereo depth usage.
-- **Undistortion**: `depth` and `amplitude` are undistorted by default.
+<!-- - **Optical correction**: converts radial distance to depth (Z-map) so behavior matches stereo depth usage. -->
+<!-- - **Undistortion**: `depth` and `amplitude` are undistorted by default. -->
 - **Phase unwrapping**: extends range at the cost of more noise.
 - **Phase shuffle temporal filter**: reduces noise by combining shuffled/non-shuffled captures.
-- **Burst mode**: avoids frame reuse in decode, trading output rate for reduced motion artifacts.
+<!-- - **Burst mode**: avoids frame reuse in decode, trading output rate for reduced motion artifacts. -->
 
 Approximate range by unwrapping level:
 
@@ -92,23 +116,48 @@ Approximate range by unwrapping level:
 - `3`: up to ~6.0 m
 - `4`: up to ~7.5 m
 
-Post-processing is configured via [`ImageFilters`](article://software-v3.depthai.depthai-components.nodes.image_filters) and [`ImageFiltersConfig`](article://software-v3.depthai.depthai-components.messages.image_filters_config). For confidence-driven cleanup, see [`ToFDepthConfidenceFilterConfig`](article://software-v3.depthai.depthai-components.messages.tof_depth_confidence_filter_config).
-
 {% img src="software/depthai/nodes/tof-optical-correction.excalidraw.png" /%}
 {% img src="software/depthai/nodes/tof-diagram.webp" preview=true /%}
 
-## Quick Tuning Guide: Depth Image Filters
+### RVC2 depth image filters
+
+Post-processing is configured via [`ImageFilters`](article://software-v3.depthai.depthai-components.nodes.image_filters) and [`ImageFiltersConfig`](article://software-v3.depthai.depthai-components.messages.image_filters_config). For confidence-driven cleanup, see [`ToFDepthConfidenceFilterConfig`](article://software-v3.depthai.depthai-components.messages.tof_depth_confidence_filter_config).
+
+Because these filters run on the host, consider disabling them if processing or bandwidth is a bottleneck. For a deeper look at the performance impact, see [this blog post](https://discuss.luxonis.com/blog/6359-new-tof-filters-major-improvements-in-depth-perception-and-point-clouds).
+To disable all host-side filters:
+
+```python
+filters_cfg = dai.ImageFiltersConfig()
+filters_cfg.insertFilter(dai.node.ImageFilters.MedianFilterParams.MEDIAN_OFF)
+
+temporal = dai.node.ImageFilters.TemporalFilterParams()
+temporal.enable = False
+filters_cfg.insertFilter(temporal)
+
+speckle = dai.node.ImageFilters.SpeckleFilterParams()
+speckle.enable = False
+filters_cfg.insertFilter(speckle)
+
+spatial = dai.node.ImageFilters.SpatialFilterParams()
+spatial.enable = False
+filters_cfg.insertFilter(spatial)
+
+filters_cfg_q.send(filters_cfg)
+```
+
+
+#### Quick tuning guide
 
 The tuning goal is to balance a clean, noise-free depth map with fast, accurate updates of moving objects.
 For ToF depth outputs, `delta` is typically interpreted in depth units (usually millimeters), while `alpha` is a blending factor in `[0.0, 1.0]`.
 Treat all values below as starting points and tune for your scene.
 
-### Step 1: Blank slate
+##### Step 1: Blank slate
 
 Before tuning, disable all filters.
 This helps you measure baseline noise, verify sensor placement/lighting, and avoid masking setup issues with software filtering.
 
-### Step 2: Temporal filter (start here)
+##### Step 2: Temporal filter (start here)
 
 Tune `TemporalFilterParams` first because it controls dynamic smoothing over time.
 
@@ -121,15 +170,15 @@ Tune `TemporalFilterParams` first because it controls dynamic smoothing over tim
   - Higher `alpha` (for example `0.4`) updates faster but smooths less.
 - **Important**: `delta = 0` makes nearly every change significant and largely bypasses temporal blending.
 
-### Step 3: Speckle filter
+##### Step 3: Speckle filter
 
 Use `SpeckleFilterParams` to remove isolated blobs and salt-and-pepper-like artifacts in single frames.
 
-- **`differenceThreshold`** (boss alias: `max_diff`): threshold for grouping neighboring pixels into the same region.
-- **`speckleRange`** (boss alias: `max_speckle_size`): maximum region size to remove.
+- **`differenceThreshold`**: threshold for grouping neighboring pixels into the same region.
+- **`speckleRange`**: maximum region size to remove.
 - Tuning strategy: gradually increase `speckleRange` to remove larger floating blobs, but avoid values that delete real small objects.
 
-### Step 4: Spatial filter
+##### Step 4: Spatial filter
 
 Use `SpatialFilterParams` to smooth object surfaces while preserving edges.
 
@@ -138,14 +187,14 @@ Use `SpatialFilterParams` to smooth object surfaces while preserving edges.
 - **`holeFillingRadius`**: fills invalid (`0`) pixels from surrounding valid data.
 - **`numIterations`**: more passes can refine output at slight processing cost.
 
-### Step 5: Median filter
+##### Step 5: Median filter
 
 Use `MedianFilterParams` for final aggressive cleanup when residual salt-and-pepper noise remains.
 
 - Supported modes in this node: `MEDIAN_OFF`, `KERNEL_3x3`, `KERNEL_5x5`.
 - Use the smallest kernel that solves the noise to minimize edge/detail loss.
 
-### Tuning quick reference
+#### Tuning quick reference
 
 | Filter | Key Parameters | Primary Use Case | Trade-off |
 |--------|----------------|------------------|-----------|
@@ -153,8 +202,6 @@ Use `MedianFilterParams` for final aggressive cleanup when residual salt-and-pep
 | Speckle | `speckleRange`, `differenceThreshold` | Removing isolated blobs/noise | Cleanliness vs deleting small objects |
 | Spatial | `delta`, `alpha`, `holeFillingRadius`, `numIterations` | Surface smoothing with edge preservation | Smoothness vs processing cost |
 | Median | `KERNEL_3x3`, `KERNEL_5x5` | Aggressive salt-and-pepper cleanup | Noise removal vs edge/detail blur |
-
-For full parameter definitions and runtime configuration flow, see [`ImageFilters`](article://software-v3.depthai.depthai-components.nodes.image_filters), [`ImageFiltersConfig`](article://software-v3.depthai.depthai-components.messages.image_filters_config), and [`ToFDepthConfidenceFilterConfig`](article://software-v3.depthai.depthai-components.messages.tof_depth_confidence_filter_config).
 
 ## ToF motion blur
 
@@ -179,9 +226,22 @@ MAX_DIST_80MHZ_M = (phaseUnwrappingLevel + 1) * 1.873 + (phaseUnwrapErrorThresho
 MAX_DIST_100MHZ_M = (phaseUnwrappingLevel + 1) * 1.498 + (phaseUnwrapErrorThreshold / 2)
 ```
 
-## ToF FPS
+{% /pp-content %}
 
-Sensor/emitter can run up to 160 FPS. Effective depth output depends on decode/filter settings (for example burst mode and phase processing).
+{% option title="RVC4" /%}
+{% pp-content for="RVC4" %}
+
+ToF node performs decoding and filtering **on-device** in the phase domain before depth is computed. No data is transferred to the host for filtering. The outputs are:
+
+- **`depth`** (uint16, mm)
+- **`amplitude`** (uint8, log-compressed)
+- **`intensity`** (uint8, log-compressed)
+- **`confidence`** (uint8, log-compressed)
+- **`raw`** (packed, sensor-native format)
+
+{% /pp-content %}
+{% /pick-panel %}
+
 
 ## Usage
 
@@ -191,17 +251,15 @@ Sensor/emitter can run up to 160 FPS. Effective depth output depends on decode/f
 ```python
 pipeline = dai.Pipeline()
 
-socket = dai.CameraBoardSocket.AUTO
-preset = dai.ImageFiltersPresetMode.TOF_MID_RANGE
-tof = pipeline.create(dai.node.ToF).build(socket, preset)
+tof = pipeline.create(dai.node.ToF).build(
+    boardSocket=dai.CameraBoardSocket.AUTO,
+    profile=dai.ToFConfig.Profile.MID_RANGE,
+)
 
-# Base and filtered outputs
-raw_depth_q = tof.rawDepth.createOutputQueue()
-depth_q = tof.depth.createOutputQueue()
-
-# Runtime configuration queues (where available in the selected API binding)
-base_cfg_q = tof.tofBaseInputConfig.createInputQueue()
-filters_cfg_q = tof.imageFiltersInputConfig.createInputQueue()
+depth_q      = tof.depth.createOutputQueue()
+amplitude_q  = tof.amplitude.createOutputQueue()
+intensity_q  = tof.intensity.createOutputQueue()
+confidence_q = tof.confidence.createOutputQueue()
 ```
 {% /pp-content %}
 
@@ -212,18 +270,23 @@ dai::Pipeline pipeline;
 
 auto tof = pipeline.create<dai::node::ToF>()->build(
     dai::CameraBoardSocket::AUTO,
-    dai::ImageFiltersPresetMode::TOF_MID_RANGE
+    dai::ToFConfig::Profile::MID_RANGE
 );
 
-auto rawDepthQ = tof->rawDepth.createOutputQueue();
-auto depthQ = tof->depth.createOutputQueue();
+auto depthQ      = tof->depth.createOutputQueue();
+auto amplitudeQ  = tof->amplitude.createOutputQueue();
+auto intensityQ  = tof->intensity.createOutputQueue();
+auto confidenceQ = tof->confidence.createOutputQueue();
 ```
 {% /pp-content %}
 {% /pick-panel %}
 
 ## Examples
 
-- [RVC2 ToF example](article://software-v3.depthai.examples.rvc2.tof.tof)
+- [ToF Minimal](article://software-v3.depthai.examples.tof.tof_minimal) - minimal pipeline showing the `depth` output
+- [ToF All Queues](article://software-v3.depthai.examples.tof.tof_all_queues) - shows all main output queues on both RVC2 and RVC4
+- [ToF Align](article://software-v3.depthai.examples.tof.tof_align) - aligns ToF depth onto a mono camera
+- [ToF PointCloud](article://software-v3.depthai.examples.tof.tof_pointcloud) - colorized point cloud streamed to the DepthAI Visualizer
 - [ToF pointcloud + runtime tuning (oak-examples)](https://github.com/luxonis/oak-examples/tree/bbc446232ad9378e03e9cb89b04dbb9f99f2448f/depth-measurement/3d-measurement/tof-pointcloud)
 
 ## Reference

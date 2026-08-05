@@ -1,5 +1,6 @@
 ---
 title="OAK4 Getting Started"
+description = "Power, open, connect, and troubleshoot an OAK4 camera for first setup."
 ---
 
 # OAK4 Getting Started
@@ -16,7 +17,7 @@ The same process as in the video is described below in more detail.
 
 ## Power the camera
 
-OAK4 cameras can be powered in two ways:
+OAK4 cameras can be powered in a variety of ways:
 
 {% pick-panel default="PoE+" %}
 {% option title="PoE+" /%}
@@ -29,17 +30,19 @@ Use **PoE+** (802.3at 30W) with an injector or switch, for example [TL-SG1008P](
 {% /pp-content %}
 
 {% pp-content for="USB-C" %}
-For a **USB-C only connection**, we recommend a **30W** power supply. Use a **high-quality USB-C cable** and connect directly to a **USB 3.0 port** for best throughput. **15W** is still supported with throttled performance, which is still sufficient for most use cases. If you are using USB for both power and communication, connect the camera to a **USB-C port** on the host. **USB-A** cannot provide enough power in this setup.
+For a **USB-C only connection**, we recommend a **30W** power supply. The host USB-C port should be **USB Power Delivery (PD)** capable to handle OAK4 reliably. Use a **high-quality USB-C cable** and connect directly to a **USB 3.0 port** for best throughput. **15W** is still supported with throttled performance, which is still sufficient for most use cases. If you are using USB for both power and communication, connect the camera to a **USB-C port** on the host. **USB-A** cannot provide enough power in this setup. If you experience USB instability, see {% link href="scroll-to://USB instability" %}USB instability{% /link %} in Troubleshooting.
 
-{% img src="hardware/deploy/oak4-over-usb.drawio.png"  preview=true /%}
+{% img src="hardware/deploy/oak4-over-usb.drawio.webp"  preview=true /%}
 
 **If your host computer's USB port cannot provide enough power**, you can still use USB-C for communication while powering the camera over PoE+. In this case USB-A can also be used on host side as it handles only communication, but still make sure that it is USB port 3.0
 
-{% img src="hardware/deploy/oak4-over-usb-poepower.drawio.png" /%}
+{% img src="hardware/deploy/oak4-over-usb-poepower.drawio.webp" /%}
 
-For the best experience **we recommend connecting the camera to the internet**. You can do that by sharing your host PC internet connection:
-1. Install {% link href="article://software-v3.oak-apps.oakctl" %}oakctl{% /link %} on your host PC.
-2. Share the host PC internet connection with the camera:
+You can also split power and data the other way around: power the camera over **USB-C** from a host or power bank, and use the **network** for data and optional internet connectivity. In that setup, USB-C is used only for power while the camera communicates over Ethernet or a supported {% link href="article://hardware.platform.deploy.oak4-wifi" %}Wi-Fi adapter{% /link %}.
+
+For the best experience **we recommend connecting the camera to the internet**. You can do that by sharing host PC internet connection by: 
+1. Install {% link href="article://software-v3.oak-apps.oakctl" %}oakctl{% /link %} to your host PC.
+2. Share the host PC internet connection to the camera with 
 ```bash
 oakctl usbd enable
 ```
@@ -110,20 +113,73 @@ If you need to factory reset your OAK4 device, you can do so by pressing the **h
 3. Keep holding; at \~10 seconds the LED blinks **red** and then **turns off**, indicating that the factory reset has started.
 4. Release the button once the LED turns off and wait for the device to reboot (this may take a few seconds).
 
-{% img src="factory-reset.gif" /%}
+{% video src="factory-reset.webm" inline=true /%}
 
 ## Troubleshooting
 
 Jump to symptom:
 
+- {% link href="scroll-to://Outdated host or device software" %}Outdated host or device software{% /link %}
+- {% link href="scroll-to://Bad cables" %}Bad cables{% /link %}
 - {% link href="scroll-to://Red light (insufficient power)" %}Red light (insufficient power){% /link %}
 - {% link href="scroll-to://Blue light does not behave as expected" %}Blue light does not behave as expected{% /link %}
-- {% link href="scroll-to://Device visible in oakctl but not OAK Viewer" %}Device visible in oakctl but not OAK Viewer{% /link %}
+- {% link href="scroll-to://Device discovery problems" %}Device discovery problems{% /link %}
+- {% link href="scroll-to://Firewall or network configuration blocks connection" %}Firewall or network configuration blocks connection{% /link %}
 - {% link href="scroll-to://No DHCP" %}No DHCP{% /link %}
+- {% link href="scroll-to://PoE injector or switch problems" %}PoE injector or switch problems{% /link %}
+- {% link href="scroll-to://USB instability" %}USB instability{% /link %}
 - {% link href="scroll-to://Yellow light (throttled performance)" %}Yellow light (throttled performance){% /link %}
 - {% link href="scroll-to://Orange light (device issue)" %}Orange light (device issue){% /link %}
-- {% link href="scroll-to://Reset Button malfunction" %}Reset Button malfunction{% /link %}
+- {% link href="scroll-to://Reset button malfunction" %}Reset button malfunction{% /link %}
 
+### Outdated host or device software
+
+Outdated software is one of the most common causes of setup failures, discovery problems, unexpected LED behavior, and Hub setup issues. Before spending time on deeper troubleshooting, update the host tools and the device first.
+
+If you are using Python examples, custom scripts, or any other host application built on DepthAI, update the `depthai` package in the same environment where you run your code:
+
+```bash
+# Linux / macOS
+python3 -m pip install --upgrade --force-reinstall depthai
+
+# Windows
+python -m pip install --upgrade --force-reinstall depthai
+```
+
+Then update the host tools:
+
+- Update `oakctl` with `oakctl self-update`.
+- Update OAK Viewer to the latest version and restart it after the update.
+
+Update the Luxonis OS on device using `oakctl`:
+
+- Download and install oakctl on host
+{% partial file="software/oakctl/install-oakctl" /%}
+
+- Run the following command to update the OS on your OAK4 device:
+
+```bash
+oakctl device update
+```
+
+Follow the prompts to select the device and input the device password. The tool will automatically download the latest OS version and flash it to the device.
+
+After the update is complete, the device will reboot.
+
+If issues persist:
+
+- Reboot the host computer and reconnect the camera.
+- If updating with `oakctl` fails, do a {% link href="article://software-v3.sw-stack.luxonis-os" %}Full Luxonis OS Flash{% /link %}.
+
+
+### Bad cables
+
+Bad or incorrect cables are one of the most common causes of setup failures.
+
+- For PoE, use a known-good Cat5e or better cable and reseat both ends firmly.
+- For USB, use a data-capable USB-C cable. Charge-only cables can power the camera but still prevent communication.
+- Avoid damaged, loose, or very long cables. For USB runs longer than 2 m, use an active USB3 cable.
+- If moving the cable changes the behavior, replace it before troubleshooting anything else.
 
 ### Red light (insufficient power)
 
@@ -137,55 +193,74 @@ signal compliance. In such cases, OAK4 flashes red before booting and turning bl
 
 It is possible that your device has an older OS version that behaves differently - **blinks out of the box or does not light up at all**. In that case it is recommended to update the OS to the latest version. 
 
-Update the OS using `oakctl`:
+If LED behavior does not match this guide, continue with {% link href="scroll-to://Outdated host or device software" %}Outdated host or device software{% /link %}.
 
-- Download and install oakctl
-{% partial file="software/oakctl/install-oakctl" /%}
+### Device discovery problems
 
-- Run the following command to update the OS on your OAK4 device:
+If the camera does not appear in either `oakctl list` or OAK Viewer:
 
-```bash
-oakctl device update
-```
+- Confirm that the device has finished booting and the front LED has settled into its normal state.
+- Re-check power and cable quality first. Most discovery failures are still power, cable, or port issues.
+- For USB, try a different USB3 port and cable, avoid unpowered hubs or adapters, and make sure USB communication is enabled with `oakctl usbd enable`.
+- For PoE, make sure the host and camera are on the same local network segment and that the switch port is active.
+- If the device appears in `oakctl list` but not in OAK Viewer, continue with {% link href="scroll-to://Firewall or network configuration blocks connection" %}Firewall or network configuration blocks connection{% /link %}.
 
-Follow the prompts to select the device and input the device password. The tool will automatically download the latest OS version and flash it to the device.
+### Firewall or network configuration blocks connection
 
-After the update is complete, the device will reboot. **If the updating with oakctl failed**, you might need to do a {% link href="article://software-v3.sw-stack.luxonis-os"%}**Full Luxonis OS Flash**{% /link %}.
-
-### No DHCP
-
-By default, OAK4 will try to get a dynamic IP address from DHCP server. If no DHCP server is available on the network (for example, when connecting an OAK-4 directly to your computer through a PoE injector), the camera will fall back to a {% link href="https://en.wikipedia.org/wiki/Link-local_address" %}link-local{% /link %} address.
-To communicate with the device in this setup, configure your computer with a static IP in the `169.254.0.0/16` subnet—for example:
- - Address: `169.254.10.112`
- - Netmask: `255.255.0.0`
-
-Once configured, run `oakctl list` in the command line on your host computer, and you should see the camera detected.
-
-### Device visible in oakctl but not OAK Viewer
 If the camera appears in `oakctl list` but OAK Viewer shows no reachable device, discovery methods may differ on your network.
 
 Quick checks:
-1. Update tools and device software:
-   - `oakctl self-update`
-   - `oakctl device update`
-1. Verify host and camera are on the same subnet.
-1. Allow `11491/udp` (discovery) and `11490/tcp` (XLink) through the host firewall.
-1. Disable VPN temporarily.
-1. If your host uses multiple interfaces (Wi-Fi + Ethernet), ensure routing to the camera subnet uses the correct interface.
 
-See {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %} documentation for full troubleshooting details.
+- Update the camera and host tool to latest version
+- Verify that the host and camera are on the same subnet.
+- Allow `11491/udp` (discovery) and `11490/tcp` (XLink) through the host firewall.
+- Disable VPN temporarily.
+- If the host uses multiple interfaces such as Wi-Fi and Ethernet, make sure routing to the camera subnet uses the correct interface.
+- On managed networks, check for client isolation, blocked broadcast traffic, or ACLs that prevent local device discovery.
+
+### No DHCP
+
+By default, OAK4 will try to get a dynamic IP address from DHCP server. If no DHCP server is available on the network (for example, when connecting an OAK4 directly to your computer through a PoE injector), the camera will fall back to a {% link href="https://en.wikipedia.org/wiki/Link-local_address" %}link-local{% /link %} address.
+
+To communicate with the device in this setup, configure your computer with a static IP in the `169.254.0.0/16` subnet, for example:
+
+- Address: `169.254.10.112`
+- Netmask: `255.255.0.0`
+
+Once configured, run `oakctl list` in the command line on your host computer, and you should see the camera detected.
+
+### PoE injector or switch problems
+
+Some PoE problems look like software issues but are caused by the network equipment.
+
+- OAK4 requires **PoE+ (802.3at, 30 W)** for full-power operation. Standard PoE (802.3af, 15 W) is not enough.
+- Try a different PoE+ injector, switch port, or patch cable if the device intermittently reboots or never reaches a stable blue light.
+- Passive or non-compliant injectors can still power the device but may trigger a red warning LED during startup.
+- If the switch is heavily loaded or slow to negotiate, try a direct connection through a known-good PoE+ injector.
+
+### USB instability
+
+If the device disconnects randomly, drops to USB2 speeds, or becomes unreliable over time:
+
+- Connect directly to a host USB3 port instead of a front-panel port, dock, or unpowered hub.
+- For a USB-only connection, a host that is not USB power-delivery (PD) capable may still provide about 15 W, which is enough for the camera to boot but can leave the link at USB2 speeds. In that case, disconnect and rotate the USB-C connector on the camera side or host side, then reconnect and check whether the link comes up at USB3 speeds, which are recommended for image streaming.
+- Replace the cable with a shorter, higher-quality USB-C cable.
+- If the host port cannot provide enough power, power the camera over PoE+ and use USB only for communication like shown in the {% link href="scroll-to://Power the camera" %}Power the camera{% /link %} section.
+- Secure the cable so vibration or movement cannot momentarily interrupt the link.
+- If the problem remains, try another host or a powered USB3 hub to rule out host-controller instability.
+- USB-C and the M8 connector are only mutually exclusive for USB data when the connected M8 peripheral requires USB connectivity, such as the M8 Controller Box or M8 WiFi Adapter. Accessories such as the M8 FSYNC Splitter, M8 FSYNC cabling, and the M8 Debugging Adapter (OAK4) do not take over the USB data path, so USB-C can still be used for data with those connected. For connector details, see {% link href="article://hardware.platform.deploy.oak4-m8-interface" %}OAK4 M8 Interface Guide{% /link %}.
 
 ### Yellow light (throttled performance)
 
-If you see orange light on boot, the camera has detected a power supply between 15 and 20W and will boot into throttled performance mode. This will also cause it to boot slower, so wait a bit longer until the blue light shines.
+If you see a yellow light on boot, the camera has detected a power supply between 15 and 20 W and will boot into throttled performance mode. This will also cause it to boot slower, so wait a bit longer until the blue light shines.
 
 ### Orange light (device issue)
 
-If light glows orange, please contact support@luxonis.com due to potential device issue.
+If the light glows orange, please contact support@luxonis.com due to a potential device issue.
 
-### Reset Button malfunction
+### Reset button malfunction
 
-If pressing Reset Button between 5-10 seconds does not enter Setup (Blue light blinking) or Factory Reset (Blue light solid) the button might be malfunctioning. You can still switch to Setup mode with `oakctl adb shell agentconfd start-setup` or do Factory Reset with `oakctl adb shell agentconfd factory-reset`. To learn how to use adb, see Advanced section.
+If pressing the reset button between 5 and 10 seconds does not enter Setup (blue light blinking) or Factory Reset (blue light solid), the button might be malfunctioning. You can still switch to Setup mode with `oakctl adb shell agentconfd start-setup` or do a factory reset with `oakctl adb shell agentconfd factory-reset`. To learn how to use ADB, see the {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" %}Advanced guide{% /link %}.
 
 ## Next steps
 

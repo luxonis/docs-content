@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 const bucket = requiredEnv("DOCS_CONTENT_BUCKET");
 const prefix = requiredEnv("DOCS_R2_PREFIX").replace(/^\/+|\/+$/g, "");
@@ -30,7 +30,20 @@ if (!existsSync(bundleDir)) {
 
 const files = (await listFiles(bundleDir)).filter((file) => !relativeBundlePath(file).startsWith("ai-search/"));
 const manifest = files.find((file) => relativeBundlePath(file) === "manifest.json");
-const uploadFiles = manifest ? files.filter((file) => file !== manifest) : files;
+let uploadFiles = manifest ? files.filter((file) => file !== manifest) : files;
+
+// Previews skip assets identical to production (the worker serves those from prod). Opt-in and
+// preview-only — enable only after the runtime asset fallback is deployed, or previews 404.
+const assetDiff =
+  (process.env.DOCS_PREVIEW_ASSET_DIFF ?? "off").toLowerCase() === "on" && prefix.startsWith("previews/");
+if (assetDiff) {
+  const skipped = await computeUnchangedAssets(uploadFiles);
+  if (skipped.size > 0) {
+    const before = uploadFiles.length;
+    uploadFiles = uploadFiles.filter((file) => !skipped.has(file));
+    console.log(`Preview asset diff: skipping ${skipped.size} unchanged assets (served from production); uploading ${uploadFiles.length}/${before}.`);
+  }
+}
 
 console.log(`Uploading ${uploadFiles.length}${manifest ? " + manifest" : ""} files to r2://${bucket}/${prefix}/`);
 console.log(`Upload method: ${uploadMethod}`);
@@ -140,6 +153,60 @@ async function uploadOneWithS3(file, key) {
 
 async function uploadOneWithWrangler(file, key) {
   await run("npx", ["wrangler", "r2", "object", "put", `${bucket}/${key}`, "--file", file]);
+}
+
+// Asset files whose sha256 matches the current production release (no need to re-upload).
+async function computeUnchangedAssets(candidateFiles) {
+  if (!s3Client) {
+    console.warn("Preview asset diff requires R2_UPLOAD_METHOD=s3; uploading all assets.");
+    return new Set();
+  }
+  const [localInventory, prodInventory] = await Promise.all([readLocalInventory(), readProductionInventory()]);
+  if (!localInventory || !prodInventory) {
+    console.warn("Preview asset diff: production inventory unavailable; uploading all assets.");
+    return new Set();
+  }
+  const skip = new Set();
+  for (const file of candidateFiles) {
+    const rel = relativeBundlePath(file);
+    if (!rel.startsWith("assets/")) continue;
+    const prod = prodInventory[rel];
+    const local = localInventory[rel];
+    if (prod && local && prod.sha256 === local.sha256) skip.add(file);
+  }
+  return skip;
+}
+
+async function readLocalInventory() {
+  try {
+    return JSON.parse(await readFile(path.join(bundleDir, "manifest.json"), "utf8")).inventory ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function readProductionInventory() {
+  const aliasKey = (process.env.DOCS_PRODUCTION_ALIAS_KEY ?? "aliases/production.json").replace(/^\/+/, "");
+  const alias = await getR2Json(aliasKey);
+  const release = alias?.release ?? (alias?.releaseId ? `releases/${alias.releaseId}` : null);
+  if (!release) return null;
+  const prodPrefix = release.replace(/^\/+|\/+$/g, "");
+  if (prodPrefix === prefix) return null;
+  const manifest = await getR2Json(`${prodPrefix}/manifest.json`);
+  return manifest?.inventory ?? null;
+}
+
+async function getR2Json(key) {
+  try {
+    const response = await s3Client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    return JSON.parse(await response.Body.transformToString());
+  } catch (error) {
+    const status = error?.$metadata?.httpStatusCode;
+    const code = error?.Code ?? error?.name;
+    if (status === 404 || code === "NoSuchKey" || code === "NotFound") return null;
+    console.warn(`Preview asset diff: failed to read r2://${bucket}/${key}: ${error?.message ?? error}`);
+    return null;
+  }
 }
 
 async function listFiles(root) {

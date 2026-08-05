@@ -1,0 +1,40 @@
+name: Task - Analyze library
+
+on:
+  workflow_dispatch:
+    inputs:
+      library:
+        description: 'Library name (key in config/libraries.toml)'
+        required: true
+        type: string
+      version:
+        description: 'Library version (or configured branch name)'
+        required: true
+        type: string
+
+jobs:
+  analyze:
+    runs-on: ubuntu-22.04
+    name: Analyze library
+    permissions:
+      contents: read
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DOCS_ASSETS_BUCKET: ${{ vars.DOCS_ASSETS_BUCKET || 'docs-assets' }}
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_ASSETS_ACCESS_KEY_ID: ${{ secrets.R2_ASSETS_ACCESS_KEY_ID || secrets.R2_ACCESS_KEY_ID }}
+      R2_ASSETS_SECRET_ACCESS_KEY: ${{ secrets.R2_ASSETS_SECRET_ACCESS_KEY || secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install Jinja2 (required by depthai-core Meson build)
+        run: python -m pip install --upgrade pip jinja2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Analyze ${{ inputs.library }} ${{ inputs.version }}
+        run: node ./scripts/analyze-library.mjs "${{ inputs.library }}" "${{ inputs.version }}"
