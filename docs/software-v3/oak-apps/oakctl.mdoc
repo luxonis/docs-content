@@ -78,6 +78,8 @@ oakctl connect 10.0.1.24
 
 Optionally, you can store your device's password using `--with-password` flag. This will prevent you from entering the password every time the session expires.
 
+A connection to a device can be inspected using `oakctl device connection get`, or cleared with `oakctl device connection unset`.
+
 ### Find devices
 
 `oakctl` allows you to interact with your devices that have oak-agent installed. You can list all available devices (found on your network)
@@ -145,6 +147,7 @@ Some environment variables are set in each app by default:
 | `OAKAGENT_CONTAINER_ID` | Container ID (may differ from App ID if the app was updated). |
 | `OAKAGENT_APP_IDENTIFIER` | App identifier from `oakapp.toml`. |
 | `OAKAGENT_APP_VERSION` | App version from `oakapp.toml`. |
+| `DEPTHAI_CACHE_DIR` | Path to the DepthAI cache directory; prefer to not modify manually. |
 | `DEPTHAI_ZOO_MODELS_PATH` | Path to DepthAI Zoo models directory; set based on `depthai_models` field in `oakapp.toml`; prefer to not modify manually. |
 | `DEPTHAI_ZOO_CACHE_PATH` | Path to DepthAI Zoo cache directory; used for caching downloaded models; prefer to not modify manually. |
 | `DEPTHAI_ZOO_INTERNET_CHECK` | Enable internet connectivity check for model downloads; set based on `depthai_models` field in `oakapp.toml`; prefer to not modify manually. |
@@ -199,7 +202,7 @@ All app control commands accept both full and truncated App IDs as long as they 
 
 #### App control flow
 
-The basic commands to control the app are `start`, `stop`, and `delete`. First, let's **start the app**:
+The basic commands to control the app are `start`, `stop`, and `uninstall`. First, let's **start the app**:
 
 ```bash
 $ oakctl app start 612a745c-8d68-4264-a3d6-d06d14275ef5
@@ -240,7 +243,7 @@ Stopping app 612a745c-8d68-4264-a3d6-d06d14275ef5 ...
 
 And here is how you can **delete the app**:
 ```bash
-$ oakctl app delete 612a745c-8d68-4264-a3d6-d06d14275ef5
+$ oakctl app uninstall 612a745c-8d68-4264-a3d6-d06d14275ef5
 Deleting app 612a745c-8d68-4264-a3d6-d06d14275ef5 ...
   App has been deleted!
 ```
@@ -255,6 +258,8 @@ You can also disable the app with the `disable` command:
 ```bash
 oakctl app disable <app-id>
 ```
+
+Note that some app commands such as `start`, `restart`, `stop`, `uninstall`, `enable`, and `disable` support a flag `--all` (or `-a` for short) instead of a specific app ID to perform their action on all apps installed on the device.
 
 To interactively attach to the already running App on the device use the `exec` command:
 ```bash
@@ -406,7 +411,7 @@ oakctl device update --url=[URL]
 oakctl device update --path=[PATH]
 ```
 
-Update command works only if the device is connected to the internet.
+The update command works only if the device is connected to the internet.
 If yours is not, the flag `--local` can be used to download the file locally on your machine and then transfer it to the device once download is complete:
 ```bash
 oakctl device update --local
@@ -433,25 +438,77 @@ This command will prompt you to set a password.
 #### Device Flash
 You can flash the device (USB only) with a new Luxonis OS image using the following command:
 ```bash
-oakctl device flash [<path-to-tar.xz>]
+oakctl device reflash [<path-to-tar.xz>]
 ```
 
 Path to the `*.tar.xz` image is optional; if not specified, the latest stable image will be downloaded and flashed. For detailed flashing and OS update instructions see {% link href="article://software-v3.sw-stack.luxonis-os" %}updating OS page{% /link %}.
 
 ## oak-agent
 
-`oak-agent` is a service that runs on the OAK4 device and manages the containers. It's responsible:
-
-- Managing apps, running containers
-- Communicating with the `oakctl` tool
-- Communicating with the Hub (cloud platform)
+`oak-agent` is a service that runs on the OAK4 device and manages the containers. It's responsible for:
+- managing apps, running containers;
+- communicating with the `oakctl` tool;
+- communicating with the Hub (cloud platform).
 
 ### Containers
 
-oak-agent uses `runc` as a lightweight container runtime, which is also what Docker/Podman uses. 
+`oak-agent` uses `runc` as a lightweight container runtime, which is also what Docker/Podman uses. 
 We opted-in for `runc` because it's lightweight and gives us full control over the container lifecycle.
 
 ## Release Notes for oakctl and oak-agent
+
+### oakctl v0.27.1 (August 3, 2026)
+
+#### Fixed
+- `oakctl` panic on initialization.
+
+### oakctl v0.27.0 (July 30, 2026)
+
+#### Added
+- Wi-Fi configuration support in the `oakctl device setup apply` and `oakctl device setup apply-b64` commands.
+- `oakctl registry login` and `oakctl registry logout` for authenticating with container registries. This enables private image pulls and helps avoid unauthenticated pull rate limits.
+- The `--all` flag for `oakctl app uninstall`, `start`, `stop`, `restart`, `enable`, and `disable`.
+- `oakctl device sahara enable|disable` to enable or disable Sahara on a device.
+- `oakctl device uart enable|disable` to enable or disable Linux kernel logs and the login shell over UART.
+- License and 3rd party license notices distribution
+
+#### Fixed
+- Fixed `oakctl app prune-storage` for apps that have been updated.
+- Fixed a long delay when starting `oakctl` commands if a default route was configured but the internet was unreachable.
+- Fixed timeouts when running `oakctl app prune-storage`.
+- Fixed `oakctl app exec -i` when an app mounts `/dev`.
+- Improved `oakctl list` output for devices connected over USB that are not reachable over the network.
+- `oakctl device reflash` on Windows 11
+
+### agent v0.25.0 (July 15, 2026)
+
+#### Added
+- New private HTTP API endpoints (`device-reboot`, `app-stop`, `app-restart`).
+- Support for: `oakctl device sahara enable|disable` to enable or disable Sahara on the device.
+- Support for `oakctl device uart enable|disable` to enable or disable the linux kernel logs and login shell on UART.
+- Persistent logs:
+  - Use journald for logging oakapp output.
+  - Ability to ingest app logs into hub.
+- License notices.
+- Added `wifi` support for device setup.
+- Support for `--all` flag on `oakctl app` `uninstall`, `start`, `stop`, `restart`, `enable`, `disable`.
+
+#### Fixed
+- Fixed `app prune-storage` timeout
+
+### agent v0.23.0 (June 17, 2026)
+
+#### Changed
+- App shutdown: apps are now stopped gracefully by sending SIGTERM to the app process and waiting for it to exit, instead of forcefully killing the container immediately. This allows apps to perform cleanup during shutdown.
+
+#### Fixed
+- Fixed partial device setup state on failure to retrieve Hub service URLs.
+- `oakctl app prune storage` for apps which have been updated.
+
+### agent v0.22.1 (June 2, 2026)
+
+#### Added
+- Deletion of deleted containers to `oakctl app prune-storage`
 
 ### oakctl v0.23.0 (May 29, 2026)
 
@@ -472,6 +529,11 @@ We opted-in for `runc` because it's lightweight and gives us full control over t
 #### Changed
 - Removed deprecation notices from `oakctl list`, `oakctl connect`, `oakctl setup`, `oakctl setup-b64`, and `oakctl start-setup`.
 - Made `oakctl list` and `oakctl connect` visible again in help output.
+
+### agent v0.20.0 (May 7, 2026)
+
+#### Added
+- USB Internet sharing support.
 
 ### agent v0.19.1, oakctl v0.20.0 (May 5, 2026)
 
