@@ -6,10 +6,22 @@ import path from "node:path";
 
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
 const outputDir = process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle";
+const sharedLibraryCacheDir = process.env.SHARED_LIBRARY_CACHE_DIR ?? "dist/library-cache";
 const copiedRoots = ["docs", "partials", "faqs", "flows", "charts", "swaggers", "config", "changelog", "archive", "assets"];
 const sourceFileCacheRoot = "source-file-cache";
 const libraryCacheRoot = "library-cache";
 const aiSearchRoot = "ai-search";
+// English -> Chinese nav title map from translate-zh.mjs; if absent, zh nav falls back to English.
+const NAV_TITLES_FILE = path.join(process.env.TRANSLATION_CACHE_DIR ?? ".cache/translations", "zh", "nav-titles.json");
+
+async function loadNavTitles() {
+  if (!existsSync(NAV_TITLES_FILE)) return {};
+  try {
+    return JSON.parse(await readFile(NAV_TITLES_FILE, "utf8"));
+  } catch {
+    return {};
+  }
+}
 const PRODUCT_CATALOG_URLS = [
   process.env.PRODUCT_CATALOG_URL ?? "https://docs-assets.luxonis.com/product-catalog.json",
   process.env.PRODUCT_CATALOG_SNAPSHOT_URL ?? "https://docs-assets.luxonis.com/product-catalog-snapshot.json",
@@ -119,7 +131,7 @@ function addRoute(root, file, frontmatter, sourcePath, language = "en") {
   }
 }
 
-async function applyDirConfig(root, docsDir = "docs", nodes = root, rel = "") {
+async function applyDirConfig(root, docsDir = "docs", nodes = root, rel = "", navTitles = {}) {
   const dataPath = path.join(docsDir, rel, "_data.toml");
   let config = null;
   if (existsSync(dataPath)) config = parseDirConfig(await readFile(dataPath, "utf8"));
@@ -136,9 +148,10 @@ async function applyDirConfig(root, docsDir = "docs", nodes = root, rel = "") {
     const childDataPath = path.join(docsDir, childRel, "_data.toml");
     if (existsSync(childDataPath)) {
       const childConfig = parseDirConfig(await readFile(childDataPath, "utf8"));
-      if (childConfig.sidebarName) node.link.text = childConfig.sidebarName;
+      // Localize the sidebar group title from the nav-titles map, falling back to English.
+      if (childConfig.sidebarName) node.link.text = navTitles[childConfig.sidebarName] ?? childConfig.sidebarName;
     }
-    await applyDirConfig(root, docsDir, node.navigation ?? {}, childRel);
+    await applyDirConfig(root, docsDir, node.navigation ?? {}, childRel, navTitles);
   }
 }
 
@@ -213,6 +226,8 @@ function generateLlmsTxt(navigation, productCatalog) {
     "Luxonis builds spatial AI and robotic vision hardware, software, and cloud tools. OAK is the Luxonis camera and compute platform for depth perception, computer vision, and on-device AI.",
     "",
     `For building apps with a connected device, start with [oakctl](${markdownUrlForRoute("/software-v3/oak-apps/oakctl")}).`,
+    "",
+    `If you are an AI coding agent, install the [Luxonis Agent Skills](${markdownUrlForRoute("/software-v3/agent-tools/agent-skills")}) to set up an OAK camera, scope a project, and build a working app: \`npx skills@latest add luxonis/skills\`. The skills work in Claude Code, Cursor, Codex, and other agent harnesses. See [Agent Tools](${markdownUrlForRoute("/software-v3/agent-tools")}) for chat.luxonis.com and other agent tooling.`,
     "",
   ];
 
@@ -358,7 +373,9 @@ async function buildLibraryCache(inventory) {
 
   const cacheDir = path.join(outputDir, libraryCacheRoot);
   await mkdir(path.join(cacheDir, "manifests"), { recursive: true });
-  await mkdir(path.join(cacheDir, "schemas"), { recursive: true });
+  await rm(sharedLibraryCacheDir, { recursive: true, force: true });
+  await mkdir(path.join(sharedLibraryCacheDir, "schemas"), { recursive: true });
+  const sharedInventory = {};
   const configPath = path.join(cacheDir, "config.json");
   await writeFile(configPath, `${JSON.stringify(libraries, null, 2)}\n`);
   inventory[`${libraryCacheRoot}/config.json`] = { sha256: await hashFile(configPath), bytes: (await stat(configPath)).size };
@@ -400,21 +417,24 @@ async function buildLibraryCache(inventory) {
         continue;
       }
       const content = await response.text();
-      const schemaDir = path.join(cacheDir, "schemas", library, encodeURIComponent(version));
+      const schemaDir = path.join(sharedLibraryCacheDir, "schemas", library, encodeURIComponent(version));
       await mkdir(schemaDir, { recursive: true });
       const schemaPath = path.join(schemaDir, "schema");
       await writeFile(schemaPath, content);
-      inventory[`${libraryCacheRoot}/schemas/${library}/${encodeURIComponent(version)}/schema`] = {
+      sharedInventory[`schemas/${library}/${encodeURIComponent(version)}/schema`] = {
         sha256: createHash("sha256").update(content).digest("hex"),
         bytes: Buffer.byteLength(content),
       };
     }
   }
 
-  return { libraries: usedLibraries, usages: usages.length };
+  const sharedIndexPath = path.join(sharedLibraryCacheDir, "index.json");
+  await writeFile(sharedIndexPath, `${JSON.stringify({ schemaVersion: 1, objects: sharedInventory }, null, 2)}\n`);
+
+  return { libraries: usedLibraries, usages: usages.length, sharedSchemas: Object.keys(sharedInventory).length };
 }
 
-async function buildSiteStructure(inventory, language = "en") {
+async function buildSiteStructure(inventory, language = "en", navTitles = {}) {
   const frontmatterByFile = {};
   const routes = {};
   const navigation = {};
@@ -431,7 +451,7 @@ async function buildSiteStructure(inventory, language = "en") {
     routes[route.id] = { ...route, file, frontmatter };
     addRoute(navigation, file, frontmatter, file, language);
   }
-  await applyDirConfig(navigation);
+  await applyDirConfig(navigation, "docs", navigation, "", navTitles);
   updateChildrenCounts(navigation);
   return { navigation, frontmatter: frontmatterByFile, routes };
 }
@@ -560,8 +580,9 @@ for (const root of copiedRoots) {
 const sourceFileCache = await buildSourceFileCache(inventory);
 const libraryCache = await buildLibraryCache(inventory);
 const productCatalog = await fetchProductCatalog();
+const navTitlesZh = await loadNavTitles();
 const siteStructure = await buildSiteStructure(inventory, "en");
-const zhSiteStructure = await buildSiteStructure(inventory, "zh");
+const zhSiteStructure = await buildSiteStructure(inventory, "zh", navTitlesZh);
 const aiSearchMetadata = await buildAiSearchDocuments(inventory, siteStructure.routes, productCatalog);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);
@@ -596,4 +617,5 @@ console.log(`Files: ${Object.keys(inventory).length}`);
 console.log(`Generated navigation/routes/frontmatter for ${Object.keys(siteStructure.routes).length} en pages and ${Object.keys(zhSiteStructure.routes).length} zh pages`);
 console.log(`Cached ${Object.keys(sourceFileCache).length} source files`);
 console.log(`Cached library data for ${libraryCache.libraries?.length ?? 0} libraries used by ${libraryCache.usages ?? 0} library-context tags`);
+console.log(`Wrote ${libraryCache.sharedSchemas ?? 0} shared library schemas to ${sharedLibraryCacheDir} (uploaded separately, not in the content bundle)`);
 console.log(`Generated ${Object.keys(aiSearchMetadata).length} AI Search documents`);

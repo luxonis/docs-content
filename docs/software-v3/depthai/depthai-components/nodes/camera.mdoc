@@ -28,6 +28,7 @@ cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
   It is not applied automatically to any stream.
 - Undistortion keeps the original frame intrinsics, meaning the effective FOV
   is usually a bit reduced on the corners, especially for wide‑angle lenses.
+- **Runtime exposure control** through [`CameraControl`](article://software-v3.depthai.depthai-components.messages.camera_control), including `setAutoExposureMaxISO()` when you want auto exposure to stay below a chosen ISO ceiling.
 - **`requestFullResolutionOutput()`** with safety guard (stays ≤ 5 K×4 K unless
   you pass `useHighestResolution=True`).
 - **`setMockIsp()`** for synthetic or recorded inputs (attach a
@@ -79,7 +80,7 @@ outputs=[
 
 ### Resizing modes
 
-{% img src="software/depthai/resize_modes.excalidraw.png" preview=true max-width="1000" /%}
+{% img src="software/depthai/resize_modes.excalidraw.webp" preview=true max-width="1000" /%}
 
 - **Crop**: No NN accuracy decrease. **Cons**: Frame is cropped, so it's not full FOV.
 - **Letterbox**: Preserves full FOV. **Cons**: Smaller "frame" means less features might decrease NN accuracy.
@@ -134,6 +135,33 @@ auto hdOut = cam->requestOutput({1280,720}, dai::ImgFrame::Type::BGR888p,
 auto full  = cam->requestFullResolutionOutput(dai::ImgFrame::Type::BGR888p, 1);
 ```
 
+{% /pp-content %}
+{% /pick-panel %}
+
+## Auto exposure ISO ceiling
+
+When auto exposure is enabled, you can cap the maximum ISO that the camera is allowed to use. This is useful in low-light scenes where you want to limit sensor gain and keep image noise under control.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+control_q = cam.inputControl.createInputQueue()
+
+ctrl = dai.CameraControl()
+ctrl.setAutoExposureMaxISO(800)
+control_q.send(ctrl)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto controlQ = cam->inputControl.createInputQueue();
+
+dai::CameraControl ctrl;
+ctrl.setAutoExposureMaxISO(800);
+controlQ->send(ctrl);
+```
 {% /pp-content %}
 {% /pick-panel %}
 
