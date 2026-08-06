@@ -52,13 +52,19 @@ From `docs-content`, run:
 npm run dev:website
 ```
 
+On Windows, run:
+
+```powershell
+npm run dev:website:win
+```
+
 or, for compatibility with the old docs workflow:
 
 ```bash
 ./start.sh develop
 ```
 
-The dev wrapper runs the runtime Worker in Docker, mounts this content repo, builds a file-backed local content bundle, and serves it at:
+The Unix dev wrapper runs the runtime Worker in Docker. The Windows wrapper runs the same local Worker with Node.js, using `runtime/`, `DOCS_RUNTIME_DIR`, or a sibling `../docs-runtime` checkout. Both paths mount this content repo, build a file-backed local content bundle, and serve it at:
 
 ```text
 http://127.0.0.1:3000

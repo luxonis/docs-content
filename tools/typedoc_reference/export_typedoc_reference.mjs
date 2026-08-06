@@ -1,0 +1,448 @@
+#!/usr/bin/env node
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const REFLECTION_KIND = {
+  Class: 128,
+  Interface: 256,
+  Property: 1024,
+  Function: 64,
+  Variable: 32,
+  TypeAlias: 2097152,
+};
+
+function parseArgs(argv) {
+  const args = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const item = argv[index];
+    if (!item.startsWith("--")) {
+      throw new Error(`Unexpected positional argument: ${item}`);
+    }
+    const key = item.slice(2);
+    const next = argv[index + 1];
+    if (!next || next.startsWith("--")) {
+      args[key] = true;
+    } else {
+      args[key] = next;
+      index += 1;
+    }
+  }
+  return args;
+}
+
+function requireArg(args, name) {
+  const value = args[name];
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`Missing required option --${name}`);
+  }
+  return value;
+}
+
+function escapeToml(value) {
+  return String(value).replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+}
+
+function escapeTable(value) {
+  return String(value).replaceAll("\n", " ").replaceAll("|", "\\|").trim();
+}
+
+function kebabCase(value) {
+  return String(value)
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
+}
+
+function frontmatter(title, description) {
+  return [
+    "---",
+    `title = "${escapeToml(title)}"`,
+    `description = "${escapeToml(description)}"`,
+    'layout = "article"',
+    "---",
+    "",
+  ].join("\n");
+}
+
+function commentPartsToMarkdown(parts = []) {
+  return parts
+    .map((part) => {
+      switch (part.kind) {
+        case "text":
+          return part.text ?? "";
+        case "code":
+          return part.text ?? "";
+        case "inline-tag":
+          return part.text || part.target || "";
+        default:
+          return part.text ?? "";
+      }
+    })
+    .join("")
+    .replace(/\s+\n/g, "\n")
+    .trim();
+}
+
+function summaryOf(reflection) {
+  return commentPartsToMarkdown(reflection?.comment?.summary ?? []);
+}
+
+function blockTags(reflection, tagName) {
+  return (reflection?.comment?.blockTags ?? [])
+    .filter((tag) => tag.tag === tagName)
+    .map((tag) => commentPartsToMarkdown(tag.content ?? []))
+    .filter(Boolean);
+}
+
+function sourceOf(reflection) {
+  const source = reflection?.sources?.[0];
+  if (!source?.fileName) return null;
+  const suffix = source.line ? `:${source.line}` : "";
+  return `${source.fileName}${suffix}`;
+}
+
+function typeToString(type) {
+  if (!type) return "unknown";
+  switch (type.type) {
+    case "intrinsic":
+      return type.name;
+    case "literal":
+      return typeof type.value === "string" ? JSON.stringify(type.value) : String(type.value);
+    case "reference": {
+      const args = type.typeArguments?.length
+        ? `<${type.typeArguments.map(typeToString).join(", ")}>`
+        : "";
+      return `${type.name ?? "unknown"}${args}`;
+    }
+    case "array":
+      return `${typeToString(type.elementType)}[]`;
+    case "tuple":
+      return `[${(type.elements ?? []).map(typeToString).join(", ")}]`;
+    case "union":
+      return (type.types ?? []).map(typeToString).join(" | ");
+    case "intersection":
+      return (type.types ?? []).map(typeToString).join(" & ");
+    case "reflection":
+      return reflectionTypeToString(type.declaration);
+    case "typeOperator":
+      return `${type.operator} ${typeToString(type.target)}`;
+    case "query":
+      return `typeof ${type.queryType?.name ?? "unknown"}`;
+    case "indexedAccess":
+      return `${typeToString(type.objectType)}[${typeToString(type.indexType)}]`;
+    case "conditional":
+      return "conditional";
+    case "unknown":
+      return "unknown";
+    default:
+      return type.name ?? type.type ?? "unknown";
+  }
+}
+
+function reflectionTypeToString(declaration) {
+  const signatures = declaration?.signatures ?? [];
+  if (signatures.length > 0) {
+    return signatures.map(signatureToString).join(" | ");
+  }
+  const children = declaration?.children ?? [];
+  if (children.length > 0) {
+    const fields = children.slice(0, 6).map((child) => {
+      const optional = child.flags?.isOptional ? "?" : "";
+      return `${child.name}${optional}: ${typeToString(child.type)}`;
+    });
+    const suffix = children.length > fields.length ? "; ..." : "";
+    return `{ ${fields.join("; ")}${suffix} }`;
+  }
+  const indexSignature = declaration?.indexSignatures?.[0];
+  if (indexSignature) {
+    const parameter = indexSignature.parameters?.[0];
+const keyType = typeToString(parameter?.type);
+    const valueType = typeToString(indexSignature.type);
+    return `{ [${parameter?.name ?? "key"}: ${keyType}]: ${valueType} }`;
+  }
+  return "object";
+}
+
+function signatureToString(signature) {
+  const params = (signature.parameters ?? [])
+    .map((param) => {
+      const optional = param.flags?.isOptional ? "?" : "";
+      return `${param.name}${optional}: ${typeToString(param.type)}`;
+    })
+    .join(", ");
+  return `(${params}) => ${typeToString(signature.type)}`;
+}
+
+function reflectionSignature(reflection) {
+  if (reflection.signatures?.length) {
+    return reflection.signatures.map(signatureToString).join("\n");
+  }
+  if (reflection.type) {
+    return typeToString(reflection.type);
+  }
+  return "";
+}
+
+function declarationChildren(reflection) {
+  const direct = reflection.children ?? [];
+  const fromDeclaration = reflection.type?.declaration?.children ?? [];
+  const fromIntersections = (reflection.type?.types ?? [])
+    .flatMap((type) => type.declaration?.children ?? []);
+  return [...direct, ...fromDeclaration, ...fromIntersections];
+}
+
+function groupTitle(reflection) {
+  if (reflection.kind === REFLECTION_KIND.Class) return "Classes";
+  if (reflection.kind === REFLECTION_KIND.Interface) return "Interfaces";
+  if (reflection.kind === REFLECTION_KIND.Function) return "Functions";
+  if (reflection.kind === REFLECTION_KIND.Variable) {
+    const typeName = reflection.type?.name ?? "";
+    return typeName.includes("React.FC") ? "Components" : "Constants";
+  }
+  if (reflection.kind === REFLECTION_KIND.TypeAlias) return "Types";
+  return "Exports";
+}
+
+function pageKeyForReflection(reflection) {
+  const source = reflection.sources?.[0]?.fileName;
+  if (!source) return "exports";
+  const parsed = path.posix.parse(source.replaceAll("\\", "/"));
+  const dir = parsed.dir;
+  const file = kebabCase(parsed.name.replace(/\.(tsx?|jsx?)$/, ""));
+  return dir ? `${dir}/${file}` : file;
+}
+
+function articlePath(root, relPath) {
+  const withoutMdoc = relPath.replace(/\.mdoc$/, "").replace(/\/_index$/, "");
+  const suffix = withoutMdoc ? `.${withoutMdoc.replaceAll("/", ".")}` : "";
+  return `${root}${suffix}`;
+}
+
+function pageTitleFromKey(projectName, key) {
+  if (key === "exports") return `${projectName} Exports`;
+  const leaf = key.split("/").at(-1);
+  return leaf
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function renderMembersTable(reflection) {
+  const members = declarationChildren(reflection);
+  if (members.length === 0) return "";
+  const lines = ["| Name | Type | Description |", "| --- | --- | --- |"];
+  for (const member of members) {
+    const optional = member.flags?.isOptional ? "?" : "";
+    lines.push(
+      `| \`${escapeTable(member.name)}${optional}\` | \`${escapeTable(
+        typeToString(member.type),
+      )}\` | ${escapeTable(summaryOf(member))} |`,
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function renderParameters(signature) {
+  const params = signature?.parameters ?? [];
+  if (params.length === 0) return "";
+  const lines = ["| Parameter | Type | Description |", "| --- | --- | --- |"];
+  for (const param of params) {
+    const optional = param.flags?.isOptional ? "?" : "";
+    lines.push(
+      `| \`${escapeTable(param.name)}${optional}\` | \`${escapeTable(
+        typeToString(param.type),
+      )}\` | ${escapeTable(summaryOf(param))} |`,
+    );
+  }
+  return ["#### Parameters", "", lines.join("\n"), ""].join("\n");
+}
+
+function renderReflection(reflection) {
+  const lines = [`### ${reflection.name}`, ""];
+  const source = sourceOf(reflection);
+  if (source) lines.push(`Source: \`${source}\``, "");
+
+  const signature = reflectionSignature(reflection);
+  if (signature) {
+    lines.push("```ts", signature, "```", "");
+  }
+
+  const summary = summaryOf(reflection) || summaryOf(reflection.signatures?.[0]);
+  if (summary) lines.push(summary, "");
+
+  for (const remark of blockTags(reflection, "@remarks")) {
+    lines.push("#### Remarks", "", remark, "");
+  }
+
+  const params = renderParameters(reflection.signatures?.[0]);
+  if (params) lines.push(params);
+
+  for (const returns of blockTags(reflection.signatures?.[0], "@returns")) {
+    lines.push("#### Returns", "", returns, "");
+  }
+
+  const table = renderMembersTable(reflection);
+  if (table) lines.push("#### Members", "", table);
+
+  return lines.join("\n").trimEnd();
+}
+
+function renderIndex({ doc, projectName, packageName, sourceRef, sourceSha, pages, articleRoot }) {
+  const lines = [
+    frontmatter(
+      `${projectName} API Reference`,
+      `Generated API reference for ${packageName}.`,
+    ),
+    `# ${projectName} API Reference`,
+    "",
+    `TypeScript API: \`${packageName}\``,
+    "",
+  ];
+
+  const version = doc.packageVersion ?? doc.version;
+  if (version) lines.push(`Package version: \`${version}\``, "");
+  if (sourceRef && sourceSha) {
+    lines.push(`Source version: \`${sourceRef}\` (commit \`${sourceSha}\`)`, "");
+  }
+  else if (sourceRef) lines.push(`Source version: \`${sourceRef}\``, "");
+  else if (sourceSha) lines.push(`Source commit: \`${sourceSha}\``, "");
+
+  lines.push("## Pages", "");
+  for (const page of pages) {
+    const target = articlePath(articleRoot, page.relPath);
+    lines.push(`- {% link href="article://${target}" %}${page.title}{% /link %}`);
+  }
+  lines.push("");
+  return `${lines.join("\n").trim()}\n`;
+}
+
+function renderPage({ packageName, page }) {
+  const lines = [
+    frontmatter(
+      page.title,
+      `Generated API reference for ${packageName} exports from ${page.sourceLabel}.`,
+    ),
+    `# ${page.title}`,
+    "",
+    `TypeScript source: \`${page.sourceLabel}\``,
+    "",
+  ];
+
+  const groups = Map.groupBy(page.reflections, groupTitle);
+  const order = [
+    "Components",
+    "Classes",
+    "Interfaces",
+    "Types",
+    "Functions",
+    "Constants",
+    "Exports",
+  ];
+  for (const title of order) {
+    const reflections = groups.get(title) ?? [];
+    if (reflections.length === 0) continue;
+    lines.push(`## ${title}`, "");
+    for (const reflection of reflections.sort((a, b) => a.name.localeCompare(b.name))) {
+      lines.push(renderReflection(reflection), "");
+    }
+  }
+
+  return `${lines.join("\n").trim()}\n`;
+}
+
+async function writeNavigationFiles(outputDir, pages, rootSidebarName) {
+  const childrenByDir = new Map();
+  for (const page of pages) {
+    const dir = path.posix.dirname(page.relPath);
+    const child = path.posix.basename(page.relPath, ".mdoc");
+    const existing = childrenByDir.get(dir) ?? new Set();
+    existing.add(child);
+    childrenByDir.set(dir, existing);
+
+    const parts = dir === "." ? [] : dir.split("/");
+    for (let index = 0; index < parts.length; index += 1) {
+      const parent = parts.slice(0, index).join("/") || ".";
+      const childDir = parts[index];
+      const parentSet = childrenByDir.get(parent) ?? new Set();
+      parentSet.add(childDir);
+      childrenByDir.set(parent, parentSet);
+    }
+  }
+
+  for (const [dir, children] of childrenByDir) {
+    const fsDir = dir === "." ? outputDir : path.join(outputDir, dir);
+    await mkdir(fsDir, { recursive: true });
+    const ordered = [...children].sort();
+    const sidebarName = dir === "." ? rootSidebarName : pageTitleFromKey("", dir).trim();
+    const content = [
+      `children_order = [${ordered.map((child) => JSON.stringify(child)).join(", ")}]`,
+      `sidebar_name = "${escapeToml(sidebarName || "API Reference")}"`,
+      "",
+    ].join("\n");
+    await writeFile(path.join(fsDir, "_data.toml"), content, "utf8");
+  }
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const input = requireArg(args, "input");
+  const outputDir = path.resolve(requireArg(args, "output-dir"));
+  const articleRoot = requireArg(args, "article-root")
+    .replace(/^article:\/\//, "")
+    .replace(/\.+$/, "");
+  const doc = JSON.parse(await readFile(input, "utf8"));
+  const packageName = args["package-name"] || doc.packageName || doc.name;
+  const projectName = args["project-name"] || doc.name || packageName;
+
+  const children = (doc.children ?? []).filter((child) => child.name && child.kind !== undefined);
+  const pagesByKey = new Map();
+  for (const reflection of children) {
+    const key = pageKeyForReflection(reflection);
+    const existing = pagesByKey.get(key) ?? {
+      key,
+      relPath: `${key}.mdoc`,
+      title: pageTitleFromKey(projectName, key),
+      sourceLabel: reflection.sources?.[0]?.fileName ?? "exports",
+      reflections: [],
+    };
+    existing.reflections.push(reflection);
+    pagesByKey.set(key, existing);
+  }
+
+  const pages = [...pagesByKey.values()].sort((a, b) => a.relPath.localeCompare(b.relPath));
+  await rm(outputDir, { recursive: true, force: true });
+  await mkdir(outputDir, { recursive: true });
+  await writeNavigationFiles(outputDir, pages, projectName);
+  await writeFile(
+    path.join(outputDir, "_index.mdoc"),
+    renderIndex({
+      doc,
+      projectName,
+      packageName,
+      sourceRef: args["source-ref"],
+      sourceSha: args["source-sha"],
+      pages,
+      articleRoot,
+    }),
+    "utf8",
+  );
+
+  for (const page of pages) {
+    const outputPath = path.join(outputDir, page.relPath);
+    await mkdir(path.dirname(outputPath), { recursive: true });
+    await writeFile(
+      outputPath,
+      renderPage({ packageName, page }),
+      "utf8",
+    );
+  }
+
+  console.log(`Generated ${pages.length + 1} page(s) in ${outputDir}`);
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});
+

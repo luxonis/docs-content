@@ -1,0 +1,139 @@
+name: Update TypeScript API references
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Check upstream frontend library references every Monday at 05:30 UTC.
+    - cron: "30 5 * * 1"
+
+concurrency:
+  group: update-typedoc-references
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Read reference-export manifest
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - id: matrix
+        name: Build package matrix
+        run: |
+          echo "matrix=$(node tools/typedoc_reference/workflow.mjs matrix \
+            --manifest tools/typedoc_reference/packages.toml)" >> "$GITHUB_OUTPUT"
+
+  export:
+    name: Export ${{ matrix.id }}
+    needs: prepare
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node_version }}
+      - id: source_ref
+        name: Resolve source ref
+        env:
+          GITHUB_TOKEN: ${{ secrets.DOCS_REFERENCE_SOURCE_TOKEN || github.token }}
+        run: |
+          node tools/typedoc_reference/workflow.mjs resolve-source-ref \
+            --manifest tools/typedoc_reference/packages.toml \
+            --package-id "${{ matrix.id }}" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Check out ${{ matrix.source }} at ${{ steps.source_ref.outputs.source_ref }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.source }}
+          ref: ${{ steps.source_ref.outputs.source_ref }}
+          path: upstream
+          persist-credentials: false
+          token: ${{ secrets.DOCS_REFERENCE_SOURCE_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node_version }}
+          cache: npm
+          cache-dependency-path: upstream/package-lock.json
+      - id: source
+        name: Record immutable source revision
+        run: |
+          echo "source_sha=$(git -C upstream rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Install source dependencies
+        working-directory: upstream
+        run: npm ci
+      - name: Generate strict API reference
+        run: |
+          node tools/typedoc_reference/workflow.mjs export \
+            --manifest tools/typedoc_reference/packages.toml \
+            --package-id "${{ matrix.id }}" \
+            --source-root "$GITHUB_WORKSPACE/upstream" \
+            --output-dir "$RUNNER_TEMP/typedoc-reference-${{ matrix.id }}" \
+            --source-ref "${{ steps.source_ref.outputs.source_ref }}" \
+            --source-sha "${{ steps.source.outputs.source_sha }}"
+      - id: apply
+        name: Apply changed generated tree
+        run: |
+          node tools/typedoc_reference/workflow.mjs apply \
+            --manifest tools/typedoc_reference/packages.toml \
+            --package-id "${{ matrix.id }}" \
+            --reference-dir "$RUNNER_TEMP/typedoc-reference-${{ matrix.id }}" \
+            --repository-root "$GITHUB_WORKSPACE" \
+            --source-ref "${{ steps.source_ref.outputs.source_ref }}" \
+            --source-sha "${{ steps.source.outputs.source_sha }}" \
+            --release-notes "$RUNNER_TEMP/typedoc-reference-${{ matrix.id }}-release-notes.md" \
+            --github-output "$GITHUB_OUTPUT"
+      - name: Commit generated reference updates
+        if: steps.apply.outputs.changed == 'true'
+        env:
+          BRANCH: automation/typedoc-reference-${{ matrix.id }}
+        run: |
+          git config user.name "luxonis-docs-bot"
+          git config user.email "docs-bot@luxonis.com"
+          git fetch origin "$BRANCH" || true
+          git switch -C "$BRANCH"
+          git add -- \
+            "${{ steps.apply.outputs.reference_destination_dir }}" \
+            "${{ steps.apply.outputs.parent_data_path }}"
+          git commit -m "${{ steps.apply.outputs.pr_title }}"
+          remote_sha=$(git ls-remote --heads origin "$BRANCH" | awk '{print $1}')
+          if [ -n "$remote_sha" ]; then
+            lease="refs/heads/$BRANCH:$remote_sha"
+          else
+            lease="refs/heads/$BRANCH:"
+          fi
+          git push --force-with-lease="$lease" origin "HEAD:refs/heads/$BRANCH"
+      - name: Create or update pull request
+        if: steps.apply.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: automation/typedoc-reference-${{ matrix.id }}
+          PR_TITLE: ${{ steps.apply.outputs.pr_title }}
+          PR_BODY: ${{ runner.temp }}/typedoc-reference-${{ matrix.id }}-release-notes.md
+          REVIEWER: klemen1999
+        run: |
+          pr_number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$pr_number" ]; then
+            gh pr edit "$pr_number" \
+              --title "$PR_TITLE" \
+              --body-file "$PR_BODY" \
+              --add-reviewer "$REVIEWER"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "$PR_TITLE" \
+              --body-file "$PR_BODY" \
+              --reviewer "$REVIEWER"
+          fi
