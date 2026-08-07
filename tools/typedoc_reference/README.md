@@ -17,8 +17,8 @@ node tools/typedoc_reference/export_typedoc_reference.mjs \
   --input ../depthai-web-viewer/dist/docs-api/depthai-pipeline-lib.json \
   --project-name "DepthAI Pipeline Lib" \
   --package-name "@luxonis/depthai-pipeline-lib" \
-  --article-root software-v3.libraries.depthai-pipeline-lib-api-reference \
-  --output-dir docs/software-v3/libraries/depthai-pipeline-lib-api-reference
+  --article-root software-v3.depthai.depthai-components.depthai-pipeline-lib-api-reference \
+  --output-dir docs/software-v3/depthai/depthai-components/depthai-pipeline-lib-api-reference
 ```
 
 The output directory is replaced on every run.
@@ -28,7 +28,9 @@ The output directory is replaced on every run.
 [`packages.toml`](./packages.toml) is the source of truth for generated
 frontend library references. Each entry declares the upstream repository and
 ref, package display names, the command that produces TypeDoc JSON, the JSON
-path, and the docs destination.
+path, and the docs destination. Currently `viewer-common` is placed under
+`DepthAI > Tools`, while `depthai-pipeline-lib` is placed under
+`DepthAI Components`.
 
 The Node-based automated workflow is
 [`update-typedoc-references.yml`](../../.github/workflows/update-typedoc-references.yml).
@@ -39,7 +41,7 @@ It follows the same model as the Python API reference exporter:
 3. Install source dependencies with `npm ci`.
 4. Run the package-specific TypeDoc JSON command.
 5. Generate `.mdoc` pages into a temporary reference tree.
-6. Apply the generated tree to `docs/software-v3/libraries/*-api-reference`.
+6. Apply the generated tree to the package-specific docs destination.
 7. Update the parent `_data.toml` when needed.
 8. Open or update a bot PR only when generated files changed.
 
