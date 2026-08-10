@@ -5,14 +5,14 @@ title='Latency Measurement'
 # Latency measurement
 
 This example shows how to [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame)'s ``.getTimestamp()`` function in combination with ``dai.Clock.now()`` to measure
-the latency since image was captured (more accurately since it was processed by ISP and timestamp was attached to it) until
+the latency since image was captured (more accurately since it was processed by the camera pipeline and timestamp was attached to it) until
 the frame was received on the host computer.
 
 If you would like to **learn more about low-latency, see** the documentation page {% link href="article://software-v3.depthai.tutorials.optimizing" %}here{% /link %}.
 
 ## Demo
 
-This example measures latency of ``isp`` 1080P output (YUV420 encoded frame) from [ColorCamera](article://software-v3.depthai.depthai-components.nodes.color_camera) running at 60FPS. We get
+This example measures latency of a `1920x1080` `NV12`/YUV420 output requested from the [Camera](article://software-v3.depthai.depthai-components.nodes.camera) node at 60 FPS. We get
 about 33ms, which is what was measured in {% link href="article://software-v3.depthai.tutorials.optimizing" %}optimizing latency{% /link %} docs page as well.
 
 ```bash
@@ -28,17 +28,54 @@ Latency: 34.18 ms, Average latency: 33.91 ms, Std: 0.54
 
 ## Source code
 
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% pp-content for="Python" %}
-```python {% src-url="https://raw.githubusercontent.com/luxonis/depthai-python/main/examples/host_side/latency_measurement.py" %}
+```python
+#!/usr/bin/env python3
+
+from statistics import mean, pstdev
+
+import depthai as dai
+
+
+with dai.Pipeline() as pipeline:
+    # This can reduce transport latency on some systems and matches the
+    # conditions used in the optimizing-latency guide.
+    pipeline.setXLinkChunkSize(0)
+
+    device = pipeline.getDefaultDevice()
+
+    camera = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+    output = camera.requestOutput(
+        size=(1920, 1080),
+        type=dai.ImgFrame.Type.NV12,
+        fps=60,
+    )
+    output_queue = output.createOutputQueue()
+
+    pipeline.start()
+    print(device.getUsbSpeed())
+
+    latencies_ms: list[float] = []
+
+    try:
+        while pipeline.isRunning():
+            frame = output_queue.get()
+            assert isinstance(frame, dai.ImgFrame)
+
+            latency_ms = (dai.Clock.now() - frame.getTimestamp()).total_seconds() * 1000
+            latencies_ms.append(latency_ms)
+
+            average_ms = mean(latencies_ms)
+            std_ms = pstdev(latencies_ms) if len(latencies_ms) > 1 else 0.0
+
+            print(
+                f"Latency: {latency_ms:.2f} ms, "
+                f"Average latency: {average_ms:.2f} ms, "
+                f"Std: {std_ms:.2f}"
+            )
+    except KeyboardInterrupt:
+        pass
 ```
-{% /pp-content %}
-{% option title="C++" /%}
-{% pp-content for="C++" %}
-WIP
-{% /pp-content %}
-{% /pick-panel %}
+
 
 ## Pipeline
 
