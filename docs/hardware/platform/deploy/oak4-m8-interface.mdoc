@@ -259,6 +259,45 @@ USB-C and the M8 connector are only mutually exclusive for USB data when the con
 {% /table-cell %}
 {% /table-row %}
 
+{% table-row %}
+{% table-cell %}Troubleshooting note{% /table-cell %}
+{% table-cell %}
+
+USB troubleshooting details can change across OS and hardware revisions. Treat the guidance below, especially the manual host-switching commands, as bring-up references and verify them against the documentation for your current release.
+{% /table-cell %}
+{% /table-row %}
+
 
 {% /table-root %}
+
+If a USB peripheral works over USB-C but does not enumerate through the AUX harness, the most common cause is that the accessory-detect line is not wired for automatic host switching.
+
+{% alert status="info" title="Automatic AUX USB host switching" %}
+For custom AUX USB peripherals, pull **DET_PIN (pin 7)** low to **GND** through a **33R resistor**. This enables the camera to detect the accessory and automatically switch USB data to the M8 connector.
+{% /alert %}
+
+{% alert status="warning" title="AUX USB power budget" %}
+The AUX 5V pin can source up to **5W** total. If the connected peripheral, cable, or any inline conversion hardware exceeds that budget, USB enumeration may fail or become unstable.
+{% /alert %}
+
+### Troubleshooting AUX USB peripherals
+
+- Confirm the peripheral enumerates when connected directly to the camera's USB-C port.
+- Verify that **USB D+**, **USB D-**, **5V**, **GND**, and **DET_PIN** are all wired correctly through the harness.
+- Pull **DET_PIN** low through a **33R resistor** to **GND** for automatic USB host switching.
+- Keep the accessory within the AUX **5V / 5W** power budget.
+
+If you already have SSH or ADB access to the camera, you can also force AUX USB host mode manually for testing. These commands are intended for bring-up only and may change across OS or hardware revisions.
+
+```bash
+# OAK4-D
+gpioset 0 12=1 && echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role
+
+# OAK4-S
+gpioset 0 32=0 # mux usb to m8 && echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role
+```
+
+***This information may change as we continue to refine the process, particularly the manual terminal commands.**
+
+
 {% /collapse %}
