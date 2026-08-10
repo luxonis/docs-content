@@ -52,35 +52,43 @@ Add data to the dataset from a generator of records.
 **Parameters**
 
 - `generator` (`DatasetIterator`):
-  The generator should yield either dictionaries that can be converted to `DatasetRecord` objects or actual `DatasetRecord` instances. Each record must contain at least a file path and can optionally include an annotation and a task name.
+  The generator should yield either dictionaries that can be converted to `DatasetRecord` objects or actual `DatasetRecord` instances. Each record must contain at least a file path and can optionally include an annotation and a task name. Use `sample_metadata` for values attached to the whole sample rather than to one annotation.
   For example:
   ```python
   def record_generator():
       yield {
-          "file": f"/path/to/image.jpg",
+          "file": "/path/to/image.jpg",
           "task_name": "animals",
+
+          "sample_metadata": {
+              "record_id": 123,
+              "camera": "left",
+              "tags": ["night", "warehouse"],
+          },
+
           "annotation": {
               "instance_id": 1,
-              "class_name": "cat",
+              "class": "cat",
               "boundingbox": {
-                  "x": 10,
-                  "y": 20,
-                  "w": 100,
-                  "h": 150,
-              }
+                  "x": 0.10,
+                  "y": 0.20,
+                  "w": 0.30,
+                  "h": 0.40,
+              },
               "keypoints": {
                   "keypoints": [
-                      (15, 25, 1),
-                      (50, 60, 1),
-                      (70, 80, 0),
+                      (0.15, 0.25, 1),
+                      (0.50, 0.60, 1),
+                      (0.70, 0.80, 0),
                   ],
               },
               "instance_segmentation": {
                   "mask": "/path/to/mask.png",
-              }
+              },
           },
       }
   ```
+  {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %} returns `sample_metadata` through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.typing" scroll-to="typing-Classes-LoaderOutput-Attributes-metadata" %}LoaderOutput.metadata{% /link %}. Annotation metadata under `annotation["metadata"]` is different: it becomes a metadata label task.
 - `batch_size` (`int`): The number of records to process in a batch before writing to storage. Larger batch sizes may be more efficient but will use more memory.
 
 **Returns**

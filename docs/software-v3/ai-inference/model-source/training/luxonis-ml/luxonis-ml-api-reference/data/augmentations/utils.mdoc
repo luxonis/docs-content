@@ -20,9 +20,75 @@ The augmentation engine receives annotations in Luxonis Data Format (LDF), conve
 | Bounding boxes | [*c*, *x*, *y*, *w*, *h*] | [*x*min, *y*min, *x*max, *y*max, *c*, *i*] |
 | Keypoints | (*N*, 3*K*) normalized rows | (*NK*, 3) pixel-space rows |
 
-The appended bbox index *i* is used during postprocessing to keep bbox-associated labels, such as instance masks and keypoints, aligned with the bounding boxes that survive augmentation and filtering.
+The appended bbox index *i* is a position into the bbox-associated labels, such as instance masks and keypoints, and is used to keep them aligned with the bounding boxes that survive augmentation and filtering. It is local to whichever stage last wrote it: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.batch_compose" scroll-to="batch_compose-Classes-BatchCompose" %}BatchCompose{% /link %} restamps it after every batch transform, so it is not stable across the whole pipeline.
 
 ## Functions
+
+### instance_count
+
+```python
+def instance_count(array: np.ndarray, target_type: str, n_keypoints: int = 0) -> int:
+```
+
+Count the instances an Albumentations-layout target describes.
+
+Each per-instance target type stores its instances on a different axis, so the count cannot be read off `len(array)` alone.
+
+{% alert status="info" title="Examples" %}
+```pycon
+>>> instance_count(np.zeros((8, 8, 3)), "instance_mask")
+3
+>>> instance_count(np.zeros((6, 3)), "keypoints", n_keypoints=2)
+3
+>>> instance_count(np.zeros((4, 5)), "metadata")
+4
+```
+{% /alert %}
+
+**Parameters**
+
+- `array` (`np.ndarray`): Target in the Albumentations layout.
+- `target_type` (`str`): Target type the array holds, such as `"instance_mask"` or `"keypoints"`.
+- `n_keypoints` (`int`): Number of keypoints *K* per instance. Only used for keypoint targets, which store *K* rows per instance.
+
+**Returns**
+
+- `int`: Number of instances in `array`.
+
+**Raises**
+
+- `ValueError`: If `target_type` is `"keypoints"` and `n_keypoints` is not positive.
+
+### pad_empty_entries
+
+```python
+def pad_empty_entries(batch: list[np.ndarray], n_columns: int = 6) -> list[np.ndarray]:
+```
+
+Shape every empty entry so the batch can be concatenated.
+
+A sample carrying no boxes or keypoints comes back in whatever shape the transform left it in, including a one-dimensional `np.array([])` that will not concatenate with the populated samples. Those entries are replaced by correctly shaped empty rows.
+
+The width is read off a populated entry, since a pipeline's optional fields decide how wide these rows are. An entry that is empty but still two-dimensional carries the same width and is used when no entry is populated.
+
+{% alert status="info" title="Examples" %}
+```pycon
+>>> batch = [np.array([]), np.zeros((2, 7))]
+>>> [array.shape for array in pad_empty_entries(batch)]
+[(0, 7), (2, 7)]
+>>> [array.shape for array in pad_empty_entries([np.array([])])]
+[(0, 6)]
+```
+{% /alert %}
+
+**Parameters**
+
+- `batch` (`list[np.ndarray]`): Per-sample arrays, some of which may be empty.
+- `n_columns` (`int`): Width to fall back on when no entry carries one. Both bbox rows [*x*min, *y*min, *x*max, *y*max, *c*, *i*] and keypoint rows are six columns wide.
+
+**Returns**
+
+- `list[np.ndarray]`: The batch, with every empty entry shaped (0, *n*).
 
 ### postprocess_bboxes
 
@@ -52,7 +118,7 @@ Bounding boxes smaller than `area_threshold` are discarded. The appended bbox in
 
 **Parameters**
 
-- `bboxes` (`np.ndarray`): Augmented bounding boxes of shape (*N*, 6) in [*x*min, *y*min, *x*max, *y*max, *c*, *i*] format, where *c* is the class ID and *i* is the stable bbox index.
+- `bboxes` (`np.ndarray`): Augmented bounding boxes of shape (*N*, 6) in [*x*min, *y*min, *x*max, *y*max, *c*, *i*] format, where *c* is the class ID and *i* is the bbox index.
 - `area_threshold` (`float`): Minimum normalized box area *w*⋅*h* required for a box to remain valid.
 
 **Returns**
@@ -78,7 +144,9 @@ The input contains pixel-space keypoints after Albumentations has applied spatia
 >>> np.round(out, 2).tolist()
 [[0.5, 0.5, 2.0, 1.0, 0.0, 0.0]]
 >>> keypoints = np.array([[1, 1, 2], [9, 9, 1]], dtype=float)
->>> postprocess_keypoints(keypoints, np.array([1, 0]), 10, 10, 1).tolist()
+>>> postprocess_keypoints(
+...     keypoints, np.array([1, 0]), 10, 10, 1
+... ).tolist()
 [[0.9, 0.9, 1.0], [0.1, 0.1, 2.0]]
 ```
 {% /alert %}
@@ -124,32 +192,31 @@ Convert an augmented mask back to the LDF layout.
 ### preprocess_bboxes
 
 ```python
-def preprocess_bboxes(bboxes: np.ndarray, bbox_counter: int) -> np.ndarray:
+def preprocess_bboxes(bboxes: np.ndarray) -> np.ndarray:
 ```
 
 Convert LDF bounding boxes to Albumentations format.
 
-LDF stores bounding boxes as normalized [*c*, *x*, *y*, *w*, *h*] rows, where *c* is the class ID and *x* and *y* are the top-left corner. Albumentations expects normalized [*x*min, *y*min, *x*max, *y*max, *c*] rows. This function also appends a stable per-box index used after augmentation to keep bbox-associated labels aligned with boxes that survived filtering.
+LDF stores bounding boxes as normalized [*c*, *x*, *y*, *w*, *h*] rows, where *c* is the class ID and *x* and *y* are the top-left corner. Albumentations expects normalized [*x*min, *y*min, *x*max, *y*max, *c*] rows. This function also appends a per-box index used after augmentation to keep bbox-associated labels aligned with boxes that survived filtering.
 
 {% alert status="info" title="Examples" %}
 ```pycon
 >>> bboxes = np.array([[2, 0.1, 0.2, 0.3, 0.4]])
->>> out = preprocess_bboxes(bboxes, bbox_counter=5)
+>>> out = preprocess_bboxes(bboxes)
 >>> np.round(out[:, :4], 4).tolist()
 [[0.1, 0.2, 0.4, 0.6]]
 >>> out[:, 4:].astype(int).tolist()
-[[2, 5]]
+[[2, 0]]
 ```
 {% /alert %}
 
 **Parameters**
 
 - `bboxes` (`np.ndarray`): Bounding boxes of shape (*N*, 5) in [*c*, *x*, *y*, *w*, *h*] format.
-- `bbox_counter` (`int`): Offset used to create the appended bbox indices. The first output row receives this value, the next receives `bbox_counter + 1`, and so on.
 
 **Returns**
 
-- `np.ndarray`: Bounding boxes of shape (*N*, 6) in [*x*min, *y*min, *x*max, *y*max, *c*, *i*] format, where *i* is the stable bbox index.
+- `np.ndarray`: Bounding boxes of shape (*N*, 6) in [*x*min, *y*min, *x*max, *y*max, *c*, *i*] format, where *i* is the bbox index.
 
 ### preprocess_keypoints
 
