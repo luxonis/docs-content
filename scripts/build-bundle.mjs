@@ -492,10 +492,11 @@ async function buildAiSearchDocuments(inventory, routes, productCatalog) {
     const source = await readFile(route.file, "utf8");
     const title = route.frontmatter?.title ?? route.id;
     const description = route.frontmatter?.description;
+    const keywords = parseFrontmatterList(route.frontmatter?.search_keywords);
     const content = stripMdocForSearch(source);
     const searchPath = searchDocumentPath(route);
     const absolutePath = path.join(outputDir, searchPath);
-    await writeSearchDocument(absolutePath, title, description, content);
+    await writeSearchDocument(absolutePath, title, description, content, keywords);
 
     metadata[searchPath] = {
       route: route.path,
@@ -504,6 +505,7 @@ async function buildAiSearchDocuments(inventory, routes, productCatalog) {
       section: route.path.split("/").filter(Boolean)[0] ?? "home",
       kind: "docs",
       source: route.file,
+      ...(keywords.length > 0 ? { keywords: keywords.join(", ") } : {}),
     };
     // Search documents are uploaded to the dedicated AI Search R2 bucket, not the content bundle bucket.
   }
@@ -527,13 +529,23 @@ async function buildAiSearchDocuments(inventory, routes, productCatalog) {
   return metadata;
 }
 
-async function writeSearchDocument(absolutePath, title, description, content) {
+function parseFrontmatterList(value) {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value !== "string") return [];
+  const quoted = [...value.matchAll(/["']([^"']+)["']/g)].map((it) => it[1]);
+  if (quoted.length > 0) return quoted;
+  const bare = value.replace(/^\[|\]$/g, "").trim();
+  return bare ? bare.split(",").map((it) => it.trim()).filter(Boolean) : [];
+}
+
+async function writeSearchDocument(absolutePath, title, description, content, keywords = []) {
   await mkdir(path.dirname(absolutePath), { recursive: true });
   await writeFile(
     absolutePath,
     [
       `# ${title}`,
       description ? `\n${description}` : "",
+      keywords.length > 0 ? `\nAlso known as: ${keywords.join(", ")}` : "",
       content ? `\n${content}` : "",
     ].filter(Boolean).join("\n"),
   );
