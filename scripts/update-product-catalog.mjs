@@ -61,7 +61,7 @@ const normalizePeripheralType = (str) => {
 
 const sensorTypeLabels = {
   tof: "ToF",
-  itof: "iToF",
+  itof: "ToF",
 };
 
 const normalizeSensorType = (str) => {
