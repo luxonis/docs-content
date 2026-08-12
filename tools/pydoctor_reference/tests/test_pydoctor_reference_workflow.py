@@ -37,10 +37,13 @@ def test_load_manifest_returns_workflow_matrix() -> None:
 
     packages = load_manifest(manifest)
 
-    assert [item.id for item in packages] == ["luxonis-ml"]
+    assert [item.id for item in packages] == ["luxonis-ml", "hubai-sdk"]
     assert packages[0].id == "luxonis-ml"
     assert packages[0].source == "luxonis/luxonis-ml"
     assert packages[0].python_version == "3.10"
+    assert packages[1].id == "hubai-sdk"
+    assert packages[1].source == "luxonis/hubai-sdk"
+    assert packages[1].python_version == "3.10"
 
 
 def test_load_manifest_rejects_destination_outside_docs(tmp_path: Path) -> None:
