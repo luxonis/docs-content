@@ -488,6 +488,8 @@ async function buildAiSearchDocuments(inventory, routes, productCatalog) {
   for (const route of Object.values(routes).sort((left, right) => left.path.localeCompare(right.path))) {
     if (!route.file || route.file.startsWith("docs/zh/") || route.frontmatter?.redirect_to || route.id === "404") continue;
     if (route.path === "/_demo/" || route.path.startsWith("/_demo/")) continue;
+    // Dynamic route templates ([$product], [$sensor])
+    if (route.file.includes("[$")) continue;
 
     const source = await readFile(route.file, "utf8");
     const title = route.frontmatter?.title ?? route.id;
