@@ -95,6 +95,17 @@ function blockTags(reflection, tagName) {
     .filter(Boolean);
 }
 
+function unique(values) {
+  return [...new Set(values.filter(Boolean))];
+}
+
+function reflectionBlockTags(reflection, tagName) {
+  return unique([
+    ...blockTags(reflection, tagName),
+    ...(reflection?.signatures ?? []).flatMap((signature) => blockTags(signature, tagName)),
+  ]);
+}
+
 function sourceOf(reflection) {
   const source = reflection?.sources?.[0];
   if (!source?.fileName) return null;
@@ -157,7 +168,7 @@ function reflectionTypeToString(declaration) {
   const indexSignature = declaration?.indexSignatures?.[0];
   if (indexSignature) {
     const parameter = indexSignature.parameters?.[0];
-const keyType = typeToString(parameter?.type);
+    const keyType = typeToString(parameter?.type);
     const valueType = typeToString(indexSignature.type);
     return `{ [${parameter?.name ?? "key"}: ${keyType}]: ${valueType} }`;
   }
@@ -185,11 +196,25 @@ function reflectionSignature(reflection) {
 }
 
 function declarationChildren(reflection) {
-  const direct = reflection.children ?? [];
-  const fromDeclaration = reflection.type?.declaration?.children ?? [];
-  const fromIntersections = (reflection.type?.types ?? [])
-    .flatMap((type) => type.declaration?.children ?? []);
-  return [...direct, ...fromDeclaration, ...fromIntersections];
+  return [...(reflection.children ?? []), ...typeDeclarationChildren(reflection.type)];
+}
+
+function typeDeclarationChildren(type) {
+  if (!type) return [];
+  return [
+    ...(type.declaration?.children ?? []),
+    ...(type.typeArguments ?? []).flatMap(typeDeclarationChildren),
+    ...(type.types ?? []).flatMap(typeDeclarationChildren),
+  ];
+}
+
+function descriptionOf(reflection) {
+  return [
+    summaryOf(reflection),
+    ...blockTags(reflection, "@remarks").map((remark) => `Remarks: ${remark}`),
+  ]
+    .filter(Boolean)
+    .join("<br />");
 }
 
 function groupTitle(reflection) {
@@ -231,14 +256,22 @@ function pageTitleFromKey(projectName, key) {
 function renderMembersTable(reflection) {
   const members = declarationChildren(reflection);
   if (members.length === 0) return "";
-  const lines = ["| Name | Type | Description |", "| --- | --- | --- |"];
+  const hasDefaults = members.some((member) => blockTags(member, "@defaultValue").length > 0);
+  const lines = [
+    hasDefaults ? "| Name | Type | Default | Description |" : "| Name | Type | Description |",
+    hasDefaults ? "| --- | --- | --- | --- |" : "| --- | --- | --- |",
+  ];
   for (const member of members) {
     const optional = member.flags?.isOptional ? "?" : "";
-    lines.push(
-      `| \`${escapeTable(member.name)}${optional}\` | \`${escapeTable(
-        typeToString(member.type),
-      )}\` | ${escapeTable(summaryOf(member))} |`,
-    );
+    const cells = [
+      `\`${escapeTable(member.name)}${optional}\``,
+      `\`${escapeTable(typeToString(member.type))}\``,
+    ];
+    if (hasDefaults) {
+      cells.push(escapeTable(blockTags(member, "@defaultValue").join("<br />")));
+    }
+    cells.push(escapeTable(descriptionOf(member)));
+    lines.push(`| ${cells.join(" | ")} |`);
   }
   return `${lines.join("\n")}\n`;
 }
@@ -260,6 +293,7 @@ function renderParameters(signature) {
 
 function renderReflection(reflection) {
   const lines = [`### ${reflection.name}`, ""];
+  const primarySignature = reflection.signatures?.[0];
   const source = sourceOf(reflection);
   if (source) lines.push(`Source: \`${source}\``, "");
 
@@ -268,32 +302,39 @@ function renderReflection(reflection) {
     lines.push("```ts", signature, "```", "");
   }
 
-  const summary = summaryOf(reflection) || summaryOf(reflection.signatures?.[0]);
+  const summary = summaryOf(reflection) || summaryOf(primarySignature);
   if (summary) lines.push(summary, "");
 
-  for (const remark of blockTags(reflection, "@remarks")) {
+  for (const remark of reflectionBlockTags(reflection, "@remarks")) {
     lines.push("#### Remarks", "", remark, "");
   }
 
-  const params = renderParameters(reflection.signatures?.[0]);
+  const params = renderParameters(primarySignature);
   if (params) lines.push(params);
 
-  for (const returns of blockTags(reflection.signatures?.[0], "@returns")) {
+  for (const returns of blockTags(primarySignature, "@returns")) {
     lines.push("#### Returns", "", returns, "");
   }
 
   const table = renderMembersTable(reflection);
   if (table) lines.push("#### Members", "", table);
 
+  const examples = reflectionBlockTags(reflection, "@example");
+  if (examples.length === 1) {
+    lines.push("#### Example", "", examples[0], "");
+  } else if (examples.length > 1) {
+    lines.push("#### Examples", "");
+    for (const example of examples) {
+      lines.push(example, "");
+    }
+  }
+
   return lines.join("\n").trimEnd();
 }
 
 function renderIndex({ doc, projectName, packageName, sourceRef, sourceSha, pages, articleRoot }) {
   const lines = [
-    frontmatter(
-      `${projectName} API Reference`,
-      `Generated API reference for ${packageName}.`,
-    ),
+    frontmatter(`${projectName} API Reference`, `Generated API reference for ${packageName}.`),
     `# ${projectName} API Reference`,
     "",
     `TypeScript API: \`${packageName}\``,
@@ -304,8 +345,7 @@ function renderIndex({ doc, projectName, packageName, sourceRef, sourceSha, page
   if (version) lines.push(`Package version: \`${version}\``, "");
   if (sourceRef && sourceSha) {
     lines.push(`Source version: \`${sourceRef}\` (commit \`${sourceSha}\`)`, "");
-  }
-  else if (sourceRef) lines.push(`Source version: \`${sourceRef}\``, "");
+  } else if (sourceRef) lines.push(`Source version: \`${sourceRef}\``, "");
   else if (sourceSha) lines.push(`Source commit: \`${sourceSha}\``, "");
 
   lines.push("## Pages", "");
@@ -431,11 +471,7 @@ async function main() {
   for (const page of pages) {
     const outputPath = path.join(outputDir, page.relPath);
     await mkdir(path.dirname(outputPath), { recursive: true });
-    await writeFile(
-      outputPath,
-      renderPage({ packageName, page }),
-      "utf8",
-    );
+    await writeFile(outputPath, renderPage({ packageName, page }), "utf8");
   }
 
   console.log(`Generated ${pages.length + 1} page(s) in ${outputDir}`);
@@ -445,4 +481,3 @@ main().catch((error) => {
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 });
-
