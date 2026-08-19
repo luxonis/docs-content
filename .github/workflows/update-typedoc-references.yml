@@ -19,8 +19,8 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - id: matrix
@@ -40,28 +40,36 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node_version }}
       - id: source_ref
         name: Resolve source ref
         env:
-          GITHUB_TOKEN: ${{ secrets.DOCS_REFERENCE_SOURCE_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           node tools/typedoc_reference/workflow.mjs resolve-source-ref \
             --manifest tools/typedoc_reference/packages.toml \
             --package-id "${{ matrix.id }}" \
             --github-output "$GITHUB_OUTPUT"
+      - name: Validate source SSH key
+        env:
+          TYPEDOC_REFERENCE_SOURCE_SSH_KEY: ${{ secrets.TYPEDOC_REFERENCE_SOURCE_SSH_KEY }}
+        run: |
+          if [ -z "$TYPEDOC_REFERENCE_SOURCE_SSH_KEY" ]; then
+            echo "::error title=Missing source SSH key::Configure TYPEDOC_REFERENCE_SOURCE_SSH_KEY with a read-only deploy key for the private source repository."
+            exit 1
+          fi
       - name: Check out ${{ matrix.source }} at ${{ steps.source_ref.outputs.source_ref }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ${{ matrix.source }}
           ref: ${{ steps.source_ref.outputs.source_ref }}
           path: upstream
           persist-credentials: false
-          token: ${{ secrets.DOCS_REFERENCE_SOURCE_TOKEN || github.token }}
-      - uses: actions/setup-node@v4
+          ssh-key: ${{ secrets.TYPEDOC_REFERENCE_SOURCE_SSH_KEY }}
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node_version }}
           cache: npm
