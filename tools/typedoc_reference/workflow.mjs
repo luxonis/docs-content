@@ -6,8 +6,8 @@ import {
   appendFile,
   copyFile,
   mkdir,
-  readdir,
   readFile,
+  readdir,
   rm,
   stat,
   writeFile,
@@ -53,7 +53,7 @@ function parseTomlSubset(source, manifestPath) {
   let current = manifest;
   const lines = source.split(/\r?\n/);
   for (let index = 0; index < lines.length; index += 1) {
-    let line = stripComment(lines[index]).trim();
+    const line = stripComment(lines[index]).trim();
     if (!line) continue;
     if (line === "[[packages]]") {
       current = {};
@@ -110,9 +110,7 @@ function parseTomlValue(valueSource, manifestPath, key) {
       if (!Array.isArray(value)) throw new Error("Expected array");
       return value;
     } catch (error) {
-      throw new Error(
-        `Invalid array value in ${manifestPath} for ${key}: ${error.message}`,
-      );
+      throw new Error(`Invalid array value in ${manifestPath} for ${key}: ${error.message}`);
     }
   }
   throw new Error(`Unsupported TOML value in ${manifestPath} for ${key}`);
@@ -134,7 +132,10 @@ async function loadManifest(manifestPath) {
   }
 
   const packages = rawManifest.packages.map(parsePackage);
-  assertUnique(packages.map((item) => item.id), "Package ids must be unique.");
+  assertUnique(
+    packages.map((item) => item.id),
+    "Package ids must be unique.",
+  );
   assertUnique(
     packages.map((item) => `${item.destinationDir}/${item.referenceDir}`),
     "Generated destination directories must be unique.",
@@ -158,18 +159,17 @@ function parsePackage(raw) {
     if (raw[key] === undefined) throw new Error(`Package entry is missing ${key}`);
   }
 
-  for (const key of required.filter((key) => key !== "docs_command")) {
+  const commandKeys = new Set(["docs_command", "prepare_command"]);
+  for (const key of required.filter((key) => !commandKeys.has(key))) {
     if (typeof raw[key] !== "string" || raw[key].trim() === "") {
       throw new Error(`Package ${raw.id ?? "unknown"} has invalid ${key}`);
     }
   }
-  if (
-    !Array.isArray(raw.docs_command) ||
-    raw.docs_command.length === 0 ||
-    !raw.docs_command.every((item) => typeof item === "string" && item.trim())
-  ) {
-    throw new Error(`docs_command must be a non-empty string array for ${raw.id}`);
-  }
+  const docsCommand = parseCommand(raw.docs_command, "docs_command", raw.id);
+  const prepareCommand =
+    raw.prepare_command === undefined
+      ? null
+      : parseCommand(raw.prepare_command, "prepare_command", raw.id);
 
   const id = raw.id.trim();
   if (!PACKAGE_ID_RE.test(id)) throw new Error(`Invalid package id: ${id}`);
@@ -187,11 +187,26 @@ function parsePackage(raw) {
     packageName: raw.package_name.trim(),
     projectName: raw.project_name.trim(),
     typedocJson,
-    docsCommand: raw.docs_command.map((item) => item.trim()),
-    articleRoot: raw.article_root.trim().replace(/^article:\/\//, "").replace(/\.+$/, ""),
+    prepareCommand,
+    docsCommand,
+    articleRoot: raw.article_root
+      .trim()
+      .replace(/^article:\/\//, "")
+      .replace(/\.+$/, ""),
     destinationDir,
     referenceDir: `${id}-api-reference`,
   };
+}
+
+function parseCommand(value, key, packageId) {
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every((item) => typeof item === "string" && item.trim())
+  ) {
+    throw new Error(`${key} must be a non-empty string array for ${packageId}`);
+  }
+  return value.map((item) => item.trim());
 }
 
 function safeRelativePath(value, key, packageId) {
@@ -252,6 +267,10 @@ async function exportReference(pkg, { manifestPath, sourceRoot, outputDir, sourc
   const sourceRootPath = path.resolve(sourceRoot);
   if (!existsSync(sourceRootPath)) throw new Error(`Source root does not exist: ${sourceRootPath}`);
   if (!SHA_RE.test(sourceSha)) throw new Error(`Source SHA is not a Git commit SHA: ${sourceSha}`);
+
+  if (pkg.prepareCommand) {
+    await run(platformCommand(pkg.prepareCommand), { cwd: sourceRootPath });
+  }
 
   await run(platformCommand(pkg.docsCommand), { cwd: sourceRootPath });
 
@@ -373,7 +392,9 @@ async function treesEqual(destination, reference) {
 }
 
 async function fileHash(filePath) {
-  return createHash("sha256").update(await readFile(filePath)).digest("hex");
+  return createHash("sha256")
+    .update(await readFile(filePath))
+    .digest("hex");
 }
 
 async function copyTree(source, destination) {
@@ -387,12 +408,7 @@ async function copyTree(source, destination) {
 }
 
 function renderReleaseNotes(pkg, sourceRef, sourceSha) {
-  return (
-    "## Generated TypeScript API reference update\n\n" +
-    `- \`${pkg.id}\` ${sourceRef} (\`${sourceSha.slice(0, 12)}\`)\n\n` +
-    "This pull request was created by the manifest-driven " +
-    "TypeDoc reference export workflow.\n"
-  );
+  return `## Generated TypeScript API reference update\n\n- \`${pkg.id}\` ${sourceRef} (\`${sourceSha.slice(0, 12)}\`)\n\nThis pull request was created by the manifest-driven TypeDoc reference export workflow.\n`;
 }
 
 async function writeGithubOutput(filePath, values) {
@@ -426,13 +442,15 @@ async function main() {
   const packages = await loadManifest(manifest);
 
   if (command === "matrix") {
-    console.log(JSON.stringify({
-      include: packages.map((pkg) => ({
-        id: pkg.id,
-        source: pkg.source,
-        node_version: pkg.nodeVersion,
-      })),
-    }));
+    console.log(
+      JSON.stringify({
+        include: packages.map((pkg) => ({
+          id: pkg.id,
+          source: pkg.source,
+          node_version: pkg.nodeVersion,
+        })),
+      }),
+    );
     return;
   }
 

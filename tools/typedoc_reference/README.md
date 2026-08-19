@@ -39,11 +39,14 @@ It follows the same model as the Python API reference exporter:
 1. Read the manifest and build a GitHub Actions matrix.
 2. Check out the configured frontend source repository and ref.
 3. Install source dependencies with `npm ci`.
-4. Run the package-specific TypeDoc JSON command.
-5. Generate `.mdoc` pages into a temporary reference tree.
-6. Apply the generated tree to the package-specific docs destination.
-7. Update the parent `_data.toml` when needed.
-8. Open or update a bot PR only when generated files changed.
+4. Run the optional package-specific `prepare_command`, such as building workspace dependencies.
+5. Run the package-specific TypeDoc JSON command.
+6. Generate `.mdoc` pages into a temporary reference tree.
+7. Apply the generated tree to the package-specific docs destination.
+8. Update the parent `_data.toml` when needed.
+9. Open or update a bot PR only when generated files changed.
+
+For `viewer-common`, the manifest runs `npm run build:workspace-libs` before TypeDoc so workspace dependencies expose their generated `dist` type declarations in a fresh clone.
 
 Useful local checks:
 
