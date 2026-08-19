@@ -60,6 +60,16 @@ node tools/typedoc_reference/workflow.mjs export \
   --source-sha <source-sha>
 ```
 
+## GitHub Actions source access
+
+The workflow checks out the private frontend source repository with a read-only
+SSH deploy key. Add the public key to `luxonis/depthai-web-viewer` deploy keys
+and store the full private key, including the `BEGIN` and `END` lines, as the
+`TYPEDOC_REFERENCE_SOURCE_SSH_KEY` secret in `luxonis/docs-content`.
+
+`packages.toml` pins both frontend library references to `main`, so generated
+API docs are built from comments merged into the main frontend branch.
+
 ## Current limitations
 
 - The exporter renders static `.mdoc` pages and does not use the runtime
