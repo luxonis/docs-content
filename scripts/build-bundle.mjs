@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { buildLastUpdatedMap } from "./last-updated.mjs";
 
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
 const outputDir = process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle";
@@ -13,6 +14,21 @@ const libraryCacheRoot = "library-cache";
 const aiSearchRoot = "ai-search";
 // English -> Chinese nav title map from translate-zh.mjs; if absent, zh nav falls back to English.
 const NAV_TITLES_FILE = path.join(process.env.TRANSLATION_CACHE_DIR ?? ".cache/translations", "zh", "nav-titles.json");
+
+// Pages that arrived with the migration and were never edited here would
+// otherwise be dated to this repo's initial commit. See
+// scripts/generate-legacy-last-updated.mjs.
+const LEGACY_LAST_UPDATED_FILE = "scripts/legacy-last-updated.json";
+
+async function loadLegacyLastUpdated() {
+  if (!existsSync(LEGACY_LAST_UPDATED_FILE)) return {};
+  try {
+    return JSON.parse(await readFile(LEGACY_LAST_UPDATED_FILE, "utf8")).dates ?? {};
+  } catch (error) {
+    console.warn(`last-updated: could not read ${LEGACY_LAST_UPDATED_FILE} (${error.message})`);
+    return {};
+  }
+}
 
 async function loadNavTitles() {
   if (!existsSync(NAV_TITLES_FILE)) return {};
@@ -434,7 +450,16 @@ async function buildLibraryCache(inventory) {
   return { libraries: usedLibraries, usages: usages.length, sharedSchemas: Object.keys(sharedInventory).length };
 }
 
-async function buildSiteStructure(inventory, language = "en", navTitles = {}) {
+/**
+ * Chinese pages are machine-regenerated on every production publish, so their
+ * own git dates only record translation runs. The date shown for a zh page is
+ * the date of the English source it was translated from.
+ */
+function englishSourceFile(file) {
+  return file.replace(/^docs\/zh\//, "docs/");
+}
+
+async function buildSiteStructure(inventory, language = "en", navTitles = {}, lastUpdatedByFile = {}) {
   const frontmatterByFile = {};
   const routes = {};
   const navigation = {};
@@ -446,6 +471,12 @@ async function buildSiteStructure(inventory, language = "en", navTitles = {}) {
   for (const file of docsFiles) {
     const source = await readFile(file, "utf8");
     const frontmatter = parseFrontmatter(source);
+    // An explicit `last_updated:` in the file always wins, so a page can be
+    // pinned or backdated by hand when git history tells the wrong story.
+    const derivedLastUpdated = lastUpdatedByFile[englishSourceFile(file)];
+    if (!frontmatter.last_updated && derivedLastUpdated) {
+      frontmatter.last_updated = derivedLastUpdated;
+    }
     frontmatterByFile[file] = frontmatter;
     const route = routeFromFile(file, frontmatter, language);
     routes[route.id] = { ...route, file, frontmatter };
@@ -595,8 +626,9 @@ const sourceFileCache = await buildSourceFileCache(inventory);
 const libraryCache = await buildLibraryCache(inventory);
 const productCatalog = await fetchProductCatalog();
 const navTitlesZh = await loadNavTitles();
-const siteStructure = await buildSiteStructure(inventory, "en");
-const zhSiteStructure = await buildSiteStructure(inventory, "zh", navTitlesZh);
+const lastUpdatedByFile = await buildLastUpdatedMap(["docs"], { fallbackDates: await loadLegacyLastUpdated() });
+const siteStructure = await buildSiteStructure(inventory, "en", {}, lastUpdatedByFile);
+const zhSiteStructure = await buildSiteStructure(inventory, "zh", navTitlesZh, lastUpdatedByFile);
 const aiSearchMetadata = await buildAiSearchDocuments(inventory, siteStructure.routes, productCatalog);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);
