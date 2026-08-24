@@ -179,6 +179,16 @@ def save_logs_locally(self):
 
 Save metrics, parameters, images, artifacts, and matrices locally.
 
+The tracker buffers MLflow logs when a remote call fails. This method writes the buffer under the run directory, which is `<save_directory>/<run_name>`:
+
+- `local_logs.json` holds the metrics, the parameters, the matrices, and the index of the saved images and artifacts;
+- `images/` holds the buffered images as `<index>.png`;
+- `artifacts/` holds a copy of each buffered artifact whose source file still exists.
+
+The image entries in `local_logs.json` hold the new local paths, not the original data. An artifact entry holds the new local path only after a successful copy. A missing source keeps its original path.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-Methods-close" %}LuxonisTracker.close{% /link %} calls this method when MLflow is enabled and the buffer is not empty.
+
 ##### store_log_locally
 
 ```python
@@ -208,6 +218,8 @@ def upload_artifact_to_mlflow(path: PathType, name: str | None = None):
 ```
 
 Upload an artifact specifically to MLflow.
+
+The artifact is always stored at the root of the run's artifact directory. Only the base name of `name` is used, so callers can pass a full local path without leaking the local directory structure into the artifact store.
 
 **Parameters**
 
