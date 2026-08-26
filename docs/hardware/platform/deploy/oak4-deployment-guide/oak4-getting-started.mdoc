@@ -142,45 +142,41 @@ If you can see a live stream, the camera is connected. Continue to {% link href=
 {% /alert %}
 
 {% collapse title="Troubleshoot OAK Viewer" %}
-Work through these checks in order.
+Start with the status light, then follow the checks for your connection type. This separates a power or cable problem from a Viewer or network-discovery problem.
 
-**1. Check the cables and USB connection**
+**1. Check the status light and power**
 
-- For PoE+, use a known-good Cat5e or better cable and reseat both ends.
-- Replace a cable if moving it changes the camera's behavior.
-
-- **Use a USB 3 data cable. Do not use a USB 2 cable.** A USB 2 or charge-only cable may provide power, but it will not provide the USB 3 connection expected by this guide.
-- Connect directly to a USB 3 port. Avoid docks, adapters, front-panel ports, and unpowered hubs while troubleshooting.
-- Confirm that both the cable and computer port support USB 3. A USB-C connector does not guarantee USB 3 data support.
-- Disconnect and rotate the USB-C connector, then reconnect it. Cable orientation can affect USB 3 negotiation on some setups.
-- Try a shorter, known-good USB-C cable and another USB 3 port.
-- For USB runs longer than 2 m, use an active USB 3 cable.
-
-**2. Check power**
-
-- A USB-only connection needs at least 15 W. We recommend 30 W.
-- Yellow means the camera is operating with limited power.
-- If the camera restarts, disconnects, or turns red when Viewer starts a pipeline, it may have enough power to boot but not enough for the workload.
-- If you are unsure, power the camera with 30 W PoE+ and use USB only for data.
-
-**3. Check the camera status light**
-
-- 🔵 **Solid blue:** The camera has finished booting. Continue with the checks below.
-- 🟡 **Yellow:** Wait longer for the camera to boot. It is running in reduced-power mode.
-- 🔴 **Red:** Recheck the power source, injector, cable, and port.
+- 🔵 **Solid blue:** The camera has finished booting. Continue with the connection checks below.
+- 🟡 **Yellow:** The camera is running with limited power. A USB-only connection needs at least 15 W; we recommend 30 W.
+- 🔴 **Red:** Recheck the power source, PoE+ injector or switch, cable, and port.
 - 🟠 **Orange:** Contact Luxonis Support.
 - ⚫ **No light:** The camera is not receiving power.
 
-**4. Check OAK Viewer and the computer**
+If the camera restarts, disconnects, or turns red when Viewer starts a pipeline, it may have enough power to boot but not enough for the workload. Power it with 30 W PoE+ and use USB only for data.
 
-- Install the latest OAK Viewer and restart it after updating.
-- Confirm that the operating system and processor architecture are supported.
-- Restart OAK Viewer after reconnecting the camera.
-- Temporarily disable your VPN.
-- For PoE+, make sure the camera and computer are on the same subnet.
-- Allow `11491/udp` for discovery and `11490/tcp` for XLink through the host firewall.
+**2. Check the connection**
 
-**5. Check whether oakctl can find the device**
+For USB:
+
+- **Use a USB 3 data cable. Do not use a USB 2 or charge-only cable.** USB-C describes the connector, not the data speed.
+- Connect directly to a USB 3 port while troubleshooting; remove docks, adapters, and unpowered hubs.
+- Reseat the cable, then try one other known-good USB 3 cable and port.
+
+For PoE+:
+
+- Use a known-good Cat5e or better cable and reseat both ends.
+- Confirm that the camera and computer are connected to the same local network.
+
+**3. Check OAK Viewer and the computer**
+
+- Install the latest OAK Viewer, close it completely, and reopen it after reconnecting the camera.
+- Confirm that your computer matches a currently supported build:
+  - Ubuntu 22.04 or 24.04 on x86_64 (AMD64)
+  - macOS 12 or later on Apple Silicon or Intel
+  - Windows 10 or 11 on x86_64 (AMD64)
+- If your operating system or processor is not listed, use a supported computer before continuing.
+
+**4. Check whether oakctl can find the device**
 
 Install {% link href="article://software-v3.oak-apps.oakctl" %}oakctl{% /link %}, then run:
 
@@ -192,8 +188,8 @@ oakctl list
 If the camera appears in `oakctl list`:
 
 - Confirm that the model, Luxonis OS version, agent version, and setup state are shown.
-- If those fields are present but Viewer still cannot connect, check Viewer discovery, the network, the firewall, and any active VPN.
-- If the camera appears but the OS or agent fields show `N/A`, continue to the Luxonis OS recovery guide.
+- If those fields are present but Viewer still cannot connect over PoE+, continue to the network-discovery checks below.
+- If the camera appears but the OS or agent fields show `N/A`, continue to the Luxonis OS update and recovery guide.
 
 If the camera does not appear in either `oakctl` or OAK Viewer, return to the cable, power, port, and network checks above.
 
@@ -203,9 +199,20 @@ If the camera is reachable over the network but not over USB, enable USB communi
 oakctl usbd enable
 ```
 
-**6. Check the Luxonis OS version**
+**5. For PoE+, check network discovery**
 
-Older Luxonis OS versions can cause unexpected LED behavior, USB problems, device-check failures, and Viewer connection issues.
+Skip this section for a USB connection.
+
+- Confirm that the camera and computer are on the same subnet and that local broadcast traffic is allowed.
+- Temporarily disconnect your VPN and reopen OAK Viewer. A VPN can route traffic away from the camera's local subnet or block the broadcast packets Viewer uses to discover it. If this fixes the problem, re-enable the VPN and configure it to allow local-network access or split tunneling.
+- In the host firewall, allow local UDP traffic on port `11491` so OAK Viewer can discover the camera, and allow TCP traffic on port `11490` so DepthAI can establish the XLink connection. Keep the firewall enabled; add rules for these ports or for OAK Viewer rather than disabling it permanently.
+- If the computer has both Wi-Fi and Ethernet, make sure traffic for the camera's subnet uses the interface connected to the camera.
+
+`oakctl list` uses mDNS, while OAK Viewer relies on local network broadcast behavior. This is why a PoE+ camera can appear in `oakctl` but not in Viewer.
+
+**6. Update Luxonis OS**
+
+Luxonis does not document one minimum OS version for all Viewer connection problems. If `oakctl` can communicate with the camera, update to the current supported release before continuing:
 
 If `oakctl list` can communicate with the camera, update it with:
 
@@ -219,27 +226,11 @@ If Viewer still cannot connect after the update, restart the computer and reconn
 
 If the update fails or `oakctl` cannot read the installed OS, follow the {% link href="article://software-v3.sw-stack.luxonis-os" %}Luxonis OS update and recovery guide{% /link %}.
 
-You can also give the problem to a local coding agent. Connect the camera, open the agent on the same computer, and paste this prompt:
+**7. Let the Luxonis Agent Toolkit troubleshoot the device**
 
-```text
-I am setting up an OAK4 camera, but OAK Viewer cannot connect and the
-Luxonis OS update did not complete. Use the official Luxonis documentation
-to diagnose the connected camera from this computer.
+If the checks above do not resolve the problem, we recommend using the Luxonis Agent Toolkit. It gives a local coding agent the setup procedures and tools needed to inspect the camera, run diagnostics, and troubleshoot the connection from your computer.
 
-Install or update oakctl if needed. Run oakctl list, report the device and
-software versions you find, update Luxonis OS using the supported method,
-and verify that the camera returns after the update and is ready to use.
-
-Do not factory reset the camera, delete device data, adopt it to Luxonis Hub,
-or change my network configuration without asking me first. Show me any
-errors that remain.
-```
-
-**7. Let Luxonis Agent Skills troubleshoot the device**
-
-If the checks above do not resolve the problem, we recommend using the Luxonis Agent Toolkit. Luxonis Agent Skills give a local coding agent the setup procedures and tools needed to inspect the camera, run diagnostics, and troubleshoot the connection from your computer.
-
-{% link-button href="article://software-v3.agent-tools.agent-skills" text="Set up Luxonis Agent Skills" variant="outline" /%}
+{% link-button href="https://github.com/luxonis/skills/tree/v2-draft" text="Set up Luxonis Agent Toolkit" variant="outline" newTab=true /%}
 
 **8. Contact support**
 
@@ -266,12 +257,12 @@ With OAK4, you can build a host application, a standalone application that runs 
 ### Luxonis Agent Toolkit
 
 {% large-card
-  title="Build with Luxonis Agent Skills"
+  title="Build with Luxonis Agent Toolkit"
   subtitle="The recommended way to build with OAK"
-  variant="purple-subtle"
-  action={ text: "Set up Agent Skills", href: "article://software-v3.agent-tools.agent-skills" }
+  variant="primary"
+  action={ text: "Set up Luxonis Agent Toolkit", href: "https://github.com/luxonis/skills/tree/v2-draft" }
 %}
-Luxonis Agent Skills give your coding agent the documentation, device setup procedures, examples, and tools needed to build, run, inspect, and troubleshoot OAK applications. Use them for your first application or a production system.
+The Luxonis Agent Toolkit gives your coding agent the documentation, device setup procedures, examples, and tools needed to build, run, inspect, and troubleshoot OAK applications. Use it for your first application or a production system.
 {% /large-card %}
 
 ### Build directly with DepthAI
