@@ -1,0 +1,309 @@
+---
+title = "tracker"
+description = "Generated API reference for luxonis_ml.tracker.tracker."
+layout = "article"
+---
+
+# tracker
+
+Python API: `luxonis_ml.tracker.tracker`
+
+## Classes
+
+### LuxonisTracker
+
+Logger wrapper for [TensorBoard](https://www.tensorflow.org/tensorboard), [WandB](https://wandb.ai/site), and [MLflow](https://mlflow.org/).
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker" %}LuxonisTracker{% /link %} stores run metadata, initializes the selected logging integrations lazily, and keeps a local fallback cache for MLflow logs that fail transiently.
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(project_name: str | None = None, project_id: str | None = None, run_name: str | None = None, run_id: str | None = None, save_directory: PathType = 'output', is_tensorboard: bool = False, is_wandb: bool = False, is_mlflow: bool = False, is_sweep: bool = False, wandb_entity: str | None = None, mlflow_tracking_uri: str | None = None, rank: int = 0):
+```
+
+Create a tracker for one or more logging integrations.
+
+**Parameters**
+
+- `project_name` (`str | None`): Project name used for WandB and MLflow.
+- `project_id` (`str | None`): Project ID used for WandB and MLflow.
+- `run_name` (`str | None`): Run name. If omitted, rank 0 generates a new name and other ranks use the latest run name.
+- `run_id` (`str | None`): MLflow run ID used to continue a previous run.
+- `save_directory` (`PathType`): Directory where local outputs are saved.
+- `is_tensorboard` (`bool`): Whether to use TensorBoard logging.
+- `is_wandb` (`bool`): Whether to use WandB logging.
+- `is_mlflow` (`bool`): Whether to use MLflow logging.
+- `is_sweep` (`bool`): Whether the current run is part of a sweep.
+- `wandb_entity` (`str | None`): WandB entity to use.
+- `mlflow_tracking_uri` (`str | None`): MLflow tracking URI to use.
+- `rank` (`int`): Process rank used in distributed training.
+
+**Raises**
+
+- `ValueError`: If WandB or MLflow is enabled but neither {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-Attributes-project_name" %}project_name{% /link %} nor {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-Attributes-project_id" %}project_id{% /link %} is provided.
+- `ValueError`: If WandB is enabled without {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-Attributes-wandb_entity" %}wandb_entity{% /link %}.
+- `ValueError`: If MLflow is enabled without {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-Attributes-mlflow_tracking_uri" %}mlflow_tracking_uri{% /link %}.
+- `ValueError`: If no logging integration is enabled.
+
+##### close
+
+```python
+def close(self):
+```
+
+Finalize logging and save unsent logs locally.
+
+##### log_hyperparams
+
+```python
+def log_hyperparams(params: dict[str, str | bool | int | float | None]):
+```
+
+Log a hyperparameter dictionary.
+
+**Parameters**
+
+- `params` (`dict[str, str | bool | int | float | None]`): Hyperparameter key-value pairs.
+
+##### log_image
+
+```python
+def log_image(name: str, img: np.ndarray, step: int):
+```
+
+Log one image.
+
+{% alert status="info" title="Note" %}
+`step` is omitted when logging with WandB to avoid problems with inconsistent incrementation.
+{% /alert %}
+
+**Parameters**
+
+- `name` (`str`): Image caption. For MLflow, this should include a slash-separated base path and image caption.
+- `img` (`np.ndarray`): Image data of shape (*H*, *W*, *C*).
+- `step` (`int`): Current step.
+
+##### log_images
+
+```python
+def log_images(imgs: dict[str, np.ndarray], step: int):
+```
+
+Log multiple images.
+
+**Parameters**
+
+- `imgs` (`dict[str, np.ndarray]`): Mapping from image captions to image data of shape (*H*, *W*, *C*).
+- `step` (`int`): Current step.
+
+##### log_matrix
+
+```python
+def log_matrix(matrix: np.ndarray, name: str, step: int, extra_data: dict | None = None):
+```
+
+Log a matrix to the enabled logging services.
+
+**Parameters**
+
+- `matrix` (`np.ndarray`): Matrix to log, usually of shape (*M*, *N*).
+- `name` (`str`): Name used for the matrix artifact.
+- `step` (`int`): Current step.
+- `extra_data` (`dict | None`): Optional dictionary of additional data to include in the logged matrix artifact.
+
+##### log_metric
+
+```python
+def log_metric(name: str, value: float, step: int):
+```
+
+Log one scalar metric value.
+
+{% alert status="info" title="Note" %}
+`step` is omitted when logging with WandB to avoid problems with inconsistent incrementation.
+{% /alert %}
+
+**Parameters**
+
+- `name` (`str`): Metric name.
+- `value` (`float`): Metric value.
+- `step` (`int`): Current step.
+
+##### log_metrics
+
+```python
+def log_metrics(metrics: dict[str, float], step: int):
+```
+
+Log multiple scalar metrics.
+
+**Parameters**
+
+- `metrics` (`dict[str, float]`): Metric key-value pairs.
+- `step` (`int`): Current step.
+
+##### log_stored_logs_to_mlflow
+
+```python
+def log_stored_logs_to_mlflow(self):
+```
+
+Log any data stored in local_logs to MLflow.
+
+##### log_to_mlflow
+
+```python
+def log_to_mlflow(log_fn: Callable, *args, **kwargs):
+```
+
+Log to MLflow with retries.
+
+Logs locally if failures persist.
+
+##### rank_zero_only
+
+```python
+def rank_zero_only(fn: Callable) -> Callable:
+```
+
+Wrap a function so only processes with rank=0 execute it.
+
+##### save_logs_locally
+
+```python
+def save_logs_locally(self):
+```
+
+Save metrics, parameters, images, artifacts, and matrices locally.
+
+The tracker buffers MLflow logs when a remote call fails. This method writes the buffer under the run directory, which is `<save_directory>/<run_name>`:
+
+- `local_logs.json` holds the metrics, the parameters, the matrices, and the index of the saved images and artifacts;
+- `images/` holds the buffered images as `<index>.png`;
+- `artifacts/` holds a copy of each buffered artifact whose source file still exists.
+
+The image entries in `local_logs.json` hold the new local paths, not the original data. An artifact entry holds the new local path only after a successful copy. A missing source keeps its original path.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-Methods-close" %}LuxonisTracker.close{% /link %} calls this method when MLflow is enabled and the buffer is not empty.
+
+##### store_log_locally
+
+```python
+def store_log_locally(log_fn: Callable, *args, **kwargs):
+```
+
+Store log data locally if logging to MLflow fails.
+
+##### upload_artifact
+
+```python
+def upload_artifact(path: PathType, name: str | None = None, typ: str = 'artifact'):
+```
+
+Upload an artifact to the logging service.
+
+**Parameters**
+
+- `path` (`PathType`): Path to the artifact.
+- `name` (`str | None`): Artifact name. If `None`, uses the file stem for WandB and the file name for MLflow.
+- `typ` (`str`): The type of the artifact. Only used for WandB.
+
+##### upload_artifact_to_mlflow
+
+```python
+def upload_artifact_to_mlflow(path: PathType, name: str | None = None):
+```
+
+Upload an artifact specifically to MLflow.
+
+The artifact is always stored at the root of the run's artifact directory. Only the base name of `name` is used, so callers can pass a full local path without leaking the local directory structure into the artifact store.
+
+**Parameters**
+
+- `path` (`PathType`): Path to the artifact.
+- `name` (`str | None`): Artifact name. If `None`, uses the file name.
+
+#### Attributes
+
+##### experiment
+
+Creates new experiments or returns active ones if already created.
+
+##### is_mlflow
+
+Whether MLflow logging is enabled.
+
+##### is_sweep
+
+Whether the current run belongs to a sweep.
+
+##### is_tensorboard
+
+Whether TensorBoard logging is enabled.
+
+##### is_wandb
+
+Whether WandB logging is enabled.
+
+##### local_logs
+
+Locally cached MLflow payloads that will be retried or written to disk on close.
+
+##### mlflow_initialized
+
+Whether MLflow initialization has succeeded.
+
+##### mlflow_tracking_uri
+
+MLflow tracking URI used when MLflow logging is enabled.
+
+##### name
+
+Run name.
+
+**Returns**
+
+- Current run name.
+
+##### project_id
+
+Project identifier used by WandB and MLflow.
+
+##### project_name
+
+Project name used by WandB and MLflow.
+
+##### rank
+
+Process rank. Only rank 0 writes through rank-gated logging methods.
+
+##### run_directory
+
+Directory for local run artifacts.
+
+##### run_id
+
+MLflow run identifier, used to resume an existing run.
+
+##### run_name
+
+Name of the current run.
+
+##### save_directory
+
+Root directory where local run outputs are stored.
+
+##### version
+
+Tracker version.
+
+**Returns**
+
+- Version number 1.
+
+##### wandb_entity
+
+WandB entity used for logging.

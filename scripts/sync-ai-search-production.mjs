@@ -34,10 +34,9 @@ await api("PUT", apiBase, {
   }).filter(([, value]) => value !== undefined && value !== null)),
   custom_metadata: [
     { field_name: "route", data_type: "text" },
+    { field_name: "title", data_type: "text" },
+    { field_name: "keywords", data_type: "text" },
     { field_name: "lang", data_type: "text" },
-    { field_name: "section", data_type: "text" },
-    { field_name: "kind", data_type: "text" },
-    { field_name: "release_id", data_type: "text" },
   ],
   hybrid_search_enabled: true,
   index_method: { keyword: true, vector: true },

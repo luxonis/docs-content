@@ -1,5 +1,6 @@
 ---
 title="RGB-D"
+description = "RGBD refers to the type of image data that includes both color (RGB) and depth (D) information."
 ---
 
 # RGB-D
@@ -51,8 +52,8 @@ The ImageAlign node is a more general-purpose node that can be used to align any
 
 {% large-card title="Examples" %}
 
-- {% link href="article://software-v3.depthai.examples.rvc2.tof.tof" %}ToF example (RVC2){% /link %}
-- {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/ToF/tof_align.py" %}RGB-ToF alignment (source code){% /link %}
+- {% link href="article://software-v3.depthai.examples.tof.tof_minimal" %}ToF Minimal example{% /link %}
+- {% link href="article://software-v3.depthai.examples.tof.tof_align" %}ToF Align example{% /link %}
 - {% link href="https://github.com/luxonis/depthai-python/blob/main/examples/ImageAlign/depth_align.py" %}RGB-Stereo alignment{% /link %}
 {% /large-card %}
 
@@ -69,7 +70,7 @@ When using WFOV cameras, the alignment can be tricky due to the **large distorti
 {% accordion %}
 {% accordion-item title="Using Camera node" %}
 
-Using {% link href="article://software-v3.depthai.depthai-components.nodes.camera" %}Camera{% /link %} node. The node can be used to undistort the color image using the intrinsic parameters of the camera.
+Using {% link href="article://software-v3.depthai.depthai-components.nodes.camera" %}Camera{% /link %} node. The node can be used to undistort the color image using the intrinsic parameters of the camera. When requesting an undistorted output, use `alphaScaling` to control how much of the original field of view is retained.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -102,7 +103,7 @@ cam->setMeshSource(dai::CameraProperties::WarpMeshSource::CALIBRATION);
 The undistortion can be done manually using the intrinsic parameters of the camera and OpenCV.
 
 ```python
-alpha = 0
+alpha = 0.0
 stereo.setAlphaScaling(alpha)
 
 rgb_w = camRgb.getResolutionWidth()
@@ -119,18 +120,18 @@ frameRgb = cv2.remap(frameRgb, map_x, map_y, cv2.INTER_LINEAR)
 
 {% /accordion-item %}
 
-{% accordion-item title="Alpha and maximizing FOV" %}
+{% accordion-item title="Alpha scaling and maximizing FOV" %}
 
-When undistorting an image captured by a wide FOV camera, the warping will cause some parts of the image to be cut off. This results in the loss of FOV which is the primary selling point of WFOV cameras. To maximize the FOV, the `alpha` parameter [0-1] can be used to scale the undistorted image [{% link href="https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html" %}guide{% /link %}].
+When undistorting an image captured by a wide FOV camera, the warping will cause some parts of the image to be cut off. This results in the loss of FOV which is the primary selling point of WFOV cameras. DepthAI exposes `alphaScaling` to control the balance between cropping and retaining the full field of view. In manual OpenCV undistortion, the equivalent value is passed as the `alpha` argument to `getOptimalNewCameraMatrix()` [{% link href="https://docs.opencv.org/4.x/dc/dbb/tutorial_py_calibration.html" %}guide{% /link %}].
 
-{% large-card title="Setting alpha parameter" %}
+{% large-card title="Setting alphaScaling" %}
 
 {% vertical %}
 
-- `alpha = 0` - No scaling, the undistorted image will be the same size as the original image.
+- `alphaScaling = 0` - Crops more aggressively, minimizing unused border pixels.
 {% img src="software/perception/wfov_alpha_0.webp" /%}
 
-- `alpha = 1` - Maximum scaling, the undistorted image will be the largest possible image that fits in the original image.
+- `alphaScaling = 1` - Retains as much of the original field of view as possible.
 {% /vertical %}
 {% vertical %}
 
@@ -145,7 +146,7 @@ When undistorting an image captured by a wide FOV camera, the warping will cause
 {% pp-content for="StereoDepth undistortion" %}
 
 ```python
-stereo.setAlphaScaling(alpha)
+stereo.setAlphaScaling(alphaScaling)
 ```
 
 {% /pp-content %}
@@ -153,7 +154,11 @@ stereo.setAlphaScaling(alpha)
 {% pp-content for="Camera undistortion" %}
 
 ```python
-camRgb.setCalibrationAlpha(alpha)
+rgbOut = camRgb.requestOutput(
+    size=(1280, 800),
+    enableUndistortion=True,
+    alphaScaling=alpha,
+)
 ```
 
 {% /pp-content %}

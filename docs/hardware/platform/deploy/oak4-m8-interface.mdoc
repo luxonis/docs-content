@@ -1,5 +1,6 @@
 ---
 title="OAK4 M8 Interface Guide"
+description = "External interfaces available on the OAK4 M8 connector."
 ---
 
 # OAK4 M8 Interface Guide
@@ -121,7 +122,16 @@ After bootup is complete, you can login and use it as a regular serial console.
 {% /collapse %}
 {% collapse title="GPIO" %}
 
-GPIO pins are on the same address as the I2C interface, so you can use the same pins for GPIO functionality. You need to enable the I2C MUX first (set the selector GPIOs in the I2C section above).
+GPIO pins share the M8 connector with the I2C and UART interfaces. By default, M8 pins 1 and 6 are routed to UART. To use GPIO20 and GPIO21 on these pins, set both M8 selector GPIOs to LOW and keep them LOW while using the GPIOs:
+
+- OAK4-D: GPIO162 (`I2C_SEL_0`) and GPIO163 (`I2C_SEL_1`)
+- OAK4-S: GPIO124 (`I2C_SEL_0`) and GPIO79 (`I2C_SEL_1`)
+
+When the selector GPIOs are released or set HIGH, pins 1 and 6 return to the UART path.
+
+{% alert status="warning" title="M8 interface selection" %}
+This configuration is specific to OAK4 and selects GPIO for M8 pins 1 and 6; do not use these pins for UART or I2C at the same time. If you update the device OS, verify the selector GPIO mapping in the documentation for that release before deploying an application that configures the mux directly.
+{% /alert %}
 
 {% table-root %}
 
@@ -144,35 +154,29 @@ GPIO pins are on the same address as the I2C interface, so you can use the same 
 {% table-cell %}Configuration{% /table-cell %}
 {% table-cell %}
 
-Inside Script Node, you can set GPIOs like this:
+Inside a Script node, configure the selector GPIOs together with GPIO20 and GPIO21. Keep the Script node running for the duration of GPIO use so the M8 mux remains selected:
 ```python
 import time
-import gpiod
-from gpiod.line import Direction, Value
+import GPIO
 
-MX_CHIP = 0
-LINES = [20, 21]
-chip_path = f"/dev/gpiochip{MX_CHIP}"
+GPIO_LINES = [20, 21]
+# OAK4-D. On OAK4-S, use [124, 79].
+MUX_LINES = [162, 163]
 
-# LineSettings lives on the top-level gpiod module in v2.x
-settings = gpiod.LineSettings(
-    direction=Direction.OUTPUT,
-    output_value=Value.INACTIVE
-)
+for line in MUX_LINES:
+    GPIO.setup(line, GPIO.OUT, GPIO.PULL_DOWN)
+    GPIO.write(line, GPIO.LOW)
 
-req = gpiod.request_lines(
-    chip_path,
-    consumer="depthai-script",
-    config={line: settings for line in LINES}
-)
+for line in GPIO_LINES:
+    GPIO.setup(line, GPIO.OUT, GPIO.PULL_DOWN)
 
 toggle = False
 while True:
     toggle = not toggle
-    v = Value.ACTIVE if toggle else Value.INACTIVE
-    node.warn(f"GPIO toggle (gpiod v2): {toggle}")
-    req.set_values({line: v for line in LINES})
-    time.sleep(5)
+    value = GPIO.HIGH if toggle else GPIO.LOW
+    for line in GPIO_LINES:
+        GPIO.write(line, value)
+    time.sleep(2)
 ```
 
 {% /table-cell %}
@@ -254,10 +258,49 @@ Check the {% link href="hw-catalog://FSYNC Y-Adapter" %}FSYNC Y-Adapter page{% /
 {% table-cell %}Behavior note{% /table-cell %}
 {% table-cell %}
 
-When an M8 peripheral is in use on OAK4, USB data is automatically routed to the M8 connector. In that state, the USB-C port can still provide power, but USB data over USB-C is no longer available.
+USB-C and the M8 connector are only mutually exclusive for USB data when the connected M8 peripheral requires USB connectivity, such as the M8 Controller Box or M8 WiFi Adapter. Accessories such as the M8 FSYNC Splitter, M8 FSYNC cabling, and the M8 Debugging Adapter (OAK4) do not take over the USB data path, so USB-C can still be used for data with those connected.
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Troubleshooting note{% /table-cell %}
+{% table-cell %}
+
+USB troubleshooting details can change across OS and hardware revisions. Treat the guidance below, especially the manual host-switching commands, as bring-up references and verify them against the documentation for your current release.
 {% /table-cell %}
 {% /table-row %}
 
 
 {% /table-root %}
+
+If a USB peripheral works over USB-C but does not enumerate through the AUX harness, the most common cause is that the accessory-detect line is not wired for automatic host switching.
+
+{% alert status="info" title="Automatic AUX USB host switching" %}
+For custom AUX USB peripherals, pull **DET_PIN (pin 7)** low to **GND** through a **33R resistor**. This enables the camera to detect the accessory and automatically switch USB data to the M8 connector.
+{% /alert %}
+
+{% alert status="warning" title="AUX USB power budget" %}
+The AUX 5V pin can source up to **5W** total. If the connected peripheral, cable, or any inline conversion hardware exceeds that budget, USB enumeration may fail or become unstable.
+{% /alert %}
+
+### Troubleshooting AUX USB peripherals
+
+- Confirm the peripheral enumerates when connected directly to the camera's USB-C port.
+- Verify that **USB D+**, **USB D-**, **5V**, **GND**, and **DET_PIN** are all wired correctly through the harness.
+- Pull **DET_PIN** low through a **33R resistor** to **GND** for automatic USB host switching.
+- Keep the accessory within the AUX **5V / 5W** power budget.
+
+If you already have SSH or ADB access to the camera, you can also force AUX USB host mode manually for testing. These commands are intended for bring-up only and may change across OS or hardware revisions.
+
+```bash
+# OAK4-D
+gpioset 0 12=1 && echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role
+
+# OAK4-S
+gpioset 0 32=0 # mux usb to m8 && echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role
+```
+
+***This information may change as we continue to refine the process, particularly the manual terminal commands.**
+
+
 {% /collapse %}

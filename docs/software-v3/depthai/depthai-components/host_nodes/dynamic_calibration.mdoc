@@ -19,6 +19,7 @@ On this page we layout the steps for technical implementation of the **DynamicCa
 * **No targets required**—operate in natural scenes; just move the camera to capture a varied view.
 * **Rapid execution**—typically completes in seconds.
 * **Health monitoring**—run diagnostics at any time without flashing new calibration.
+* **Multi-sensor support**—supports both classic stereo recalibration and 3-sensor / FFC workflows.
 
 ## Automatic calibration options
 
@@ -38,7 +39,7 @@ This section is a simple high-level representation of how to use the `DynamicCal
 
 {% depthai-node size="medium"  titles=["Dynamic Calibration Library"] inputs=[{ "title": "inputControl(DynamicCalibrationControl)", "url":"article://software-v3.depthai.depthai-components.messages.dynamic_calibration_control" }] outputs=[{ "title": "calibrationOutput(DynamicCalibrationResult)", "url":"article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" }, { "title": "qualityOutput(CalibrationQuality)", "url":"article://software-v3.depthai.depthai-components.messages.calibration_quality" }, { "title": "coverageOutput(CoverageData)", "url":"article://software-v3.depthai.depthai-components.messages.coverage_data"}, { "title": "metricsOutput(CalibrationMetrics)", "url":"article://software-v3.depthai.depthai-components.messages.calibration_metrics"}] /%}
 
-Dynamic calibration takes as input a {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_control" %}DynamicCalibrationControl{% /link %} message with a command (eg. `ApplyCalibration`, `Calibrate`, ... see all available commands in the message definition). The node returns an output in one of the three output queues: 
+Dynamic calibration takes as input a {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_control" %}DynamicCalibrationControl{% /link %} message with a command (eg. `ApplyCalibration`, `Calibrate`, ... see all available commands in the message definition). The node returns an output in one of the four output queues: 
  - `calibrationOutput` with message type {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" %}DynamicCalibrationResult{% /link %},
  - `qualityOutput` with message type {% link href="article://software-v3.depthai.depthai-components.messages.calibration_quality" %}CalibrationQuality{% /link %}
  - `coverageOutput` with message type {% link href="article://software-v3.depthai.depthai-components.messages.coverage_data" %}CoverageData{% /link %}
@@ -49,7 +50,7 @@ depending on which input command was sent.
 In the next paragraphs we are going to explore how to actually implement DCL into your code.
 
 #### Initializing the DynamicCalibration Node
-The `DynamicCalibration` node requires two synchronized camera streams from the same device. Here's how to set it up:
+The `DynamicCalibration` node requires synchronized camera streams from the same device. The classic setup uses two cameras, while multi-sensor workflows can also attach an RGB stream. Here is the basic stereo setup:
 
 
 ```python
@@ -98,12 +99,13 @@ command_input.send(dai.DynamicCalibrationControl.startCalibration())
 
  - `StartCalibration()` - Starts the calibration process.
  - `StopCalibration()` - Stops the calibration process.
- - `Calibrate(force=False)` - Computes a new calibration based on the loaded data.
+ - `Calibrate(force=False, keepCameraCenters=True)` - Computes a new calibration based on the loaded data.
     - force - no restriction on loaded data
- - `CalibrationQuality(force=False)` - Evaluates the quality of the current calibration.
+    - keepCameraCenters - keep the current camera centers fixed. Set this to `False` for free-form / unknown-baseline calibration.
+ - `CalibrationQuality(force=False)` - Legacy quality-check command.
     - force - no restriction on loaded data
  - `LoadImage()` - Load one image from the device.
- - `ComputeCalibrationMetrics(calibration)` - Compute calibration metrics as dataQuality and calibrationConfidence.
+ - `ComputeCalibrationMetrics(calibration)` - Compute calibration metrics as `dataConfidence` and `calibrationConfidence`.
  - `ApplyCalibration(calibration)` - Apply calibration to the device.
  - `SetPerformanceMode(performanceMode)` - Send performance mode which will be used.
  - `ResetData()` - Remove all previously loaded data.
@@ -113,7 +115,7 @@ command_input.send(dai.DynamicCalibrationControl.startCalibration())
 The node provides multiple output queues:
  - `coverageOutput` → coverage statistics ({% link href="article://software-v3.depthai.depthai-components.messages.coverage_data" %}CoverageData{% /link %})
  - `calibrationOutput` → calibration results ({% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" %}DynamicCalibrationResult{% /link %})
- - `qualityOutput` → calibration quality check ({% link href="article://software-v3.depthai.depthai-components.messages.calibration_quality" %}CalibrationQuality{% /link %})
+ - `qualityOutput` → legacy calibration quality output ({% link href="article://software-v3.depthai.depthai-components.messages.calibration_quality" %}CalibrationQuality{% /link %})
  - `metricsOutput` → calibration statistics and data quality ({% link href="article://software-v3.depthai.depthai-components.messages.calibration_metrics" %}CalibrationMetrics{% /link %})
 
 ```Python
@@ -129,8 +131,25 @@ metrics_output = dyn_calib.metricsOutput.createOutputQueue()
 
 Check references of `DynamicCalibrationResult`, `CoverageData`, `CalibrationQuality` and `CalibrationMetrics` to see exact data structures of the outputs.
 
+For runtime calibration-health checks, prefer `ComputeCalibrationMetrics(...)` and `metricsOutput`.
+
+{% alert status="warning" %}
+From `DepthAI 3.8.0`, `CalibrationQuality(...)` should be treated as deprecated. The node still accepts the command for compatibility, but current runtimes return an empty `CalibrationQuality` result on `qualityOutput` and log a deprecation warning.
+
+**Replace this API with:**
+- Old: `CalibrationQuality()`
+- New: `calibrate()` or `startCalibration()`
+- Old: `dai.DynamicCalibrationControl.calibrationQuality()` or `dai.DynamicCalibrationControl.Commands.CalibrationQuality()`
+- New: `dai.DynamicCalibrationControl.calibrate()` or `dai.DynamicCalibrationControl.startCalibration()`
+- Read comparison data from: `DynamicCalibrationResult.calibrationData.calibrationDifference` on `calibrationOutput`
+{% /alert %}
+
 #### Reading Coverage Data
 Coverage data is received via `coverageOutput` when an image is loaded either manually (with `LoadImage` command) or during continuous calibration (after running `StartCalibration` command).
+
+{% alert status="warning" %}
+Coverage is available as `coveragePerCell`, a map keyed by `CameraBoardSocket`. The older `coveragePerCellA` / `coveragePerCellB` fields remain only as deprecated compatibility aliases for the first two connected sensors and should be considered for removal in future versions.
+{% /alert %}
 
 **Manual Image Load**
 
@@ -162,15 +181,17 @@ while pipeline.isRunning():
 #### Reading Calibration Data
 Calibration results can be obtained from:
  - `dai.DynamicCalibrationControl.startCalibration()` — starts collecting data and attempts calibration.
- - `dai.DynamicCalibrationControl.calibrate(force=False)` — calibrates with existing loaded data (image must be loaded beforehand with `LoadImage` command as can be seen in the example below).
+ - `dai.DynamicCalibrationControl.calibrate(force=False, keepCameraCenters=True)` — calibrates with existing loaded data (image must be loaded beforehand with `LoadImage` command as can be seen in the example below).
 
-Calibration data will be returned as {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" %}DynamicCalibrationResult{% /link %} message type.
+Calibration data will be returned as {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" %}DynamicCalibrationResult{% /link %} message type. When present, the payload is stored under `calibrationData`, which contains `newCalibration`, `currentCalibration`, `calibrationDifference`, and `dataConfidence`.
+
+`CalibrationQuality` and `DynamicCalibrationResult` can report `pairwiseRotationDifference`, keyed by socket pairs. This is the recommended rotation-delta output to inspect, including for pairwise calibration, because it stays consistent with the newer socket-based result model. Treat the older single `rotationChange` field as legacy compatibility output.
 
 **Manual Image Load**
 
 ```Python
 # Load a single image
-command_inputsend.(dai.DynamicCalibrationControl.loadImage())
+command_input.send(dai.DynamicCalibrationControl.loadImage())
 
 # Send a command to calibrate
 command_input.send(dai.DynamicCalibrationControl.calibrate(force=False))
@@ -205,26 +226,42 @@ Set the performance mode with
 
 ```python
 # Set performance mode
-dynCalibInputControl.send(dai.DynamicCalibrationControl.setPerformanceMode(dai.node.DynamicCalibration.OPTIMIZE_PERFORMANCE))
+dynCalibInputControl.send(
+    dai.DynamicCalibrationControl.setPerformanceMode(
+        dai.DynamicCalibrationControl.PerformanceMode.OPTIMIZE_PERFORMANCE
+    )
+)
 ```
 
 The performance mode sets the amount of data needed for the calibration. 
 
 ```python
-dai.node.DynamicCalibration.PerformanceMode.OPTIMIZE_PERFORMANCE  # The most strict mode
-dai.node.DynamicCalibration.PerformanceMode.DEFAULT               # Less strict but mostly sufficient
-dai.node.DynamicCalibration.PerformanceMode.OPTIMIZE_SPEED        # Optimize speed over performance
-dai.node.DynamicCalibration.PerformanceMode.STATIC_SCENERY        # Not strict
-dai.node.DynamicCalibration.PerformanceMode.SKIP_CHECKS           # Skip all internal checks
+dai.DynamicCalibrationControl.PerformanceMode.OPTIMIZE_PERFORMANCE  # The most strict mode
+dai.DynamicCalibrationControl.PerformanceMode.DEFAULT               # Less strict but mostly sufficient
+dai.DynamicCalibrationControl.PerformanceMode.OPTIMIZE_SPEED        # Optimize speed over performance
+dai.DynamicCalibrationControl.PerformanceMode.STATIC_SCENERY        # Not strict
+dai.DynamicCalibrationControl.PerformanceMode.SKIP_CHECKS           # Skip all internal checks
+dai.DynamicCalibrationControl.PerformanceMode.RELAXED_COVERAGE      # Allow lower coverage before calibration actions
 ```
+
+#### Multi-sensor and FFC workflows
+
+The current multi-sensor work extends DynamicCalibration beyond pairwise stereo recalibration:
+
+- Use `dynCalib.left` and `dynCalib.right` for the main stereo pair.
+- Optionally connect `dynCalib.rgb` for a 3-sensor workflow such as `CAM_A + CAM_B + CAM_C`.
+- Prefer `keepCameraCenters=True` when the baseline is already known and only orientation drift should be corrected.
+- Use `keepCameraCenters=False` for free-form recalibration where translations must also be solved, such as new FFC layouts without a reliable baseline.
+- Read coverage from `coveragePerCell` instead of assuming only two sensors are present.
 
 ---
 
 ## Examples
 {% pick-panel default="Dynamic Calibration Interactive Visualizer" %}
 {% option title="Dynamic Calibration Interactive Visualizer" /%}
-{% option title="Calibration Quality Check" /%}
+{% option title="Calibration Metrics Check" /%}
 {% option title="Dynamic Calibration" /%}
+{% option title="Dynamic Calibration (3 sensors)" /%}
 
 <!-- ============================================ Dynamic Calibration Interactive Visualizer =========================================== -->
 {% pp-content for="Dynamic Calibration Interactive Visualizer" %}
@@ -242,9 +279,11 @@ python3 examples/python/DynamicCalibration/calibration_integration.py
 
 {% /pp-content %}
 
-<!-- ==================================================== Calibration Quality Check ==================================================== -->
+<!-- ==================================================== Calibration Metrics Check ==================================================== -->
 
-{% pp-content for="Calibration Quality Check" %}
+{% pp-content for="Calibration Metrics Check" %}
+
+For application-level health checks and recalibration decisions, prefer the metrics flow over `CalibrationQuality`.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -282,6 +321,58 @@ Example from our {% link href="https://github.com/luxonis/depthai-core/blob/main
 ```
 {% /pp-content %}
 {% /pick-panel %}
+{% /pp-content %}
+
+<!-- ================================================ Dynamic Calibration (3 sensors) ================================================== -->
+
+{% pp-content for="Dynamic Calibration (3 sensors)" %}
+
+The feature branch adds a 3-sensor example that connects `CAM_A`, `CAM_B`, and `CAM_C` to the DynamicCalibration node and reads socket-keyed outputs.
+
+```python
+import depthai as dai
+
+with dai.Pipeline() as pipeline:
+    rgb = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+    monoLeft = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+    monoRight = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+
+    rgbOut = rgb.requestOutput((1280, 800), fps=30)
+    monoLeftOut = monoLeft.requestFullResolutionOutput()
+    monoRightOut = monoRight.requestFullResolutionOutput()
+
+    dynCalib = pipeline.create(dai.node.DynamicCalibration)
+    rgbOut.link(dynCalib.rgb)
+    monoLeftOut.link(dynCalib.left)
+    monoRightOut.link(dynCalib.right)
+
+    coverageQueue = dynCalib.coverageOutput.createOutputQueue()
+    calibrationQueue = dynCalib.calibrationOutput.createOutputQueue()
+    inputControl = dynCalib.inputControl.createInputQueue()
+
+    inputControl.send(
+        dai.DynamicCalibrationControl.setPerformanceMode(
+            dai.DynamicCalibrationControl.PerformanceMode.OPTIMIZE_PERFORMANCE
+        )
+    )
+    inputControl.send(
+        dai.DynamicCalibrationControl.startCalibration(
+            loadImagePeriod=0.5,
+            calibrationPeriod=5.0,
+            keepCameraCenters=True,
+        )
+    )
+
+    coverage = coverageQueue.get()
+    print(coverage.coveragePerCell.keys())
+
+    result = calibrationQueue.get()
+    if result.calibrationData is not None:
+        print(result.calibrationData.calibrationDifference.pairwiseRotationDifference)
+```
+
+This workflow is especially relevant for FFC devices where calibration needs to remain consistent across more than one camera pair.
+
 {% /pp-content %}
 <!-- ===================================================================================================================================== -->
 {% /pick-panel %}

@@ -135,6 +135,8 @@ function metadataFor(file, sha256) {
   return Object.fromEntries(
     Object.entries({
       route: searchMetadata?.route,
+      title: searchMetadata?.title,
+      keywords: searchMetadata?.keywords,
       lang: searchMetadata?.lang,
       section: searchMetadata?.section,
       kind: searchMetadata?.kind ?? (relativePath === "metadata.json" ? "metadata" : undefined),
