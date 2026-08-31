@@ -77,7 +77,7 @@ Delete a model instance from HubAI.
 
 **Parameters**
 
-- `identifier` (`UUID | str`): The model instance ID or slug.
+- `identifier` (`UUID | str`): The model instance ID, raw slug, or exact instance resource path.
 
 ### delete_instance_cli
 
@@ -90,16 +90,17 @@ Deletes a model instance.
 ### download_instance
 
 ```python
-def download_instance(identifier: UUID | str, output_dir: str | None = None, force: bool = False) -> Path:
+def download_instance(identifier: UUID | str, output_dir: str | None = None, force: bool = False, model_type: ModelType | None = None) -> Path:
 ```
 
 Download every file attached to a model instance.
 
 **Parameters**
 
-- `identifier` (`UUID | str`): The model instance ID or slug.
+- `identifier` (`UUID | str`): When `model_type` is omitted, the ID, raw slug, or `<model>:<variant>:<instance-hash>` resource path, optionally prefixed with `<team>/`, of the instance to download. When `model_type` is provided, the model-version ID, raw model-version slug, or `<model>:<variant>[:<version>]` resource path, optionally prefixed with `<team>/`, whose instance should be downloaded.
 - `output_dir` (`str | None`): Directory path to save the downloaded files. If not specified, the downloader creates a directory named after the model instance slug under the current working directory.
 - `force` (`bool`): Whether to force download the files even if they already exist.
+- `model_type` (`ModelType | None`): Select an instance of this type from the identified variant. The match must be unique.
 
 **Returns**
 
@@ -108,12 +109,13 @@ Download every file attached to a model instance.
 **Raises**
 
 - `ResourceNotFoundError`: If `identifier` cannot be resolved.
+- `InputError`: If `model_type` is provided and no instance, or more than one instance, matches it.
 - `HubApiError`: If the instance has no files or a download fails.
 
 ### download_instance_cli
 
 ```python
-def download_instance_cli(identifier: UUID | str, output_dir: str | None = None, force: bool = False):
+def download_instance_cli(identifier: UUID | str, output_dir: str | None = None, force: bool = False, model_type: ModelType | None = None):
 ```
 
 Downloads files from a model instance.
@@ -128,7 +130,7 @@ Return the NN Archive configuration of a model instance.
 
 **Parameters**
 
-- `identifier` (`UUID | str`): The model instance ID or slug.
+- `identifier` (`UUID | str`): The model instance ID, raw slug, or exact instance resource path.
 
 **Returns**
 
@@ -152,7 +154,7 @@ Return metadata for files attached to a model instance.
 
 **Parameters**
 
-- `identifier` (`UUID | str`): The model instance ID or slug.
+- `identifier` (`UUID | str`): The model instance ID, raw slug, or exact instance resource path.
 
 **Returns**
 
@@ -172,11 +174,11 @@ Returns the files of a model instance.
 def get_instance(identifier: UUID | str) -> ModelInstanceResponse:
 ```
 
-Get one model instance by UUID or slug.
+Get one model instance by UUID, slug, or resource path.
 
 **Parameters**
 
-- `identifier` (`UUID | str`): The model instance ID or slug.
+- `identifier` (`UUID | str`): The model instance ID, raw slug, or `<model>:<variant>:<instance-hash>` resource path, optionally prefixed with `<team>/`.
 
 **Returns**
 
@@ -243,7 +245,7 @@ This function initiates an async upload by first obtaining a signed upload polic
 **Parameters**
 
 - `file_path` (`str`): Path to the file to upload.
-- `identifier` (`UUID | str`): The model instance ID or slug.
+- `identifier` (`UUID | str`): The model instance ID, raw slug, or exact instance resource path.
 
 **Raises**
 
