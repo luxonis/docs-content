@@ -48,8 +48,8 @@ oakctl usbd enable
 
 This installs the service if needed, enables it, and starts it. The command requires elevated privileges, so `oakctl` may prompt for administrator or root access.
 
-{% alert status="warning" title="Windows requirement" %}
-On Windows, `oakctl usbd` depends on Hyper-V. Before enabling USB internet sharing, enable Hyper-V on the host by following Microsoft's {% link href="https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/Install-Hyper-V" %}Install Hyper-V{% /link %} instructions. Because Microsoft does not provide the Hyper-V role on Windows 10 Home or Windows 11 Home, `oakctl usbd` is not supported on Home editions of Windows.
+{% alert status="warning" title="Windows limitation" %}
+On Windows, `oakctl-usbd` can share the internet with only one OAK4 device at a time. When multiple devices are connected, use `oakctl usbd status` to see which device is selected and `oakctl usbd share-to <device>` to select a different one. Use `oakctl usbd share-to auto` to restore automatic selection.
 {% /alert %}
 
 You can check whether the service is currently enabled:
@@ -460,6 +460,67 @@ Path to the `*.tar.xz` image is optional; if not specified, the latest stable im
 We opted-in for `runc` because it's lightweight and gives us full control over the container lifecycle.
 
 ## Release Notes for oakctl and oak-agent
+
+### oakctl v0.30.1 (September 3, 2026)
+
+#### Added
+- On Windows, added: `oakctl usbd share-to <device|auto>` to be able to control which device
+  the internet is shared to.
+- `oakctl device stats` to show CPU, Memory, Filesystem usage and other useful device data.
+- Added a hint for oakapp.toml parsing errors that likely originated from an ill-positioned `[base_image]` section.
+- `oakctl device update --status` to show the latest OS update status recorded by `agentconfd`.
+
+#### Fixed
+- USB internet sharing on `Windows Home`.
+- Preserve `=` for app config values passed through the `--env` flag.
+
+#### Changed
+- Expanded `oakctl usbd status` to include more details about the `oakctl-usbd` state.
+
+### agent v0.27.1 (September 3, 2026)
+
+#### Added
+- Automatic app restart support through the `restart_policy` field in `oakapp.toml`.
+- Support for `oakctl device stats`.
+
+#### Fixed
+- Fixed a prolonged time-synchronization delay when the internet was unreachable upon device startup.
+- WebRTC stability improvements.
+- Improved internal handling of losing the connection to oakctl during `oakctl app run/build`.
+- "App is in unknown state" after power cycle (`.process.pid file exists`).
+- `static-fe: no such file or directory` error when running `oakctl app run` consecutively.
+- Generic `log detach` error hiding build errors when running `oakctl app run`.
+- `static-fe: no such file or directory` error on `oakctl app run .` after changing the `base_image` in `oakapp.toml`.
+- `app config` getting deleted after `oakctl app install --update`.
+- `oakctl app restart` now changes the app state into `restarting` instead of `stopping` followed by `starting`.
+
+### oakctl v0.29.1 (August 26, 2026)
+
+#### Fixed
+- oakctl Windows installer error: `0x80070666`. The error could occur on some computers due to conflicting vc_redist versions.
+
+### oakctl v0.29.0 (August 25, 2026)
+
+#### Added
+- `oakctl inspect` to list DepthAI RemoteConnection topics, print the pipeline graph, and capture frames or snapshots from a running DepthAI app.
+
+### oakctl v0.28.0 (August 20, 2026)
+
+#### Added
+- `--download <DIR>` argument to `oakctl device update` and `oakctl device reflash`, which allows you to download the update package to your computer without flashing it.
+
+### oakctl v0.27.3 (August 12, 2026)
+
+#### Fixed
+- oakctl self-update: resource is busy error when `oakctl-usbd` is enabled.
+
+### oakctl v0.27.2 (August 11, 2026)
+
+#### Fixed
+- oakctl signature on Windows.
+
+#### Changed
+- Better error message when using the new `base_image` syntax with an old agent.
 
 ### oakctl v0.27.1 (August 3, 2026)
 
