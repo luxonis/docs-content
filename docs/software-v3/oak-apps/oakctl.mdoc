@@ -49,10 +49,10 @@ oakctl usbd enable
 This installs the service if needed, enables it, and starts it. The command requires elevated privileges, so `oakctl` may prompt for administrator or root access.
 
 {% alert status="warning" title="Windows limitation" %}
-On Windows, `oakctl-usbd` can share the internet with only one OAK4 device at a time. When multiple devices are connected, use `oakctl usbd status` to see which device is selected and `oakctl usbd share-to <device>` to select a different one. Use `oakctl usbd share-to auto` to restore automatic selection.
+On Windows, `oakctl-usbd` can share the internet with only one OAK4 device at a time. When multiple devices are connected, use `oakctl usbd status` to see which device is selected and `oakctl usbd share-to <device>` to select a different one. `<device>` can be a device serial number or a USB location such as `usb:0-1.4`. Use `oakctl usbd share-to auto` to restore automatic selection.
 {% /alert %}
 
-You can check whether the service is currently enabled:
+You can check whether the service is enabled and see the sharing state of connected devices:
 
 ```bash
 oakctl usbd status
@@ -168,6 +168,26 @@ Persistent storage paths are used to store data that should persist across app r
 - `OAKAGENT_STORAGE_SHARED` is a storage path that is shared between all apps with the same identifier. It is useful for storing data that should be accessible by different installations of the same app.
 - `OAKAGENT_STORAGE_GLOBAL` is a global storage path that is not tied to any specific app. It is useful for storing data that should be accessible regardless of which apps are installed or running.
 {% /alert %}
+
+### Inspect a Running App
+
+`oakctl inspect` connects to the {% link href="article://software-v3.depthai.tools.oak-visualizer" %}DepthAI `RemoteConnection`{% /link %} exposed by a running app. It provides a quick way to understand a live pipeline, examine its topics, and capture data.
+
+| Command | Description |
+|---|---|
+| `oakctl inspect topics` | List advertised topics as JSON. |
+| `oakctl inspect pipeline` | Print the complete pipeline graph as JSON. |
+| `oakctl inspect frames <topic> --count <count> --out <dir>` | Save decoded image frames as PNG files. |
+| `oakctl inspect dump <topic> --count <count>` | Stream decoded topic messages as JSONL. Use `--seconds <duration>` instead of `--count` to capture for a fixed time. |
+| `oakctl inspect snapshot --out <dir>` | Capture the first sample received from every advertised topic. |
+
+Use `-d <device>` to inspect an app on an OAK device:
+
+```bash
+oakctl inspect topics -d 1
+```
+
+Without `-d` or `--url`, `oakctl inspect` connects to `ws://127.0.0.1:8765`. A topic is advertised only after the app publishes its first message on that topic. Discovery waits for up to 10 seconds by default; change this with `--timeout <duration>`.
 
 ### App Management
 
@@ -396,6 +416,16 @@ Device Info:
 
 Use `--check_internet` flag to check internet connectivity as well.
 
+#### Device Statistics
+
+Use `oakctl device stats` to monitor resource usage while developing, deploying, or troubleshooting an app:
+
+```bash
+oakctl device stats
+```
+
+The report brings CPU usage, SoC temperature, memory, power, filesystem usage, and network activity into one view. Use `--watch [<interval>]` for continuous monitoring, `--all` to include every filesystem in the default output, or `--format json` for machine-readable output. Running `--watch` without an interval refreshes every two seconds. Some metrics, such as power data, may not be available on every platform.
+
 #### Device Update
 Device can be updated with the following command - possible values for `CHANNEL` are `stable` and `beta`:
 ```bash
@@ -415,13 +445,25 @@ oakctl device update --url=[URL]
 oakctl device update --path=[PATH]
 ```
 
+To download an OTA update package to the host without installing it on the device, specify a destination directory:
+
+```bash
+oakctl device update --download <DIR>
+```
+
 The update command works only if the device is connected to the internet.
 If yours is not, the flag `--local` can be used to download the file locally on your machine and then transfer it to the device once download is complete:
 ```bash
 oakctl device update --local
 ```
 
-The `--local` flag can also be used in combination with `--url` or other flags.
+To show the latest OS update status recorded on the device, run:
+
+```bash
+oakctl device update --status
+```
+
+The status command does not start an update and is not supported on self-hosted agent.
 
 #### Device Reboot
 You can reboot the device using `oakctl`:
@@ -446,6 +488,12 @@ oakctl device reflash [<path-to-tar.xz>]
 ```
 
 Path to the `*.tar.xz` image is optional; if not specified, the latest stable image will be downloaded and flashed. For detailed flashing and OS update instructions see {% link href="article://software-v3.sw-stack.luxonis-os" %}updating OS page{% /link %}.
+
+To download the full OS image without flashing the device, run:
+
+```bash
+oakctl device reflash --download <DIR>
+```
 
 ## oak-agent
 
