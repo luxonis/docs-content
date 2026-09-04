@@ -26,6 +26,7 @@ Example `oakapp.toml` file:
 - `shell` - (optional, default is `["/bin/bash", "-c"]` ) shell to use for executing `build_steps`, `entrypoint`, and `RUN` commands in `prepare_container` and `prepare_build_container` sections
 - `app_dir_name` - (optional/advanced, default is `app` ) directory inside the container where the app files are copied; use only if you already use this directory name for something else
 - `stop_grace_period` - (optional, default is `10s`) time duration to be used as a grace period during any `app stop` operation; `oak-agent` tries to stop apps by sending a `SIGTERM` first, and only after the grace period has passed a `SIGKILL` issued if the app is still running
+- `restart_policy` - (optional, default is `never`) controls whether `oak-agent` restarts the app after its process exits
 
 {% alert status="note" title="Shell Form vs Executable Form" %}
 Similarly to Docker, all the commands can be specified in executable form (array of strings) or in shell form (single string). For `entrypoint` we strongly recommend using executable form.
@@ -34,6 +35,21 @@ Similarly to Docker, all the commands can be specified in executable form (array
 {% alert status="note" title="Termination signal handling" %}
 Similarly to most container runtimes, the process running inside an app container is responsible for correctly handling `SIGTERM`.
 {% /alert %}
+
+### Automatic App Restart
+
+Use `restart_policy` to recover an app automatically when its process exits.
+
+```toml
+restart_policy = "on-failure:3"
+```
+
+| Value | Behavior |
+|---|---|
+| `never` | Do not restart the app automatically. This is the default. |
+| `always` | Restart the app after every exit, including a successful exit. |
+| `on-failure` | Restart the app after an unsuccessful exit, with no retry limit. |
+| `on-failure:<count>` | Restart the app at most `<count>` times after unsuccessful exits. |
 
 ### App Layers
 Similar to Docker, an app is built in multiple layers:
