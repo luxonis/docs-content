@@ -1,0 +1,122 @@
+---
+title = 'Align'
+description = "Align transforms ImgFrame and Transformable messages into another message's coordinate system on RVC4 or the host."
+tags = ['rvc4']
+---
+
+# Align
+
+The **Align node** provides a generic way to align {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}`ImgFrame`{% /link %} and {% link href="article://software-v3.depthai.api.cpp" scroll-to="dai::Transformable" %}`Transformable`{% /link %} messages with each other. Either type can be the source or the alignment target, including aligning an `ImgFrame` to any transformable message type.
+
+Align runs on {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} devices by default and can also run on the host. **Custom message alignment requires host execution** and an override of `transformTo()`.
+
+## How to place it
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+with dai.Pipeline() as pipeline:
+    align = pipeline.create(dai.node.Align)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::Pipeline pipeline;
+auto align = pipeline.create<dai::node::Align>();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node titles=["Align"]
+inputs=[
+  { "title": "inputConfig (AlignConfig)", "url": "article://software-v3.depthai.api.cpp" },
+  { "title": "input (ImgFrame / Transformable)" },
+  { "title": "inputAlignTo (ImgFrame / Transformable)" }
+]
+outputs=[
+  { "title": "outputAligned (ImgFrame / Transformable)" },
+  { "title": "passthroughInput (ImgFrame / Transformable)" }
+] /%}
+
+- `input`: The message to transform.
+- `inputAlignTo`: The message whose `ImgTransformation` defines the target coordinate system.
+- `inputConfig`: Accepts `AlignConfig` messages to update alignment settings at runtime. Use `initialConfig` to configure the node before starting the pipeline.
+- `outputAligned`: The aligned message, with the same type as the message on `input`.
+- `passthroughInput`: The original input message used for the alignment.
+
+## How it works
+
+Align uses the `ImgTransformation` metadata carried by the source and target messages to map the source into the target coordinate system. The source and target do not need to have the same message type. For example, you can align detections to an image, an image to detections, or two transformable messages to each other.
+
+For {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}`ImgDetections`{% /link %}, this lets you map detections from a neural network's input image onto a resized, cropped, rotated, or undistorted image for display.
+
+## Usage
+
+To align detections to an image, connect the output of an existing {% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} to `input` and the target image stream to `inputAlignTo`. In this snippet, `manip` is an existing {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %} node that produces the target image.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+align = pipeline.create(dai.node.Align)
+detectionNetwork.out.link(align.input)
+manip.out.link(align.inputAlignTo)
+
+alignedDetectionsQueue = align.outputAligned.createOutputQueue()
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto align = pipeline.create<dai::node::Align>();
+detectionNetwork->out.link(align->input);
+manip->out.link(align->inputAlignTo);
+
+auto alignedDetectionsQueue = align->outputAligned.createOutputQueue();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+The output queue contains `ImgDetections` messages in the target image's coordinate system. To align the image to the detections instead, swap the streams connected to `input` and `inputAlignTo`; the aligned output will then contain `ImgFrame` messages.
+
+## Custom messages
+
+Custom messages can derive from `TransformableBuffer` and override `transformTo(target)` to return a transformed copy. Attach the source `ImgTransformation` to each message, transform its custom fields inside `transformTo()`, and set the target transformation on the returned message.
+
+Set Align to run on the host before starting the pipeline:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+align.setRunOnHost(True)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+align->setRunOnHost(true);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+The custom message examples below define a line with two endpoints and override `transformTo()` to remap those endpoints into the target image's coordinate system.
+
+## Examples of functionality
+
+| Example | Python | C++ |
+| --- | --- | --- |
+| Align `ImgDetections` to a transformed image | [Python example](https://github.com/luxonis/depthai-core/blob/main/examples/python/Align/img_detections_align.py) | [C++ example](https://github.com/luxonis/depthai-core/blob/main/examples/cpp/Align/img_detections_align.cpp) |
+| Align a custom message on the host | [Python example](https://github.com/luxonis/depthai-core/blob/main/examples/python/Align/custom_message_align.py) | [C++ example](https://github.com/luxonis/depthai-core/blob/main/examples/cpp/Align/custom_message_align.cpp) |
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::Align" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}
