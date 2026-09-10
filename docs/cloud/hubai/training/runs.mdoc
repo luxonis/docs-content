@@ -1,0 +1,125 @@
+---
+title = "Training & Evaluation Runs"
+description = "Create Hub AI projects, train models, evaluate checkpoints, and manage runs."
+---
+
+# Training and evaluation runs
+
+## Overview
+
+A Hub AI project links a fixed task definition to one or more models. Training runs update model weights and publish model versions; evaluation runs measure an existing checkpoint on a selected split without changing it.
+
+This guide uses the `Warehouse Pallets` object-detection dataset to create a Detection Light model, train it, and evaluate the selected checkpoint on the test split.
+
+{% alert status="note" %}
+Prepare a dataset with completed training samples first. Project task names and types must match the dataset, and every project class must exist in the corresponding dataset task.
+{% /alert %}
+
+## Create a project
+
+{% procedure %}
+{% procedure-step title="Open Projects and add a project" imageMaxWidth=760 %}
+Open [**Luxonis Hub**](https://hub.luxonis.com/ai/projects), select **Projects**, and click **Add Project**. Enter a descriptive project name.
+
+{% img src="cloud/hubai/training/runs-project-1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Inherit the dataset tasks" imageMaxWidth=760 %}
+Select the source **Dataset** to copy its task names, types, and classes into the project. Review the task definition carefully because project tasks are read-only after creation.
+
+{% img src="cloud/hubai/training/runs-project-2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Choose a model and architecture" imageMaxWidth=760 %}
+Enter the linked model name, such as `pallet-detector`, then choose a compatible architecture such as **Detection Light**. Review the architecture card's relative speed, accuracy, and supported-platform statistics, add an optional description, and click **Add**.
+
+{% img src="cloud/hubai/training/runs-project-3.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+Architecture options are based on LuxonisTrain predefined models. Light variants generally favor throughput, while heavier variants generally favor accuracy. The exact choices depend on the project task.
+
+## Start a training run
+
+{% procedure %}
+{% procedure-step title="Open the training-run form" imageMaxWidth=760 %}
+Open the project and click **New Training Run**. Give the run a name that identifies its data and experiment, such as `pallet-detection-baseline`.
+
+{% img src="cloud/hubai/training/runs-training-1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Select the dataset input" imageMaxWidth=760 %}
+Choose the compatible **Dataset**. Leave **Version Dataset** enabled to create a read-only snapshot, and optionally select tags with an **AND** or **OR** filter. If you do not create a new version, select an existing **Dataset Version** or the latest working dataset.
+
+{% img src="cloud/hubai/training/runs-training-2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Choose the model and checkpoint" imageMaxWidth=760 %}
+Select the linked **Model** and choose the checkpoint strategy:
+
+- **Metric** retains the checkpoint with the best validation value for the task's main metric.
+- **Loss** retains the checkpoint with the lowest validation loss.
+
+To continue training existing weights, select a compatible **Model Checkpoint** from an earlier run. Leave it empty to start from the architecture's initial weights.
+
+{% img src="cloud/hubai/training/runs-training-3.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Review speed and estimated credits" imageMaxWidth=760 %}
+Choose from the training speeds available to your team, review the compute type and conservative credit estimate shown for the selection, and click **Add**. Hub reserves the estimate and queues the versioning and training work.
+
+{% img src="cloud/hubai/training/runs-training-4.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Monitor the run and open its results" imageMaxWidth=760 %}
+The run progresses from **Pending** to **Running**, then to **Completed**, **Failed**, or **Shutdown**. Open the run to inspect metadata, logs, credits used, metrics, curves, and inference images.
+
+A completed training run publishes a new version of the linked model and exposes it from the run page.
+
+{% img src="cloud/hubai/training/runs-training-5.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+The project table's **Main Metric** column provides a quick way to compare runs. Use {% link href="article://cloud.hubai.training.metrics" %}Metrics{% /link %} to interpret the detailed results.
+
+## Start an evaluation run
+
+Evaluation applies a saved checkpoint to a validation or test split. It produces metrics and inference images, but no new model weights or version.
+
+{% procedure %}
+{% procedure-step title="Open the evaluation-run form" imageMaxWidth=760 %}
+From the project, click **New Evaluation Run** and enter a name, such as `pallet-detection-test`.
+
+{% img src="cloud/hubai/training/runs-evaluation-1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Choose the evaluation data" imageMaxWidth=760 %}
+Select **Validation** or **Testing**, then choose the dataset and optional dataset version. The chosen split must contain completed samples.
+
+{% img src="cloud/hubai/training/runs-evaluation-2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Select the checkpoint and run the evaluation" imageMaxWidth=760 %}
+Choose the linked model and the required **Model Checkpoint**, review the estimated credits, and submit the run. When it completes, open the result to inspect its metrics, inference images, and logs.
+
+{% img src="cloud/hubai/training/runs-evaluation-3.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+## Run controls and outputs
+
+Use the controls in the run-page header to manage or reuse the run:
+
+| Action | Result |
+| --- | --- |
+| Stop Training Run | Stops active compute and changes the run to Shutdown; the best checkpoint produced so far is retained |
+| Edit and Rerun | Opens a new run form populated from the selected run so you can change the experiment |
+| Download Model | Downloads the model artifact produced by the run |
+| Deploy | Opens the produced model version's conversion workflow for a target RVC platform |
+| Resume from checkpoint | Select the run's PyTorch checkpoint as **Model Checkpoint** in a new training run |
+
+{% alert status="info" title="Training produces two model instances" %}
+A successful training run creates a model version containing an **ONNX NN Archive** for inference and a **PyTorch checkpoint** for resuming training, evaluation, and model pre-annotation. Evaluation runs record results only. See {% link href="article://cloud.hubai.model-registry.concepts" %}Model Registry concepts{% /link %} for the model hierarchy.
+{% /alert %}
+
+The **Version and Start Training Run** job coordinates dataset versioning, export, training, output validation, and model registration. Use the {% link href="article://cloud.hubai.training.jobs" %}Jobs{% /link %} page when a run remains pending or a preparation step fails.

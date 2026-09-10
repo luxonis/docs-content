@@ -1,0 +1,114 @@
+---
+title = "Annotate"
+description = "Annotate dataset samples manually, with Smart Annotations, or with a model trained in Hub AI."
+---
+
+# Annotate datasets
+
+## Overview
+
+Hub AI includes a sample editor for manual labeling, Smart Annotations powered by a segmentation model, and model pre-annotation for processing a larger batch. In each workflow, review the labels and move approved samples to **Completed** so they contribute to dataset health and run validation.
+
+{% alert status="note" %}
+Create the dataset tasks and classes before annotating. The editor tools and compatible model checkpoints are determined by that definition.
+{% /alert %}
+
+## Annotate a sample manually
+
+The object-detection example below draws a box around each pallet. Other task types expose their corresponding tools in the same editor.
+
+{% procedure %}
+{% procedure-step title="Open a sample" imageMaxWidth=760 %}
+Open a dataset and select a sample from the grid. Use the filters to narrow samples by annotation presence, status, split, dataset version, tags, or classes.
+
+{% img src="cloud/hubai/training/datasets-annotate-manual-1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Create or correct the annotations" imageMaxWidth=760 %}
+Select the required class and use the task tool to label the image. Draw boxes for object detection, polygons for segmentation, place skeleton points for keypoints, choose image-level classes for classification, or enter regions and text for OCR.
+
+Use the regions and labels panel to inspect, select, or remove individual annotations.
+
+{% img src="cloud/hubai/training/datasets-annotate-manual-2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Save and organize the sample" imageMaxWidth=760 %}
+Click **Update**, choose the **Sample Split**, and set the **Sample Status**. Move reviewed work to **Completed**, then use the previous and next controls to continue through the filtered set.
+
+Add tags from the dataset grid when you need to group samples for filtering, pre-annotation, or a later versioned training run.
+
+{% img src="cloud/hubai/training/datasets-annotate-manual-3.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+{% alert status="info" %}
+Editing an **Unannotated** or **Pre-annotated** sample automatically changes its status to **Annotated**. Annotation statuses are an optional review workflow, but only **Completed** samples contribute to the split sizes used by health and run validation.
+{% /alert %}
+
+## Use Smart Annotations
+
+Smart Annotations use a promptable segmentation model to accelerate region creation. They are available for object-detection datasets, including object detection with a nested segmentation task, and for semantic-segmentation datasets.
+
+{% procedure %}
+{% procedure-step title="Start the inference engine" imageMaxWidth=760 %}
+Open a sample and click **Smart Annotations**. If no engine is active, start it and wait for the GPU to become available. Warm-up typically takes 5–10 minutes.
+
+{% img src="cloud/hubai/training/datasets-annotate-smart-1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Choose a prompting mode" imageMaxWidth=760 %}
+After the engine is ready, choose from the prompting modes shown for the dataset:
+
+- **Annotate** proposes regions across the whole image.
+- **Annotate With Selection** limits proposals to a box you draw.
+- **Annotate With Text** uses a class and description as the prompt.
+
+{% img src="cloud/hubai/training/datasets-annotate-smart-2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Review and save the proposed regions" imageMaxWidth=760 %}
+Inspect the returned regions, correct or delete unsuitable proposals, assign the right classes, and click **Update**. Hub displays Smart Annotation proposals above 0.5 confidence, but human review is still required.
+
+{% img src="cloud/hubai/training/datasets-annotate-smart-3.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+## Pre-annotate with a trained model
+
+Pre-annotation runs a PyTorch checkpoint produced by Hub AI across a selected group of dataset samples. It is useful after the first model has been trained and new, unlabeled data arrives.
+
+{% procedure %}
+{% procedure-step title="Open the Preannotate form" imageMaxWidth=760 %}
+Open the dataset action menu and select **Preannotate**.
+
+{% img src="cloud/hubai/training/datasets-annotate-preannotate-1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Choose the target samples" imageMaxWidth=760 %}
+Choose the **Annotation Status** to process. Optionally filter by tags; use **AND** to require every selected tag or **OR** to accept any selected tag.
+
+{% img src="cloud/hubai/training/datasets-annotate-preannotate-2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Choose how annotations are merged" imageMaxWidth=760 %}
+Select the merge strategy:
+
+- **None** skips matching predictions to existing samples, so Hub ingests the prediction output as new samples.
+- **Append Annotations** keeps existing annotations and adds predictions to matching samples.
+- **Replace Annotations** removes existing annotations from matching samples before adding predictions.
+
+Then choose a **Model Checkpoint** produced by a Hub AI training run and submit the form.
+
+{% img src="cloud/hubai/training/datasets-annotate-preannotate-3.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Review the pre-annotated samples" imageMaxWidth=760 %}
+Monitor the **Preannotation** job from **Jobs**. Successful samples return with the **Pre-annotated** status. Filter the grid to that status, review and correct the predictions, then move approved samples to **Completed**.
+
+{% img src="cloud/hubai/training/datasets-annotate-preannotate-4.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+{% alert status="info" title="Checkpoint compatibility" %}
+Pre-annotation requires a PyTorch checkpoint whose tasks, task names, and classes match the dataset. If no compatible checkpoint is available, first create a project and complete a {% link href="article://cloud.hubai.training.runs" %}training run{% /link %}.
+{% /alert %}
