@@ -1,229 +1,290 @@
 ---
 title = "LuxonisDataset"
-description = "Learn how to use LuxonisDataset to create and manage datasets in the Luxonis Data Format"
-layout = "page"
+description = "Create, manage, synchronize, and export datasets in the Luxonis Data Format"
+layout = "article"
 ---
 
 # LuxonisDataset
 
 ## Overview
 
-The `LuxonisDataset` class offers a simple API for creating and managing data in the **Luxonis Data Format (LDF)**.
-It acts as an abstraction layer and provides methods for dataset:
-- initialization,
-- ingestion,
-- splitting,
-- merging, and
-- export, cloud synchronization, and deletion.
+`LuxonisDataset` is the high-level API for datasets stored in the **Luxonis Data Format (LDF)**. It manages records, annotations, task and class metadata, splits, local or remote storage, cloning, merging, validation, and export.
 
-The following sections will guide you through creation of a LDF dataset.
-We have prepared a simple toy dataset you can use to follow along the examples ([ParkingLot.zip](https://drive.google.com/uc?export=download&id=1OAuLlL_4wRSzZ33BuxM6Uw2QYYgv_19N)).
-It consists of images of cars and motorcycles on a parking lot, each annotated with a bounding box, keypoints and segmentation mask.
+Install the data dependencies and import the class from the public `luxonis_ml.data` package:
 
-## Dataset initialization
-
-Dataset creation process starts by initializing the `LuxonisDataset` object:
-
-```python
-from luxonis_ml.data.datasets import LuxonisDataset
-
-dataset_name: str = ... # e.g. "parking_lot"
-dataset = LuxonisDataset(dataset_name)
+```bash
+python -m pip install "luxonis-ml[data]"
 ```
 
-{% alert %}
-Datasets can be stored locally or using one of the supported cloud storage providers, including GCS, S3, and Azure Blob storage. By default, the initialized dataset is stored locally.
-{% /alert %}
+```python
+from luxonis_ml.data import LuxonisDataset
+
+dataset = LuxonisDataset("parking_lot")
+```
+
+Constructing `LuxonisDataset` opens the matching dataset when it exists or initializes it when it does not. Local datasets are stored under `~/luxonis_ml` by default. Set `LUXONISML_BASE_PATH` to use another base directory.
+
+To recreate a local dataset with the same name, explicitly delete its local state during initialization:
+
+```python
+dataset = LuxonisDataset("parking_lot", delete_local=True)
+```
 
 {% alert status="warning" %}
-If there already exist a dataset with the provided `dataset_name`, it will be automatically loaded instead of initializing a new one. Therefore, beware to use a unique name for each new dataset or pass `delete_local=True` to the `LuxonisDataset` constructor to overwrite an existing one.
+`delete_local` and `delete_remote` remove data. For remote-backed datasets, set each flag deliberately according to which copy should be replaced.
 {% /alert %}
 
-If you need more control over storage behavior, the constructor also accepts `team_id`, `bucket_type`, `bucket_storage`, and `delete_remote` parameters. These are useful when the dataset should live in shared or remote object storage instead of only on the local machine.
+## Add Records
 
-## Adding Data
+`dataset.add(...)` accepts any iterable of `DatasetRecord` objects or compatible dictionaries. A generator is convenient for large datasets because it avoids holding every record in memory.
 
-After dataset initialization, we can start with data ingestion.
-We must first define a generator function that yields individual data instances.
-Each data instance stores path to an image and a single annotation (_e.g._ a bounding box).
-So in case of multiple annotations per image, multiple data instances must be yielded separately.
+Each record contains:
 
-We define data instances as a Python dictionary with the following structure:
+| Field | Description |
+| --- | --- |
+| `file` | Path to one media file. |
+| `files` | Source-name-to-path mapping for synchronized multi-source samples. Use either `file` or `files`. |
+| `task_name` | Optional task group. The default is an empty string. |
+| `annotation` | Optional classification, spatial, array, or annotation-metadata payload. |
+| `sample_metadata` | Optional JSON-serializable metadata for the complete sample. |
 
-```python
-{
-    "file": str,  # path to the image file
-    "annotation": Optional[dict]  # single image annotation
-}
-```
-
-where content of the `annotation` field depends on the task type.
-The following task types are supported:
-- [Classification](https://github.com/luxonis/luxonis-ml/tree/main/luxonis_ml/data#classification)
-- [Bounding Box](https://github.com/luxonis/luxonis-ml/tree/main/luxonis_ml/data#bounding-box)
-- [Keypoints](https://github.com/luxonis/luxonis-ml/tree/main/luxonis_ml/data#keypoints)
-- [Segmentation Mask](https://github.com/luxonis/luxonis-ml/tree/main/luxonis_ml/data#segmentation-mask)
-- [Instance Segmentation](https://github.com/luxonis/luxonis-ml/tree/main/luxonis_ml/data#instance-segmentation)
-- [Array](https://github.com/luxonis/luxonis-ml/tree/main/luxonis_ml/data#array)
-- [Metadata](https://github.com/luxonis/luxonis-ml/tree/main/luxonis_ml/data#metadata)
-
-Below we provide an example generator function for the parking lot dataset, yielding the data instances for bounding box annotations.
+The following generator adds normalized bounding boxes:
 
 ```python
-import json
 from pathlib import Path
 
-# path to the dataset, replace it with the actual path on your system
-dataset_root = Path("data/parking_lot")
+from luxonis_ml.data import LuxonisDataset
 
-def generator():
-    for annotation_dir in dataset_root.iterdir():
-        with open(annotation_dir / "annotations.json") as f:
-            data = json.load(f)
+image_dir = Path("data/parking_lot/images")
 
-        # get the width and height of the image
-        W = data["dimensions"]["width"]
-        H = data["dimensions"]["height"]
 
-        image_path = annotation_dir / data["filename"]
+def records():
+    yield {
+        "file": image_dir / "frame_001.jpg",
+        "task_name": "detection",
+        "sample_metadata": {
+            "camera": "left",
+            "frame_id": 1,
+        },
+        "annotation": {
+            "class": "car",
+            "instance_id": 17,
+            "boundingbox": {
+                "x": 0.10,
+                "y": 0.20,
+                "w": 0.30,
+                "h": 0.40,
+            },
+        },
+    }
 
-        for instance_id, bbox in data["BoundingBoxAnnotation"].items():
 
-            # get unnormalized bounding box coordinates
-            x, y = bbox["origin"]
-            w, h = bbox["dimension"]
-
-            # get the class name of the bounding box
-            class_ = bbox["labelName"]
-            yield {
-                "file": image_path,
-                "annotation": {
-                    "class": class_,
-                    # normalized bounding box
-                    "boundingbox": {
-                        "x": x / W,
-                        "y": y / H,
-                        "w": w / W,
-                        "h": h / H,
-                    },
-                },
-            }
+dataset = LuxonisDataset("parking_lot")
+dataset.add(records())
 ```
 
-The generator is then passed to the `add` method of the dataset.
+Bounding-box coordinates use normalized `xywh`: `x` and `y` identify the top-left corner, and all four values are relative to the image dimensions.
+
+### Multi-Source Records
+
+Use `files` for synchronized inputs such as RGB and depth images:
 
 ```python
-dataset.add(generator())
+def records():
+    yield {
+        "files": {
+            "rgb": "data/rgb/frame_001.png",
+            "depth": "data/depth/frame_001.png",
+        },
+        "task_name": "detection",
+        "annotation": {
+            "class": "person",
+            "boundingbox": {"x": 0.1, "y": 0.1, "w": 0.3, "h": 0.4},
+        },
+    }
 ```
+
+The source names become keys in `LuxonisLoader`'s `sample.images` dictionary.
+
+### Annotation Types
+
+LDF supports:
+
+- classification through `class`
+- normalized `xywh` bounding boxes through `boundingbox`
+- normalized `(x, y, visibility)` keypoint triplets through `keypoints`
+- semantic segmentation through `segmentation`
+- instance segmentation through `instance_segmentation`
+- arbitrary `.npy` targets through `array`
+- flexible annotation labels through `metadata`
+
+Segmentation inputs can be polygons, binary masks, or COCO run-length encoded masks. When several records describe the same physical object, assign the same `instance_id` to associate its bounding box, keypoints, and instance mask reliably.
 
 {% alert %}
-The `add` method accepts any iterable, not only generators.
+An annotation that includes `class` also contributes a classification target. `sample_metadata` is different from `annotation["metadata"]`: sample metadata is returned as `sample.metadata`, while annotation metadata becomes a label task.
 {% /alert %}
 
-## Metadata and sources
+See the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.ldf.annotation" %}LDF annotation API reference{% /link %} for every accepted payload shape and mask encoding.
 
-Luxonis datasets can store more than just images and labels. Dataset metadata keeps track of:
+## Define Splits
 
-- task definitions and class mappings
-- keypoint skeletons
-- categorical metadata encodings
-- dataset source structure
-
-The source structure is represented by `LuxonisSource` and `LuxonisComponent`, which lets one dataset describe multi-component or multi-sensor inputs as well. For example, one source can contain multiple image components instead of only a single RGB image.
-
-Useful metadata-related methods include:
-
-- `set_tasks(...)` to define task groups explicitly
-- `set_classes(...)` to register class mappings
-- `get_source_names()` to inspect the available dataset sources
-- `update_source(...)` to update source/component metadata
-
-## Defining Splits
-
-After adding data to the dataset, we can define its splits.
-There are no restrictions on the split names but in most cases one should stick to `train`, `val`, and `test` sets.
-The splits are defined by calling the `make_splits` method on the `LuxonisDataset` object and passing the desired split ratios in its arguments
-(by default, the data are split with the 80:10:10 ratio between `train`, `val`, and `test` sets).
+`LuxonisLoader` requires split definitions. Calling `make_splits()` with no arguments creates `train`, `val`, and `test` splits using an 80:10:10 ratio:
 
 ```python
-dataset.make_splits({
-  "train": 0.7,
-  "val": 0.2,
-  "test": 0.1,
-})
+dataset.make_splits()
 ```
 
-For a more refined control over the splits, you can pass a dictionary with the split names as keys and lists of file names as values:
+Pass any named ratios that sum to `1.0`:
 
 ```python
-
-dataset.make_splits({
-  "train": ["file1.jpg", "file2.jpg", ...],
-  "val": ["file3.jpg", "file4.jpg", ...],
-  "test": ["file5.jpg", "file6.jpg", ...],
-})
+dataset.make_splits({"train": 0.7, "val": 0.2, "test": 0.1})
 ```
 
-Once splits are made, calling the `make_splits` method again will raise an error.
-If you wish to redefine them, pass `redefine_splits=True` to the method call.
-
-## Cloud sync and dataset discovery
-
-For remote workflows, `LuxonisDataset` can also:
-
-- list datasets with `LuxonisDataset.list_datasets(...)`
-- pull missing or all media locally with `pull_from_cloud(...)`
-- push local data to remote object storage with `push_to_cloud(...)`
-
-These methods are especially useful when the same dataset is shared across training machines or team environments.
-
-## Dataset Cloning
-
-You can clone an existing dataset to create a copy with a new name. 
-This is useful for testing changes without affecting the original dataset.
-Cloning is done by calling the `clone` method on the `LuxonisDataset` object and passing the desired name of the new dataset.
+You can also assign exact files:
 
 ```python
-dataset_clone = dataset.clone(new_dataset_name="dataset_clone")
+dataset.make_splits(
+    {
+        "train": [image_dir / "frame_001.jpg", image_dir / "frame_002.jpg"],
+        "val": [image_dir / "frame_003.jpg"],
+        "test": [image_dir / "frame_004.jpg"],
+    }
+)
 ```
-## Dataset Merging
 
-Datasets can also be merged together. 
-This is beneficial for combining multiple datasets into a larger, unified dataset for comprehensive training or analysis.
-Merging is done by calling the `merge_with` method on the first `LuxonisDataset` object and passing the second one as an argument.
-You can choose between two different merging modes:
-- `inplace`: the first dataset is modified to include data from the second dataset
-- `out-of-place`: a new dataset is created from the combination of two existing datasets
+Split names are not restricted to `train`, `val`, and `test`. By default, later calls assign only records that are not already in a split. Replace the complete split definition with:
 
 ```python
-# inplace merging
-dataset1.merge_with(dataset2, inplace=True)
-# OR out-of-place merging
-dataset_merge = dataset1.merge_with(dataset2, inplace=False, new_dataset_name="dataset_merge")
+dataset.make_splits(
+    {"train": 0.8, "val": 0.1, "test": 0.1},
+    replace_old_splits=True,
+)
 ```
 
-## Dataset export
+## Clone and Merge Datasets
 
-`LuxonisDataset` can export data back out of LDF into common dataset formats.
-This is useful when you want to prepare data in LuxonisML, but train or inspect it in another toolchain.
+Clone a complete dataset or selected splits under a new name:
+
+```python
+clone = dataset.clone(
+    new_dataset_name="parking_lot_clone",
+    push_to_cloud=False,
+)
+
+train_clone = dataset.clone(
+    new_dataset_name="parking_lot_train",
+    push_to_cloud=False,
+    splits_to_clone=["train"],
+)
+```
+
+{% alert status="warning" %}
+Cloning replaces any dataset that already uses `new_dataset_name`.
+{% /alert %}
+
+Merge another dataset into the current one:
+
+```python
+dataset.merge_with(other_dataset, inplace=True)
+```
+
+Or create a separate merged dataset:
+
+```python
+merged = dataset.merge_with(
+    other_dataset,
+    inplace=False,
+    new_dataset_name="parking_lot_merged",
+)
+```
+
+Both datasets must use the same bucket storage type for an out-of-place merge. Use `splits_to_merge` to limit the incoming data to selected splits.
+
+## Export Datasets
+
+Export LDF into a supported third-party format with `DatasetType`:
 
 ```python
 from luxonis_ml.enums import DatasetType
 
-dataset.export("exports/coco", dataset_type=DatasetType.COCO)
+output = dataset.export(
+    "exports/parking_lot_coco",
+    dataset_type=DatasetType.COCO,
+)
 ```
 
-The current exporters cover native LDF export as well as several standard formats, including COCO, Pascal VOC, Darknet, YOLOv4, YOLOv6, YOLOv8 task-specific exporters, TensorFlow CSV, CreateML, FiftyOne Classification, Classification Directory, and Segmentation Mask Directory.
+Supported export families include:
 
-## CLI Reference
+- native LDF
+- COCO and Pascal VOC
+- Darknet, YOLOv4, YOLOv6, and YOLOv8 bounding boxes
+- YOLOv8 instance segmentation and keypoints
+- Ultralytics NDJSON detection, instance segmentation, and keypoints
+- CreateML and TensorFlow Object Detection CSV
+- classification directory and FiftyOne classification
+- segmentation mask directory
 
-The `luxonis_ml` CLI provides a set of various useful commands for managing datasets.
-These commands are accessible via the `luxonis_ml data` command.
+With the exception of Unity SOLO, every format supported by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-parser" %}`LuxonisParser`{% /link %} is also available as an export target. Formats with multiple task-specific variants, such as YOLOv8 and Ultralytics NDJSON, use separate `DatasetType` values for bounding boxes, instance segmentation, and keypoints.
 
-The available commands are:
-- `luxonis_ml data ls` - lists all datasets
-- `luxonis_ml data info <dataset_name>` - prints information about the dataset
-- `luxonis_ml data inspect <dataset_name>` - renders the data in the dataset on screen using `cv2`
-- `luxonis_ml data delete <dataset_name>` - deletes the dataset
+{% alert status="warning" %}
+An exporter writes only the annotation types its target format can represent. For example, a Pascal VOC export keeps bounding boxes, while a classification-directory export keeps classification labels. Unsupported annotations are reported and omitted from the export.
+{% /alert %}
 
-For more information, run `luxonis_ml data --help` or pass the `--help` flag to any of the above commands.
+The output path must not already exist. Set `zip_output=True` to create an archive, or `max_partition_size_gb` to divide a large export into multiple parts.
+
+## Remote Storage
+
+Datasets can use Google Cloud Storage or S3-compatible object storage. Install the matching extra and configure `LUXONISML_BUCKET` together with the provider credentials.
+
+```python
+from luxonis_ml.data import BucketStorage, LuxonisDataset, UpdateMode
+
+remote_dataset = LuxonisDataset(
+    "parking_lot",
+    bucket_storage=BucketStorage.GCS,
+)
+
+remote_dataset.pull_from_cloud(update_mode=UpdateMode.MISSING)
+```
+
+Push a local dataset to a configured bucket:
+
+```python
+dataset.push_to_cloud(
+    bucket_storage=BucketStorage.GCS,
+    update_mode=UpdateMode.MISSING,
+)
+```
+
+`UpdateMode.MISSING` transfers media files not present at the destination. `UpdateMode.ALL` transfers all media files. Annotations and metadata are synchronized on every push or pull regardless of the media update mode.
+
+Common environment variables are:
+
+| Variable | Purpose |
+| --- | --- |
+| `LUXONISML_BUCKET` | Remote dataset bucket name. |
+| `LUXONISML_TEAM_ID` | Dataset namespace; defaults to `offline`. |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Google Cloud credentials file. |
+| `AWS_ACCESS_KEY_ID` | S3 access key. |
+| `AWS_SECRET_ACCESS_KEY` | S3 secret key. |
+| `AWS_S3_ENDPOINT_URL` | Optional endpoint for S3-compatible services. |
+
+## Command-Line Interface
+
+The `luxonis_ml data` command covers the complete dataset lifecycle:
+
+```bash
+luxonis_ml data ls
+luxonis_ml data info parking_lot
+luxonis_ml data inspect parking_lot
+luxonis_ml data health parking_lot
+luxonis_ml data sanitize parking_lot
+luxonis_ml data export parking_lot --type coco
+luxonis_ml data clone parking_lot parking_lot_clone
+luxonis_ml data merge source_dataset target_dataset
+luxonis_ml data push parking_lot --bucket-storage gcs
+luxonis_ml data pull parking_lot --bucket-storage gcs
+luxonis_ml data delete parking_lot --local
+```
+
+Run `luxonis_ml data <command> --help` for every option, including split selection, remote storage, partitioned export, and non-interactive deletion.
