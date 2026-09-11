@@ -1,6 +1,6 @@
 ---
 title = "Training & Evaluation Runs"
-description = "Create Hub AI projects, train models, evaluate checkpoints, and manage runs."
+description = "Create Hub AI projects, train and evaluate models, interpret metrics, and manage runs."
 ---
 
 # Training and evaluation runs
@@ -69,6 +69,10 @@ To continue training existing weights, select a compatible **Model Checkpoint** 
 {% img src="cloud/hubai/training/runs-training-3.webp" preview=true screenshot=true /%}
 {% /procedure-step %}
 
+{% alert status="info" title="Reuse a checkpoint in another project" %}
+To continue training in a new project, download the first project's PyTorch checkpoint and upload it to the model linked to the new project. You can upload a checkpoint from local LuxonisTrain training the same way. Compatible checkpoints then appear under **Model Checkpoint** when you create a run.
+{% /alert %}
+
 {% procedure-step title="Confirm the training configuration" imageMaxWidth=1000 %}
 Choose from the training speeds available to your team, review the compute type and conservative credit estimate shown for the selection, and click **Add**. Hub reserves the estimate and queues the versioning and training work.
 
@@ -86,7 +90,7 @@ A completed training run publishes a new version of the linked model and exposes
 {% /procedure-step %}
 {% /procedure %}
 
-The project table's **Main Metric** column provides a quick way to compare runs. Use {% link href="article://cloud.hubai.training.metrics" %}Metrics{% /link %} to interpret the detailed results.
+The project table's **Main Metric** column provides a quick way to compare runs. Detailed metrics, curves, and inference images help explain why one run performs differently from another.
 
 ## Start an evaluation run
 
@@ -111,6 +115,82 @@ Choose the linked model and the required **Model Checkpoint**, review the estima
 {% img src="cloud/hubai/training/runs-evaluation-3.webp" preview=true screenshot=true /%}
 {% /procedure-step %}
 {% /procedure %}
+
+## Review run results
+
+Training and evaluation results combine summary metrics, per-epoch curves, logs, and inference images. Use them together: a single high metric is useful for comparison, while curves and visual predictions help reveal overfitting, underfitting, and data problems.
+
+{% alert status="note" %}
+Compare runs only when their task, evaluation split, and dataset version are equivalent. A result on different data is not a like-for-like model comparison.
+{% /alert %}
+
+{% procedure %}
+{% procedure-step title="Compare the metrics table" imageMaxWidth=1000 %}
+Open a completed training or evaluation run and find **Metrics**. The table groups values by task and shows the available **Training**, **Validation**, and **Testing** results.
+
+Use **Show Additional Metrics** to inspect secondary and per-class values. The project page also surfaces each run's **Main Metric** for quick comparison.
+
+{% img src="cloud/hubai/training/metrics-1.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Inspect loss and metric curves" imageMaxWidth=1000 %}
+On a training run, compare the training and validation curves across epochs. Lower loss is better. For the main metric, higher is generally better; a model is learning and generalizing when both curves improve without a sustained gap.
+
+{% img src="cloud/hubai/training/metrics-2.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+
+{% procedure-step title="Review inference images across epochs" imageMaxWidth=1000 %}
+Use the **Inference Images** epoch control to compare predictions during training. Ground truth appears alongside the model prediction so you can spot missed objects, incorrect classes, loose localization, or systematic labeling problems that a summary metric can hide.
+
+{% img src="cloud/hubai/training/metrics-3.webp" preview=true screenshot=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+## Main metrics
+
+The main metric depends on the project's task:
+
+| Task | Main metric | What it summarizes |
+| --- | --- | --- |
+| Classification | F1 Score | Balance between precision and recall |
+| Object Detection | mean Average Precision (mAP) | Detection quality across confidence and overlap thresholds |
+| Semantic Segmentation | Jaccard Index | Overlap between predicted and ground-truth masks |
+| Instance Segmentation | mean Average Precision (mAP) | Instance detection and mask quality |
+| Keypoint Detection | mean Average Precision Keypoints | Keypoint localization quality across examples |
+| OCR | OCR Accuracy | Correctness of recognized text |
+
+For metric definitions and evaluation configuration, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.evaluation" %}LuxonisTrain evaluation{% /link %}.
+
+## Additional metrics
+
+Depending on the task, **Show Additional Metrics** can include:
+
+- `mAP50` and `mAP75`, which evaluate detections at different intersection-over-union thresholds;
+- precision and recall, which expose the tradeoff between false positives and missed positives;
+- per-class results, which reveal weak classes hidden by an aggregate;
+- segmentation overlap measures such as mean intersection over union and Dice;
+- keypoint metrics based on object-keypoint similarity;
+- task-specific accuracy or recall values.
+
+Metric names and available values vary by task and configuration. Treat a metric as comparable only when it was calculated the same way.
+
+## Recognize common curve patterns
+
+| Pattern | Likely interpretation | Next action |
+| --- | --- | --- |
+| Training and validation loss fall together; both main metrics rise | Learning is progressing and generalization is stable | Evaluate the selected checkpoint on held-out test data |
+| Training improves while validation stalls or degrades | Overfitting to the training split | Add varied data, improve splits or augmentation, or stop earlier |
+| Both losses remain high and metrics remain low | Underfitting, insufficient training, or a task/data mismatch | Inspect annotations, architecture capacity, configuration, and run duration |
+| One class is much weaker than the aggregate | Class imbalance, label inconsistency, or harder examples | Inspect per-class data and collect or correct representative samples |
+| Metrics look good but predictions are visibly wrong | Leakage, an unsuitable metric, or annotation quality problems | Audit splits and ground truth before promoting the model |
+
+Validation metrics are used to select the **Metric** checkpoint. The test split should remain a final check rather than becoming another tuning target.
+
+## Choose a model for deployment
+
+Use the project **Main Metric** to shortlist comparable runs, then confirm the choice with curves, per-class results, inference images, and a dedicated test evaluation. On the produced model version, add a meaningful tag such as `candidate` or `production` so applications and teammates can identify the selected artifact.
+
+Tags can move between versions within a model, which supports a stable promotion label while preserving immutable version history. Continue with {% link href="article://cloud.hubai.training.workflow" %}The Hub AI workflow{% /link %} to connect model selection to deployment and the next data cycle.
 
 ## Run controls and outputs
 
