@@ -142,8 +142,21 @@ function metadataFor(file, sha256) {
       kind: searchMetadata?.kind ?? (relativePath === "metadata.json" ? "metadata" : undefined),
       release_id: releaseId,
       sha256,
-    }).filter(([, value]) => typeof value === "string" && value.length > 0),
+    })
+      .map(([key, value]) => [key, toHeaderValue(value)])
+      .filter(([, value]) => typeof value === "string" && value.length > 0),
   );
+}
+
+function toHeaderValue(value) {
+  if (typeof value !== "string") return undefined;
+  let ascii = "";
+  for (const char of value.replace(/[™®©]/g, "").normalize("NFKD")) {
+    const code = char.codePointAt(0);
+    if (code >= 0x20 && code <= 0x7e) ascii += char;
+    else if (code === 0x09 || code === 0x0a || code === 0x0d) ascii += " ";
+  }
+  return ascii.replace(/  +/g, " ").trim();
 }
 
 async function listFiles(root) {

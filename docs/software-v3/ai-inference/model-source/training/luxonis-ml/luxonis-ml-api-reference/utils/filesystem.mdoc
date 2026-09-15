@@ -28,7 +28,16 @@ MLflow artifact storage.
 
 An abstraction over remote and local sources.
 
-This class provides a unified interface for file operations across different storage backends, including local filesystems, S3, GCS, and MLflow artifact storage.
+This class provides a unified interface for file operations across different storage backends, including local filesystems, S3, GCS, and MLflow artifact storage. The backend is chosen by the protocol of the URL:
+
+```pycon
+file://<path>
+s3://<bucket>/<path>
+gcs://<bucket>/<path>
+mlflow://<experiment_id>/<run_id>/<artifact_path>
+```
+
+A path with no protocol is treated as a local one. For MLflow the `<artifact_path>` is optional and defaults to the run's artifact root, so `mlflow://<experiment_id>/<run_id>` is itself a valid destination. A bare `mlflow://` binds the filesystem to whichever run is currently active instead, and requires `allow_active_mlflow_run=True`. MLflow artifacts cannot be removed, so the `delete_*` methods raise `NotImplementedError` for them.
 
 For more flexibility, users can register custom implementations of the `put_file` method in `PUT_FILE_REGISTRY`. Its name can then be passed as the `put_file_plugin` argument when initializing `LuxonisFileSystem`. This allows for custom upload logic, such as additional processing before upload or integration with other services.
 
@@ -47,6 +56,17 @@ Custom put_file called!
 >>> print(remote_path)
 remote_path
 ```
+
+Uploading to the artifact store of a specific MLflow run, which returns the URL of the new artifact.
+
+```pycon
+fs = LuxonisFileSystem(
+    "mlflow://12/abc123/checkpoints",
+    tracking_uri="http://localhost:5000",
+)
+fs.put_file("model.ckpt", "best.ckpt")
+# -> "mlflow://12/abc123/checkpoints/best.ckpt"
+```
 {% /alert %}
 
 #### Methods
@@ -54,18 +74,19 @@ remote_path
 ##### __init__
 
 ```python
-def __init__(path: str, allow_active_mlflow_run: bool | None = False, allow_local: bool | None = True, cache_storage: str | None = None, put_file_plugin: str | None = None):
+def __init__(path: str, allow_active_mlflow_run: bool | None = False, allow_local: bool | None = True, cache_storage: str | None = None, put_file_plugin: str | None = None, tracking_uri: str | None = None):
 ```
 
 Initialize the `LuxonisFileSystem`.
 
 **Parameters**
 
-- `path` (`str`): Input path consisting of a protocol and path, or only a path for local files.
+- `path` (`str`): Input path consisting of a protocol and path, or only a path for local files. MLflow paths are of the form `mlflow://<experiment_id>/<run_id>/<artifact_path>`, where the artifact path is optional, or a bare `mlflow://` to use the active run.
 - `allow_active_mlflow_run` (`bool | None`): Whether operations are allowed on the active MLflow run.
 - `allow_local` (`bool | None`): Whether operations are allowed on the local file system.
-- `cache_storage` (`str | None`): Path to cache storage. No cache is used if not set.
+- `cache_storage` (`str | None`): Path to an `fsspec` `filecache` directory, used only by the `s3://` and `gcs://` backends. No cache is used if not set, and it is ignored, with a warning, for `file://` and `mlflow://`.
 - `put_file_plugin` (`str | None`): Name of a registered function in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Attributes-PUT_FILE_REGISTRY" %}PUT_FILE_REGISTRY{% /link %} to use instead of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-Methods-put_file" %}LuxonisFileSystem.put_file{% /link %}. The registered function must conform to the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-PutFile" %}PutFile{% /link %} protocol.
+- `tracking_uri` (`str | None`): MLflow tracking URI to use. If omitted, `MLFLOW_TRACKING_URI` from the environment is used.
 
 **Raises**
 
@@ -93,7 +114,7 @@ Delete a directory and all its contents from remote storage.
 **Raises**
 
 - `ValueError`: If no directory is specified and deleting the parent directory is not allowed.
-- `NotImplementedError`: If using a protocol that is not yet supported.
+- `NotImplementedError`: If using MLflow, whose artifacts cannot be deleted.
 
 ##### delete_file
 
@@ -109,7 +130,7 @@ Delete a single file from remote storage.
 
 **Raises**
 
-- `NotImplementedError`: If using a protocol that is not yet supported.
+- `NotImplementedError`: If using MLflow, whose artifacts cannot be deleted.
 
 ##### delete_files
 
@@ -125,12 +146,12 @@ Delete multiple files from remote storage.
 
 **Raises**
 
-- `NotImplementedError`: If using a protocol that is not yet supported.
+- `NotImplementedError`: If using MLflow, whose artifacts cannot be deleted.
 
 ##### download
 
 ```python
-def download(url: str, dest: PathType | None) -> Path:
+def download(url: str, dest: PathType | None, tracking_uri: str | None = None) -> Path:
 ```
 
 Download file or directory from remote storage.
@@ -141,10 +162,11 @@ Intended for downloading a single remote object without needing to create a `Lux
 
 - `url` (`str`): URL to the file or directory.
 - `dest` (`PathType | None`): Destination directory. If `None`, the current working directory is used.
+- `tracking_uri` (`str | None`): MLflow tracking URI to use for `mlflow://` URLs.
 
 **Returns**
 
-- `Path`: Path to the downloaded file or directory.
+- `Path`: Path to the downloaded file or directory. When the destination already exists, the data is nested inside it and the nested path is returned.
 
 ##### exists
 
@@ -162,6 +184,10 @@ Check whether the given remote path exists.
 
 - `bool`: `True` if the path exists, `False` otherwise.
 
+**Raises**
+
+- `MlflowException`: If the lookup itself fails, e.g. on a connection, authentication or server error. Only a definitive "this does not exist" answer from MLflow is reported as `False`.
+
 ##### get_dir
 
 ```python
@@ -170,11 +196,15 @@ def get_dir(remote_paths: PosixPathType | Iterable[PosixPathType], local_dir: Pa
 
 Copy many files from remote storage to local storage.
 
+{% alert status="info" title="Note" %}
+An MLflow download is staged next to the destination, so a large artifact needs free space on the destination's own filesystem rather than in `$TMPDIR`.
+{% /alert %}
+
 **Parameters**
 
 - `remote_paths` (`PosixPathType | Iterable[PosixPathType]`): Either a path specifying a directory to walk, or an iterable of files that may be in different directories.
 - `local_dir` (`PathType`): Path to the local directory.
-- `mlflow_instance` (`ModuleType | None`): Currently unused. MLflow downloads through this method are not implemented.
+- `mlflow_instance` (`ModuleType | None`): MLflow instance to use when downloading from an active run.
 
 **Returns**
 
@@ -182,7 +212,7 @@ Copy many files from remote storage to local storage.
 
 **Raises**
 
-- `NotImplementedError`: If using a protocol that is not yet supported.
+- `ValueError`: If using MLflow and the run cannot be resolved.
 
 ##### get_file
 
@@ -192,11 +222,15 @@ def get_file(remote_path: PosixPathType, local_path: PathType, mlflow_instance: 
 
 Copy a single file from remote storage.
 
+{% alert status="info" title="Note" %}
+An MLflow download is staged next to the destination, so a large artifact needs free space on the destination's own filesystem rather than in `$TMPDIR`.
+{% /alert %}
+
 **Parameters**
 
 - `remote_path` (`PosixPathType`): Relative path to the remote file.
 - `local_path` (`PathType`): Path to the local file.
-- `mlflow_instance` (`ModuleType | None`): Currently unused. MLflow downloads through this method are not implemented.
+- `mlflow_instance` (`ModuleType | None`): MLflow instance to use when downloading from an active run.
 
 **Returns**
 
@@ -204,7 +238,7 @@ Copy a single file from remote storage.
 
 **Raises**
 
-- `NotImplementedError`: If using a protocol that is not yet supported.
+- `ValueError`: If using MLflow and either no relative artifact path is specified or the run cannot be resolved.
 
 ##### get_file_uuid
 
@@ -213,6 +247,10 @@ def get_file_uuid(path: PathType, local: bool = False) -> str:
 ```
 
 Read a file and returns the (unique) UUID generated from file bytes.
+
+{% alert status="info" title="Note" %}
+The file is hashed in chunks, so memory use does not grow with its size. MLflow is the exception: its artifacts are downloaded through `read_to_byte_buffer`, which holds the whole file in memory before hashing begins.
+{% /alert %}
 
 **Parameters**
 
@@ -225,7 +263,7 @@ Read a file and returns the (unique) UUID generated from file bytes.
 
 **Raises**
 
-- `NotImplementedError`: If using a protocol that is not yet supported.
+- `ValueError`: If using MLflow and either no relative artifact path is specified or the run cannot be resolved.
 
 ##### get_file_uuids
 
@@ -234,6 +272,10 @@ def get_file_uuids(paths: Iterable[PathType], local: bool = False) -> dict[str, 
 ```
 
 Compute the UUIDs for all files stored in the filesystem.
+
+{% alert status="info" title="Note" %}
+The files are hashed concurrently, so the memory bound of `get_file_uuid` applies once per thread in the pool.
+{% /alert %}
 
 **Parameters**
 
@@ -293,6 +335,11 @@ Check whether the given remote path is a directory.
 
 - `bool`: `True` if the path is a directory, `False` otherwise.
 
+**Raises**
+
+- `FileNotFoundError`: If the path cannot be inspected on an `fsspec` filesystem.
+- `MlflowException`: If the MLflow run cannot be inspected, e.g. because it does not exist.
+
 ##### put_bytes
 
 ```python
@@ -305,11 +352,11 @@ Upload a file to remote storage directly from file bytes.
 
 - `file_bytes` (`bytes`): File contents to upload.
 - `remote_path` (`PosixPathType`): Relative path to the remote file.
-- `mlflow_instance` (`ModuleType | None`): Currently unused. MLflow uploads from bytes are not implemented.
+- `mlflow_instance` (`ModuleType | None`): MLflow instance to use when uploading to an active run.
 
 **Raises**
 
-- `NotImplementedError`: If using a protocol that is not yet supported.
+- `ValueError`: If using MLflow and either no relative artifact path is specified or the run cannot be resolved.
 
 ##### put_dir
 
@@ -318,6 +365,10 @@ def put_dir(local_paths: PathType | Iterable[PathType], remote_dir: PosixPathTyp
 ```
 
 Upload files to remote storage.
+
+{% alert status="info" title="Note" %}
+A directory is uploaded to MLflow in one call and is never staged. Passing individual files uploads them one by one through `put_file` instead, so with `uuid_dict` set the staging described there applies to each of them.
+{% /alert %}
 
 **Parameters**
 
@@ -333,8 +384,11 @@ Upload files to remote storage.
 
 **Raises**
 
-- `NotImplementedError`: If using a protocol that is not yet supported.
-- `ValueError`: If `local_paths` is not a directory.
+- `ValueError`:
+  1.
+    - `If `local_paths` is a single path but not a`: directory.
+  2.
+    - `If uploading to an active MLflow run without an`: MLflow instance.
 
 ##### put_file
 
@@ -343,6 +397,10 @@ def put_file(local_path: PathType, remote_path: PosixPathType, mlflow_instance: 
 ```
 
 Copy a single file to remote storage.
+
+{% alert status="info" title="Note" %}
+MLflow stores a file under its local base name, so uploading under a different one is staged through a temporary copy. It is placed next to the source, meaning a large artifact needs free space on the source's own filesystem rather than in `$TMPDIR`. If that directory is not writable the staging falls back to `$TMPDIR`, which on most Linux distributions is a RAM-backed `tmpfs`, so a large artifact may then fail with `No space left on device`.
+{% /alert %}
 
 **Parameters**
 
@@ -376,7 +434,7 @@ Read a file into a string.
 
 **Raises**
 
-- `NotImplementedError`: If using a protocol that is not yet supported.
+- `ValueError`: If using MLflow and either no relative artifact path is specified or the run cannot be resolved.
 
 ##### read_to_byte_buffer
 
@@ -397,9 +455,8 @@ Read a file into a byte buffer.
 **Raises**
 
 - `ValueError`:
-  1. If using MLflow while there is already an active run.
-  2. If using MLflow but no relative artifact path is specified.
-  3. If using MLflow but no {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-Attributes-run_id" %}run_id{% /link %} is specified.
+  1. If using MLflow but no relative artifact path is specified.
+  2. If using MLflow but the run cannot be resolved.
 
 ##### split_full_path
 
@@ -420,7 +477,7 @@ Split the full path into protocol and absolute path.
 ##### upload
 
 ```python
-def upload(local_path: PathType, url: str):
+def upload(local_path: PathType, url: str, tracking_uri: str | None = None):
 ```
 
 Upload file or directory to remote storage.
@@ -431,6 +488,7 @@ Useful for uploading a single local object without having to create a {% link hr
 
 - `local_path` (`PathType`): Path to the local file or directory.
 - `url` (`str`): URL to the remote file or directory.
+- `tracking_uri` (`str | None`): MLflow tracking URI to use for `mlflow://` URLs.
 
 ##### walk_dir
 
@@ -454,39 +512,23 @@ Walk through the individual files in a remote directory.
 
 - Relative paths to the files in the remote directory.
 
-**Raises**
-
-- `NotImplementedError`: If walking an MLflow artifact directory, which is not supported.
-
 #### Attributes
-
-##### allow_active_mlflow_run
-
-Whether operations are allowed on the active MLflow run.
-
-##### allow_local
-
-Whether operations are allowed on the local file system.
 
 ##### artifact_path
 
-MLflow artifact path when using MLflow filesystem.
+MLflow artifact path.
 
-##### cache_storage
+**Returns**
 
-Path to cache storage, or `None` if no cache is used.
+- The artifact path relative to the run's artifact root, or `None` if the filesystem is not an MLflow filesystem or no artifact path was given.
 
 ##### experiment_id
 
-MLflow experiment ID when using MLflow filesystem.
+MLflow experiment ID.
 
-##### fs
+**Returns**
 
-Initialized fsspec filesystem when using FSSPEC.
-
-##### fs_type
-
-Type of the filesystem, either MLFLOW or FSSPEC.
+- The experiment ID, or `None` if the filesystem is not an MLflow filesystem or the experiment is not known.
 
 ##### full_path
 
@@ -512,10 +554,6 @@ Check whether the filesystem is an MLflow filesystem.
 
 - `True` if the filesystem is an MLflow filesystem,
 
-##### path
-
-The path component of the input URL, with the protocol stripped.
-
 ##### protocol
 
 Returns the protocol of the filesystem.
@@ -524,15 +562,19 @@ Returns the protocol of the filesystem.
 
 ##### run_id
 
-MLflow run ID when using MLflow filesystem.
+MLflow run ID.
+
+**Returns**
+
+- The run ID, or `None` if the filesystem is not an MLflow filesystem or the run is not known.
 
 ##### tracking_uri
 
-MLflow tracking URI when using MLflow filesystem.
+MLflow tracking URI.
 
-##### url
+**Returns**
 
-The original input URL.
+- The tracking URI, or `None` if the filesystem is not an MLflow filesystem.
 
 ### PutFile
 

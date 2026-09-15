@@ -18,16 +18,20 @@ def base_context(*, library_name: str, library_version: str | None, session_id: 
 
 Create base context for all events.
 
+{% alert status="info" title="Note" %}
+`$process_person_profile` is False on purpose. It keeps the PostHog captures anonymous, so PostHog creates no person profile. Do not change it to True.
+{% /alert %}
+
 **Parameters**
 
 - `library_name` (`str`): Name of the emitting library.
 - `library_version` (`str | None`): Version string for the library.
-- `session_id` (`str`): Random per-process session ID.
+- `session_id` (`str`): Random session ID. It stays the same for the lifetime of one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.client" scroll-to="client-Classes-Telemetry" %}luxonis_ml.telemetry.Telemetry{% /link %} instance, not for the lifetime of the process. The PostHog backend also uses it as the default `distinct_id`.
 - `source_component` (`str | None`): Optional component name for the emitter. If omitted, the library name is reused.
 
 **Returns**
 
-- `dict[str, Any]`: The shared base context attached to events.
+- `dict[str, Any]`: The shared base context attached to events. It holds `$process_person_profile`, `$session_id`, `source_product`, `source_component`, and `sdk_version`.
 
 ### host_context
 
@@ -36,6 +40,10 @@ def host_context() -> dict[str, Any]:
 ```
 
 Return coarse host metadata for optional event context.
+
+**Returns**
+
+- `dict[str, Any]`: A mapping of `os`, `os_version`, `arch`, and `python_version`.
 
 ### host_context_provider
 
@@ -69,6 +77,12 @@ def normalized_processor() -> str:
 
 Return a coarse processor family for telemetry.
 
+The raw `platform.processor` string never leaves the machine. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.context" scroll-to="context-Functions-host_context" %}host_context{% /link %} still sends the `platform.machine` value as `arch`.
+
+**Returns**
+
+- `str`: One of `"arm64"`, `"arm"`, `"x86_64"`, `"x86"`, `"powerpc"`, `"riscv"`, or `"unknown"`.
+
 ### system_context
 
 ```python
@@ -76,6 +90,10 @@ def system_context() -> dict[str, Any]:
 ```
 
 Return extended runtime metadata for optional event context.
+
+**Returns**
+
+- `dict[str, Any]`: The keys of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.context" scroll-to="context-Functions-host_context" %}host_context{% /link %}, plus `ci`, `is_luxonis_cloud`, `processor` (a coarse family from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.context" scroll-to="context-Functions-normalized_processor" %}normalized_processor{% /link %}), `cpu_count`, and `is_docker`.
 
 ### system_context_provider
 

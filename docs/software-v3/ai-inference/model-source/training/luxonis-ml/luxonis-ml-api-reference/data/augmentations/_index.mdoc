@@ -26,7 +26,7 @@ Augmentation configuration is a list of records. Each record contains a `name` i
 
 The engine groups transforms by behavior rather than preserving the exact input order:
 
-1. Batch transforms, such as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mixup" scroll-to="mixup-Classes-MixUp" %}MixUp{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mosaic" scroll-to="mosaic-Classes-Mosaic4" %}Mosaic4{% /link %}.
+1. Batch transforms, such as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mixup" scroll-to="mixup-Classes-MixUp" %}MixUp{% /link %} or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mosaic" scroll-to="mosaic-Classes-Mosaic4" %}Mosaic4{% /link %}.
 2. Spatial transforms, such as Albumentations dual transforms.
 3. Custom basic transforms.
 4. Pixel-only transforms.
@@ -39,9 +39,32 @@ Batch transforms multiply the number of source samples required by the loader. F
 
 Custom augmentation engines can be added by subclassing {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.base_engine" scroll-to="base_engine-Classes-AugmentationEngine" %}AugmentationEngine{% /link %}. Subclasses are automatically registered in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.base_engine" scroll-to="base_engine-Attributes-AUGMENTATION_ENGINES" %}AUGMENTATION_ENGINES{% /link %}.
 
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %} builds the engine for you. Pass the configuration as a list of records, or as the path of a YAML or JSON file that holds the same list:
+
+```python
+from luxonis_ml.data import LuxonisDataset, LuxonisLoader
+
+loader = LuxonisLoader(
+    LuxonisDataset("parking_lot"),
+    view="train",
+    augmentation_engine="albumentations",
+    augmentation_config="augmentations.yaml",
+    height=256,
+    width=320,
+    keep_aspect_ratio=True,
+    color_space="RGB",
+)
+
+for sample in loader:
+    images = sample.images
+    labels = sample.labels
+```
+
 ## Custom Transforms
 
-Custom transforms follow Albumentations conventions. Subclass an appropriate base class such as `DualTransform` or `ImageOnlyTransform`, implement the target methods needed by your labels, register the class in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom" scroll-to="custom-Attributes-TRANSFORMATIONS" %}luxonis_ml.data.augmentations.custom.TRANSFORMATIONS{% /link %}, and reference the class name in loader configuration.
+Custom transforms follow Albumentations conventions. Subclass an appropriate base class such as `DualTransform` or `ImageOnlyTransform`, implement the target methods needed by your labels, register the class in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom" scroll-to="custom-Attributes-TRANSFORMATIONS" %}luxonis_ml.data.augmentations.custom.TRANSFORMATIONS{% /link %}, and reference the class name in loader configuration. The [Albumentations guide](https://albumentations.ai/docs/4-advanced-guides/creating-custom-transforms/) explains the base classes and the target methods.
+
+To combine several samples into one, subclass {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.batch_transform" scroll-to="batch_transform-Classes-BatchTransform" %}BatchTransform{% /link %} instead of an Albumentations base class. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.cutmix" scroll-to="cutmix-Classes-CutMix" %}CutMix{% /link %}, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mixup" scroll-to="mixup-Classes-MixUp" %}MixUp{% /link %}, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mosaic" scroll-to="mosaic-Classes-Mosaic4" %}Mosaic4{% /link %} are the built-in examples. Registration and configuration work the same way.
 
 ```python
 from albumentations import DualTransform
@@ -74,6 +97,8 @@ A custom engine should subclass {% link href="article://software-v3.ai-inference
 - `__init__` to consume output size, class count, configuration, aspect-ratio behavior, pipeline stage, and target metadata;
 - `apply` to transform a batch of images and labels and return the transformed values;
 - `batch_size` to tell {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %} how many source samples are needed per augmented output.
+
+Engines may also override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.base_engine" scroll-to="base_engine-Classes-AugmentationEngine-Attributes-applied_augmentations" %}AugmentationEngine.applied_augmentations{% /link %} to report the configured paths and runtime parameters of their latest call.
 
 ## Child Pages
 
