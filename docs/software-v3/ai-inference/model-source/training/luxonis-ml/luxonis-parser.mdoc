@@ -1,330 +1,287 @@
 ---
 title = "LuxonisParser"
-description = "Learn how to use LuxonisParser to easily create a dataset from several common dataset formats"
-layout = "page"
+description = "Convert supported computer vision dataset formats into the Luxonis Data Format"
+layout = "article"
 ---
 
 # LuxonisParser
 
 ## Overview
 
-The `LuxonisParser` offers a simple API for creating datasets from several common dataset formats. This includes popular Roboflow-exported layouts, Ultralytics-style datasets, Luxonis native LDF datasets, and a few specialized formats such as SOLO:
+`LuxonisParser` converts supported third-party dataset layouts into the **Luxonis Data Format (LDF)**. It validates the input structure, detects the format when possible, converts its annotations, and creates a `LuxonisDataset` with split definitions.
 
-{% alert %}
-Note: When parsing ZIP files, do not include a top-level `dataset_dir` folder in the archive. The train, validation, and test directories (according to the selected format) should be placed directly **at the root** of the ZIP archive.
-{% /alert %}
+Import it from the public data package:
 
-#### - **COCO**
-We support COCO JSON format in two variants:
+```python
+from luxonis_ml.data import LuxonisParser
 
-- [FiftyOne layout](https://docs.voxel51.com/user_guide/export_datasets.html#cocodetectiondataset-export)
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── data/
-    │   │   ├── img1.jpg
-    │   │   ├── img2.jpg
-    │   │   └── ...
-    │   └── labels.json
-    ├── validation/
-    │   ├── data/
-    │   └── labels.json
-    └── test/
-        ├── data/
-        └── labels.json
+dataset = LuxonisParser(
+    "path/to/dataset",
+    dataset_name="my_dataset",
+).parse()
 ```
 
-- [Roboflow](https://roboflow.com/formats/coco-json)
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── img1.jpg
-    │   ├── img2.jpg
-    │   └── ...
-    │   └── _annotations.coco.json
-    ├── valid/
-    └── test/
-```
+Pass a `DatasetType` when detection is ambiguous or when the same directory layout can represent different tasks:
 
-#### - [**YOLOv8-v12**](https://roboflow.com/formats/yolov8-pytorch-txt) and [**Ultralytics**](https://docs.ultralytics.com/datasets/)
-
-- Roboflow format (supports YOLOv8-v12)
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── images/
-    │   │   ├── img1.jpg
-    │   │   ├── img2.jpg
-    │   │   └── ...
-    │   ├── labels/
-    │   │   ├── img1.txt
-    │   │   ├── img2.txt
-    │   │   └── ...
-    ├── valid/
-    ├── test/
-    └── *.yaml
-```
-- Ultralytics format
-```plaintext
-    dataset_dir/
-    ├── images/
-    │   ├── train/
-    │   │   ├── img1.jpg
-    │   │   ├── img2.jpg
-    │   │   └── ...
-    │   ├── val/
-    │   └── test/
-    ├── labels/
-    │   ├── train/
-    │   │   ├── img1.txt
-    │   │   ├── img2.txt
-    │   │   └── ...
-    │   ├── val/
-    │   └── test/
-    └── *.yaml
-```
-
-#### - [**Pascal VOC XML**](https://roboflow.com/formats/pascal-voc-xml)
-
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── img1.jpg
-    │   ├── img1.xml
-    │   └── ...
-    ├── valid/
-    └── test/
-```
-
-#### - [**YOLO Darknet TXT**](https://roboflow.com/formats/yolo-darknet-txt)
-
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── img1.jpg
-    │   ├── img1.txt
-    │   ├── ...
-    │   └── _darknet.labels
-    ├── valid/
-    └── test/
-```
-
-#### - [**YOLOv4 PyTorch TXT**](https://roboflow.com/formats/yolov4-pytorch-txt)
-
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── img1.jpg
-    │   ├── img2.jpg
-    │   ├── ...
-    │   ├── _annotations.txt
-    │   └── _classes.txt
-    ├── valid/
-    └── test/
-```
-
-#### - [**MT YOLOv6**](https://roboflow.com/formats/mt-yolov6)
-
-```plaintext
-    dataset_dir/
-    ├── images/
-    │   ├── train/
-    │   │   ├── img1.jpg
-    │   │   ├── img2.jpg
-    │   │   └── ...
-    │   ├── valid/
-    │   └── test/
-    ├── labels/
-    │   ├── train/
-    │   │   ├── img1.txt
-    │   │   ├── img2.txt
-    │   │   └── ...
-    │   ├── valid/
-    │   └── test/
-    └── data.yaml
-```
-
-#### - [**CreateML JSON**](https://roboflow.com/formats/createml-json)
-
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── img1.jpg
-    │   ├── img2.jpg
-    │   └── ...
-    │   └── _annotations.createml.json
-    ├── valid/
-    └── test/
-```
-
-#### - [**TensorFlow Object Detection CSV**](https://roboflow.com/formats/tensorflow-object-detection-csv)
-
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── img1.jpg
-    │   ├── img2.jpg
-    │   ├── ...
-    │   └── _annotations.csv
-    ├── valid/
-    └── test/
-```
-
-#### - [**SOLO**](https://docs.unity3d.com/Packages/com.unity.perception@1.0/manual/Schema/SoloSchema.html)
-
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── metadata.json
-    │   ├── sensor_definitions.json
-    │   ├── annotation_definitions.json
-    │   ├── metric_definitions.json
-    │   └── sequence.<SequenceNUM>/
-    │       ├── step<StepNUM>.camera.jpg
-    │       ├── step<StepNUM>.frame_data.json
-    │       └── (OPTIONAL: step<StepNUM>.camera.semantic segmentation.jpg)
-    ├── valid/
-    └── test/
-```
-
-#### - **Classification Directory** 
-A directory with subdirectories for each class. Two structures are supported:
-
-- Split structure with train/valid/test subdirectories:
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── class1/
-    │   │   ├── img1.jpg
-    │   │   ├── img2.jpg
-    │   │   └── ...
-    │   ├── class2/
-    │   └── ...
-    ├── valid/
-    └── test/
-```
-- Flat structure (class subdirectories directly in root, random splits applied at parse time):
-```plaintext
-    dataset_dir/
-    ├── class1/
-    │   ├── img1.jpg
-    │   └── ...
-    ├── class2/
-    │   └── ...
-    └── info.json  (optional metadata file)
-```
-
-#### - [**FiftyOne Classification**](https://docs.voxel51.com/user_guide/export_datasets.html#fiftyone-image-classification-dataset)
-FiftyOneImageClassificationDataset format with images in a `data/` folder and labels in `labels.json`. Two structures are supported:
-
-- Split structure with train/validation/test subdirectories:
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── data/
-    │   │   ├── img1.jpg
-    │   │   └── ...
-    │   └── labels.json
-    ├── validation/
-    │   ├── data/
-    │   └── labels.json
-    └── test/
-        ├── data/
-        └── labels.json
-```
-- Flat structure (random splits applied at parse time):
-```plaintext
-    dataset_dir/
-    ├── data/
-    │   ├── img1.jpg
-    │   └── ...
-    └── labels.json
-```
-
-  The `labels.json` format:
-
-```json
-{
-    "classes": ["class1", "class2", ...],
-    "labels": {
-        "image_stem": class_index,
-        ...
-    }
-}
-```
-
-#### - **Native LDF**
-Native Luxonis dataset export with split-level `annotations.json` files.
-
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   └── annotations.json
-    ├── valid/
-    └── test/
-```
-
-#### - **Segmentation Mask Directory**
-A directory with images and corresponding masks.
-
-```plaintext
-    dataset_dir/
-    ├── train/
-    │   ├── img1.jpg
-    │   ├── img1_mask.png
-    │   ├── ...
-    │   └── _classes.csv
-    ├── valid/
-    └── test/
-```
-
-The masks are stored as grayscale PNG images where each pixel value corresponds to a class.
-The mapping from pixel values to class is defined in the `_classes.csv` file.
-
-```csv
-Pixel Value, Class
-0, background
-1, class1
-2, class2
-3, class3
-```
-
-## Dataset Parsing
-
-Parsing starts by initializing the `LuxonisParser` object with the path to dataset directory. 
-Optionally, you can specify the name, task name, and the type (_i.e._ the format) of the dataset
-(by default, the name is set to the name of the provided dataset directory, and the type is inferred based on dataset directory structure).
-The dataset directory can either be a path to a local directory or a remote dataset identifier. The parser currently accepts local paths, `.zip` archives, `gcs://...`, `s3://...`, and `roboflow://workspace/project/version/format` dataset identifiers.
-You can also provide the dataset directory as a `.zip` file.
-
-```python 
-from luxonis_ml.data.parsers import LuxonisParser
+```python
+from luxonis_ml.data import LuxonisParser
 from luxonis_ml.enums import DatasetType
 
-dataset_dir = "roboflow://workspace/project/version/coco"
+dataset = LuxonisParser(
+    "path/to/yolo_dataset",
+    dataset_name="people_pose",
+    dataset_type=DatasetType.YOLOV8KEYPOINTS,
+    task_name="pose",
+).parse()
+```
 
+`task_name` can also map classes to task groups:
+
+```python
 parser = LuxonisParser(
-    dataset_dir=dataset_dir,
-    dataset_name="my_dataset",
-    dataset_type=DatasetType.COCO,
-    task_name="detection",
+    "path/to/dataset",
+    task_name={
+        "head": "head_pose",
+        "neck": "head_pose",
+        "torso": "body_pose",
+        "leg": "body_pose",
+    },
 )
 ```
 
-After initializing the `LuxonisParser` object, parsing can be run by calling the `.parse()` method on it:
+## Input Locations
+
+The parser accepts:
+
+- a local directory
+- a local ZIP archive
+- `gs://...` or `gcs://...` paths in Google Cloud Storage
+- `s3://...` paths in S3-compatible storage
+- `roboflow://workspace/project/version/format` dataset references
+- `ultralytics://username/datasets/slug` Ultralytics Platform references
+
+Select a specific Ultralytics dataset version with `?v=<version>`:
 
 ```python
-dataset = parser.parse()
+dataset = LuxonisParser(
+    "ultralytics://username/datasets/people?v=3",
+    dataset_name="people",
+).parse()
 ```
 
-This creates a `LuxonisDataset` instance containing the data from the provided dataset, keeping the original splits whenever the source format defines them. If the dataset already exists in Luxonis format, parsing is skipped and the existing dataset is returned.
+Roboflow sources require `ROBOFLOW_API_KEY`; Ultralytics Platform sources require `ULTRALYTICS_API_KEY`. Google Cloud Storage and S3 use the credentials supported by `LuxonisFileSystem`. Use `save_dir` to choose where a remote source is downloaded before parsing.
 
-## CLI Reference
+{% alert %}
+A ZIP archive can contain the dataset layout at its root. When an archive has one top-level directory and that directory contains a recognizable dataset layout, the parser automatically uses it as the dataset root.
+{% /alert %}
 
-The parsing functionality can be invoked by using the `luxonis_ml data parse` command.
+## Supported Formats
+
+| Format | `DatasetType` value | Imported annotations |
+| --- | --- | --- |
+| COCO JSON, FiftyOne or Roboflow layout | `coco` | Bounding boxes, semantic and instance segmentation, keypoints |
+| Pascal VOC XML | `voc` | Bounding boxes |
+| YOLO Darknet TXT | `darknet` | Bounding boxes |
+| YOLOv4 PyTorch TXT | `yolov4` | Bounding boxes |
+| MT YOLOv6 | `yolov6` | Bounding boxes |
+| YOLOv8-v12 bounding boxes | `yolov8` | Bounding boxes |
+| YOLOv8-v12 instance segmentation | `yolov8instancesegmentation` | Instance segmentation |
+| YOLOv8-v12 keypoints | `yolov8keypoints` | Keypoints |
+| Ultralytics NDJSON detection | `ultralytics-ndjson` | Bounding boxes |
+| Ultralytics NDJSON instance segmentation | `ultralytics-ndjson-instancesegmentation` | Instance segmentation |
+| Ultralytics NDJSON keypoints | `ultralytics-ndjson-keypoints` | Keypoints |
+| CreateML JSON | `createml` | Bounding boxes |
+| TensorFlow Object Detection CSV | `tfcsv` | Bounding boxes |
+| Unity SOLO | `solo` | Bounding boxes, semantic and instance segmentation, keypoints |
+| Classification directory | `clsdir` | Classification |
+| FiftyOne classification | `fiftyone-classification` | Classification |
+| Segmentation mask directory | `segmask` | Semantic segmentation |
+| Native LDF export | `native` | LDF records supported by the native parser |
+
+Class-bearing annotations also populate the corresponding LDF classification target.
+
+For YOLOv8-v12 data, explicitly select the bounding-box, instance-segmentation, or keypoint dataset type because those variants can share the same directory structure.
+
+## Expected Directory Layouts
+
+The parser recognizes complete dataset directories and, for supported formats, individual split directories. Validation split names such as `valid` and `validation` are normalized to `val` in the resulting LDF dataset.
+
+### COCO JSON
+
+FiftyOne COCO exports keep media in `data/` and annotations in `labels.json`:
+
+```plaintext
+dataset_dir/
+├── train/
+│   ├── data/
+│   │   ├── img1.jpg
+│   │   └── img2.jpg
+│   └── labels.json
+├── validation/
+│   ├── data/
+│   └── labels.json
+└── test/
+    ├── data/
+    └── labels.json
+```
+
+Roboflow COCO exports keep each split's images beside `_annotations.coco.json`:
+
+```plaintext
+dataset_dir/
+├── train/
+│   ├── img1.jpg
+│   ├── img2.jpg
+│   └── _annotations.coco.json
+├── valid/
+└── test/
+```
+
+### YOLOv8-v12
+
+Roboflow-style exports use `images/` and `labels/` inside each split:
+
+```plaintext
+dataset_dir/
+├── train/
+│   ├── images/
+│   │   ├── img1.jpg
+│   │   └── img2.jpg
+│   └── labels/
+│       ├── img1.txt
+│       └── img2.txt
+├── valid/
+├── test/
+└── data.yaml
+```
+
+The Ultralytics layout groups all split directories under top-level `images/` and `labels/` directories:
+
+```plaintext
+dataset_dir/
+├── images/
+│   ├── train/
+│   ├── val/
+│   └── test/
+├── labels/
+│   ├── train/
+│   ├── val/
+│   └── test/
+└── data.yaml
+```
+
+### Ultralytics NDJSON
+
+An NDJSON dataset contains one `.ndjson` manifest. Its first line is the dataset header with `class_names`; each following line describes one image and its split and annotations.
+
+```plaintext
+dataset_dir/
+├── dataset.ndjson
+├── train/
+├── val/
+└── test/
+```
+
+Image records can point to local files or remote URLs. A manifest containing only remote image references does not need image directories, and you can pass the manifest file itself to `LuxonisParser`.
+
+### Classification Directory
+
+A split-based classification dataset uses one directory per class:
+
+```plaintext
+dataset_dir/
+├── train/
+│   ├── car/
+│   │   ├── img1.jpg
+│   │   └── img2.jpg
+│   └── motorcycle/
+├── valid/
+└── test/
+```
+
+A flat classification directory places the class directories directly under the dataset root. The parser creates random splits for this form. An optional `info.json` file may also be present.
+
+### Segmentation Mask Directory
+
+Each `.jpg` image has a matching `_mask.png` file. `_classes.csv` maps grayscale pixel values to class names:
+
+```plaintext
+dataset_dir/
+├── train/
+│   ├── img1.jpg
+│   ├── img1_mask.png
+│   └── _classes.csv
+├── valid/
+└── test/
+```
+
+```csv
+Pixel Value,Class
+0,background
+1,car
+2,motorcycle
+```
+
+### Native LDF Export
+
+The native parser reads the layout produced by `LuxonisDataset.export(..., dataset_type=DatasetType.NATIVE)`:
+
+```plaintext
+dataset_dir/
+├── metadata.json
+├── train/
+│   ├── annotations.json
+│   └── images/
+├── val/
+│   ├── annotations.json
+│   └── images/
+└── test/
+    ├── annotations.json
+    └── images/
+```
+
+See the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers" %}parser API reference{% /link %} for the exact layouts and parser-specific options for Pascal VOC, Darknet, YOLOv4, YOLOv6, CreateML, TensorFlow CSV, SOLO, FiftyOne classification, and native records.
+
+## Split Behavior
+
+When the source contains split directories and no override is provided, their assignments are preserved. A source represented by one split or a flat layout is divided into `train`, `val`, and `test` using the default 80:10:10 ratio.
+
+Override the assignments with floating-point ratios that sum to `1.0`:
+
+```python
+dataset = parser.parse(
+    split_ratios={"train": 0.7, "val": 0.2, "test": 0.1}
+)
+```
+
+Ratio-based splitting shuffles and redistributes all parsed samples. Integer values request absolute counts. For a source with existing split directories, records are sampled from the corresponding original split so the split boundaries remain intact:
+
+```python
+dataset = parser.parse(
+    split_ratios={"train": 1000, "val": 100, "test": 50}
+)
+```
+
+When a requested count exceeds the available records in that split, all available records are used.
+
+## Command-Line Interface
+
+Use `luxonis_ml data parse` for the same workflow:
 
 ```bash
-luxonis_ml data parse path/to/dataset --name my_dataset --type coco
+luxonis_ml data parse path/to/dataset --name my_dataset
+luxonis_ml data parse path/to/yolo_dataset \
+    --name people_pose \
+    --type yolov8keypoints \
+    --task-name pose
+luxonis_ml data parse path/to/dataset \
+    --train 0.8 \
+    --val 0.1 \
+    --test 0.1
+luxonis_ml data parse path/to/dataset \
+    --train 1000 \
+    --val 100 \
+    --test 50
 ```
 
-For more detailed information, run `luxonis_ml data parse --help`.
+Run `luxonis_ml data parse --help` for storage selection, download location, format selection, warning reporting, and deletion options.
