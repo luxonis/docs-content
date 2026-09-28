@@ -97,16 +97,20 @@ The common input and output fields are:
 | `inputs` | Per-input names, shapes, layouts, data types, encodings, normalization, and optional frozen values. |
 | `outputs` | Output tensor names. They are inferred when the source format provides them. |
 | `shape` / `layout` / `data_type` | Global input settings used when they are not overridden for a specific input. |
-| `encoding.from` | Color order expected by the source model. Defaults to `RGB`. |
-| `encoding.to` | Color order expected at runtime. Defaults to `BGR`. |
-| `mean_values` / `scale_values` | Per-channel normalization values or the `imagenet` preset. |
+| `encoding.from` | Color order expected by the source model. |
+| `encoding.to` | Color order expected at runtime. |
+| `mean_values` / `scale_values` | Scalar or per-channel normalization values, or the `imagenet` preset. |
 | `keep_intermediate_outputs` | Keep conversion intermediates. Defaults to `true`. |
 | `onnx_simplification` | Use `onnxsim`, experimental `onnxslim`, or `false`. Defaults to `onnxsim`. |
 | `onnx_optimizations` | Enable, disable, or configure ModelConverter's ONNX graph optimizations. |
 
 The global input fields apply to every input. Values under an individual `inputs` entry take precedence for that input.
 
+When encoding is omitted, known `NCHW` or `NHWC` image inputs default to RGB → BGR for three channels or `GRAY` for one channel. Known non-image inputs and batchless `CHW`/`HWC` inputs default to `NONE`; missing shape or layout metadata defaults to RGB → BGR. Set encoding explicitly for batchless images, and use `encoding: NONE` for non-image tensors.
+
 When `encoding` is a single value, ModelConverter uses it for both `encoding.from` and `encoding.to`. Keep mean and scale values in the original channel order used during training; ModelConverter handles any required channel permutation.
+
+A scalar or one-element normalization list is broadcast to all channels; otherwise, provide one value per channel. Scale values must be nonzero. ONNX preprocessing embedding supports `NCHW` and `NHWC` inputs.
 
 ### Calibration Data
 
@@ -121,7 +125,11 @@ calibration:
 
 Use `dataset_name:split:loader_plugin` to select a custom LDF loader. Multi-input LDF calibration datasets are not currently supported.
 
-Images are resized and converted according to the configuration. `.npy` and `.raw` files are used without preprocessing, so their data type, shape, and layout must already be correct. RVC4 and Hailo calibration buffers must use NHWC layout.
+Images are resized and converted according to the configuration. When preprocessing is stored in NN Archive metadata, ModelConverter applies it to images and generated random samples before quantization.
+
+User-supplied `.npy` and `.raw` files must already contain backend-ready values, with the correct data type, shape, and layout. RVC4 image tensors normally use `NHWC`; Hailo and RVC3 expect batchless channel-last samples (`HWC` for images). Hailo also accepts a leading singleton batch axis in `.npy` files.
+
+Custom RVC4 `--input_list` arguments cannot be used when calibration requires preprocessing stored in NN Archive metadata.
 
 When calibration data is omitted, ModelConverter generates random samples. This is useful for testing whether a model converts, but real representative data should be used for production quantization. Prefer a held-out validation subset that reflects the data the deployed model will receive; avoid reusing training samples when representative held-out data is available.
 
@@ -142,8 +150,10 @@ Calibration is used by the default RVC4 and Hailo quantization flows, optional f
 | --- | --- |
 | RVC2 | `number_of_shaves`, `superblob`, `compress_to_fp16`, `n_workers`, `mo_args`, and `compile_tool_args`. |
 | RVC3 | `pot_target_device`, `compress_to_fp16`, `mo_args`, and `compile_tool_args`. |
-| RVC4 | `quantization_mode`, `htp_socs`, `optimization_level`, `encodings`, `strict_quantization_overrides`, and additional SNPE arguments. |
+| RVC4 | `quantization_mode`, `htp_socs`, `optimization_level`, `encodings`, `strict_quantization_overrides`, `normalize_io_encodings`, and additional SNPE arguments. |
 | Hailo | `hw_arch`, `optimization_level`, `compression_level`, `batch_size`, `alls`, and calibration controls. |
+
+`rvc4.encodings` supplies raw SNPE quantization overrides. `rvc4.normalize_io_encodings` defaults to `true`, normalizing exposed input/output encodings to default INT8 values for DepthAI compatibility. Set it to `false` to preserve configured I/O encodings.
 
 RVC4 provides these predefined `quantization_mode` values:
 
@@ -200,13 +210,15 @@ If you rename the default `stage_name`, prefix overrides with the new stage path
 | `--main-stage` | Main stage used when packaging a multi-stage conversion as an NN Archive. |
 | `--tool-version` | Vendor toolchain version used by the platform image. |
 | `--image` / `--docker-image` | Explicit Docker image. A complete image tag takes precedence over `--tool-version`. |
-| `--archive-preprocess` | Store preprocessing metadata in the NN Archive instead of modifying the model. |
+| `--archive-preprocess` | Store preprocessing in NN Archive metadata for a single-stage conversion. Requires `--to nn_archive`. |
 | `--memory` | Limit container memory, for example `4GiB` or `512M`. |
 | `--cpus` | Limit container CPU cores; fractional values such as `0.5` are supported. |
 | `--gpu` / `--no-gpu` | Enable or disable the NVIDIA runtime for Hailo containers. |
 | `--dev` | Build and run the development image with the local source mounted. |
 
 Run `modelconverter convert --help` for the full set of options.
+
+By default, ModelConverter embeds preprocessing in the model. For single-stage NN Archive output, valid preprocessing that cannot be embedded is moved to archive metadata and conversion is retried with a warning. Native output and multi-stage conversions do not support this fallback.
 
 ## Docker Images and Tool Versions
 
