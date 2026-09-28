@@ -156,6 +156,14 @@ Calibration data read from a directory of files.
 
 #### Attributes
 
+##### generated_from_random
+
+Whether this file source was materialized from random calibration.
+
+##### generated_layout
+
+Layout used when generated tensor calibration was materialized.
+
 ##### max_images
 
 Number of files to use from the calibration data. A negative value means all of them.
@@ -176,13 +184,13 @@ Extends {% link href="article://software-v3.ai-inference.conversion.rvc-conversi
 
 #### Methods
 
-##### requires_onnx_input_modification
+##### requires_input_preprocessing
 
 ```python
-def requires_onnx_input_modification(*, reverse_only: bool = False) -> bool:
+def requires_input_preprocessing(*, reverse_only: bool = False) -> bool:
 ```
 
-Check whether the ONNX graph must be modified for this input.
+Check whether preprocessing is requested for this input.
 
 **Parameters**
 
@@ -192,11 +200,47 @@ Check whether the ONNX graph must be modified for this input.
 
 - `bool`: `True` if the encodings differ or -- unless `reverse_only` is set -- if any non-neutral mean or scale values are set.
 
+##### validate_input_contract
+
+```python
+def validate_input_contract(*, validate_values: bool = True):
+```
+
+Validate encoding and preprocessing against a known channel axis.
+
+##### validate_preprocessing
+
+```python
+def validate_preprocessing(*, reverse_only: bool = False) -> int:
+```
+
+Validate requested preprocessing and return the channel count.
+
+**Parameters**
+
+- `reverse_only` (`bool`): Validate only a requested encoding conversion.
+
+**Returns**
+
+- `int`: The resolved number of input channels.
+
+**Raises**
+
+- `ValueError`: If the input contract is insufficient or inconsistent.
+
 #### Attributes
 
 ##### calibration
 
 Source of the calibration data for this input.
+
+##### calibration_preprocessing
+
+Preprocessing moved out of the model but retained for calibration.
+
+##### channel_count
+
+Return the positive channel count when `C` is trustworthy.
 
 ##### encoding
 
@@ -338,6 +382,56 @@ Base class for the platform-specific sections of a stage.
 
 Whether to skip calibration, and with it the quantization of the model.
 
+### QuantizationOverrides
+
+Raw RVC4 quantization overrides to pass to SNPE.
+
+The payload is kept either as the user-provided mapping or as the path to the user-provided file. It is intentionally not coerced through `Encodings` unless the caller already provided an `Encodings` object.
+
+#### Methods
+
+##### from_path
+
+```python
+def from_path(path: Path) -> QuantizationOverrides:
+```
+
+Build overrides from a JSON file path.
+
+##### from_payload
+
+```python
+def from_payload(payload: dict[str, Any]) -> QuantizationOverrides:
+```
+
+Build overrides from an inline JSON payload.
+
+##### load_payload
+
+```python
+def load_payload(self) -> dict[str, Any]:
+```
+
+Return the JSON payload without mutating the stored source.
+
+##### serialize
+
+```python
+def serialize(self) -> dict[str, Any] | str:
+```
+
+Serialize like the user-facing `rvc4.encodings` value.
+
+#### Attributes
+
+##### payload
+
+
+
+##### source_path
+
+
+
 ### QuantizationOverridesItem
 
 Quantization encoding of a single tensor.
@@ -461,18 +555,18 @@ Options of the RVC4 conversion.
 ##### validate_encodings
 
 ```python
-def validate_encodings(value: ParamValue | Encodings) -> Encodings | None:
+def validate_encodings(value: ParamValue | QuantizationOverrides | Encodings) -> QuantizationOverrides | Encodings | None:
 ```
 
-Parse the quantization encodings from the config.
+Preserve the quantization encodings from the config.
 
 **Parameters**
 
-- `value` (`ParamValue | Encodings`): Either `None`, a JSON string, a path to a JSON file, or an already parsed mapping.
+- `value` (`ParamValue | QuantizationOverrides | Encodings`): Either `None`, a JSON string, a path to a JSON file, or an already parsed mapping.
 
 **Returns**
 
-- `Encodings | None`: The parsed encodings, or `None` if no value was given.
+- `QuantizationOverrides | Encodings | None`: The raw encodings source, or `None` if no value was given.
 
 ##### validate_quantization_overrides
 
@@ -480,9 +574,9 @@ Parse the quantization encodings from the config.
 def validate_quantization_overrides(self) -> Self:
 ```
 
-Normalize raw quantization override arguments into {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.config" scroll-to="config-Classes-Encodings" %}Encodings{% /link %}.
+Normalize raw quantization override arguments into `encodings`.
 
-Both `--quantization_overrides PATH` and `--quantization_overrides=PATH` forms are removed from `snpe_onnx_to_dlc_args` and the referenced JSON file is parsed into the `encodings` field.
+Both `--quantization_overrides PATH` and `--quantization_overrides=PATH` forms are removed from `snpe_onnx_to_dlc_args` and the referenced JSON file is stored as the raw `encodings` source.
 
 **Returns**
 
@@ -500,7 +594,7 @@ Both `--quantization_overrides PATH` and `--quantization_overrides=PATH` forms a
 
 ##### encodings
 
-Quantization encodings overriding the computed ones.
+Raw quantization overrides passed to SNPE. ModelConverter only inspects names when strict validation is enabled and only rewrites exposed IO entries when IO normalization is enabled.
 
 ##### htp_socs
 
@@ -509,6 +603,10 @@ Platforms to pre-compute the DLC graph for.
 ##### keep_raw_images
 
 Whether to keep the raw calibration images in the intermediate outputs. They can get very large.
+
+##### normalize_io_encodings
+
+Whether to replace exposed input/output activation encodings with the default 8-bit integer encoding.
 
 ##### optimization_level
 
@@ -686,6 +784,14 @@ Options of the RVC4 conversion.
 
 ## Functions
 
+### broadcast_preprocessing_values
+
+```python
+def broadcast_preprocessing_values(values: list[float], channels: int | None) -> list[float]:
+```
+
+Expand a scalar preprocessing value to the resolved channel count.
+
 ### generate_renamed_onnx
 
 ```python
@@ -705,3 +811,7 @@ Every node input and output whose name appears in `rename_dict` is replaced by t
 ## Attributes
 
 ### NAMED_VALUES
+
+
+
+### TRUSTWORTHY_INFERRED_CHANNEL_LAYOUTS

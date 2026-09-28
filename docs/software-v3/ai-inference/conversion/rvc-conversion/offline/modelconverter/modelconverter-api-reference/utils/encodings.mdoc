@@ -8,11 +8,19 @@ layout = "article"
 
 Python API: `modelconverter.utils.encodings`
 
-Parsing of externally supplied quantization encodings.
+Helpers for externally supplied quantization encodings.
 
-Quantization encodings describe the scale, offset and bit width used to quantize activations and parameters of a model. They can be handed to the RVC4 conversion to override the values derived from calibration. The files come in several shapes, so this module normalizes them into the `Encodings` model used by the conversion configuration.
+Quantization encodings describe the scale, offset and bit width used to quantize activations and parameters of a model. They can be handed to the RVC4 conversion to override the values derived from calibration. Raw `rvc4.encodings` data is passed through to SNPE rather than normalized through ModelConverter's `Encodings` schema. The parser below is kept for already-typed compatibility paths; strict validation uses only the activation/parameter names it needs from the raw structure.
 
 ## Functions
+
+### collect_quantization_override_names
+
+```python
+def collect_quantization_override_names(encodings: Encodings | Mapping[str, Any]) -> tuple[set[str], set[str]]:
+```
+
+Collect activation and parameter names without normalizing entries.
 
 ### parse_encodings
 
@@ -40,7 +48,7 @@ Accepts an `Encodings` instance, which is returned unchanged, a JSON string, or 
 ### validate_quantization_override_names
 
 ```python
-def validate_quantization_override_names(encodings: Encodings, model_path: str | Path):
+def validate_quantization_override_names(encodings: Encodings | Mapping[str, Any], model_path: str | Path):
 ```
 
 Reject override names that are absent or in the wrong encoding group.
