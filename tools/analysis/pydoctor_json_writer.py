@@ -77,23 +77,37 @@ def node_to_nested_refs(node, ref=None, linker=None):
       entries.append(entry)
   return entries
 
+def serialize_signature(signature: Signature):
+  data = {
+    "parameters": list(map(serialize_parameter, signature.parameters.values()))
+  }
+
+  if signature.return_annotation is not Signature.empty:
+    node = signature.return_annotation._colorized.to_node()
+    name = ''.join(node.astext().strip().splitlines())
+    data["return_annotation"] = {
+      "name": name,
+      "kind": "RETURN_TYPE",
+      "type": name,
+      "type_in_parts": node_to_nested_refs(node, None, signature.return_annotation._linker)
+    }
+
+  return data
+
+
 def serialize_function(obj, func: Function):
   obj["is_async"] = func.is_async
 
   if func.signature is not None:
-    obj["signature"] = {
-      "parameters": list(map(serialize_parameter, func.signature.parameters.values()))
-    }
+    obj["signature"] = serialize_signature(func.signature)
 
-    if func.signature.return_annotation is not Signature.empty:
-      node = func.signature.return_annotation._colorized.to_node()
-      name = ''.join(node.astext().strip().splitlines())
-      obj["signature"]["return_annotation"] = { 
-        "name": name,
-        "kind": "RETURN_TYPE",
-        "type": name,
-        "type_in_parts": node_to_nested_refs(node, None, func.signature.return_annotation._linker)
-      }
+  # pybind11 emits every overloaded method as a set of @overload stubs. pydoctor
+  # keeps those out of `signature` -- which stays None -- so without this the
+  # method renders with no parameters at all. Publish them all, and use the
+  # first as `signature` so a single-signature reader still shows something.
+  if func.overloads:
+    obj["overloads"] = [serialize_signature(o.signature) for o in func.overloads]
+    obj.setdefault("signature", obj["overloads"][0])
 
 
 def serialize_docstring_field(field: Field):
