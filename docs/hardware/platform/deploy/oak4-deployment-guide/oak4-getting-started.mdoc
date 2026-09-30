@@ -1,44 +1,84 @@
 ---
-title="OAK4 Getting Started"
-description = "Power, open, connect, and troubleshoot an OAK4 camera for first setup."
+title = "OAK4 Getting Started"
+description = "Connect an OAK4 camera, confirm it works in OAK Viewer, and choose how to start building with DepthAI."
 ---
 
 # OAK4 Getting Started
 
-Use this guide to power your OAK4 camera, open it in OAK Viewer, optionally connect it to Luxonis Hub, and recover from the most common setup issues.
+Use this guide to connect your OAK4 camera, confirm it is working in OAK Viewer, and choose how to start building with DepthAI.
 
 ## Before you begin
 
-To get started quickly, we've made a video on how to get started with **camera connected**:
+### Hardware requirements
+
+Have one of the two supported connection ready:
+
+- **PoE+:** A 30 W 802.3at PoE+ injector or switch, such as the [TP-Link TL-SG1005P](https://www.tp-link.com/us/business-networking/poe-switch/tl-sg1005p/),
+- **USB-C:** A USB-C port with USB Power Delivery (PD) and a USB 3 data cable. The port must be able to supply at least 15 W; 30 W is recommended.
+
+{% alert status="info" title="Internet access is recommended" %}
+Internet access lets OAK4 download Luxonis OS and agent updates, pull container images and dependencies when {% link href="article://software-v3.oak-apps" %}building OAK Apps{% /link %}, and use {% link href="article://cloud.hub" %}Hub{% /link %} features such as remote app deployment, logs, streams, and device management. Basic local use and prebuilt offline deployments can work without it. See {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-offline" %}Offline and Production Setup{% /link %}.
+{% /alert %}
+
+## Watch the setup video
+
+This video covers the hardware and OAK Viewer setup described below.
 
 {% video youtube-id="wt1slBWOwMw" /%}
 
-The same process as in the video is described below in more detail.
+## Connect your camera
 
-## Power the camera
-
-OAK4 cameras can be powered in a variety of ways:
+Select the connection you are using.
 
 {% pick-panel default="PoE+" %}
 {% option title="PoE+" /%}
 {% option title="USB-C" /%}
+{% option title="PoE+ power and USB data" /%}
 
 {% pp-content for="PoE+" %}
-Use **PoE+** (802.3at 30W) with an injector or switch, for example [TL-SG1008P](https://www.tp-link.com/en/business-networking/unmanaged-switch/tl-sg1008p/). **Normal PoE (802.3af, 15W)** injectors and switches **won't** provide enough power. For the best experience, keep the switch **connected to the internet**.
+- Connect the camera to a 30 W PoE+ port on your injector or switch.
+- Connect the injector or switch to your network. 
+- Connect your computer to the same network.
+- For more bandwidth and a more reliable connection, connect the computer directly to the same switch with a second Ethernet cable. Wi-Fi also works, but it may limit bandwidth.
+- Wait for the camera to finish booting.
 
 {% img src="hardware/deploy/oak4-powering-internet.webp" max-width="650" preview=true /%}
+
+The diagram shows the camera and computer connected to the same PoE+ switch. The second Ethernet cable between the switch and computer carries camera data directly to the computer.
+
+**Check the status light on the camera:**
+
+- 🔴 **Brief red flash:** The camera may not have detected a compliant PoE+ signal.
+- 🟡 **Yellow:** The camera detected 15 to 20 W and is starting in reduced-power mode.
+- 🔵 **Solid blue:** The camera has finished booting and is ready.
+- 🟠 **Solid orange:** The camera may have a device problem. Contact Luxonis Support.
+
+If the camera never reaches solid blue, see {% link href="scroll-to://Power and LED troubleshooting" %}Power and LED troubleshooting{% /link %}.
 {% /pp-content %}
 
 {% pp-content for="USB-C" %}
-For a **USB-C only connection**, we recommend a **30W** power supply. The host USB-C port should be **USB Power Delivery (PD)** capable to handle OAK4 reliably. Use a **high-quality USB-C cable** and connect directly to a **USB 3.0 port** for best throughput. **15W** is still supported with throttled performance, which is still sufficient for most use cases. If you are using USB for both power and communication, connect the camera to a **USB-C port** on the host. **USB-A** cannot provide enough power in this setup. If you experience USB instability, see {% link href="scroll-to://USB instability" %}USB instability{% /link %} in Troubleshooting.
+- Connect a USB 3 data cable to the camera. Do not use a USB 2 or charge-only cable.
+- Connect the other end directly to a USB-C port that supports USB Power Delivery.
+- Avoid unpowered hubs and docks during the first setup.
+- Wait for the camera to finish booting.
 
-{% img src="hardware/deploy/oak4-over-usb.drawio.webp"  preview=true /%}
+{% img src="hardware/deploy/oak4-over-usb.drawio.webp" preview=true /%}
 
-**If your host computer's USB port cannot provide enough power**, you can still use USB-C for communication while powering the camera over PoE+. In this case USB-A can also be used on host side as it handles only communication, but still make sure that it is USB port 3.0
+**Power requirements:**
 
-{% img src="hardware/deploy/oak4-over-usb-poepower.drawio.webp" /%}
+- 30 W is recommended.
+- 15 to 20 W is supported with throttled camera performance, which is still sufficient for most use cases.
+- USB-A cannot provide enough power when USB carries both power and data.
 
-You can also split power and data the other way around: power the camera over **USB-C** from a host or power bank, and use the **network** for data and optional internet connectivity. In that setup, USB-C is used only for power while the camera communicates over Ethernet or a supported {% link href="article://hardware.platform.deploy.oak4-wifi" %}Wi-Fi adapter{% /link %}.
+**Check the status light:**
+
+- 🟡 **Yellow:** The camera is running with limited power. Boot may take longer.
+- 🔵 **Solid blue:** The camera has finished booting.
+- Repeated disconnects, USB 2 speeds, or restarts when Viewer connects can indicate insufficient power.
+
+If USB-C is unstable, use PoE+ for power and USB for data.
+
+**Sharing host internet to camera:**
 
 For the best experience **we recommend connecting the camera to the internet**. You can do that by sharing host PC internet connection by: 
 1. Install {% link href="article://software-v3.oak-apps.oakctl" %}oakctl{% /link %} to your host PC.
@@ -46,14 +86,22 @@ For the best experience **we recommend connecting the camera to the internet**. 
 ```bash
 oakctl usbd enable
 ```
+{% /pp-content %}
 
-On Windows, you might need extra host setup steps before this works. See {% link href="article://software-v3.oak-apps.oakctl" scroll-to="USB Internet Sharing" %}USB Internet Sharing{% /link %}.
+{% pp-content for="PoE+ power and USB data" %}
+Use this setup when you want a direct USB connection but the computer cannot power the camera reliably.
 
+- Connect the camera to a 30 W PoE+ injector or switch.
+- Connect a USB 3.0 cable from the camera to a USB 3.0 port on the computer.
+- Wait for the camera to reach a solid blue light.
 
+Because USB carries data only, the computer side may use USB-C or USB-A. The port and cable must still support USB 3.0.
+
+{% img src="hardware/deploy/oak4-over-usb-poepower.drawio.webp" preview=true /%}
+
+You can also split power and data the other way around: power the camera over **USB-C** from a host or power bank, and use the **network** for data and optional internet connectivity. In that setup, USB-C is used only for power while the camera communicates over Ethernet or a supported {% link href="article://hardware.platform.deploy.oak4-wifi" %}Wi-Fi adapter{% /link %}.
 {% /pp-content %}
 {% /pick-panel %}
-
-After being powered and booted, status **light should turn solid blue**, indicating that the device is ready.
 
 ## Install and open OAK Viewer
 
@@ -66,75 +114,56 @@ Download and install OAK Viewer:
 
 More details can be found on the {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer Documentation page{% /link %}.
 
-## Optional: Connect to Luxonis Hub
+{% collapse title="OAK Viewer does not find the camera" %}
 
-If you want to connect the camera to Luxonis Hub and explore the ecosystem **click on the "Adopt to Hub" button in the OAK Viewer, confirm factory reset and select new password**. Once setup is complete, a `Hub` tag will be shown on your device in OAK Viewer.
+- Wait until the camera's status light is solid blue. If it stays yellow or the camera restarts when Viewer starts a pipeline, provide at least 15 W; 30 W is recommended.
+- Update OAK Viewer, close it completely, then reopen it after reconnecting the camera.
+- **For USB:** Use a USB 3 data cable, connect directly to a USB 3 port, and avoid docks, adapters, and unpowered hubs. Try rotating the USB-C connector, another port, or a shorter known-good cable. Use an active USB 3 cable for runs longer than 2 m.
+- **For PoE+:** Reseat a known-good Cat5e or better cable and confirm that the camera and computer are on the same local network and subnet.
+- Temporarily disconnect any VPN. Allow local UDP traffic on port `11491` and TCP traffic on port `11490` through the host firewall.
+- If the computer uses both Wi-Fi and Ethernet, make sure traffic to the camera's subnet uses the interface connected to the camera.
+- Use a supported host: Ubuntu 22.04 or 24.04 on x86_64, macOS 12 or later on Apple Silicon or Intel, or Windows 10 or 11 on x86_64.
 
-{% video youtube-id="C7JpRnhyQcE" /%}
+{% /collapse %}
 
-Step-by-step instructions:
+## Next steps
 
-{% procedure %}
-{% procedure-step title="Click Adopt to Hub" imageMaxWidth=760 %}
-If you want to connect the camera to Luxonis Hub and explore the ecosystem **click on the "Adopt to Hub" button** in the OAK Viewer.
-{% img src="hardware/deploy/hub-setup-viewer-adopt.webp" preview=true screenshot=true /%}
-{% /procedure-step %}
+{% large-card
+  title="Start building with DepthAI"
+  subtitle="Recommended next step"
+  variant="purple-subtle"
+  action={ text: "Explore DepthAI", href: "article://software-v3" }
+%}
+Build your first OAK4 application with DepthAI, or use {% link href="article://software-v3.agent-tools" %}agent tooling{% /link %} for help from a coding agent.
+{% /large-card %}
 
-{% procedure-step title="Acknowledge data deletion" imageMaxWidth=760 %}
-You will get a warning about the on-device data deletion if you continue with the Hub setup. This will delete all user data - including `/data/` and the user overlay. **After this step you will be redirected to a web browser.**
-{% img src="hardware/deploy/hub-setup-data-deletion.webp" preview=true screenshot=true /%}
-{% /procedure-step %}
+{% gap height=24 /%}
 
-{% procedure-step title="Insert new password" imageMaxWidth=760 %}
-Insert password and advanced settings if necessary.
-{% img src="hardware/deploy/hub-setup-password.webp" preview=true screenshot=true /%}
-{% /procedure-step %}
+Other useful next steps include:
 
-{% procedure-step title="Confirm successful finish" imageMaxWidth=760 %}
-Navigating back to the OAK Viewer **you should now see a `Hub` tag next to your device** indicating that the camera is successfully connected to the Luxonis Hub.
-{% img src="hardware/deploy/hub-setup-finish-tag.webp" preview=true screenshot=true /%}
-{% /procedure-step %}
-{% /procedure %}
-
-{% alert status="info" title="Connecting to Hub enables SSH" %}
-Devices running OS 1.18 or newer ship with password-based SSH disabled; completing Luxonis Hub setup turns SSH back on and applies the password you configure in that flow.
-{% /alert %}
-
-For offline deployments, offline updates, and production-line provisioning, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-offline" %}OAK4 Offline and Production Setup{% /link %}.
-
-## Factory reset
-
-{% alert status="warning" title="Factory reset warning" %}
-This will reset the device to factory settings, removing all configurations and data. Make sure to **back up any important data before proceeding**.
-{% /alert %}
-
-If you need to factory reset your OAK4 device, you can do so by pressing the **hardware reset button** while the device is powered on:
-
-1. **Press and hold the reset button for 10 seconds.**
-2. The front LED blinks **orange** after \~5 seconds.
-3. Keep holding; at \~10 seconds the LED blinks **red** and then **turns off**, indicating that the factory reset has started.
-4. Release the button once the LED turns off and wait for the device to reboot (this may take a few seconds).
-
-{% video src="factory-reset.webm" inline=true /%}
+{% grid style="4-4-4" gap="small" %}
+{% link-card
+  href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-offline"
+  title="Open the offline guide"
+  text="Prepare offline devices, install apps from files, and follow a production-line setup flow."
+/%}
+{% link-card
+  href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced"
+  title="Open the advanced guide"
+  text="Connect through SSH or ADB, set a static IP, or follow the local setup path."
+/%}
+{% link-card
+  href="article://cloud.hub.connect-oak"
+  title="Scale with Luxonis Hub"
+  text="Manage your OAK4 remotely, develop and deploy apps, and install over-the-air updates with Luxonis Hub."
+/%}
+{% /grid %}
 
 ## Troubleshooting
 
-Jump to symptom:
+{% accordion numbered=false expandAll=false %}
 
-- {% link href="scroll-to://Outdated host or device software" %}Outdated host or device software{% /link %}
-- {% link href="scroll-to://Bad cables" %}Bad cables{% /link %}
-- {% link href="scroll-to://Red light (insufficient power)" %}Red light (insufficient power){% /link %}
-- {% link href="scroll-to://Blue light does not behave as expected" %}Blue light does not behave as expected{% /link %}
-- {% link href="scroll-to://Device discovery problems" %}Device discovery problems{% /link %}
-- {% link href="scroll-to://Firewall or network configuration blocks connection" %}Firewall or network configuration blocks connection{% /link %}
-- {% link href="scroll-to://No DHCP" %}No DHCP{% /link %}
-- {% link href="scroll-to://PoE injector or switch problems" %}PoE injector or switch problems{% /link %}
-- {% link href="scroll-to://USB instability" %}USB instability{% /link %}
-- {% link href="scroll-to://Yellow light (throttled performance)" %}Yellow light (throttled performance){% /link %}
-- {% link href="scroll-to://Orange light (device issue)" %}Orange light (device issue){% /link %}
-- {% link href="scroll-to://Reset button malfunction" %}Reset button malfunction{% /link %}
-
-### Outdated host or device software
+{% accordion-item title="Outdated host or device software" %}
 
 Outdated software is one of the most common causes of setup failures, discovery problems, unexpected LED behavior, and Hub setup issues. Before spending time on deeper troubleshooting, update the host tools and the device first.
 
@@ -175,7 +204,9 @@ If issues persist:
 - If the light is behaving unexpectedly, see the {% link href="article://hardware.platform.status-light" %}list of all possible light states{% /link %} and their meanings to continue with debugging.
 
 
-### Bad cables
+{% /accordion-item %}
+
+{% accordion-item title="Bad cables" %}
 
 Bad or incorrect cables are one of the most common causes of setup failures.
 
@@ -184,7 +215,9 @@ Bad or incorrect cables are one of the most common causes of setup failures.
 - Avoid damaged, loose, or very long cables. For USB runs longer than 2 m, use an active USB3 cable.
 - If moving the cable changes the behavior, replace it before troubleshooting anything else.
 
-### Red light (insufficient power)
+{% /accordion-item %}
+
+{% accordion-item title="Red light (insufficient power)" %}
 
 Before booting, the OAK4 camera checks for a PoE+ (30W) signal. If not detected, the red light flashes, but the device will still attempt to boot if enough power is available.
 OAK4 negotiates per IEEE 802.3at for Type 2 (30W PoE+). If negotiation fails or a passive PSE is used, it defaults to Class 0 (15W) and may be underpowered, triggering the red LED as a warning.
@@ -192,13 +225,17 @@ OAK4 negotiates per IEEE 802.3at for Type 2 (30W PoE+). If negotiation fails or 
 Some PoE injectors, like [Ubiquiti's PoE+ injector](https://store.ui.com/us/en/category/accessories-poe-power/collections/pro-store-poe-and-power-adapters/products/u-poe-plus?variant=u-poeplus), provide enough power but don't
 signal compliance. In such cases, OAK4 flashes red before booting and turning blue when operational.
 
-### Blue light does not behave as expected
+{% /accordion-item %}
+
+{% accordion-item title="Blue light does not behave as expected" %}
 
 It is possible that your device has an older OS version that behaves differently - **blinks out of the box or does not light up at all**. In that case it is recommended to update the OS to the latest version. 
 
 If LED behavior does not match this guide, continue with {% link href="scroll-to://Outdated host or device software" %}Outdated host or device software{% /link %}.
 
-### Device discovery problems
+{% /accordion-item %}
+
+{% accordion-item title="Device discovery problems" %}
 
 If the camera does not appear in either `oakctl list` or OAK Viewer:
 
@@ -208,7 +245,9 @@ If the camera does not appear in either `oakctl list` or OAK Viewer:
 - For PoE, make sure the host and camera are on the same local network segment and that the switch port is active.
 - If the device appears in `oakctl list` but not in OAK Viewer, continue with {% link href="scroll-to://Firewall or network configuration blocks connection" %}Firewall or network configuration blocks connection{% /link %}.
 
-### Firewall or network configuration blocks connection
+{% /accordion-item %}
+
+{% accordion-item title="Firewall or network configuration blocks connection" %}
 
 If the camera appears in `oakctl list` but OAK Viewer shows no reachable device, discovery methods may differ on your network.
 
@@ -221,7 +260,9 @@ Quick checks:
 - If the host uses multiple interfaces such as Wi-Fi and Ethernet, make sure routing to the camera subnet uses the correct interface.
 - On managed networks, check for client isolation, blocked broadcast traffic, or ACLs that prevent local device discovery.
 
-### No DHCP
+{% /accordion-item %}
+
+{% accordion-item title="No DHCP" %}
 
 By default, OAK4 will try to get a dynamic IP address from DHCP server. If no DHCP server is available on the network (for example, when connecting an OAK4 directly to your computer through a PoE injector), the camera will fall back to a {% link href="https://en.wikipedia.org/wiki/Link-local_address" %}link-local{% /link %} address.
 
@@ -232,7 +273,9 @@ To communicate with the device in this setup, configure your computer with a sta
 
 Once configured, run `oakctl list` in the command line on your host computer, and you should see the camera detected.
 
-### PoE injector or switch problems
+{% /accordion-item %}
+
+{% accordion-item title="PoE injector or switch problems" %}
 
 Some PoE problems look like software issues but are caused by the network equipment.
 
@@ -241,7 +284,9 @@ Some PoE problems look like software issues but are caused by the network equipm
 - Passive or non-compliant injectors can still power the device but may trigger a red warning LED during startup.
 - If the switch is heavily loaded or slow to negotiate, try a direct connection through a known-good PoE+ injector.
 
-### USB instability
+{% /accordion-item %}
+
+{% accordion-item title="USB instability" %}
 
 If the device disconnects randomly, drops to USB2 speeds, or becomes unreliable over time:
 
@@ -253,43 +298,26 @@ If the device disconnects randomly, drops to USB2 speeds, or becomes unreliable 
 - If the problem remains, try another host or a powered USB3 hub to rule out host-controller instability.
 - USB-C and the M8 connector are only mutually exclusive for USB data when the connected M8 peripheral requires USB connectivity, such as the M8 Controller Box or M8 WiFi Adapter. Accessories such as the M8 FSYNC Splitter, M8 FSYNC cabling, and the M8 Debugging Adapter (OAK4) do not take over the USB data path, so USB-C can still be used for data with those connected. For connector details, see {% link href="article://hardware.platform.deploy.oak4-m8-interface" %}OAK4 M8 Interface Guide{% /link %}.
 
-### Yellow light (throttled performance)
+{% /accordion-item %}
+
+{% accordion-item title="Yellow light (throttled performance)" %}
 
 If you see a yellow light on boot, the camera has detected a power supply between 15 and 20 W and will boot into throttled performance mode. This will also cause it to boot slower, so wait a bit longer until the blue light shines.
 
-### Orange light (device issue)
+{% /accordion-item %}
+
+{% accordion-item title="Orange light (device issue)" %}
 
 If the light glows orange, please contact [support@luxonis.com](mailto:support@luxonis.com) due to a potential device issue.
 
-### Reset button malfunction
+{% /accordion-item %}
+
+{% accordion-item title="Reset button malfunction" %}
 
 If pressing the reset button between 5 and 10 seconds does not enter Setup (blue light blinking) or Factory Reset (blue light solid), the button might be malfunctioning. You can still switch to Setup mode with `oakctl adb shell agentconfd start-setup` or do a factory reset with `oakctl adb shell agentconfd factory-reset`. To learn how to use ADB, see the {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" %}Advanced guide{% /link %}.
 
-## Next steps
+{% /accordion-item %}
 
-{% grid style="4-4-4" gap="small" %}
-{% link-card
-  href="article://software-v3"
-  title="Explore software options"
-  text="Continue with the software stack, examples, and APIs for OAK4 development."
-/%}
-{% link-card
-  href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-offline"
-  title="Open the offline guide"
-  text="Prepare offline devices, install apps from files, and follow a production-line setup flow."
-/%}
-{% link-card
-  href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced"
-  title="Open the advanced guide"
-  text="Connect through SSH or ADB, set a static IP, or follow the local setup path."
-/%}
-{% /grid %}
-
-Head on over to {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" %}Advanced{% /link %} to see how to:
-- {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB"%}Connect via SSH/ADB{% /link %}
-- {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Set static IP"%}Set static IP{% /link %}
-- {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup"%}Local Setup{% /link %}
-
-For offline updates and production setup, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-offline" %}Offline and Production Setup{% /link %}.
+{% /accordion %}
 
 {% partial file="software/footer-short" /%}
