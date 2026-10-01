@@ -9,20 +9,20 @@ description = "Learn how to run AI inference with built-in and host-side DepthAI
 Models converted for **RVC Platforms** can be deployed on **OAK devices** to perform inference.
 The following section guides you through setting up a simple **inference pipeline** for a desired AI model.
 We utilize **DepthAI** to build the inference pipeline as a sequence of:
-- {% link href="article://software-v3.depthai.depthai-components.nodes" %}Built-in nodes{% /link %} (run directly on Luxonis devices), and
+- {% link href="article://software-v3.depthai.depthai-components.nodes" %}Built-in nodes{% /link %} (execution location depends on the node and platform), and
 - {% link href="article://software-v3.depthai.depthai-components.host_nodes" %}Host nodes{% /link %} (run on the host).
 
-The nodes of both kinds can be connected interchangeably.
+The nodes of both kinds can be connected when their input and output message types are compatible.
 The Built-in nodes are stable, optimized, and ensure efficient performance on Luxonis devices,
 while the Host nodes offer a greater flexibility and can be customized to meet specific use case.
 Please check out the {% link href="article://software-v3.ai-inference.inference.depthai-nodes" %}DepthAI Nodes{% /link %} library for our in-house collection of Python host nodes.
 
 The inference pipeline can be defined manually, node-by-node.
 However, we also offer a certain degree of automation of pipeline creation based on the relevant NN Archive
-(for example, automatically connecting the neural network with a specific host node responsible for decoding its outputs).
+(for example, automatically connecting the neural network with a parser responsible for decoding its outputs).
 Please see below for more information.
 
-{% alert status="note" %}
+{% alert status="info" %}
 If the model of choice is not converted for a desired RVC platform, please refer to the {% link href="article://software-v3.ai-inference.conversion" %}Conversion{% /link %} section.
 {% /alert %}
 
@@ -31,9 +31,8 @@ For standalone RVC4 apps, {% link href="article://software-v3.ai-inference.infer
 ## Installation
 Creation of an inference pipeline requires **DepthAI (v3)** library.
 Usage of our custom host nodes (e.g. for model output decoding) requires **DepthAI Nodes** library.
-You can install them using `pip`:
+The current DepthAI Nodes package requires Python 3.10 or newer and DepthAI 3.9 or newer. Installing it also installs its DepthAI dependency:
 ```bash
-pip install depthai --force-reinstall
 pip install depthai-nodes
 ```
 
@@ -49,7 +48,7 @@ It consists of four main sections that we describe in more detail below:
 import depthai as dai
 from depthai_nodes.node import ParsingNeuralNetwork
 
-model = "..." # NN Archive or HubAI model identifier
+model = "..." # HubAI model identifier, or use dai.NNArchive("model.tar.xz")
 
 # Create pipeline
 with dai.Pipeline() as pipeline:
@@ -71,13 +70,13 @@ with dai.Pipeline() as pipeline:
     while pipeline.isRunning():
 
         # Results
+        parser_output = parser_output_queue.get()
         ...
 ```
 
-{% alert status="note" %}
-Aside from defining the **HubAI model identifier**, the template above should work out-of-box.
-Beware, however, that some OAK devices have internal FPS limitations (e.g. OAK-D Lite).
-You can set the FPS limit as `pipeline.create(ParsingNeuralNetwork).build(... fps=<limit>)`.
+{% alert status="info" %}
+The template assumes a **single-head model** with parser metadata and a model variant compatible with the connected device.
+You can limit inference FPS with `pipeline.create(ParsingNeuralNetwork).build(camera, model, fps=15)`.
 {% /alert %}
 
 ### Camera
@@ -94,7 +93,7 @@ Inference consists of two steps.
 First, the model makes predictions on the input data.
 Second, a postprocessing node, also known as a **parser**, is utilized to process the model output(s).
 This step is optional and the raw model output is returned if skipped.
-You can find more information about the available parsers in the [DepthAI Nodes](https://github.com/luxonis/depthai-nodes) library.
+You can find more information about the available parsers in the {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" %}DepthAI Nodes API reference{% /link %} library.
 
 A model is set up using the {% link href="article://software-v3.depthai.depthai-components.nodes.neural_network" %}NeuralNetwork{% /link %} node.
 A model-parser pair can be established:
@@ -107,7 +106,8 @@ The created nodes (independent or not) can be used the same way as standard Dept
 
 #### Automatic Setup
 
-The `ParsingNeuralNetwork` node extends the standard `NeuralNetwork` node by adding automatic parsing capabilities for model outputs. 
+The `ParsingNeuralNetwork` node wraps a standard `NeuralNetwork` node and selects native DepthAI parsers from the archive metadata.
+Use `HostParsingNeuralNetwork` with the same build arguments to select the Python host parsers instead. This changes the parser implementation, not the underlying inference node; unavailable native parsers do not automatically fall back to Python.
 It can be imported from the `depthai_nodes` package as:
 ```python
 from depthai_nodes.node import ParsingNeuralNetwork
@@ -117,11 +117,11 @@ and instantiated directly from either:
 **(1) NN Archive** object, or
 ```python
 # Set up NN Archive
-nn_archive = dai.NNArchive(<path/to/NNArchiveName.tar.xz>)
+nn_archive = dai.NNArchive("path/to/NNArchiveName.tar.xz")
 
 # Set up model (with parser(s)) and link it to camera output
 nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
-    cameraNode, nn_archive
+    camera_node, nn_archive
 )
 ```
 
@@ -138,10 +138,11 @@ nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
 )
 ```
 
-When initialized, the pipeline automatically detects the platform of the connected device and sets up both the model and the relevant parser(s).
-Moreover, it sets up the camera node and links it to the model input.
+You can also pass a `dai.NNModelDescription`. A plain string is treated as a model identifier, so wrap local paths in `dai.NNArchive(...)`.
+For downloaded models, the wrapper fills in the connected device's platform when none is specified. Local archives must already target the correct platform.
+It configures an output from the supplied camera and links it to the model input.
 
-{% alert status="note" %}
+{% alert status="info" %}
 If you plan to use a private HubAI model, make sure to configure your **Luxonis Hub API Key**. Instructions are available on the {% link href="article://software-v3.oak-apps.apikey-good-practices" %}API Key Good Practices{% /link %} page. Once set up correctly, the API key will be applied automatically to authenticate your requests with the HubAI platform.
 {% /alert %}
 
@@ -150,8 +151,8 @@ The model and the parser can also be instantiated as independent nodes.
 
 First, import a `DepthAI Nodes` parser of interest or implement a parser of your own.
 ```python
-from depthai_nodes.node import <ParserNode>
-# OR:
+# For example: from depthai_nodes.node import ClassificationParser
+# Or implement your own parser (skeleton):
 class ParserNode(dai.node.ThreadedHostNode):
     def __init__(self) -> None:
         super().__init__()
@@ -160,42 +161,43 @@ class ParserNode(dai.node.ThreadedHostNode):
     def build(self) -> "ParserNode":
         return self
     def run(self) -> None:
-        nn_out_raw = self.input.get()
-        nn_out_processed = ... # custom post-processing
-        self.out.send(nn_out_processed)
+        while self.isRunning():
+            nn_out_raw = self.input.get()
+            nn_out_processed = ... # replace with your postprocessing and message creation
+            self.out.send(nn_out_processed)
 ```
 
 Second, initialize the model and the parser as individual nodes by calling the `create()` method on the pipeline:
 ```python
 model = pipeline.create(dai.node.NeuralNetwork)
-parser = pipeline.create(<ParserNode>)
+parser = pipeline.create(ParserNode)
 ```
 
-The nodes are initialized using the default parameters and can be further configured according to your needs either:
+For built-in Python parsers, the supported initialization arguments and configuration dictionaries vary by parser. Configure them before starting the pipeline, either:
 - at initialization, configuration can be set by passing the parameter values as arguments to the `create()` method:
 `parser = pipeline.create(<ParserNode>, <ParameterName>=<ParameterValue>, ...)`
 If configuring multiple parameters, you can arrange them into a `dict` and pass it as an argument to the parser `build()` method:
-`parser = pipeline.create(<ParserNode>).build(config_dict)`;
+`parser = pipeline.create(ParserNode).build(config_dict)`;
 - after initialization, one can change configuration by using the setter methods:
 `parser.<SetterMethodName>(<ParameterValue>)`.
-You can find all the setter methods available for a specific parser on the {% link href="article://software-v3.ai-inference.inference.depthai-nodes" %}DepthAI Nodes API Reference{% /link %} page.
+You can find all the setter methods available for a specific parser on the {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference" %}DepthAI Nodes API Reference{% /link %} page.
 
 
 Third, set the model executable (_i.e._ the `.blob` for RVC2, or the `.dlc` file for RVC4):
 ```python
-model.setModelPath(<path/to/model_executable>)
+model.setModelPath("path/to/model_executable")
 ```
 
-Last, prepare the camera stream and link the independent nodes to constitute a pipeline:
+Last, prepare the camera stream and link the independent nodes to constitute a pipeline. Match its size, image type, and layout to the model:
 ```python
-width, height = ... # model input size
-camera_stream = camera.requestOutput(size=(width, height))
+width, height = 640, 640 # replace with your model input size
+camera_stream = camera_node.requestOutput(size=(width, height))
 camera_stream.link(model.input)
 model.out.link(parser.input)
 ```
 
-{% alert status="note" %}
-If interested in building more advanced parsers—similar to our native ones that automatically process **NN Archives** for setup—check out the [parsers](https://github.com/luxonis/depthai-nodes/tree/main/depthai_nodes/node/parsers) section of the [DepthAI Nodes](https://github.com/luxonis/depthai-nodes) library. There, you can explore how we've implemented them in practice.
+{% alert status="info" %}
+For custom parsers, see {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.base_parser" %}`BaseParser`{% /link %}. To create and configure parsers from NN Archive metadata in a manual pipeline, use {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parser_generator" %}`ParserGenerator`{% /link %}.
 {% /alert %}
 
 
@@ -224,6 +226,8 @@ head1_parser_output_queue = nn_with_parser.getOutput(1).createOutputQueue()
 ...
 ```
 
+For synchronized multi-head results, use `nn_with_parser.outputs.createOutputQueue()`. It emits `dai.MessageGroup` messages keyed by string head indexes, such as `"0"` and `"1"`. The `out` property requires one head; `outputs` requires multiple heads.
+
 ### Results
 After the pipeline is started with `pipeline.start()`, outputs can be obtained from the defined queue(s).
 You can obtain the input frame and parsed model outputs as:
@@ -241,11 +245,10 @@ while pipeline.isRunning():
     ...
 ```
 
-The parsed model outputs are returned as:
-- generic [DepthAI messages](article://software-v3.depthai.depthai-components.messages), or
-- custom-written [DepthAI Nodes messages](https://github.com/luxonis/depthai-nodes/blob/main/depthai_nodes/message/README.md)
+Reading the frame and result queues sequentially does not itself synchronize them. Match timestamps or sequence numbers when pairing results with frames.
 
-Please read the {% link href="article://software-v3.ai-inference.inference.depthai-nodes" %}DepthAI Nodes API reference{% /link %} to learn more about the relevant formats and how to utilize them for your use case.
+The supplied parsers return native DepthAI messages, including `dai.ImgDetections`, `dai.SegmentationMask`, and `dai.beta` types such as `Classifications` and `Keypoints`.
+See the {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" %}message reference{% /link %} for formats and the separate custom containers used for grouping and uploads.
 
 
 ## Examples
@@ -265,7 +268,7 @@ If the model is compiled to use more SHAVEs than the device actually has, the pi
 NeuralNetwork: Blob compiled for ... shaves, but only ... are available in current configuration
 ```
 
-This often occurs on older devices like the OAK-D Lite.
+The available allocation depends on the pipeline configuration, including inference-thread counts.
 
 Conversely, if the model is compiled to use fewer SHAVEs than are available on the device, it will still run, but you may see a warning like:
 
@@ -273,21 +276,17 @@ Conversely, if the model is compiled to use fewer SHAVEs than are available on t
 [14442C103180EECF00] [2.1] [4.736] [NeuralNetwork(2)] [warning] Network compiled for 8 shaves, maximum available 13, compiling for 6 shaves likely will yield in better performance
 ```
 
-In this case, the model is underutilizing the available compute resources, and recompiling it to better match the device's SHAVE count can improve performance.
+A larger SHAVE count does not necessarily improve throughput. Benchmark the allocation and inference-thread configuration together.
 
 To fix the number of utilized SHAVES, you can either:
 - if model was exported with **legacy** [Blobconverter](article://software-v3.ai-inference.conversion.rvc-conversion.online.blobconverter), you can recompile the model with a matching number of SHAVEs, or
-- if the model was exported within [HubAI](article://cloud.hubai.model-registry.detailed-conversion) **recompilation is not needed** - you can set the number of SHAVEs at pipeline initialization to match the device requirements:
+- if the NN Archive contains a **superblob** with a suitable compiled variant, **recompilation is not needed**. Select the SHAVE count on the native network before configuring parsers and queues. This requires a superblob, not just any archive exported from Hub AI:
 
 ```python
-nn_archive = dai.NNArchive(...)
-nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
-    ..., nn_archive
-)
-# Set the number of SHAVEs
-nn_with_parser.setNNArchive(
-    nn_archive, numShaves=<Number>
-)
+nn_archive = dai.NNArchive("model.tar.xz")
+model = pipeline.create(dai.node.NeuralNetwork).build(camera_node, nn_archive)
+# Requires a superblob with a compatible six-SHAVE variant.
+model.setNNArchive(nn_archive, numShaves=6)
 ```
 
 {% alert status="warning" %}
@@ -309,10 +308,9 @@ Simply access the parser node directly.
 In this case, the parser is integrated with the AI model. 
 Retrieve it by calling the `.getParser()` method on the `ParsingNeuralNetwork` node.
 
-Once you have the parser, update its parameters using the relevant set methods.
-Example:
+Native and Python parsers can expose different setters; check the selected parser's API. For example, a native `dai.node.DetectionParser` uses:
 ```python
-parser.setConfThreshold(0.5)
+parser.setConfidenceThreshold(0.5)
 ```
 
 ### Different Visualization and Model Input Sizes
@@ -324,11 +322,11 @@ Example:
 cam = pipeline.create(dai.node.Camera).build()
 
 # Request specific image size for capture
-cam_out = cam.requestOutput(size=(<width1>, <height1>))
+cam_out = cam.requestOutput(size=(1280, 720))
 
 # Create and configure resize node for model input
 resize_node = pipeline.create(dai.node.ImageManip)
-resize_node.initialConfig.setOutputSize(<width2>, <height2>)
+resize_node.initialConfig.setOutputSize(640, 640) # use your model input size
 cam_out.link(resize_node.inputImage)
 
 # Define model with resized input
@@ -337,14 +335,15 @@ nn_with_parser: ParsingNeuralNetwork = pipeline.create(ParsingNeuralNetwork).bui
 )
 
 # Visualize Using Original Resolution
-video_queue = cam_out.out.createOutputQueue() # high-res stream
+video_queue = cam_out.createOutputQueue() # high-res stream
 detection_queue = nn_with_parser.out.createOutputQueue() # detections on the low-res stream
 ...
 ```
 
+Account for cropping or letterboxing when mapping detections back to the display frame. See {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.coordinates_mapper" %}`CoordinatesMapper`{% /link %} for supported message transformations.
+
 ### Model Location When Downloaded from HubAI
-When you download a model from HubAI, it’s stored in the `.depthai_cached_models` folder at the project root.
-This cache contains all models from previous runs.
+Downloaded models are cached. You can choose the location with `cacheDirectory` in `dai.getModelFromZoo()` or the `DEPTHAI_ZOO_CACHE_PATH` environment variable; it is not necessarily the project root.
 If a model is already cached, it’s loaded locally instead of re-downloading.
 To force a fresh download, can use the `useCached=False` parameter when downloading the model. 
 Example:
@@ -355,7 +354,7 @@ nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
 )
 ```
 
-Alternatively, you can delete the `.depthai_cached_models` folder and re-run the pipeline.
+See the {% link href="article://software-v3.depthai.api.python" %}DepthAI Python API{% /link %} for model download and cache options.
 
 ## Further Reading
 The following section provide additional information and insights into the inference process on RVC4 platform and how NN models are executed on Qualcomm's **Hexagon Tensor Processor (HTP)**.

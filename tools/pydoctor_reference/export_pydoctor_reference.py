@@ -1316,11 +1316,13 @@ class MarkdownRenderer:
         self.current_heading_path = current_heading_path
         self.current_heading_level = current_heading_level
         self.unresolved_targets: list[str] = []
+        self.docstring_heading_targets: dict[str, str] = {}
 
     def render(self, source: str) -> RenderResult:
         parser = HtmlTreeBuilder()
         parser.feed(source)
         parser.close()
+        self.index_docstring_headings(parser.root.children)
         content = "\n\n".join(
             block
             for block in self.render_blocks(
@@ -1333,6 +1335,47 @@ class MarkdownRenderer:
             content=content,
             unresolved_targets=tuple(self.unresolved_targets),
         )
+
+    def index_docstring_headings(self, nodes: list[HtmlNode]) -> None:
+        """Resolve contents links against the full rendered heading hierarchy."""
+        headings: list[tuple[int, str]] = []
+
+        def visit(items: list[HtmlNode], section_id: str | None = None) -> None:
+            for node in items:
+                if not isinstance(node, HtmlElementNode):
+                    continue
+                if node.tag in {"h2", "h3", "h4"}:
+                    title = normalize_text(self.plain_text(node.children))
+                    level = min(
+                        4, max(2, self.current_heading_level + int(node.tag[1]) - 1)
+                    )
+                    while headings and headings[-1][0] >= level:
+                        headings.pop()
+                    headings.append((level, title))
+                    target = build_heading_id(
+                        self.current_page_title,
+                        *self.current_heading_path,
+                        *(text for _, text in headings),
+                    )
+                    # Docutils puts the target id on the enclosing section and
+                    # a TOC back-link inside its heading.
+                    def remember(items: list[HtmlNode]) -> None:
+                        for item in items:
+                            if isinstance(item, HtmlElementNode):
+                                href = item.attrs.get("href")
+                                if href and href.startswith("#"):
+                                    self.docstring_heading_targets[href] = target
+                                remember(item.children)
+
+                    if node.attrs.get("id"):
+                        self.docstring_heading_targets[f'#{node.attrs["id"]}'] = target
+                    if section_id:
+                        self.docstring_heading_targets[f"#{section_id}"] = target
+                    remember(node.children)
+                else:
+                    visit(node.children, node.attrs.get("id"))
+
+        visit(nodes)
 
     def render_blocks(
         self,
@@ -1577,10 +1620,13 @@ class MarkdownRenderer:
             return {
                 "kind": "article",
                 "article_path": self.current_article_path,
-                "scroll_to": build_heading_id(
-                    self.current_page_title,
-                    *self.current_heading_path,
-                    plain_text,
+                "scroll_to": (
+                    self.docstring_heading_targets.get(href)
+                    or build_heading_id(
+                        self.current_page_title,
+                        *self.current_heading_path,
+                        plain_text,
+                    )
                 ),
             }
 
