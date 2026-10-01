@@ -41,6 +41,7 @@ def test_load_manifest_returns_workflow_matrix() -> None:
         "luxonis-ml",
         "hubai-sdk",
         "modelconverter",
+        "luxonis-train",
     ]
     assert packages[0].id == "luxonis-ml"
     assert packages[0].source == "luxonis/luxonis-ml"
@@ -59,6 +60,17 @@ def test_load_manifest_returns_workflow_matrix() -> None:
         "modelconverter"
     )
     assert packages[2].include_modules == ("modelconverter.__main__",)
+
+    assert packages[3].source == "luxonis/luxonis-train"
+    assert packages[3].release == "latest"
+    assert packages[3].python_version == "3.10"
+    assert packages[3].package == "luxonis_train"
+    assert packages[3].source_path == PurePosixPath("luxonis_train")
+    assert packages[3].destination_dir == PurePosixPath(
+        "docs/software-v3/ai-inference/model-source/training/luxonis-train"
+    )
+    assert packages[3].include_modules == ("luxonis_train.__main__",)
+    assert packages[3].page_titles == {"luxonis_train.__main__": "CLI"}
 
 
 def test_load_manifest_rejects_destination_outside_docs(tmp_path: Path) -> None:
