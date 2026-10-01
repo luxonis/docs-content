@@ -46,6 +46,18 @@ function run(command, options = {}) {
   execSync(command, { stdio: "inherit", ...options });
 }
 
+// Same as run(), but returns the combined output so it can be inspected.
+function runCapturing(command, options = {}) {
+  console.log(`$ ${command}`);
+  const output = execSync(`${command} 2>&1`, {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    ...options,
+  });
+  process.stdout.write(output);
+  return output;
+}
+
 async function downloadFile(url, destination) {
   const response = await fetch(url);
   if (!response.ok) {
@@ -66,12 +78,24 @@ function renamePyiToPy(dir) {
   }
 }
 
+// pydoctor reports an unparseable module and carries on with exit code 0, which
+// publishes a schema missing everything that module declared. Treat it as fatal.
+function assertPydoctorParsedEverything(output) {
+  const failures = output.split("\n").filter((line) => line.includes("cannot parse file"));
+  if (failures.length === 0) return;
+  throw new Error(
+    `pydoctor could not parse ${failures.length} module(s); every symbol they declare would be ` +
+      `missing from the published reference:\n${failures.join("\n")}`,
+  );
+}
+
 function analyzePythonLibraryWithPydoctor({ moduleDir, projectName, version, docformat }) {
   const pydocDir = path.resolve(process.cwd(), "build/pydoc");
-  run(
+  const output = runCapturing(
     `/tmp/pydoctorenv/bin/pydoctor --project-name=${projectName} --html-output=${pydocDir} --project-version=${version} --docformat=${docformat ?? "plaintext"} --disable-intersphinx-cache --html-writer=tools.analysis.pydoctor_json_writer.JsonWriter ${moduleDir} --verbose`,
     { env: { ...process.env, PYTHONPATH: process.cwd() } },
   );
+  assertPydoctorParsedEverything(output);
   return path.join(pydocDir, "output.json");
 }
 
@@ -105,6 +129,9 @@ async function analyzePypiLibrary({ name, version, library }) {
 
     const libraryStubsDir = path.join(stubsDir, library["package-name"]);
     renamePyiToPy(libraryStubsDir);
+    run(
+      `/tmp/pydoctorenv/bin/python3 ${path.resolve(process.cwd(), "tools/analysis/sanitize_stubs.py")} ${libraryStubsDir}`,
+    );
 
     return analyzePythonLibraryWithPydoctor({
       moduleDir: libraryStubsDir,
