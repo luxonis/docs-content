@@ -183,7 +183,7 @@ function parsePackage(raw) {
     id,
     source: raw.source.trim(),
     sourceRef: raw.source_ref.trim(),
-    nodeVersion: String(raw.node_version ?? "22"),
+    nodeVersion: String(raw.node_version ?? "24"),
     packageName: raw.package_name.trim(),
     projectName: raw.project_name.trim(),
     typedocJson,
