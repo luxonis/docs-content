@@ -1,0 +1,181 @@
+---
+title = "dice_coefficient"
+description = "Generated API reference for luxonis_train.attached_modules.metrics.dice_coefficient."
+layout = "article"
+---
+
+# dice_coefficient
+
+Python API: `luxonis_train.attached_modules.metrics.dice_coefficient`
+
+The Dice coefficient over segmentation masks.
+
+## Classes
+
+### DiceCoefficient
+
+Dice coefficient metric for segmentation masks.
+
+- `Inputs:`:
+  - `predictions` (`Tensor`): [*B*, *n*classes, *H*, *W*] logits
+  - `target` (`Tensor`): [*B*, *n*classes, *H*, *W*] one-hot masks
+- `Outputs:`:
+  - `Tensor`: scalar, or [*n*classes] when `average` is `"none"` or `None`. Without the background class, the shape is [*n*classes − 1]. A result with one element is a scalar.
+- `Formula:`:
+  Each predicted pixel gets the class with the highest logit. For image *i* and class *c*, *P*i, c is the set of predicted pixels and *T*i, c the set of target pixels. The per-class score is:
+  *D*i, c = (2|*P*i, c∩*T*i, c|)/(|*P*i, c| + |*T*i, c|)
+  `average` combines the classes of each image. `"micro"` sums the numerators and the denominators of all classes before the division. The result is the mean over all images. A score with a zero denominator is `NaN`, and the means skip it.
+
+{% alert status="info" title="References" %}
+- Source: Wraps [torchmetrics](https://github.com/Lightning-AI/torchmetrics) (Apache-2.0).
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+When `average` is `"micro"`, the `DiceScore` constructor of `torchmetrics` warns about a future change of its default `average`. This class always passes `average`, so the warning does not apply.
+{% /alert %}
+
+{% alert status="info" title="Example" %}
+Attached to a `DDRNetSegmentationHead` in `model.nodes`:
+
+```yaml
+- name: DDRNetSegmentationHead
+  inputs: [DDRNet]
+  metrics:
+    - name: DiceCoefficient
+      params:
+        num_classes: 2
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Nodes:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.bisenet_head" scroll-to="bisenet_head-Classes-BiSeNetHead" %}BiSeNetHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ddrnet_segmentation_head" scroll-to="ddrnet_segmentation_head-Classes-DDRNetSegmentationHead" %}DDRNetSegmentationHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.segmentation_head" scroll-to="segmentation_head-Classes-SegmentationHead" %}SegmentationHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.transformer_segmentation_head" scroll-to="transformer_segmentation_head-Classes-TransformerSegmentationHead" %}TransformerSegmentationHead{% /link %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(num_classes: int, include_background: bool = True, average: Literal['micro', 'macro', 'weighted', 'none'] | None = 'micro', input_format: Literal['one-hot', 'index'] = 'index', **kwargs):
+```
+
+Initialize the metric and the wrapped `DiceScore`.
+
+**Parameters**
+
+- `num_classes` (`int`): The number of classes, the size of the class dimension of the inputs.
+- `include_background` (`bool`): Whether class `0` counts. When `False`, the metric drops class `0` before it scores.
+- `average` (`Literal['micro', 'macro', 'weighted', 'none'] | None`):
+  How the metric combines the classes of an image:
+  - `"micro"`: one score from the summed counts of all classes.
+  - `"macro"`: the mean of the per-class scores.
+  - `"weighted"`: the per-class scores, weighted by the share of the target pixels of each class.
+  - `"none"` or `None`: one score for each class.
+- `input_format` (`Literal['one-hot', 'index']`): How {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.dice_coefficient" scroll-to="dice_coefficient-Classes-DiceCoefficient-Methods-update" %}update{% /link %} converts the inputs, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.dice_coefficient" scroll-to="dice_coefficient-Classes-DiceCoefficient-Methods-convert_format" %}convert_format{% /link %}. The two formats give different results only for a target pixel with no class or with more than one class.
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric" %}BaseMetric{% /link %}, such as `node`.
+
+##### compute
+
+```python
+def compute(self) -> Tensor:
+```
+
+Return the Dice score of the images since the last reset.
+
+{% alert status="info" title="Example" %}
+One image of four pixels. The target holds class `0` in the first two pixels and class `1` in the last two. The prediction is wrong in the second pixel. The `"micro"` average sums the numerators and the denominators of both classes: (2 + 4) ⁄ (3 + 5) = 0.75.
+
+```pycon
+>>> import torch
+>>> target = torch.tensor([[[[1, 1, 0, 0]], [[0, 0, 1, 1]]]])
+>>> logits = torch.tensor(
+...     [[[[2.0, 0.0, 0.0, 0.0]], [[0.0, 1.0, 1.0, 1.0]]]]
+... )
+>>> metric = DiceCoefficient(num_classes=2)
+>>> metric.update(logits, target)
+>>> metric.compute().item()
+0.75
+```
+{% /alert %}
+
+**Returns**
+
+- `Tensor`: The mean score over the images, as a scalar. For `average` set to `"none"` or `None`, the mean score of each class, of shape `[C]`, or `[C - 1]` without the background class. A result with one element is a scalar.
+
+##### convert_format
+
+```python
+def convert_format(tensor: Tensor, is_target: bool = False) -> Tensor:
+```
+
+Convert class scores to the format of `input_format`.
+
+- `"index"`: return the `argmax` over dimension `1`. The method does this for the target too, so a target pixel with no class becomes class `0`.
+- `"one-hot"`, with `is_target` set to `False`: return a one-hot tensor of the input shape and dtype. It holds `1` at the `argmax` class of each pixel.
+- `"one-hot"`, with `is_target` set to `True`: return `tensor` unchanged.
+
+{% alert status="info" title="Examples" %}
+Logits of shape `[1, 2, 1, 2]` become class indices:
+
+```pycon
+>>> import torch
+>>> logits = torch.tensor([[[[2.0, 0.0]], [[1.0, 3.0]]]])
+>>> metric = DiceCoefficient(num_classes=2)
+>>> metric.convert_format(logits).tolist()
+[[[0, 1]]]
+```
+
+A target pixel with no class becomes class `0`:
+
+```pycon
+>>> empty = torch.zeros(1, 2, 1, 2)
+>>> metric.convert_format(empty, is_target=True).tolist()
+[[[0, 0]]]
+```
+{% /alert %}
+
+**Parameters**
+
+- `tensor` (`Tensor`): Logits or masks of shape `[B, C, H, W]`.
+- `is_target` (`bool`): Whether `tensor` is the target.
+
+**Returns**
+
+- `Tensor`: Class indices of shape `[B, H, W]` for `"index"`, otherwise a tensor of shape `[B, C, H, W]`.
+
+##### reset
+
+```python
+def reset(self):
+```
+
+Reset the states of the wrapped `DiceScore`.
+
+The method does not call the `reset` of `torchmetrics` for this metric. The cached result of the last {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.dice_coefficient" scroll-to="dice_coefficient-Classes-DiceCoefficient-Methods-compute" %}compute{% /link %} stays, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.dice_coefficient" scroll-to="dice_coefficient-Classes-DiceCoefficient-Methods-compute" %}compute{% /link %} returns it until the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.dice_coefficient" scroll-to="dice_coefficient-Classes-DiceCoefficient-Methods-update" %}update{% /link %}.
+
+##### update
+
+```python
+def update(predictions: Tensor, target: Tensor):
+```
+
+Convert one batch and add it to the wrapped `DiceScore`.
+
+For `"index"`, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.dice_coefficient" scroll-to="dice_coefficient-Classes-DiceCoefficient-Methods-convert_format" %}convert_format{% /link %} turns both tensors into class indices. For `"one-hot"`, it turns the predictions into one-hot masks, and the method casts both tensors to `bool`. The wrapped metric stores the numerator, the denominator, and the number of target pixels of each image and class.
+
+**Parameters**
+
+- `predictions` (`Tensor`): Logits of shape `[B, C, H, W]`, the main output of the node.
+- `target` (`Tensor`): One-hot masks of shape `[B, C, H, W]`, the `segmentation` label of the task.
+
+#### Attributes
+
+##### metric
+
+
+
+##### supported_tasks

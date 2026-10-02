@@ -1,0 +1,29 @@
+---
+title = "strategies"
+description = "Generated API reference for luxonis_train.strategies."
+layout = "article"
+---
+
+# strategies
+
+Python API: `luxonis_train.strategies`
+
+Training strategies that own the optimization schedule.
+
+A strategy adds parameter-group rules to the partition of the model parameters, and can change its own groups on every step. The package ships {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.triple_lr_sgd" scroll-to="triple_lr_sgd-Classes-TripleLRSGDStrategy" %}TripleLRSGDStrategy{% /link %}. It runs SGD with a warmup and a cosine or linear decay of the learning rate.
+
+- `Writing a custom strategy:`:
+  Subclass {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy" %}BaseTrainingStrategy{% /link %} and implement these methods:
+  - `rules()` returns the rules in order. Each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-StrategyRule" %}StrategyRule{% /link %} has a `tag`, a `selector` over `(module, module_name, parameter, parameter_name)`, an `OptimizerConfig`, and an optional `SchedulerConfig`. A rule without a scheduler uses the base scheduler.
+  - `get_base_configs()` returns the base optimizer config and the base scheduler config. The `finetuning` entries of the nodes merge their overrides into them, and the default rule uses them.
+  - `update_parameters()` is optional. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager" %}TrainingManager{% /link %} calls it after each backward pass, before the optimizers step. Reach a group through a handle that `attach()` stores for the rule tag: `self.runtime.group(handle)["lr"] = ...`.
+  {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} evaluates the strategy rules after the `finetuning` entries of every node and before the default rule. A node entry therefore wins, and every parameter that the strategy does not claim still gets an optimizer.
+  Rules with the same optimizer name and the same scheduler config share one inner optimizer, with one parameter group for each rule. With more than one inner optimizer, one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.optimizers.composite_optimizer" scroll-to="composite_optimizer-Classes-CompositeOptimizer" %}CompositeOptimizer{% /link %} drives them, so the training stays in the automatic optimization of Lightning.
+
+A strategy of the previous `configure_optimizers()` API still works until the next minor release. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-build_training_strategy" %}luxonis_train.lightning.utils.build_training_strategy{% /link %} logs a deprecation warning and wraps such a strategy in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.legacy" scroll-to="legacy-Classes-LegacyStrategyAdapter" %}LegacyStrategyAdapter{% /link %}. To port a strategy, express its parameter split as `rules()`, and move its per-step logic to `update_parameters()`.
+
+## Child Pages
+
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" %}base_strategy{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.legacy" %}legacy{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.triple_lr_sgd" %}triple_lr_sgd{% /link %}

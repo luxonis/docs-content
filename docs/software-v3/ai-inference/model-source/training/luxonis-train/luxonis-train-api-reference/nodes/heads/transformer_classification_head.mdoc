@@ -1,0 +1,155 @@
+---
+title = "transformer_classification_head"
+description = "Generated API reference for luxonis_train.nodes.heads.transformer_classification_head."
+layout = "article"
+---
+
+# transformer_classification_head
+
+Python API: `luxonis_train.nodes.heads.transformer_classification_head`
+
+A classification head over the CLS token of a transformer backbone.
+
+## Classes
+
+### TransformerClassificationHead
+
+Classification head for the CLS token of a transformer backbone.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.dinov3" scroll-to="dinov3-Classes-DinoV3" %}DinoV3{% /link %} gives the CLS token when its `return_sequence` param is `True`.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*] CLS token
+- `Outputs:`:
+  - `classification` (`Tensor`): [*B*, *n*classes] logits
+
+{% alert status="info" title="References" %}
+- Source: This project.
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+The head applies dropout and one linear layer to the CLS token. It has no pooling, because the CLS token has no spatial dimensions. The dropout acts only in training mode. The mode does not change the output key or shape. This includes export mode.
+{% /alert %}
+
+- `Variants:`: None. Configure the node through `params`.
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: TransformerClassificationHead
+  inputs: [DinoV3]
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+  - Required labels: `classification`
+  - Losses:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.bce_with_logits" scroll-to="bce_with_logits-Classes-BCEWithLogitsLoss" %}BCEWithLogitsLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.cross_entropy" scroll-to="cross_entropy-Classes-CrossEntropyLoss" %}CrossEntropyLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.ohem_loss" scroll-to="ohem_loss-Classes-OHEMLoss" %}OHEMLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.sigmoid_focal_loss" scroll-to="sigmoid_focal_loss-Classes-SigmoidFocalLoss" %}SigmoidFocalLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.smooth_bce_with_logits" scroll-to="smooth_bce_with_logits-Classes-SmoothBCEWithLogitsLoss" %}SmoothBCEWithLogitsLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.softmax_focal_loss" scroll-to="softmax_focal_loss-Classes-SoftmaxFocalLoss" %}SoftmaxFocalLoss{% /link %}
+  - Metrics:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Accuracy" %}Accuracy{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.confusion_matrix" scroll-to="confusion_matrix-Classes-ConfusionMatrix" %}ConfusionMatrix{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-F1Score" %}F1Score{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-JaccardIndex" %}JaccardIndex{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Precision" %}Precision{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Recall" %}Recall{% /link %}
+  - Visualizers: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.classification_visualizer" scroll-to="classification_visualizer-Classes-ClassificationVisualizer" %}ClassificationVisualizer{% /link %}
+  - Export parser: `ClassificationParser`
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(dropout_rate: float = 0.2, **kwargs):
+```
+
+Build the dropout and the linear layer.
+
+The linear layer maps {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.transformer_classification_head" scroll-to="transformer_classification_head-Classes-TransformerClassificationHead-Attributes-in_channels" %}in_channels{% /link %} values to `n_classes` logits.
+
+**Parameters**
+
+- `dropout_rate` (`float`): The probability that the dropout layer sets a value of the CLS token to zero in training mode, in `[0, 1]`. The layer scales the other values by 1 ⁄ (1 − *p*), where *p* is `dropout_rate`. Defaults to `0.2`.
+- `**kwargs`: Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold the input sizes through `input_shapes` or `in_sizes`, and the class count through `n_classes` or `dataset_metadata`.
+
+##### forward
+
+```python
+def forward(x: Tensor) -> Tensor:
+```
+
+Compute the class logits from the CLS token.
+
+The method applies the dropout and then the linear layer. The dropout acts only in training mode.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes import TransformerClassificationHead
+>>> head = TransformerClassificationHead(
+...     n_classes=5,
+...     input_shapes=[{"features": [Size([2, 384])]}],
+... )
+>>> head.in_channels
+384
+>>> head(torch.zeros(2, 384)).shape
+torch.Size([2, 5])
+```
+{% /alert %}
+
+**Parameters**
+
+- `x` (`Tensor`): The CLS token of shape `[B, C]`, where `C` is the embedding size.
+
+**Returns**
+
+- `Tensor`: The logits of shape `[B, n_classes]`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}BaseNode.run{% /link %} puts them under the `"classification"` key.
+
+##### get_custom_head_config
+
+```python
+def get_custom_head_config(self) -> Params:
+```
+
+Return the head-specific metadata for the NN Archive.
+
+A subclass overrides the method to give its parser more values. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-get_head_config" %}get_head_config{% /link %} merges the result into the `"metadata"` dictionary. The base implementation returns an empty dictionary.
+
+**Returns**
+
+- `Params`: The additional metadata keys and their values.
+
+#### Attributes
+
+##### attach_index
+
+
+
+##### dropout
+
+
+
+##### fc
+
+
+
+##### in_channels
+
+The embedding size of the CLS token.
+
+It is the last dimension of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}BaseNode.in_sizes{% /link %}, the `C` of the input shape `[B, C]`. It replaces {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_channels" %}BaseNode.in_channels{% /link %}, which reads the third dimension from the end.
+
+**Raises**
+
+- `TypeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}BaseNode.in_sizes{% /link %} is a list of sizes. This occurs for an `attach_index` of `"all"` or a range. The constructor reads the property, so it raises the error too.
+
+##### parser

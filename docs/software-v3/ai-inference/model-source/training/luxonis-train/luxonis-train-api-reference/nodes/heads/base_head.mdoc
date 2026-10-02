@@ -1,0 +1,102 @@
+---
+title = "base_head"
+description = "Generated API reference for luxonis_train.nodes.heads.base_head."
+layout = "article"
+---
+
+# base_head
+
+Python API: `luxonis_train.nodes.heads.base_head`
+
+The base class every head inherits.
+
+A head is a node with a task and an export parser. The task decides which losses, metrics, and visualizers can attach to the head. The parser name goes into the NN Archive, together with the class names of the head.
+
+## Classes
+
+### BaseHead
+
+Base class for all heads in the model.
+
+A subclass sets the `task` class attribute. A subclass with an export parser also sets the `parser` class attribute. A subclass can override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-get_custom_head_config" %}get_custom_head_config{% /link %} to give its parser more values, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-annotate" %}annotate{% /link %} to support a task that the default annotation does not know.
+
+#### Methods
+
+##### annotate
+
+```python
+def annotate(head_output: Packet[Tensor], image_paths: list[Path], config_preprocessing: PreprocessingConfig) -> DatasetIterator:
+```
+
+Convert the outputs of the head into dataset records.
+
+This delegates to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.annotation" scroll-to="annotation-Functions-default_annotate" %}luxonis_train.utils.annotation.default_annotate{% /link %}. Override it for tasks that the default converter does not support.
+
+**Parameters**
+
+- `head_output` (`Packet[Tensor]`): The output packet of the head for one batch.
+- `image_paths` (`list[Path]`): The paths of the original images, in the order of the batch.
+- `config_preprocessing` (`PreprocessingConfig`): The preprocessing settings used to map predictions back to the images.
+
+**Returns**
+
+- `DatasetIterator`: A generator of the annotation records.
+
+##### get_custom_head_config
+
+```python
+def get_custom_head_config(self) -> Params:
+```
+
+Return the head-specific metadata for the NN Archive.
+
+A subclass overrides the method to give its parser more values. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-get_head_config" %}get_head_config{% /link %} merges the result into the `"metadata"` dictionary. The base implementation returns an empty dictionary.
+
+**Returns**
+
+- `Params`: The additional metadata keys and their values.
+
+##### get_head_config
+
+```python
+def get_head_config(self) -> dict[str, Any]:
+```
+
+Return the entry of the head in the NN Archive config.
+
+The method starts from the `parser` class attribute, the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-class_names" %}BaseNode.class_names{% /link %}, and the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-n_classes" %}BaseNode.n_classes{% /link %} of the head. Then it merges the result of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-get_custom_head_config" %}get_custom_head_config{% /link %} into the `"metadata"` dictionary. A custom key replaces a base key of the same name. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel-Methods-archive" %}LuxonisModel.archive{% /link %} calls the method for each head whose `remove_on_export` is `False`. Then it adds the `"name"` and the `"outputs"` keys.
+
+The class names always come from `dataset_metadata`. Without it, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-class_names" %}BaseNode.class_names{% /link %} raises `RuntimeError`. When the dataset has no task named `task_name`, it raises `ValueError`.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from torch import Size
+>>> from luxonis_train.nodes import ClassificationHead
+>>> from luxonis_train.utils import DatasetMetadata
+>>> head = ClassificationHead(
+...     task_name="animals",
+...     dataset_metadata=DatasetMetadata(
+...         classes={"animals": {"cat": 0, "dog": 1}}
+...     ),
+...     input_shapes=[{"features": [Size([1, 8, 4, 4])]}],
+... )
+>>> head.get_head_config()
+{'parser': 'ClassificationParser',
+ 'metadata': {'classes': ['cat', 'dog'], 'n_classes': 2,
+              'is_softmax': False}}
+```
+{% /alert %}
+
+**Returns**
+
+- `dict[str, Any]`: A dictionary with the keys `"parser"` and `"metadata"`. The `"metadata"` dictionary holds `"classes"`, `"n_classes"`, and the custom keys.
+
+#### Attributes
+
+##### parser
+
+The name of the parser that reads the outputs of the head in the exported model. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-get_head_config" %}get_head_config{% /link %} puts it into the NN Archive entry of the head. It is `""` in the base class.
+
+##### task
+
+The task of the head. It gives the key of the main output and the labels that the head needs.

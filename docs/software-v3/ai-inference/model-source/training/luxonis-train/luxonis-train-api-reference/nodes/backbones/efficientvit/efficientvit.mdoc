@@ -1,0 +1,191 @@
+---
+title = "efficientvit"
+description = "Generated API reference for luxonis_train.nodes.backbones.efficientvit.efficientvit."
+layout = "article"
+---
+
+# efficientvit
+
+Python API: `luxonis_train.nodes.backbones.efficientvit.efficientvit`
+
+The EfficientViT backbone.
+
+EfficientViT uses a ReLU linear attention instead of a softmax attention. Thus the cost of the attention grows linearly with the number of positions in the feature map.
+
+## Classes
+
+### EfficientViT
+
+EfficientViT backbone with multi-scale linear attention.
+
+The backbone has one stage for each entry of `width_list`. Stage `i` has `width_list[i]` output channels. Each stage halves the height and the width of its input. The stages have these blocks:
+
+- Stage `0`: a `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} with a stride of `2`, then `depth_list[0]` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-DepthWiseSeparableConv" %}DepthWiseSeparableConv{% /link %} blocks.
+- Stages `1` and `2`: `depth_list[i]` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-MobileBottleneckBlock" %}MobileBottleneckBlock{% /link %} blocks. The first block has a stride of `2`.
+- Stage `3` and each later stage: a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-MobileBottleneckBlock" %}MobileBottleneckBlock{% /link %} with a stride of `2`, then `depth_list[i]` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-EfficientViTBlock" %}EfficientViTBlock{% /link %} blocks. Only these stages use attention.
+
+Every block with a stride of `1` adds its input to its output.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *H*, *W*]
+- `Outputs:`:
+  - `features` (`list[Tensor]`): one tensor for each stage; stage `i` has `width_list[i]` channels and the stride 2i + 1, so strides 2, 4, 8, 16, 32 for the variants
+
+{% alert status="info" title="References" %}
+- Source: Reimplemented from [EfficientViT: Multi-Scale Linear Attention for High-Resolution Dense Prediction](https://arxiv.org/abs/2205.14756).
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+A stage rounds an odd height or width up when it halves it. A `depth_list[1]` or `depth_list[2]` of `0` gives an empty stage. That stage returns its input, so its output has the channels and the stride of the stage before it. From index `3`, `width_list[i]` must be at least `dim` when `depth_list[i]` is not `0`. Otherwise the attention blocks of the stage get no heads, and the constructor raises `ValueError`.
+{% /alert %}
+
+- `Variants:`:
+  -
+    - `"n"`:`:
+      - Default: yes
+      - Aliases: `"nano"`
+      -
+        - `Parameters:`:
+          - `width_list`: `[8, 16, 32, 64, 128]`
+          - `depth_list`: `[1, 2, 2, 2, 2]`
+          - `dim`: `16`
+  -
+    - `"s"`:`:
+      - Default: no
+      - Aliases: `"small"`
+      -
+        - `Parameters:`:
+          - `width_list`: `[16, 32, 64, 128, 256]`
+          - `depth_list`: `[1, 2, 3, 3, 4]`
+          - `dim`: `16`
+  -
+    - `"m"`:`:
+      - Default: no
+      - Aliases: `"medium"`
+      -
+        - `Parameters:`:
+          - `width_list`: `[24, 48, 96, 192, 384]`
+          - `depth_list`: `[1, 3, 4, 4, 6]`
+          - `dim`: `32`
+  -
+    - `"l"`:`:
+      - Default: no
+      - Aliases: `"large"`
+      -
+        - `Parameters:`:
+          - `width_list`: `[32, 64, 128, 256, 512]`
+          - `depth_list`: `[1, 4, 6, 6, 9]`
+          - `dim`: `32`
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: EfficientViT
+  variant: n
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(width_list: list[int] | None = None, depth_list: list[int] | None = None, dim: int = 16, expand_ratio: int = 4, **kwargs):
+```
+
+Build the stages of the backbone.
+
+The constructor reads {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_channels" %}BaseNode.in_channels{% /link %}, so the call must give `input_shapes` or `in_sizes`. Without them, that property raises `RuntimeError`.
+
+**Parameters**
+
+- `width_list` (`list[int] | None`): Number of output channels of each stage. The length sets the number of stages. `None` or an empty list selects `[8, 16, 32, 64, 128]`.
+- `depth_list` (`list[int] | None`): Number of repeated blocks of each stage. Stage `0` has this number of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-DepthWiseSeparableConv" %}DepthWiseSeparableConv{% /link %} blocks after its stem convolution. Stages `1` and `2` have this number of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-MobileBottleneckBlock" %}MobileBottleneckBlock{% /link %} blocks. A later stage has this number of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-EfficientViTBlock" %}EfficientViTBlock{% /link %} blocks after its first {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-MobileBottleneckBlock" %}MobileBottleneckBlock{% /link %}. `None` or an empty list selects `[1, 2, 2, 2, 2]`.
+- `dim` (`int`): Number of channels of the query, the key, and the value of each attention head in the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-EfficientViTBlock" %}EfficientViTBlock{% /link %} blocks. Defaults to `16`.
+- `expand_ratio` (`int`): Channel expansion factor of every {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-MobileBottleneckBlock" %}MobileBottleneckBlock{% /link %}. This includes the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-MobileBottleneckBlock" %}MobileBottleneckBlock{% /link %} of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-EfficientViTBlock" %}EfficientViTBlock{% /link %}. Defaults to `4`.
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+
+**Raises**
+
+- `ValueError`: When `width_list` and `depth_list` have different lengths. Also when a stage from index `3` has {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientvit.blocks" scroll-to="blocks-Classes-EfficientViTBlock" %}EfficientViTBlock{% /link %} blocks and `width_list[i]` is smaller than `dim`.
+
+##### forward
+
+```python
+def forward(x: Tensor) -> list[Tensor]:
+```
+
+Run the stages and return the output of each stage.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes import EfficientViT
+>>> shapes = [{"features": [Size([1, 3, 64, 64])]}]
+>>> node = EfficientViT(variant="n", input_shapes=shapes)
+>>> features = node(torch.zeros(1, 3, 64, 64))
+>>> [tuple(feature.shape) for feature in features]
+[(1, 8, 32, 32), (1, 16, 16, 16), (1, 32, 8, 8),
+ (1, 64, 4, 4), (1, 128, 2, 2)]
+```
+{% /alert %}
+
+**Parameters**
+
+- `x` (`Tensor`): Input of shape `[B, C, H, W]`, where `C` is {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_channels" %}BaseNode.in_channels{% /link %}.
+
+**Returns**
+
+- `list[Tensor]`: One tensor for each stage, in stage order. When no stage is empty, stage `i` gives the shape `[B, width_list[i], H_i, W_i]`, with *H*i = ⌈*H* ⁄ 2i + 1⌉ and *W*i = ⌈*W* ⁄ 2i + 1⌉. An empty stage repeats the tensor of the stage before it.
+
+##### get_variants
+
+```python
+def get_variants() -> tuple[str, dict[str, Kwargs]]:
+```
+
+Return the default variant name and the EfficientViT variants.
+
+The variants `"n"`, `"s"`, `"m"`, and `"l"` set `width_list`, `depth_list`, and `dim`. No variant sets `expand_ratio`. The aliases `"nano"`, `"small"`, `"medium"`, and `"large"` map to the same dictionary objects as their variants. Each call builds new dictionaries.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from luxonis_train.nodes import EfficientViT
+>>> default, variants = EfficientViT.get_variants()
+>>> default, variants["small"]["width_list"]
+('n', [16, 32, 64, 128, 256])
+>>> sorted(variants)
+['l', 'large', 'm', 'medium', 'n', 'nano', 's', 'small']
+```
+{% /alert %}
+
+**Returns**
+
+- `tuple[str, dict[str, Kwargs]]`: The name `"n"`, and a dictionary that maps each variant name and alias to its constructor keyword arguments.
+
+#### Attributes
+
+##### encoder_blocks
+
+
+
+##### feature_extractor
+
+
+
+##### in_channels
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.

@@ -1,0 +1,244 @@
+---
+title = "pplcnet_v3"
+description = "Generated API reference for luxonis_train.nodes.backbones.pplcnet_v3.pplcnet_v3."
+layout = "article"
+---
+
+# pplcnet_v3
+
+Python API: `luxonis_train.nodes.backbones.pplcnet_v3.pplcnet_v3`
+
+The PPLCNetV3 backbone used by the OCR model.
+
+## Classes
+
+### LayerParamsDict
+
+The parameters of one PPLCNetV3 layer in `layer_params`.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.pplcnet_v3" scroll-to="pplcnet_v3-Classes-PPLCNetV3" %}PPLCNetV3{% /link %} passes the keys to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.blocks" scroll-to="blocks-Classes-LCNetV3Layer" %}LCNetV3Layer{% /link %} as keyword arguments, together with the input channels, `n_branches`, and `scale`. The four lists must have the same length. The layer builds one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.blocks" scroll-to="blocks-Classes-LCNetV3Block" %}LCNetV3Block{% /link %} for each position.
+
+#### Attributes
+
+##### kernel_sizes
+
+The kernel size of the depthwise convolution of each block.
+
+##### out_channels
+
+The output channels of each block, before {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.blocks" scroll-to="blocks-Functions-scale_up" %}scale_up{% /link %} scales them. The last value sets the output channels of the layer.
+
+##### strides
+
+The stride of the depthwise convolution of each block.
+
+##### use_se
+
+Whether each block has a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SqueezeExciteBlock" %}SqueezeExciteBlock{% /link %} between its two convolutions.
+
+### PPLCNetV3
+
+PPLCNetV3 backbone for text recognition.
+
+The backbone is a 3×3 convolution with a stride of `2` and a batch norm, followed by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.blocks" scroll-to="blocks-Classes-LCNetV3Layer" %}LCNetV3Layer{% /link %} layers. Each layer is a sequence of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.blocks" scroll-to="blocks-Classes-LCNetV3Block" %}LCNetV3Block{% /link %} blocks. A block is a depthwise and a pointwise {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-GeneralReparameterizableBlock" %}GeneralReparameterizableBlock{% /link %}, with learnable affine maps and `Hardswish`. The node has two modes:
+
+- In *recognition* mode, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.pplcnet_v3" scroll-to="pplcnet_v3-Classes-PPLCNetV3-Methods-forward" %}forward{% /link %} also pools the output of layer `4` to a height of `1` and a width of `max_text_len`.
+- In *detection* mode, a 1×1 convolution maps each of the four feature maps to a new number of channels.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *H*, *W*]
+- `Outputs:`:
+  - `features` (`list[Tensor]`): the outputs of layers `1` to `4`, at strides 4, 4, 8, 8 for `"rec-light"`
+  - plus the pooled output of layer `4`, [*B*, *C*4, 1, *L*] with *L* equal to `max_text_len`, in recognition mode
+
+{% alert status="info" title="References" %}
+- Source: Adapted from [PaddlePaddle/PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache-2.0). Paper: [PP-LCNet: A Lightweight CPU Convolutional Neural Network](https://arxiv.org/abs/2109.15099).
+- License: Apache-2.0
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+Layer `i` is the layer of `layer_params[i]`. `layer_params` must hold at least five layers, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.pplcnet_v3" scroll-to="pplcnet_v3-Classes-PPLCNetV3-Methods-forward" %}forward{% /link %} runs only the first five. The `"rec-light"` variant does not set `max_text_len`, and the argument has no default. Thus a config must set it. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.ocr_recognition.v1.model" scroll-to="model-Classes-OCRRecognitionModel" %}OCRRecognitionModel{% /link %} sets it.
+{% /alert %}
+
+- `Variants:`:
+  -
+    - `"rec-light"`:`:
+      - Default: yes
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `scale`: `0.95`
+          - `n_branches`: `4`
+          - `use_detection_backbone`: `False`
+      -
+        - `Layers:`:
+          -
+            - `0`:`:
+              - `kernel_sizes`: `[3]`
+              - `out_channels`: `[32]`
+              - `strides`: `[1]`
+              - `use_se`: `[False]`
+          -
+            - `1`:`:
+              - `kernel_sizes`: `[3, 3]`
+              - `out_channels`: `[64, 64]`
+              - `strides`: `[2, 1]`
+              - `use_se`: `[False, False]`
+          -
+            - `2`:`:
+              - `kernel_sizes`: `[3, 3]`
+              - `out_channels`: `[128, 128]`
+              - `strides`: `[1, 1]`
+              - `use_se`: `[False, False]`
+          -
+            - `3`:`:
+              - `kernel_sizes`: `[3, 5, 5, 5, 5]`
+              - `out_channels`: `[256, 256, 256, 256, 256]`
+              - `strides`: `[2, 1, 1, 1, 1]`
+              - `use_se`: `[False, False, False, False, False]`
+          -
+            - `4`:`:
+              - `kernel_sizes`: `[5, 5, 5, 5]`
+              - `out_channels`: `[512, 512, 512, 512]`
+              - `strides`: `[1, 1, 1, 1]`
+              - `use_se`: `[True, True, False, False]`
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: PPLCNetV3
+  variant: rec-light
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+  - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.ocr_recognition.v1.model" scroll-to="model-Classes-OCRRecognitionModel" %}OCRRecognitionModel{% /link %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(scale: float, n_branches: int, use_detection_backbone: bool, max_text_len: int, layer_params: list[LayerParamsDict] | None = None, **kwargs):
+```
+
+Initialize the stem, the layers, and the pooling.
+
+**Parameters**
+
+- `scale` (`float`): The width multiplier. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.blocks" scroll-to="blocks-Functions-scale_up" %}scale_up{% /link %} applies it to the `16` output channels of the stem and to the `out_channels` of each layer.
+- `n_branches` (`int`): The number of dense branches of each depthwise and pointwise convolution in the layers.
+- `use_detection_backbone` (`bool`): `True` selects detection mode. Then 1×1 convolutions with a bias map the outputs of layers `1` to `4` to `int(16 * scale)`, `int(24 * scale)`, `int(56 * scale)`, and `int(480 * scale)` channels. `False` selects recognition mode.
+- `max_text_len` (`int`): The output width of the pooling in recognition mode. The constructor also builds the pooling in detection mode, but {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.pplcnet_v3" scroll-to="pplcnet_v3-Classes-PPLCNetV3-Methods-forward" %}forward{% /link %} does not run it.
+- `layer_params` (`list[LayerParamsDict] | None`): The parameters of the layers, one dictionary for each layer, in order. `None` or an empty list builds no layers. With fewer than five layers, detection mode raises `IndexError` in the constructor, and recognition mode raises `IndexError` in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.pplcnet_v3" scroll-to="pplcnet_v3-Classes-PPLCNetV3-Methods-forward" %}forward{% /link %}.
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+
+##### forward
+
+```python
+def forward(x: Tensor) -> list[Tensor]:
+```
+
+Run the stem and the first five layers on a batch of images.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes.backbones import PPLCNetV3
+>>> shapes = [{"features": [Size([2, 3, 48, 320])]}]
+>>> node = PPLCNetV3(
+...     input_shapes=shapes, variant="rec-light", max_text_len=40
+... )
+>>> features = node(torch.zeros(2, 3, 48, 320))
+>>> [tuple(feature.shape) for feature in features]
+[(2, 64, 12, 80), (2, 128, 12, 80), (2, 240, 6, 40),
+ (2, 480, 6, 40), (2, 480, 1, 40)]
+```
+{% /alert %}
+
+**Parameters**
+
+- `x` (`Tensor`): The input images, of shape `[B, C, H, W]`.
+
+**Returns**
+
+- `list[Tensor]`: In recognition mode, five tensors. These are the outputs of layers `1` to `4`, then the output of layer `4` pooled to `[B, C_4, 1, max_text_len]`. In detection mode, four tensors. These are the outputs of layers `1` to `4` after their 1×1 convolutions.
+
+##### get_variants
+
+```python
+def get_variants() -> tuple[str, dict[str, PPLCNetVariantDict]]:
+```
+
+Return the default variant name and the only PPLCNetV3 variant.
+
+`"rec-light"` sets `scale`, `n_branches`, `use_detection_backbone`, and five layers in `layer_params`. It does not set `max_text_len`. The `Variants` section of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.pplcnet_v3" scroll-to="pplcnet_v3-Classes-PPLCNetV3" %}PPLCNetV3{% /link %} lists all values. Each call builds new dictionaries.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from luxonis_train.nodes.backbones import PPLCNetV3
+>>> default, variants = PPLCNetV3.get_variants()
+>>> default, len(variants[default]["layer_params"])
+('rec-light', 5)
+```
+{% /alert %}
+
+**Returns**
+
+- `tuple[str, dict[str, PPLCNetVariantDict]]`: The name of the default variant, `"rec-light"`, and a dictionary that maps it to its constructor arguments.
+
+#### Attributes
+
+##### avg_pool
+
+
+
+##### blocks
+
+
+
+##### conv
+
+
+
+##### detection_blocks
+
+
+
+##### in_channels
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+### PPLCNetVariantDict
+
+The constructor arguments of one PPLCNetV3 variant.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.pplcnet_v3" scroll-to="pplcnet_v3-Classes-PPLCNetV3-Methods-get_variants" %}PPLCNetV3.get_variants{% /link %} maps each variant name to one of these dictionaries. The `__init__` docstring of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.pplcnet_v3.pplcnet_v3" scroll-to="pplcnet_v3-Classes-PPLCNetV3" %}PPLCNetV3{% /link %} describes the keys in full. A variant does not set `max_text_len`.
+
+#### Attributes
+
+##### layer_params
+
+The parameters of the layers, in order.
+
+##### n_branches
+
+The number of dense branches of each convolution in the layers.
+
+##### scale
+
+The width multiplier of the stem and the layers.
+
+##### use_detection_backbone
+
+Whether the node runs in detection mode.

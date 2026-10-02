@@ -1,0 +1,161 @@
+---
+title = "recognition_confusion_matrix"
+description = "Generated API reference for luxonis_train.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix."
+layout = "article"
+---
+
+# recognition_confusion_matrix
+
+Python API: `luxonis_train.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix`
+
+The confusion matrix for classification and segmentation.
+
+## Classes
+
+### RecognitionConfusionMatrix
+
+Confusion matrix for classification and semantic segmentation.
+
+- `Inputs:`:
+  - `predictions` (`Tensor`): `[B, n_classes, ...]` logits
+  - `targets` (`Tensor`): same shape, one-hot
+- `Outputs:`:
+  - `mcc` (`Tensor`): scalar MCC of the matrix, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.utils" scroll-to="utils-Functions-compute_mcc" %}compute_mcc{% /link %}
+  - `confusion_matrix` (`Tensor`): [*n*classes, *n*classes] counts, or [2, 2] for one class, rows are targets
+- `Formula:`:
+  With more than one class, the predicted class of each sample, or of each pixel, is the index of the highest logit. The target class is the index of the highest target value. For equal values, the lowest index wins, so a target with only zeros counts as class `0`. A `torchmetrics` `MulticlassConfusionMatrix` counts each pair of a target class and a predicted class.
+  With one class, a `torchmetrics` `BinaryConfusionMatrix` compares each prediction value with the target value at the same position. When a floating point prediction of a batch is outside `[0, 1]`, it applies a sigmoid to all predictions of that batch. A prediction above `0.5` is positive. The matrix is `[[TN, FP], [FN, TP]]`, with the counts of true negatives (TN), false positives (FP), false negatives (FN), and true positives (TP).
+
+{% alert status="info" title="References" %}
+- Source: Wraps [torchmetrics](https://github.com/Lightning-AI/torchmetrics) (Apache-2.0).
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+The metric needs a node, because it reads `n_classes` from the node. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix" scroll-to="recognition_confusion_matrix-Classes-RecognitionConfusionMatrix-Methods-reset" %}reset{% /link %} clears the wrapped matrix, but the cached result of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix" scroll-to="recognition_confusion_matrix-Classes-RecognitionConfusionMatrix-Methods-compute" %}compute{% /link %} stays until the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix" scroll-to="recognition_confusion_matrix-Classes-RecognitionConfusionMatrix-Methods-update" %}update{% /link %}.
+{% /alert %}
+
+{% alert status="info" title="Example" %}
+Attached to a `ClassificationHead` in `model.nodes`:
+
+```yaml
+- name: ClassificationHead
+  inputs: [ResNet]
+  metrics:
+    - name: RecognitionConfusionMatrix
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Nodes:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.bisenet_head" scroll-to="bisenet_head-Classes-BiSeNetHead" %}BiSeNetHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.classification_head" scroll-to="classification_head-Classes-ClassificationHead" %}ClassificationHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ddrnet_segmentation_head" scroll-to="ddrnet_segmentation_head-Classes-DDRNetSegmentationHead" %}DDRNetSegmentationHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.segmentation_head" scroll-to="segmentation_head-Classes-SegmentationHead" %}SegmentationHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.transformer_classification_head" scroll-to="transformer_classification_head-Classes-TransformerClassificationHead" %}TransformerClassificationHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.transformer_segmentation_head" scroll-to="transformer_segmentation_head-Classes-TransformerSegmentationHead" %}TransformerSegmentationHead{% /link %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(**kwargs):
+```
+
+Initialize the metric and the wrapped matrix.
+
+The `metric` attribute holds the wrapped matrix. It is a `BinaryConfusionMatrix` when the node has one class. Otherwise it is a `MulticlassConfusionMatrix` with `n_classes` classes.
+
+**Parameters**
+
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric" %}BaseMetric{% /link %}, such as `node`.
+
+##### compute
+
+```python
+def compute(self) -> dict[str, Tensor]:
+```
+
+Return the MCC and the matrix since the last reset.
+
+{% alert status="info" title="Example" %}
+The batch has three samples and two classes. The third sample has the target class `1`, but the model predicts class `0`. A `SimpleNamespace` stands in for the node.
+
+```pycon
+>>> import torch
+>>> from types import SimpleNamespace
+>>> node = SimpleNamespace(task=None, n_classes=2)
+>>> metric = RecognitionConfusionMatrix(node=node)
+>>> logits = torch.tensor([[2.0, 0.0], [0.0, 1.0], [3.0, 1.0]])
+>>> targets = torch.tensor([[1, 0], [0, 1], [0, 1]])
+>>> metric.update(logits, targets)
+>>> result = metric.compute()
+>>> result["confusion_matrix"].tolist()
+[[1, 0], [1, 1]]
+>>> result["mcc"].item()
+0.5
+```
+{% /alert %}
+
+**Returns**
+
+- `dict[str, Tensor]`:
+  A dictionary with two keys.
+  - `"mcc"` holds the scalar MCC of the matrix, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.utils" scroll-to="utils-Functions-compute_mcc" %}compute_mcc{% /link %}.
+  - `"confusion_matrix"` holds the `int64` counts. Rows are target classes and columns are predicted classes. The shape is `[n_classes, n_classes]`, or `[2, 2]` for one class.
+
+##### reset
+
+```python
+def reset(self):
+```
+
+Reset the wrapped `torchmetrics` matrix.
+
+The method does not call `Metric.reset` of `torchmetrics` on this metric. The cached result of the last {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix" scroll-to="recognition_confusion_matrix-Classes-RecognitionConfusionMatrix-Methods-compute" %}compute{% /link %} stays, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix" scroll-to="recognition_confusion_matrix-Classes-RecognitionConfusionMatrix-Methods-compute" %}compute{% /link %} returns it until the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix" scroll-to="recognition_confusion_matrix-Classes-RecognitionConfusionMatrix-Methods-update" %}update{% /link %}. In {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.instance_segmentation_confusion_matrix" scroll-to="instance_segmentation_confusion_matrix-Classes-InstanceSegmentationConfusionMatrix" %}InstanceSegmentationConfusionMatrix{% /link %}, the box matrix also keeps its counts.
+
+{% alert status="info" title="Example" %}
+After the reset, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix" scroll-to="recognition_confusion_matrix-Classes-RecognitionConfusionMatrix-Methods-compute" %}compute{% /link %} returns the cached result of the first batch. The next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.recognition_confusion_matrix" scroll-to="recognition_confusion_matrix-Classes-RecognitionConfusionMatrix-Methods-update" %}update{% /link %} clears the cache, and the new result holds only the second batch.
+
+```pycon
+>>> import torch
+>>> from types import SimpleNamespace
+>>> node = SimpleNamespace(task=None, n_classes=2)
+>>> metric = RecognitionConfusionMatrix(node=node)
+>>> class_0 = torch.tensor([[1.0, 0.0]])
+>>> class_1 = torch.tensor([[0.0, 1.0]])
+>>> metric.update(class_0, class_0)
+>>> metric.compute()["confusion_matrix"].tolist()
+[[1, 0], [0, 0]]
+>>> metric.reset()
+>>> metric.compute()["confusion_matrix"].tolist()
+[[1, 0], [0, 0]]
+>>> metric.update(class_1, class_1)
+>>> metric.compute()["confusion_matrix"].tolist()
+[[0, 0], [0, 1]]
+```
+{% /alert %}
+
+##### update
+
+```python
+def update(predictions: Tensor, targets: Tensor):
+```
+
+Add the predictions and targets of one batch to the matrix.
+
+With more than one class, the method takes the `argmax` over dimension `1` of both tensors. With one class, it passes both tensors unchanged. The class docstring describes how the wrapped matrix counts them.
+
+**Parameters**
+
+- `predictions` (`Tensor`): The main output of the node, as logits of shape `[B, n_classes]` for classification, or `[B, n_classes, H, W]` for segmentation.
+- `targets` (`Tensor`): One-hot labels of the same shape, the `classification` or `segmentation` label of the task. With one class, the values must be `0` or `1`. Other values make `torchmetrics` raise `RuntimeError`.
+
+#### Attributes
+
+##### metric
+
+
+
+##### supported_tasks

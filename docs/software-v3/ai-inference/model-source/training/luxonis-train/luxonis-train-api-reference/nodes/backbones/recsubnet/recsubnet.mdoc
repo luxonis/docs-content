@@ -1,0 +1,165 @@
+---
+title = "recsubnet"
+description = "Generated API reference for luxonis_train.nodes.backbones.recsubnet.recsubnet."
+layout = "article"
+---
+
+# recsubnet
+
+Python API: `luxonis_train.nodes.backbones.recsubnet.recsubnet`
+
+The DRAEM reconstruction subnetwork, which rebuilds an image without its anomalies so the head can compare the two.
+
+## Classes
+
+### RecSubNet
+
+RecSubNet reconstruction backbone of DRAEM anomaly detection.
+
+RecSubNet is a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %} and a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoder" %}SimpleDecoder{% /link %}. It reads an image that can contain anomalies. It learns to reconstruct the image without them, for example with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.reconstruction_segmentation_loss" scroll-to="reconstruction_segmentation_loss-Classes-ReconstructionSegmentationLoss" %}ReconstructionSegmentationLoss{% /link %}. The node returns the reconstruction and the unchanged input, so that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.discsubnet_head.discsubnet_head" scroll-to="discsubnet_head-Classes-DiscSubNetHead" %}DiscSubNetHead{% /link %} can compare the two. The node does not return feature maps for other heads.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *H*, *W*]
+- `Outputs:`:
+  - `reconstruction` (`Tensor`): [*B*, *out*channels, *H*’, *W*’]
+  - `original` (`Tensor`): [*B*, *C*, *H*, *W*], the input unchanged
+
+{% alert status="info" title="References" %}
+- Source: This project. Paper: [DRAEM - A Discriminatively Trained Reconstruction Embedding for Surface Anomaly Detection](https://arxiv.org/abs/2108.07610).
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+The encoder halves the height and the width once for each value of `width_multipliers`. The decoder doubles them the same number of times. Thus `H'` and `W'` are `H` and `W` rounded down to a multiple of `2 ** len(width_multipliers)`. This is `4` for `"n"` and `16` for `"l"`. The reconstruction has the input size only when `H` and `W` are such multiples.
+{% /alert %}
+
+- `Variants:`:
+  -
+    - `"n"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `base_channels`: `64`
+          - `width_multipliers`: `[1, 1.1]`
+  -
+    - `"l"`:`:
+      - Default: yes
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `base_channels`: `128`
+          - `width_multipliers`: `[1, 2, 4, 8]`
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: RecSubNet
+  variant: l
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+  - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.anomaly_detection.v1.model" scroll-to="model-Classes-AnomalyDetectionModel" %}AnomalyDetectionModel{% /link %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(base_channels: int = 128, width_multipliers: list[float] | None = None, out_channels: int = 3, **kwargs):
+```
+
+Initialize the encoder and the decoder.
+
+The encoder has `len(width_multipliers) + 1` stages. Each stage has two 3×3 convolutions with batch norm and `ReLU`. Each stage after the first starts with a 2×2 max pooling. The decoder has `len(width_multipliers)` stages. Each stage doubles the height and the width with bilinear upsampling. Then it applies three 3×3 convolutions with batch norm and `ReLU`. A last 3×3 convolution without an activation gives the reconstruction.
+
+**Parameters**
+
+- `base_channels` (`int`): The base width. Encoder stage `i` has `int(base_channels * width_multipliers[i])` channels, and the last encoder stage repeats the last multiplier. The decoder uses the multipliers in reverse order. Its last stage has `base_channels` channels.
+- `width_multipliers` (`list[float] | None`): The channel multipliers of the encoder stages. `None` or an empty list selects `[1, 2, 4, 8]`.
+- `out_channels` (`int`): The number of channels of the reconstruction.
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+
+##### forward
+
+```python
+def forward(x: Tensor) -> Packet[Tensor]:
+```
+
+Reconstruct a batch of images.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes.backbones import RecSubNet
+>>> shapes = [{"features": [Size([1, 3, 32, 32])]}]
+>>> node = RecSubNet(input_shapes=shapes, variant="n")
+>>> packet = node(torch.zeros(1, 3, 32, 32))
+>>> tuple(packet["reconstruction"].shape)
+(1, 3, 32, 32)
+```
+
+The `"n"` variant rounds the size down to a multiple of `4`:
+
+```pycon
+>>> packet = node(torch.zeros(1, 3, 30, 30))
+>>> {key: tuple(value.shape) for key, value in packet.items()}
+{'reconstruction': (1, 3, 28, 28), 'original': (1, 3, 30, 30)}
+```
+{% /alert %}
+
+**Parameters**
+
+- `x` (`Tensor`): The input images, of shape `[B, C, H, W]`.
+
+**Returns**
+
+- `Packet[Tensor]`: A packet with two keys. `"reconstruction"` holds the decoder output, of shape `[B, out_channels, H', W']`. `H'` and `W'` are `H` and `W` rounded down to a multiple of `2 ** len(width_multipliers)`. `"original"` holds `x` unchanged.
+
+##### get_variants
+
+```python
+def get_variants() -> tuple[str, dict[str, Kwargs]]:
+```
+
+Return the default variant name and the two RecSubNet variants.
+
+Both variants set `base_channels` and `width_multipliers`. `"n"` has two multipliers, so it keeps sizes that are multiples of `4`. `"l"` has four multipliers, so it keeps sizes that are multiples of `16`. Each call builds new dictionaries.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from luxonis_train.nodes.backbones import RecSubNet
+>>> default, variants = RecSubNet.get_variants()
+>>> default, variants["n"]
+('l', {'base_channels': 64, 'width_multipliers': [1, 1.1]})
+```
+{% /alert %}
+
+**Returns**
+
+- `tuple[str, dict[str, Kwargs]]`: The name of the default variant, `"l"`, and a dictionary that maps `"n"` and `"l"` to their constructor arguments.
+
+#### Attributes
+
+##### decoder
+
+
+
+##### encoder
+
+
+
+##### in_channels
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
