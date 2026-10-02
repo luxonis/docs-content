@@ -132,6 +132,35 @@ def test_render_docstring_html_renders_markdoc_links_and_headings() -> None:
     assert "## Section" in result.content
 
 
+def test_contents_links_preserve_nested_heading_hierarchy() -> None:
+    result = render_docstring_html(
+        '''<div class="rst-topic rst-contents"><ul>
+          <li><a href="#detection">Object detection</a></li>
+          <li><a href="#processing">Image processing</a></li>
+        </ul></div>
+        <div class="rst-section" id="parsers">
+          <h2><a href="#toc-1">Host parsers</a></h2>
+          <div class="rst-section" id="detection">
+            <h3><a href="#toc-2">Object detection</a></h3>
+          </div>
+        </div>
+        <div class="rst-section" id="utilities">
+          <h2><a href="#toc-3">Utility nodes</a></h2>
+          <div class="rst-section" id="processing">
+            <h3><a href="#toc-4">Image processing</a></h3>
+          </div>
+        </div>''',
+        page_lookup={},
+        current_page_title="node",
+        current_article_path="docs.pkg.node",
+        current_heading_level=1,
+    )
+
+    assert 'scroll-to="node-Host%20parsers-Object%20detection"' in result.content
+    assert 'scroll-to="node-Utility%20nodes-Image%20processing"' in result.content
+    assert not result.unresolved_targets
+
+
 def test_render_docstring_html_same_page_root_link_is_not_unresolved() -> None:
     lookup = {
         "pkg.bar": PageTarget(
