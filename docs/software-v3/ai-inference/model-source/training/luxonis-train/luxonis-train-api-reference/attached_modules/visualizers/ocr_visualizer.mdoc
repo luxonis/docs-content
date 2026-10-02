@@ -1,0 +1,114 @@
+---
+title = "ocr_visualizer"
+description = "Generated API reference for luxonis_train.attached_modules.visualizers.ocr_visualizer."
+layout = "article"
+---
+
+# ocr_visualizer
+
+Python API: `luxonis_train.attached_modules.visualizers.ocr_visualizer`
+
+The visualizer that writes the recognized text on a white panel.
+
+## Classes
+
+### OCRVisualizer
+
+Visualizer for the text predictions of an OCR head.
+
+The visualizer does not draw on the input images. It returns them with a white panel for each image. The panel shows the target text and the predicted text with its mean probability.
+
+{% img src="https://raw.githubusercontent.com/luxonis/luxonis-train/e542cf0efa20a0fc5c781ff505d699031cb0d228/media/example_viz/ocr.png" alt="https://raw.githubusercontent.com/luxonis/luxonis-train/e542cf0efa20a0fc5c781ff505d699031cb0d228/media/example_viz/ocr.png" max-width="700" /%}
+
+An input image and its text panel.
+
+- `Inputs:`:
+  - `prediction_canvas`, `target_canvas` (`Tensor`): [*B*, 3, *H*, *W*]
+  - `predictions` (`Tensor`): [*B*, *T*, *C*] logits
+  - `targets` (`Tensor | None`): [*B*, *T*max] Unicode code points, padded with `0`
+- `Outputs:`:
+  - `tuple[Tensor, Tensor]`: [*B*, 3, *H*, *W*], the input images and the text panels
+
+{% alert status="info" title="References" %}
+- Source: This project.
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+The `decoder` of the attached {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ocr_ctc_head" scroll-to="ocr_ctc_head-Classes-OCRCTCHead" %}OCRCTCHead{% /link %} converts the predictions to text. OpenCV writes the text on the panels.
+{% /alert %}
+
+{% alert status="info" title="Example" %}
+Attached to a `OCRCTCHead` in `model.nodes`:
+
+```yaml
+- name: OCRCTCHead
+  inputs: [SVTRNeck]
+  visualizers:
+    - name: OCRVisualizer
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.ocr_recognition.v1.model" scroll-to="model-Classes-OCRRecognitionModel" %}OCRRecognitionModel{% /link %}
+  - Nodes: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ocr_ctc_head" scroll-to="ocr_ctc_head-Classes-OCRCTCHead" %}OCRCTCHead{% /link %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(font_scale: float = 0.5, color: tuple[int, int, int] = (0, 0, 0), thickness: int = 1, **kwargs):
+```
+
+Initialize the visualizer and store the text options.
+
+**Parameters**
+
+- `font_scale` (`float`): The OpenCV font scale of the text.
+- `color` (`tuple[int, int, int]`): The color of the text, one value in `[0, 255]` for each channel, in the channel order of the canvas. The default is black.
+- `thickness` (`int`): The line thickness of the text, in pixels.
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer" %}BaseVisualizer{% /link %}, such as `scale` and `node`. The `node` must be an {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ocr_ctc_head" scroll-to="ocr_ctc_head-Classes-OCRCTCHead" %}OCRCTCHead{% /link %}, because {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.ocr_visualizer" scroll-to="ocr_visualizer-Classes-OCRVisualizer-Methods-forward" %}forward{% /link %} uses its `decoder`. Another node type raises `IncompatibleError`.
+
+##### forward
+
+```python
+def forward(prediction_canvas: Tensor, target_canvas: Tensor, predictions: Tensor, targets: Tensor | None) -> tuple[Tensor, Tensor]:
+```
+
+Write the target text and the predicted text on white panels.
+
+The `decoder` of the node converts `predictions` to a text and a mean probability for each image. For each image, the method fills a panel of the canvas size with white. When `targets` is given, it writes `"GT: <target text>"` with the bottom-left corner of the text at the pixel `(5, 20)`. It writes `"Pred: <predicted text> <probability>"` at `(5, 40)`. The probability has two decimals and is `nan` for an empty text.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes import OCRCTCHead
+>>> shapes = [{"features": [Size([1, 8, 1, 4])]}]
+>>> head = OCRCTCHead(alphabet=["a", "b"], input_shapes=shapes)
+>>> visualizer = OCRVisualizer(node=head)
+>>> canvas = torch.zeros(1, 3, 48, 96, dtype=torch.uint8)
+>>> targets = torch.tensor([[97, 98, 0]])
+>>> images, panels = visualizer(
+...     canvas, canvas, torch.zeros(1, 4, 3), targets
+... )
+>>> bool((images == canvas).all()), panels[0, :, 0, 0].tolist()
+(True, [255, 255, 255])
+```
+{% /alert %}
+
+**Parameters**
+
+- `prediction_canvas` (`Tensor`): Images of shape `[B, 3, H, W]`. The method uses only the shape, the dtype, and the device of this tensor.
+- `target_canvas` (`Tensor`): `uint8` images of shape `[B, 3, H, W]`. The panels get the size of these images.
+- `predictions` (`Tensor`): The logits of the node, of shape `[B, T, n_classes]`.
+- `targets` (`Tensor | None`): The `metadata/text` label, of shape `[B, T_max]`. Each row holds the Unicode code points of one text, padded with `0`. `None` when the batch has no text labels.
+
+**Returns**
+
+- `tuple[Tensor, Tensor]`: A copy of `target_canvas`, and the panels in a tensor of the same shape.
+
+#### Attributes
+
+##### node

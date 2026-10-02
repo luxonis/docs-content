@@ -1,0 +1,310 @@
+---
+title = "ghostfacenet"
+description = "Generated API reference for luxonis_train.nodes.backbones.ghostfacenet.ghostfacenet."
+layout = "article"
+---
+
+# ghostfacenet
+
+Python API: `luxonis_train.nodes.backbones.ghostfacenet.ghostfacenet`
+
+The GhostFaceNet backbone for face embeddings.
+
+## Classes
+
+### GhostFaceNet
+
+GhostFaceNetsV2 backbone.
+
+GhostFaceNetsV2 is a convolutional network for face recognition that also suits other embedding tasks. It builds on GhostNet. The node has a `3x3` stem with stride 2 and `torch.nn.PReLU`, one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.blocks" scroll-to="blocks-Classes-GhostBottleneckLayer" %}GhostBottleneckLayer{% /link %} for each entry of `layer_params`, and a `1x1` convolution with `torch.nn.PReLU`.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *H*, *W*]
+- `Outputs:`:
+  - `features` (`list[Tensor]`): one per module, 11 for `V2`; last is [*B*, 960, *H* ⁄ 32, *W* ⁄ 32]
+
+{% alert status="info" title="References" %}
+- Source: Adapted from [Hazqeel09/ellzaf_ml](https://github.com/Hazqeel09/ellzaf_ml) (MIT). Paper: [GhostFaceNets: Lightweight Face Recognition Model From Cheap Operations](https://www.researchgate.net/publication/369930264_GhostFaceNets_Lightweight_Face_Recognition_Model_from_Cheap_Operations).
+- License: [MIT](https://github.com/Hazqeel09/ellzaf_ml/blob/main/LICENSE)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+Local GhostFaceNetsV2-style backbone built from Ghost bottleneck layer presets. The outputs are the stem, each layer, and the final convolution, in this order. After the constructor, the node always runs {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.ghostfacenet" scroll-to="ghostfacenet-Classes-GhostFaceNet-Methods-initialize_weights" %}initialize_weights{% /link %}, unless `weights` loads a checkpoint.
+{% /alert %}
+
+- `Variants:`:
+  -
+    - `"V2"`:`:
+      - Default: yes
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `width_multiplier`: `1`
+      -
+        - `Layers:`:
+          -
+            - `0`:`:
+              - `mode`: `"original"`
+              - `kernel_sizes`: `[3]`
+              - `expand_sizes`: `[16]`
+              - `output_channels`: `[16]`
+              - `se_ratios`: `[0.0]`
+              - `strides`: `[1]`
+          -
+            - `1`:`:
+              - `mode`: `"original"`
+              - `kernel_sizes`: `[3]`
+              - `expand_sizes`: `[48]`
+              - `output_channels`: `[24]`
+              - `se_ratios`: `[0.0]`
+              - `strides`: `[2]`
+          -
+            - `2`:`:
+              - `mode`: `"attention"`
+              - `kernel_sizes`: `[3]`
+              - `expand_sizes`: `[72]`
+              - `output_channels`: `[24]`
+              - `se_ratios`: `[0.0]`
+              - `strides`: `[1]`
+          -
+            - `3`:`:
+              - `mode`: `"attention"`
+              - `kernel_sizes`: `[5]`
+              - `expand_sizes`: `[72]`
+              - `output_channels`: `[40]`
+              - `se_ratios`: `[0.25]`
+              - `strides`: `[2]`
+          -
+            - `4`:`:
+              - `mode`: `"attention"`
+              - `kernel_sizes`: `[5]`
+              - `expand_sizes`: `[120]`
+              - `output_channels`: `[40]`
+              - `se_ratios`: `[0.25]`
+              - `strides`: `[1]`
+          -
+            - `5`:`:
+              - `mode`: `"attention"`
+              - `kernel_sizes`: `[3]`
+              - `expand_sizes`: `[240]`
+              - `output_channels`: `[80]`
+              - `se_ratios`: `[0.0]`
+              - `strides`: `[2]`
+          -
+            - `6`:`:
+              - `mode`: `"attention"`
+              - `kernel_sizes`: `[3, 3, 3, 3, 3]`
+              - `expand_sizes`: `[200, 184, 184, 480, 672]`
+              - `output_channels`: `[80, 80, 80, 112, 112]`
+              - `se_ratios`: `[0.0, 0.0, 0.0, 0.25, 0.25]`
+              - `strides`: `[1, 1, 1, 1, 1]`
+          -
+            - `7`:`:
+              - `mode`: `"attention"`
+              - `kernel_sizes`: `[5]`
+              - `expand_sizes`: `[672]`
+              - `output_channels`: `[160]`
+              - `se_ratios`: `[0.25]`
+              - `strides`: `[2]`
+          -
+            - `8`:`:
+              - `mode`: `"attention"`
+              - `kernel_sizes`: `[5, 5, 5, 5]`
+              - `expand_sizes`: `[960, 960, 960, 960]`
+              - `output_channels`: `[160, 160, 160, 160]`
+              - `se_ratios`: `[0.0, 0.25, 0.0, 0.25]`
+              - `strides`: `[1, 1, 1, 1]`
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: GhostFaceNet
+  variant: V2
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+  - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.embeddings.v1.model" scroll-to="model-Classes-EmbeddingsModel" %}EmbeddingsModel{% /link %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(width_multiplier: int, layer_params: list[LayerParamsDict], **kwargs):
+```
+
+Build the stem, the layers, and the final convolution.
+
+The stem has `16 * width_multiplier` channels. The final convolution has the last `expand_sizes` entry of the last layer, times `width_multiplier`, as its channel count. The constructor rounds both counts to a multiple of 4.
+
+**Parameters**
+
+- `width_multiplier` (`int`): The scale of the channel counts of the stem, the blocks, and the final convolution.
+- `layer_params` (`list[LayerParamsDict]`): One entry for each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.blocks" scroll-to="blocks-Classes-GhostBottleneckLayer" %}GhostBottleneckLayer{% /link %}, in order. Each entry is a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.ghostfacenet" scroll-to="ghostfacenet-Classes-LayerParamsDict" %}luxonis_train.nodes.backbones.ghostfacenet.ghostfacenet.LayerParamsDict{% /link %} with the mode, kernel sizes, expansion sizes, output channels, squeeze-and-excite ratios, and strides of the blocks in one layer.
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+
+**Raises**
+
+- `IndexError`: When `layer_params` is empty.
+
+##### forward
+
+```python
+def forward(x: Tensor) -> list[Tensor]:
+```
+
+Run the stem, the layers, and the final convolution.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes import GhostFaceNet
+>>> shapes = [{"features": [Size([2, 3, 64, 64])]}]
+>>> node = GhostFaceNet(variant="V2", input_shapes=shapes)
+>>> outputs = node(torch.zeros(1, 3, 64, 64))
+>>> len(outputs), tuple(outputs[-1].shape)
+(11, (1, 960, 2, 2))
+```
+{% /alert %}
+
+**Parameters**
+
+- `x` (`Tensor`): Image batch of shape `[B, in_channels, H, W]`.
+
+**Returns**
+
+- `list[Tensor]`: The outputs of the stem, of each layer, and of the final convolution, in order. `V2` gives 11 outputs. The last one has 960 channels at the stride 32.
+
+##### get_variants
+
+```python
+def get_variants() -> tuple[str, dict[str, VariantParamsDict]]:
+```
+
+Return the default variant name and the `V2` variant.
+
+`"V2"` is the only variant. It sets `width_multiplier` to `1` and gives nine layers in `layer_params`. The `Variants` section of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.ghostfacenet" scroll-to="ghostfacenet-Classes-GhostFaceNet" %}GhostFaceNet{% /link %} lists all values.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from luxonis_train.nodes import GhostFaceNet
+>>> default, variants = GhostFaceNet.get_variants()
+>>> default, list(variants)
+('V2', ['V2'])
+>>> len(variants["V2"]["layer_params"])
+9
+```
+{% /alert %}
+
+**Returns**
+
+- `tuple[str, dict[str, VariantParamsDict]]`: The name `"V2"`, and a dictionary that maps `"V2"` to its constructor arguments.
+
+##### initialize_weights
+
+```python
+def initialize_weights(method: str | None = None):
+```
+
+Apply `method` and then the GhostFaceNet initialization.
+
+The method first calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-initialize_weights" %}BaseNode.initialize_weights{% /link %} with `method`. It then changes these modules, for every value of `method`:
+
+- The weight of each `torch.nn.Conv2d` and `torch.nn.Linear` gets values from a normal distribution with mean `0` and standard deviation √(2 ⁄ (*n*(1 + 0.252))), where *n* is the fan-in. The biases do not change.
+- Each `torch.nn.BatchNorm2d` gets `momentum` `0.9` and `eps` `1e-5`. These values replace the values of the `"yolo"` method.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from torch import Size, nn
+>>> from luxonis_train.nodes import GhostFaceNet
+>>> shapes = [{"features": [Size([2, 3, 64, 64])]}]
+>>> node = GhostFaceNet(variant="V2", input_shapes=shapes)
+>>> bn = next(
+...     m for m in node.modules() if isinstance(m, nn.BatchNorm2d)
+... )
+>>> bn.momentum, bn.eps
+(0.9, 1e-05)
+```
+{% /alert %}
+
+**Parameters**
+
+- `method` (`str | None`): The name of the initialization method for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-initialize_weights" %}BaseNode.initialize_weights{% /link %}.
+
+#### Attributes
+
+##### in_channels
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### in_width
+
+The width of the attached inputs.
+
+It is the last dimension of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of widths.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### layers
+
+
+
+### LayerParamsDict
+
+Parameters of one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.blocks" scroll-to="blocks-Classes-GhostBottleneckLayer" %}GhostBottleneckLayer{% /link %} of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.ghostfacenet" scroll-to="ghostfacenet-Classes-GhostFaceNet" %}GhostFaceNet{% /link %}.
+
+The five lists give one value for each block of the layer, and must have the same length.
+
+#### Attributes
+
+##### expand_sizes
+
+The hidden channels of each block, before `width_multiplier`.
+
+##### kernel_sizes
+
+The depthwise kernel size of each block.
+
+##### mode
+
+The ghost module of the expansion in each block.
+
+##### output_channels
+
+The output channels of each block, before `width_multiplier`.
+
+##### se_ratios
+
+The squeeze-and-excite ratio of each block. `0` adds no squeeze-and-excite.
+
+##### strides
+
+The stride of each block.
+
+### VariantParamsDict
+
+Constructor arguments of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.ghostfacenet" scroll-to="ghostfacenet-Classes-GhostFaceNet" %}GhostFaceNet{% /link %} variant.
+
+#### Attributes
+
+##### layer_params
+
+The parameters of each layer, in order.
+
+##### width_multiplier
+
+The scale of the channel counts.

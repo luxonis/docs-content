@@ -1,0 +1,258 @@
+---
+title = "dinov3"
+description = "Generated API reference for luxonis_train.nodes.backbones.dinov3.dinov3."
+layout = "article"
+---
+
+# dinov3
+
+Python API: `luxonis_train.nodes.backbones.dinov3.dinov3`
+
+The DINOv3 backbone, a pretrained self-supervised model loaded through `torch.hub`.
+
+## Classes
+
+### DinoV3
+
+DINOv3 self-supervised vision transformer backbone.
+
+The node loads a pretrained DINOv3 model through `torch.hub`. It returns the patch tokens of the last `depth` blocks as feature maps for a dense head. With `return_sequence`, it returns the CLS token for a classification head instead.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *H*, *W*]
+- `Outputs:`:
+  - `features` (`list[Tensor]`): `depth` x [*B*, *C*, *H* ⁄ 16, *W* ⁄ 16], or one [*B*, *C*] CLS token when `return_sequence`
+
+{% alert status="info" title="References" %}
+- Source: Paper: [DINOv3](https://arxiv.org/abs/2508.10104). Loads [facebookresearch/dinov3](https://github.com/facebookresearch/dinov3) through `torch.hub`.
+- License: Apache-2.0 (this project). The loaded code and weights are under the [DINOv3 License](https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md).
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+Loads DINOv3 through `torch.hub` and replaces RoPE with an ONNX-friendly local module. **The hub runs the code of the repository without a prompt.** The node needs `original_in_shape`. It does not convert for RVC2.
+{% /alert %}
+
+- `Variants:`:
+  -
+    - `"vits16"`:`:
+      - Default: yes
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"vits16"`
+  -
+    - `"vits16plus"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"vits16plus"`
+  -
+    - `"vitb16"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"vitb16"`
+  -
+    - `"vitl16"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"vitl16"`
+  -
+    - `"vith16plus"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"vith16plus"`
+  -
+    - `"vit7b16"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"vit7b16"`
+  -
+    - `"convnext_tiny"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"convnext_tiny"`
+  -
+    - `"convnext_small"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"convnext_small"`
+  -
+    - `"convnext_base"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"convnext_base"`
+  -
+    - `"convnext_large"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `variant`: `"convnext_large"`
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: DinoV3
+  variant: vits16
+  params:
+    weights_link: "<path or URL to the DINOv3 weights>"
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(weights_link: str, return_sequence: bool = False, variant: DINOv3Variant = 'vits16', repo_or_dir: str = 'facebookresearch/dinov3', freeze_backbone: bool = False, depth: int = 4, **kwargs):
+```
+
+Load the DINOv3 model and replace its RoPE module.
+
+The constructor loads the hub model `dinov3_<variant>` from GitHub with `torch.hub.load` and `trust_repo=True`. The patch size comes from the `patch_size` attribute of the model, or is `16` when the model has no such attribute. The constructor then replaces `rope_embed` of the model with a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.rope_position_encoding" scroll-to="rope_position_encoding-Classes-RopePositionEmbedding" %}RopePositionEmbedding{% /link %}, which exports to ONNX.
+
+The constructor always logs a warning that the node does not convert for RVC2. It logs a second warning when the height or the width of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-original_in_shape" %}BaseNode.original_in_shape{% /link %} is not a multiple of the patch size.
+
+**Parameters**
+
+- `weights_link` (`str`): The path or URL of the pretrained weights. The constructor passes it as `weights` to `torch.hub.load`.
+- `return_sequence` (`bool`): Whether {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.dinov3" scroll-to="dinov3-Classes-DinoV3-Methods-forward" %}forward{% /link %} returns the CLS token, of shape `[B, C]`, for a classification head. When `False`, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.dinov3" scroll-to="dinov3-Classes-DinoV3-Methods-forward" %}forward{% /link %} returns `depth` feature maps for a dense head.
+- `variant` (`DINOv3Variant`): The DINOv3 model to load.
+- `repo_or_dir` (`str`): The GitHub repository that holds the hub entry points, as `"owner/name"` or `"owner/name:ref"`. The constructor always loads with `source="github"`.
+- `freeze_backbone` (`bool`): Whether to set `requires_grad` to `False` for all parameters of the loaded model. Then only the nodes after the backbone train.
+- `depth` (`int`): The number of last blocks whose outputs become feature maps. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.dinov3" scroll-to="dinov3-Classes-DinoV3-Methods-forward" %}forward{% /link %} ignores it with `return_sequence`.
+- `**kwargs`: Keyword arguments forwarded to both {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %} and `torch.hub.load`.
+
+**Raises**
+
+- `ValueError`: When `variant` is not a `DINOv3Variant` value.
+
+##### forward
+
+```python
+def forward(inputs: Tensor) -> list[Tensor]:
+```
+
+Return the CLS token or the feature maps of the last blocks.
+
+With `return_sequence`, the method takes the normed output of the last block and returns its CLS token. Otherwise, it takes the normed outputs of the last `depth` blocks. It reshapes the patch tokens of each block into a feature map. The grid size comes from the height and width of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-original_in_shape" %}BaseNode.original_in_shape{% /link %}, not from `inputs`.
+
+**Parameters**
+
+- `inputs` (`Tensor`): Image batch of shape `[B, C, H, W]`.
+
+**Returns**
+
+- `list[Tensor]`: With `return_sequence`, one CLS token of shape `[B, C]`. Otherwise, `depth` feature maps of shape `[B, C, H // p, W // p]`, where `p` is the patch size and `C` is the embedding dimension.
+
+**Raises**
+
+- `AssertionError`: When the number of patch tokens of a block is not `(H // p) * (W // p)`.
+
+##### get_variants
+
+```python
+def get_variants() -> tuple[str, dict[str, Kwargs]]:
+```
+
+Return the default variant name and the DINOv3 models.
+
+Each variant sets only `variant`, to its own name. The constructor then loads the hub model `dinov3_<variant>`.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from luxonis_train.nodes import DinoV3
+>>> default, variants = DinoV3.get_variants()
+>>> default, len(variants)
+('vits16', 10)
+>>> variants["convnext_tiny"]
+{'variant': 'convnext_tiny'}
+```
+{% /alert %}
+
+**Returns**
+
+- `tuple[str, dict[str, Kwargs]]`: The name `"vits16"`, and a dictionary that maps each of the ten `DINOv3Variant` values to `{"variant": name}`.
+
+#### Attributes
+
+##### backbone
+
+
+
+##### in_height
+
+The height of the attached inputs.
+
+It is the second dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of heights.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### in_width
+
+The width of the attached inputs.
+
+It is the last dimension of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of widths.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+### TransformerBackboneReturnsIntermediateLayers
+
+Minimal interface of the DINOv3 model that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.dinov3" scroll-to="dinov3-Classes-DinoV3" %}DinoV3{% /link %} uses.
+
+The class only gives a type to the model that `torch.hub.load` returns. The real type is `dinov3.models.vision_transformer.DinoVisionTransformer`. A declaration of that type needs a local clone of the DINOv3 repository.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.dinov3" scroll-to="dinov3-Classes-DinoV3-Methods-forward" %}DinoV3.forward{% /link %} calls `get_intermediate_layers` with `norm=True` and expects this contract. The method takes an image batch `x` of shape `[B, C, H, W]`. It returns one entry for each of the last `n` blocks. `norm` selects whether the final norm applies to each output. Without `return_class_token`, an entry is the patch tokens of the block, of shape `[B, N, C]`. With it, an entry is a pair of the patch tokens and the CLS token, of shape `[B, C]`.
+
+#### Methods
+
+##### get_intermediate_layers
+
+```python
+def get_intermediate_layers(x: Tensor, n: int, norm: bool, return_class_token: bool) -> list[Tensor] | list[tuple[Tensor, Tensor]]:
+```
+
+
+
+#### Attributes
+
+##### embed_dim
+
+The embedding dimension of the model.
+
+##### num_heads
+
+The number of attention heads.
+
+##### rope_embed
+
+The rotary position embedding. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.dinov3" scroll-to="dinov3-Classes-DinoV3" %}DinoV3{% /link %} replaces it with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.dinov3.rope_position_encoding" scroll-to="rope_position_encoding-Classes-RopePositionEmbedding" %}RopePositionEmbedding{% /link %}.
+
+## Attributes
+
+### DINOv3Variant

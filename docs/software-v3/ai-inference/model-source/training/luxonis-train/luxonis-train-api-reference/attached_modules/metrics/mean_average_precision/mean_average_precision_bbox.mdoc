@@ -1,0 +1,111 @@
+---
+title = "mean_average_precision_bbox"
+description = "Generated API reference for luxonis_train.attached_modules.metrics.mean_average_precision.mean_average_precision_bbox."
+layout = "article"
+---
+
+# mean_average_precision_bbox
+
+Python API: `luxonis_train.attached_modules.metrics.mean_average_precision.mean_average_precision_bbox`
+
+Mean average precision over bounding boxes.
+
+## Classes
+
+### MeanAveragePrecisionBBox
+
+Mean average precision metric for bounding box detections.
+
+The class is a subclass of the `torchmetrics` `MeanAveragePrecision`, with `iou_type="bbox"`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.mean_average_precision_bbox" scroll-to="mean_average_precision_bbox-Classes-MeanAveragePrecisionBBox-Methods-update" %}update{% /link %} converts the boxes of the node to the input of `torchmetrics`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.mean_average_precision_bbox" scroll-to="mean_average_precision_bbox-Classes-MeanAveragePrecisionBBox-Methods-compute" %}compute{% /link %} adds the F1 scores and splits the per-class values.
+
+- `Inputs:`:
+  - `boundingbox` (`list[Tensor]`): [*M*i, 6] per image, `[x1, y1, x2, y2, conf, class]`, pixels
+  - `target_boundingbox` (`Tensor`): [*N*, 6], `[batch, class, x, y, w, h]`, `xywh` normalized
+- `Outputs:`:
+  - `map` (`Tensor`): scalar, the main metric
+  - `dict[str, Tensor]`: the other AP, AR, and F1 values, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.mean_average_precision_bbox" scroll-to="mean_average_precision_bbox-Classes-MeanAveragePrecisionBBox-Methods-compute" %}compute{% /link %}
+- `Formula:`:
+  A prediction is a true positive when its IoU with a target box of the same class is at least the threshold *t*. For class *c*, APc, t is the area under the precision-recall curve. With the default thresholds *T* = {0.5, 0.55, …, 0.95} and the classes *C*:
+  mAP = (1)/(|*C*| |*T*|)∑c ∈ C∑t ∈ TAPc, t
+  The mean average recall is the same mean over the highest recall of each class and threshold.
+
+{% alert status="info" title="References" %}
+- Source: Wraps [torchmetrics](https://github.com/Lightning-AI/torchmetrics) (Apache-2.0).
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.mean_average_precision" scroll-to="mean_average_precision-Classes-MeanAveragePrecision" %}luxonis_train.attached_modules.metrics.mean_average_precision.MeanAveragePrecision{% /link %} factory selects the `"faster_coco_eval"` backend. A config that names this class directly gets the `torchmetrics` default, `"pycocotools"`. The per-class values carry the class names of the node, with each space replaced by an underscore.
+{% /alert %}
+
+{% alert status="info" title="Example" %}
+Attached to a `EfficientBBoxHead` in `model.nodes`:
+
+```yaml
+- name: EfficientBBoxHead
+  inputs: [RepPANNeck]
+  metrics:
+    - name: MeanAveragePrecisionBBox
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Nodes:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.efficient_bbox_head" scroll-to="efficient_bbox_head-Classes-EfficientBBoxHead" %}EfficientBBoxHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.efficient_keypoint_bbox_head" scroll-to="efficient_keypoint_bbox_head-Classes-EfficientKeypointBBoxHead" %}EfficientKeypointBBoxHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_bbox_head" scroll-to="precision_bbox_head-Classes-PrecisionBBoxHead" %}PrecisionBBoxHead{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_seg_bbox_head" scroll-to="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead" %}PrecisionSegmentBBoxHead{% /link %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(**kwargs):
+```
+
+Initialize the metric with `iou_type="bbox"`.
+
+**Parameters**
+
+- `**kwargs`: Keyword arguments forwarded to the `torchmetrics` `MeanAveragePrecision`, such as `iou_thresholds`, `max_detection_thresholds`, `class_metrics`, and `backend`. The other arguments, such as `node`, reach {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric" %}BaseMetric{% /link %}. A name that no base class accepts raises `ValueError`. An `iou_type` argument raises `TypeError`. Keep `box_format` at `"xyxy"`, because {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.mean_average_precision_bbox" scroll-to="mean_average_precision_bbox-Classes-MeanAveragePrecisionBBox-Methods-update" %}update{% /link %} gives all boxes in the `xyxy` format. Keep `extended_summary` at `False`. With `True`, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.mean_average_precision_bbox" scroll-to="mean_average_precision_bbox-Classes-MeanAveragePrecisionBBox-Methods-compute" %}compute{% /link %} raises `AttributeError` after any {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.mean_average_precision_bbox" scroll-to="mean_average_precision_bbox-Classes-MeanAveragePrecisionBBox-Methods-update" %}update{% /link %}.
+
+##### compute
+
+```python
+def compute(self) -> tuple[Tensor, dict[str, Tensor]]:
+```
+
+Compute the box mAP of all batches since the last reset.
+
+The `compute` method of `torchmetrics` runs the COCO evaluation on the stored boxes. This method moves each result to the device of the metric. It then gives the results to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-postprocess_metrics" %}luxonis_train.attached_modules.metrics.mean_average_precision.utils.postprocess_metrics{% /link %}, which adds the F1 scores and splits the per-class values. A value is `-1` when it has no data, for example `map_small` when no target box is small.
+
+**Returns**
+
+- `tuple[Tensor, dict[str, Tensor]]`:
+  The scalar `map` and a dictionary of the other values. With the default `max_detection_thresholds`, the dictionary holds these values.
+  - `map_50` and `map_75` hold the mAP at the IoU thresholds `0.5` and `0.75`.
+  - `map_small`, `map_medium`, and `map_large` hold the mAP for small, medium, and large objects.
+  - `mar_1`, `mar_10`, and `mar_100` hold the mAR with at most `1`, `10`, and `100` detections per image.
+  - `mar_small`, `mar_medium`, and `mar_large` hold the mAR for small, medium, and large objects.
+  - `f1_small`, `f1_medium`, and `f1_large` hold the F1 score of each object size.
+  - `map_per_class_<class name>` and `mar_100_per_class_<class name>` hold the values of each class. They are present only with `class_metrics`, and only when the predictions and the targets together have more than one class.
+
+##### update
+
+```python
+def update(boundingbox: list[Tensor], target_boundingbox: Tensor):
+```
+
+Convert the boxes of one batch and store them.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-compute_metric_lists" %}luxonis_train.attached_modules.metrics.mean_average_precision.utils.compute_metric_lists{% /link %} builds one prediction and one target dictionary for each image. It converts the target boxes to the `xyxy` format and scales them to pixels with the height and width of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.base_attached_module" scroll-to="base_attached_module-Classes-BaseAttachedModule-Attributes-original_in_shape" %}BaseAttachedModule.original_in_shape{% /link %}. The `update` method of `torchmetrics` then checks the dictionaries and stores the boxes, the scores, and the labels. It gives a `UserWarning` when one image has more predicted boxes than the largest value of `max_detection_thresholds`, `100` by default.
+
+**Parameters**
+
+- `boundingbox` (`list[Tensor]`): The predicted boxes of each image, of shape `[M_i, 6]`, as `[x1, y1, x2, y2, score, class]` in pixels.
+- `target_boundingbox` (`Tensor`): The `boundingbox` label of the batch, of shape `[N, 6]`, as `[batch_index, class, x, y, w, h]`. The values are normalized, and `x` and `y` are the top-left corner.
+
+#### Attributes
+
+##### supported_tasks

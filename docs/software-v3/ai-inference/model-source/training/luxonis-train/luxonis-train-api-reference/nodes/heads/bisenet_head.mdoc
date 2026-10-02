@@ -1,0 +1,179 @@
+---
+title = "bisenet_head"
+description = "Generated API reference for luxonis_train.nodes.heads.bisenet_head."
+layout = "article"
+---
+
+# bisenet_head
+
+Python API: `luxonis_train.nodes.heads.bisenet_head`
+
+The BiSeNet segmentation head.
+
+## Classes
+
+### BiSeNetHead
+
+BiSeNet segmentation head.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *H* ⁄ *s*, *W* ⁄ *s*]
+- `Outputs:`:
+  - `segmentation` (`Tensor`): [*B*, *n*classes, *H*, *W*] logits
+
+{% alert status="info" title="References" %}
+- Source: Reimplemented from [BiSeNet: Bilateral Segmentation Network for Real-time Semantic Segmentation](https://arxiv.org/abs/1808.00897).
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+*H* and *W* are the height and the width of the model input. The scale *s* is a power of two that the head computes from the input size and the model input size. The head applies a 3x3 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}luxonis_train.nodes.blocks.ConvBlock{% /link %} with batch norm and ReLU, and a 1x1 convolution with *n*classes⋅*s*2 output channels. A `torch.nn.PixelShuffle` with the factor *s* then gives the logits. `forward` does not check the mode, so export mode also gives the logits.
+{% /alert %}
+
+- `Variants:`: None. Configure the node through `params`.
+
+{% alert status="info" title="See Also" %}
+[The BiseNetv1 repository](https://github.com/taveraantonio/BiseNetv1)
+{% /alert %}
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: BiSeNetHead
+  inputs: [ContextSpatial]
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+  - Required labels: `segmentation`
+  - Losses:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.bce_with_logits" scroll-to="bce_with_logits-Classes-BCEWithLogitsLoss" %}BCEWithLogitsLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.cross_entropy" scroll-to="cross_entropy-Classes-CrossEntropyLoss" %}CrossEntropyLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.ohem_loss" scroll-to="ohem_loss-Classes-OHEMLoss" %}OHEMLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.sigmoid_focal_loss" scroll-to="sigmoid_focal_loss-Classes-SigmoidFocalLoss" %}SigmoidFocalLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.smooth_bce_with_logits" scroll-to="smooth_bce_with_logits-Classes-SmoothBCEWithLogitsLoss" %}SmoothBCEWithLogitsLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.softmax_focal_loss" scroll-to="softmax_focal_loss-Classes-SoftmaxFocalLoss" %}SoftmaxFocalLoss{% /link %}
+  - Metrics:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Accuracy" %}Accuracy{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.confusion_matrix" scroll-to="confusion_matrix-Classes-ConfusionMatrix" %}ConfusionMatrix{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.dice_coefficient" scroll-to="dice_coefficient-Classes-DiceCoefficient" %}DiceCoefficient{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-F1Score" %}F1Score{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-JaccardIndex" %}JaccardIndex{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_iou" scroll-to="mean_iou-Classes-MIoU" %}MIoU{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Precision" %}Precision{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Recall" %}Recall{% /link %}
+  - Visualizers: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.segmentation_visualizer" scroll-to="segmentation_visualizer-Classes-SegmentationVisualizer" %}SegmentationVisualizer{% /link %}
+  - Export parser: `SegmentationParser`
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(intermediate_channels: int = 64, **kwargs):
+```
+
+Build the convolutions and the pixel shuffle upsampling.
+
+The constructor computes the scale *s* = 2n. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.general" scroll-to="general-Functions-infer_upscale_factor" %}infer_upscale_factor{% /link %} gives *n* from the input size and the model input size. That function raises `ValueError` when the height ratio or the width ratio is not a power of two, or when the two ratios differ.
+
+**Parameters**
+
+- `intermediate_channels` (`int`): The number of output channels of the 3x3 convolution.
+- `**kwargs`: Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold `original_in_shape`, `input_shapes` or `in_sizes`, and the class count through `n_classes` or `dataset_metadata`.
+
+##### forward
+
+```python
+def forward(inputs: Tensor) -> Tensor:
+```
+
+Compute the segmentation logits at the model input size.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes import BiSeNetHead
+>>> head = BiSeNetHead(
+...     n_classes=3,
+...     input_shapes=[{"features": [Size([1, 16, 8, 8])]}],
+...     original_in_shape=Size([3, 32, 32]),
+... )
+>>> head(torch.zeros(1, 16, 8, 8)).shape
+torch.Size([1, 3, 32, 32])
+```
+{% /alert %}
+
+**Parameters**
+
+- `inputs` (`Tensor`): The feature map of shape `[B, C, H / s, W / s]`.
+
+**Returns**
+
+- `Tensor`: The logits of shape `[B, n_classes, H, W]`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}BaseNode.run{% /link %} puts them under the `"segmentation"` key.
+
+##### get_custom_head_config
+
+```python
+def get_custom_head_config(self) -> Params:
+```
+
+Return the head-specific metadata for the NN Archive.
+
+A subclass overrides the method to give its parser more values. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-get_head_config" %}get_head_config{% /link %} merges the result into the `"metadata"` dictionary. The base implementation returns an empty dictionary.
+
+**Returns**
+
+- `Params`: The additional metadata keys and their values.
+
+#### Attributes
+
+##### conv_1x1
+
+
+
+##### conv_3x3
+
+
+
+##### in_channels
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### in_height
+
+The height of the attached inputs.
+
+It is the second dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of heights.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### in_width
+
+The width of the attached inputs.
+
+It is the last dimension of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of widths.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### parser
+
+
+
+##### upscale

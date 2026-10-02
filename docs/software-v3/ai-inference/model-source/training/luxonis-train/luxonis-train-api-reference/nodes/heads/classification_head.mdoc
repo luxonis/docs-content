@@ -1,0 +1,141 @@
+---
+title = "classification_head"
+description = "Generated API reference for luxonis_train.nodes.heads.classification_head."
+layout = "article"
+---
+
+# classification_head
+
+Python API: `luxonis_train.nodes.heads.classification_head`
+
+A classification head with pooling, dropout, and a linear layer.
+
+## Classes
+
+### ClassificationHead
+
+Classification head with one linear layer.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *h*, *w*]
+- `Outputs:`:
+  - `classification` (`Tensor`): [*B*, *n*classes] logits
+
+{% alert status="info" title="References" %}
+- Source: This project.
+- License: Apache-2.0 (this project)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+The head applies global average pooling, dropout, and one linear layer. The feature map can have any height *h* and width *w*. `forward` does not check the mode, so export mode also gives the logits. The dropout acts only in training mode.
+{% /alert %}
+
+- `Variants:`: None. Configure the node through `params`.
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: ClassificationHead
+  inputs: [ResNet]
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+  - Required labels: `classification`
+  - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.classification.v1.model" scroll-to="model-Classes-ClassificationModel" %}ClassificationModel{% /link %}
+  - Losses:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.bce_with_logits" scroll-to="bce_with_logits-Classes-BCEWithLogitsLoss" %}BCEWithLogitsLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.cross_entropy" scroll-to="cross_entropy-Classes-CrossEntropyLoss" %}CrossEntropyLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.ohem_loss" scroll-to="ohem_loss-Classes-OHEMLoss" %}OHEMLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.sigmoid_focal_loss" scroll-to="sigmoid_focal_loss-Classes-SigmoidFocalLoss" %}SigmoidFocalLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.smooth_bce_with_logits" scroll-to="smooth_bce_with_logits-Classes-SmoothBCEWithLogitsLoss" %}SmoothBCEWithLogitsLoss{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.softmax_focal_loss" scroll-to="softmax_focal_loss-Classes-SoftmaxFocalLoss" %}SoftmaxFocalLoss{% /link %}
+  - Metrics:
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Accuracy" %}Accuracy{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.confusion_matrix.confusion_matrix" scroll-to="confusion_matrix-Classes-ConfusionMatrix" %}ConfusionMatrix{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-F1Score" %}F1Score{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-JaccardIndex" %}JaccardIndex{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Precision" %}Precision{% /link %}
+    - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Recall" %}Recall{% /link %}
+  - Visualizers: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.classification_visualizer" scroll-to="classification_visualizer-Classes-ClassificationVisualizer" %}ClassificationVisualizer{% /link %}
+  - Export parser: `ClassificationParser`
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(dropout_rate: float = 0.2, **kwargs):
+```
+
+Build the pooling, the dropout, and the linear layer.
+
+**Parameters**
+
+- `dropout_rate` (`float`): The probability that the dropout layer sets a pooled feature to zero in training mode, in `[0, 1]`.
+- `**kwargs`: Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold `input_shapes` or `in_sizes`, and the class count through `n_classes` or `dataset_metadata`.
+
+##### forward
+
+```python
+def forward(inputs: Tensor) -> Tensor:
+```
+
+Compute the class logits.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes import ClassificationHead
+>>> head = ClassificationHead(
+...     n_classes=4,
+...     input_shapes=[{"features": [Size([2, 16, 7, 7])]}],
+... )
+>>> head(torch.zeros(2, 16, 7, 7)).shape
+torch.Size([2, 4])
+```
+{% /alert %}
+
+**Parameters**
+
+- `inputs` (`Tensor`): The feature map of shape `[B, C, h, w]`.
+
+**Returns**
+
+- `Tensor`: The logits of shape `[B, n_classes]`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}BaseNode.run{% /link %} puts them under the `"classification"` key.
+
+##### get_custom_head_config
+
+```python
+def get_custom_head_config(self) -> Params:
+```
+
+Return the head-specific metadata for the NN Archive.
+
+A subclass overrides the method to give its parser more values. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-get_head_config" %}get_head_config{% /link %} merges the result into the `"metadata"` dictionary. The base implementation returns an empty dictionary.
+
+**Returns**
+
+- `Params`: The additional metadata keys and their values.
+
+#### Attributes
+
+##### head
+
+
+
+##### in_channels
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### parser

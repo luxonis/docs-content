@@ -1,0 +1,115 @@
+---
+title = "legacy"
+description = "Generated API reference for luxonis_train.strategies.legacy."
+layout = "article"
+---
+
+# legacy
+
+Python API: `luxonis_train.strategies.legacy`
+
+The adapter for a strategy of the previous `configure_optimizers` API.
+
+## Classes
+
+### LegacyStrategyAdapter
+
+An adapter for a strategy of the deprecated `configure_optimizers` API.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-build_training_strategy" %}luxonis_train.lightning.utils.build_training_strategy{% /link %} logs a deprecation warning and wraps such a strategy in this adapter. The optimizers and schedulers that `configure_optimizers` of the legacy strategy returns become extra inner optimizers of the plan.
+
+The parameters of these optimizers stay out of the rule partition. The node `finetuning` entries and the default rule claim every parameter that the legacy optimizers leave out, frozen parameters included. Such a parameter therefore trains after its node unfreezes.
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(legacy: Any):
+```
+
+Wrap a legacy strategy.
+
+The constructor does not call `configure_optimizers`. The first call of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.legacy" scroll-to="legacy-Classes-LegacyStrategyAdapter-Methods-opaque_parameter_ids" %}opaque_parameter_ids{% /link %} or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.legacy" scroll-to="legacy-Classes-LegacyStrategyAdapter-Methods-opaque_inners" %}opaque_inners{% /link %} calls it once, and the adapter keeps the result.
+
+**Parameters**
+
+- `legacy` (`Any`): The legacy strategy. It must have the methods `configure_optimizers` and `update_parameters`, and can have `get_base_configs`. `configure_optimizers` returns a sequence of optimizers and a sequence of schedulers.
+
+##### get_base_configs
+
+```python
+def get_base_configs(self) -> tuple[OptimizerConfig, SchedulerConfig]:
+```
+
+Return the base configs of the legacy strategy.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-build_training_strategy" %}luxonis_train.lightning.utils.build_training_strategy{% /link %} gives a legacy class without `get_base_configs` a stub that raises `NotImplementedError`. When this method raises that error, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} uses `trainer.optimizer` and `trainer.scheduler`.
+
+**Returns**
+
+- `tuple[OptimizerConfig, SchedulerConfig]`: The result of `get_base_configs()` of the legacy strategy.
+
+**Raises**
+
+- `NotImplementedError`: If the legacy strategy has no `get_base_configs` attribute.
+
+##### opaque_inners
+
+```python
+def opaque_inners(self) -> list[tuple[Optimizer, Any]]:
+```
+
+Return the optimizers of the legacy strategy with their schedulers.
+
+**Returns**
+
+- `list[tuple[Optimizer, Any]]`: One pair for each optimizer, in order. The scheduler at the same position completes the pair. When the legacy strategy returns fewer schedulers than optimizers, the last optimizers get `None`.
+
+**Raises**
+
+- `ValueError`: If the legacy strategy returns more schedulers than optimizers.
+
+##### opaque_parameter_ids
+
+```python
+def opaque_parameter_ids(self) -> set[int]:
+```
+
+Return the parameters of the optimizers of the legacy strategy.
+
+**Returns**
+
+- `set[int]`: The `id()` of each parameter in the `param_groups` of each legacy optimizer.
+
+##### rules
+
+```python
+def rules(self) -> list[StrategyRule]:
+```
+
+Return no rules, because the legacy strategy has none.
+
+**Returns**
+
+- `list[StrategyRule]`: An empty list.
+
+##### update_parameters
+
+```python
+def update_parameters(self):
+```
+
+Call `update_parameters()` of the legacy strategy.
+
+#### Attributes
+
+##### legacy_name
+
+The class name of the legacy strategy.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} names the strategy with it when the legacy optimizers hold a parameter that a `finetuning` entry claims.
+
+## Attributes
+
+### DEPRECATION_MESSAGE

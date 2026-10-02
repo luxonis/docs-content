@@ -1,0 +1,261 @@
+---
+title = "ddrnet"
+description = "Generated API reference for luxonis_train.nodes.backbones.ddrnet.ddrnet."
+layout = "article"
+---
+
+# ddrnet
+
+Python API: `luxonis_train.nodes.backbones.ddrnet.ddrnet`
+
+The DDRNet backbone.
+
+DDRNet keeps a high-resolution branch at 1/8 of the input size beside a low-resolution branch. The two branches exchange features between the stages.
+
+## Classes
+
+### DDRNet
+
+DDRNet backbone for semantic segmentation.
+
+DDRNet (Deep Dual-resolution Network) runs two branches. The stem, `layer1`, and `layer2` of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-BasicDDRBackbone" %}BasicDDRBackbone{% /link %} bring the input to 1/8 of its size. From there, a high-resolution branch keeps 1/8 of the input size. A low-resolution branch continues through `layer3`, `layer4`, and `layer5` down to 1/64. The two branches exchange features after each `layer3` stage and after `layer4`. A {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} block pools the `layer5` features at several scales. The node upscales the result to 1/8 of the input size and adds it to the high-resolution branch.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *H*, *W*]
+- `Outputs:`:
+  - `features` (`list[Tensor]`): [*B*, *e*⋅*hrc*, *H* ⁄ 8, *W* ⁄ 8], preceded by [*B*, *hrc*, *H* ⁄ 8, *W* ⁄ 8] when `use_aux_heads` is `True`. *hrc* is `high_resolution_channels` and *e* is `layer5_bottleneck_expansion`.
+
+{% alert status="info" title="References" %}
+- Source: Adapted from [Deci-AI/super-gradients](https://github.com/Deci-AI/super-gradients/blob/master/src/super_gradients/training/models/segmentation_models/ddrnet.py) (Apache-2.0) and [ydhongHIT/DDRNet](https://github.com/ydhongHIT/DDRNet) (MIT). Paper: [Deep Dual-resolution Networks for Real-time and Accurate Semantic Segmentation of Road Scenes](https://arxiv.org/abs/2101.06085).
+- License: Apache-2.0
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+`H` and `W` must be multiples of `8`. Otherwise the tensors of the two branches differ in size, and the fusion fails. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.segmentation.v1.model" scroll-to="model-Classes-SegmentationModel" %}SegmentationModel{% /link %} attaches a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ddrnet_segmentation_head" scroll-to="ddrnet_segmentation_head-Classes-DDRNetSegmentationHead" %}DDRNetSegmentationHead{% /link %} to the last output. By default, it also attaches a second {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ddrnet_segmentation_head" scroll-to="ddrnet_segmentation_head-Classes-DDRNetSegmentationHead" %}DDRNetSegmentationHead{% /link %} with its own weights to the first output, as an auxiliary head.
+{% /alert %}
+
+- `Variants:`:
+  -
+    - `"23-slim"`:`:
+      - Default: yes
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `channels`: `32`
+          - `high_resolution_channels`: `64`
+  -
+    - `"23"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `channels`: `64`
+          - `high_resolution_channels`: `128`
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: DDRNet
+  variant: 23-slim
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+  - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.segmentation.v1.model" scroll-to="model-Classes-SegmentationModel" %}SegmentationModel{% /link %}
+  - Pretrained weights: available through `weights: download`
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(channels: int = 32, high_resolution_channels: int = 64, use_aux_heads: bool = True, upscale_module: nn.Module | None = None, spp_width: int = 128, ssp_interpolation_mode: str = 'bilinear', segmentation_interpolation_mode: str = 'bilinear', block: type[nn.Module] = ResNetBlock, skip_block: type[nn.Module] = ResNetBlock, layer5_block: type[nn.Module] = ResNetBottleneck, layer5_bottleneck_expansion: int = 2, spp_kernel_sizes: list[int] | None = None, spp_strides: list[int] | None = None, layer3_repeats: int = 1, layers: list[int] | None = None, **kwargs):
+```
+
+Build the branches, the fusion layers, and the DAPPM block.
+
+The constructor reads {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_channels" %}BaseNode.in_channels{% /link %}, so the call must give `input_shapes` or `in_sizes`. The class annotation `in_channels: int` makes {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %} raise {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.exceptions" scroll-to="exceptions-Classes-IncompatibleError" %}IncompatibleError{% /link %} when the attached input is a list of sizes, for example with `attach_index="all"`. The constructor calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-BasicDDRBackbone-Methods-get_backbone_output_number_of_channels" %}BasicDDRBackbone.get_backbone_output_number_of_channels{% /link %} to read the channel counts of `layer2`, `layer3`, and `layer4`. That call draws random numbers and updates the running statistics of the backbone batch norms. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.ddrnet" scroll-to="ddrnet-Classes-DDRNet-Methods-initialize_weights" %}initialize_weights{% /link %} does not reset these statistics.
+
+**Parameters**
+
+- `channels` (`int`): Number of stem channels of the backbone. `layer2`, `layer3`, and `layer4` have 2, 4, and 8 times as many channels. A selected variant sets it, unless the call gives it explicitly.
+- `high_resolution_channels` (`int`): Number of channels of the high-resolution branch. A selected variant sets it, unless the call gives it explicitly.
+- `use_aux_heads` (`bool`): Whether {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.ddrnet" scroll-to="ddrnet-Classes-DDRNet-Methods-forward" %}forward{% /link %} also returns the high-resolution features after the last `layer3` fusion, for an auxiliary head. Defaults to `True`.
+- `upscale_module` (`nn.Module | None`): Module that resizes the low-resolution features to 1/8 of the input size. The node calls it as `upscale_module(x, height, width)`. `None` selects {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-UpscaleOnline" %}UpscaleOnline{% /link %} in the `"bilinear"` mode.
+- `spp_width` (`int`): Number of output channels of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} branch. Defaults to `128`.
+- `ssp_interpolation_mode` (`str`): Interpolation mode of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} branches. Defaults to `"bilinear"`.
+- `segmentation_interpolation_mode` (`str`): Value of the attribute `segmentation_interpolation_mode`. The node does not use it. Defaults to `"bilinear"`.
+- `block` (`type[nn.Module]`): Block class of `layer1` to `layer4` in the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-BasicDDRBackbone" %}BasicDDRBackbone{% /link %}. Defaults to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBlock" %}ResNetBlock{% /link %}.
+- `skip_block` (`type[nn.Module]`): Block class of the high-resolution stages `layer3_skip` and `layer4_skip`. Defaults to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBlock" %}ResNetBlock{% /link %}.
+- `layer5_block` (`type[nn.Module]`): Block class of `layer5` and `layer5_skip`. Defaults to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBottleneck" %}ResNetBottleneck{% /link %}.
+- `layer5_bottleneck_expansion` (`int`): Expansion factor of the `layer5` and `layer5_skip` blocks. The final output has `high_resolution_channels * layer5_bottleneck_expansion` channels. Defaults to `2`.
+- `spp_kernel_sizes` (`list[int] | None`): Kernel size of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} branch. It must have the length of `spp_strides`. Otherwise, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} raises `ValueError`. `None` or an empty list selects `[1, 5, 9, 17, 0]`.
+- `spp_strides` (`list[int] | None`): Stride of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} branch. `None` or an empty list selects `[1, 2, 4, 8, 0]`.
+- `layer3_repeats` (`int`): Number of `layer3` stages. A fusion of the two branches follows each stage. With a value below `1`, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.ddrnet" scroll-to="ddrnet-Classes-DDRNet-Methods-forward" %}forward{% /link %} skips `layer3`. `layer4` then gets the wrong number of channels, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.ddrnet" scroll-to="ddrnet-Classes-DDRNet-Methods-forward" %}forward{% /link %} fails. Defaults to `1`.
+- `layers` (`list[int] | None`): Number of blocks in each stage, as eight entries: `layer1`, `layer2`, `layer3`, `layer4`, `layer5`, `layer3_skip`, `layer4_skip`, and `layer5_skip`. The `layer3` and `layer3_skip` entries apply to each of the `layer3_repeats` stages. `None` or an empty list selects `[2, 2, 2, 2, 1, 2, 2, 1]`.
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+
+##### forward
+
+```python
+def forward(inputs: Tensor) -> list[Tensor]:
+```
+
+Run both branches and return the high-resolution features.
+
+The stem, `layer1`, and `layer2` bring the input to 1/8 of its size. The high-resolution branch starts there. It runs `layer3_skip`, `layer4_skip`, and `layer5_skip` beside `layer3`, `layer4`, and `layer5` of the low-resolution branch. The branches fuse after each `layer3` stage and after `layer4`:
+
+- Strided `3x3` convolutions reduce the high-resolution features to the size of the low-resolution branch and add them to that branch. One convolution runs after each `layer3` stage, and two run after `layer4`.
+- A `1x1` convolution and `upscale_module` resize the low-resolution features to 1/8 of the input size and add them to the high-resolution branch.
+
+Last, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} runs on the `layer5` output. The node upscales the result and adds it to the `layer5_skip` output. A ReLU runs before every stage after `layer1` and before every fusion convolution.
+
+{% alert status="info" title="Example" %}
+The batch has two images. In the training state, a batch norm at the `1x1` size of `layer5` needs more than one value per channel.
+
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes import DDRNet
+>>> node = DDRNet(
+...     variant="23-slim",
+...     input_shapes=[{"features": [Size([2, 3, 64, 64])]}],
+... )
+>>> [tuple(t.shape) for t in node(torch.zeros(2, 3, 64, 64))]
+[(2, 64, 8, 8), (2, 128, 8, 8)]
+```
+{% /alert %}
+
+**Parameters**
+
+- `inputs` (`Tensor`): Image batch of shape `[B, C, H, W]`. `H` and `W` must be multiples of `8`. Other sizes make the fusion fail.
+
+**Returns**
+
+- `list[Tensor]`: `[features]`. `features` has the shape `[B, C_out, H / 8, W / 8]`, where `C_out` is `high_resolution_channels * layer5_bottleneck_expansion`. When `use_aux_heads` is `True`, the list is `[aux_features, features]`. `aux_features` holds the high-resolution features after the last `layer3` fusion, of shape `[B, high_resolution_channels, H / 8, W / 8]`.
+
+##### get_variants
+
+```python
+def get_variants() -> tuple[str, dict[str, Kwargs]]:
+```
+
+Return the default variant name and the variants of DDRNet.
+
+`"23-slim"` is the default. It sets `channels` to `32` and `high_resolution_channels` to `64`. `"23"` doubles both values, to `64` and `128`.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from luxonis_train.nodes import DDRNet
+>>> default, variants = DDRNet.get_variants()
+>>> default, variants["23"]
+('23-slim', {'channels': 64, 'high_resolution_channels': 128})
+```
+{% /alert %}
+
+**Returns**
+
+- `tuple[str, dict[str, Kwargs]]`: The name `"23-slim"`, and a dictionary that maps each variant name to its constructor keyword arguments.
+
+##### get_weights_url
+
+```python
+def get_weights_url(self) -> str:
+```
+
+Return the URL of the pretrained weights of the node.
+
+A node with pretrained weights overrides this method. The base implementation raises `NotImplementedError`, which means that the node has no pretrained weights. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-load_checkpoint" %}load_checkpoint{% /link %} calls the method when it gets no checkpoint, for example for `weights="download"`.
+
+The URL can contain these placeholders:
+
+- `{github}` becomes `https://github.com/luxonis/luxonis-train/releases/download/v0.3.10-beta/`. The version is fixed. The installed version does not change it.
+- `{github:v0.3.0}` selects the release `v0.3.0` instead. The version needs three numbers and can have a suffix, as in `v0.3.0-beta`.
+- `{variant}` becomes the name of the variant that built the node. The node must come from a variant.
+
+The file at the URL must hold the state dictionary of the node under the `"state_dict"` key. The keys of that dictionary must be the parameter and buffer names of the node.
+
+**Returns**
+
+- `str`: The URL of the checkpoint. It can contain the placeholders.
+
+**Raises**
+
+- `NotImplementedError`: When the node has no pretrained weights.
+
+##### initialize_weights
+
+```python
+def initialize_weights(method: str | None = None):
+```
+
+Initialize the convolutions and the batch norms of the node.
+
+Every `torch.nn.Conv2d` gets Kaiming normal weights with `mode="fan_out"` and `nonlinearity="relu"`, and a zero bias when it has a bias. Every `torch.nn.BatchNorm2d` gets the weight `1` and the bias `0`. The method does not change the running statistics of the batch norms.
+
+After construction, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %} calls the method with `weights` as `method`. It skips the call only when `weights` is `"download"` or contains `"://"`. Thus the method also gets a local checkpoint path, and it does not load that checkpoint.
+
+**Parameters**
+
+- `method` (`str | None`): Not used. Every value gives the same initialization. The method does not call {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-initialize_weights" %}BaseNode.initialize_weights{% /link %}, so `"yolo"` has no effect.
+
+#### Attributes
+
+##### backbone
+
+
+
+##### compression3
+
+
+
+##### compression4
+
+
+
+##### down3
+
+
+
+##### down4
+
+
+
+##### in_channels
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### layer3_skip
+
+
+
+##### layer4_skip
+
+
+
+##### layer5
+
+
+
+##### layer5_skip
+
+
+
+##### relu
+
+
+
+##### spp
+
+
+
+##### upscale
