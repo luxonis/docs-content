@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Uploads the shared library-cache (API schemas) to r2://<bucket>/library-cache/, shared across all
-// releases. Schemas are immutable per (library, version) so existing ones are skipped; index.json
-// is always refreshed.
+// releases. Files whose content is already in R2 are skipped, so only new or re-analyzed schemas
+// (and index.json) are uploaded.
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -30,7 +31,7 @@ console.log(`Uploading shared library cache: ${files.length} files to r2://${buc
 let uploaded = 0;
 let skipped = 0;
 await uploadMany(files, concurrency);
-console.log(`Shared library cache: uploaded ${uploaded}, skipped ${skipped} existing, to r2://${bucket}/${prefix}/`);
+console.log(`Shared library cache: uploaded ${uploaded}, skipped ${skipped} unchanged, to r2://${bucket}/${prefix}/`);
 
 async function uploadMany(paths, limit) {
   let nextIndex = 0;
@@ -60,18 +61,16 @@ async function uploadMany(paths, limit) {
 async function uploadOne(file) {
   const rel = relative(file);
   const key = `${prefix}/${rel}`;
-  // Schemas are immutable; only index.json is rewritten each build.
-  const immutable = rel !== "index.json";
-  if (immutable && (await objectExists(key))) {
+  const body = await readFile(file);
+  // A re-analyzed schema keeps its (library, version) key, so compare content, not just existence.
+  if (await objectMatches(key, body)) {
     skipped += 1;
     return;
   }
   let lastError;
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     try {
-      await s3Client.send(
-        new PutObjectCommand({ Bucket: bucket, Key: key, Body: await readFile(file), ContentType: contentTypeFor(file) }),
-      );
+      await s3Client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentTypeFor(file) }));
       uploaded += 1;
       return;
     } catch (error) {
@@ -83,10 +82,11 @@ async function uploadOne(file) {
   throw lastError;
 }
 
-async function objectExists(key) {
+// R2's ETag for a single-part upload is the MD5 of its content.
+async function objectMatches(key, body) {
   try {
-    await s3Client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
-    return true;
+    const head = await s3Client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return head.ETag?.replace(/"/g, "") === createHash("md5").update(body).digest("hex");
   } catch (error) {
     const status = error?.$metadata?.httpStatusCode;
     const code = error?.Code ?? error?.name;

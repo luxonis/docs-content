@@ -12,6 +12,22 @@ def get_or_parse_xml(path: str):
     return parsed_files[path]
 
 
+member_compounds = {}
+
+def load_member_index(index: ET.ElementTree):
+    for compound in index.getroot().findall("compound"):
+        for member in compound.findall("member"):
+            member_compounds.setdefault(member.get("refid"), []).append(compound.get("refid"))
+
+
+def find_memberdef(refid: str):
+    for compound in member_compounds.get(refid, []):
+        memberdef = get_or_parse_xml(f"{compound}.xml").find(f".//memberdef[@id='{refid}']")
+        if memberdef is not None:
+            return memberdef
+    return None
+
+
 def get_nullable_field(
     element: ET.Element, tag: str, default=None, get_text: bool = True
 ):
