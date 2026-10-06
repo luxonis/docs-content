@@ -194,7 +194,7 @@ function parsePackage(raw) {
       .replace(/^article:\/\//, "")
       .replace(/\.+$/, ""),
     destinationDir,
-    referenceDir: `${id}-api-reference`,
+    referenceDir: raw.reference_dir ? safeRelativePath(raw.reference_dir, "reference_dir", id) : `${id}-api-reference`,
   };
 }
 

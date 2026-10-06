@@ -2,146 +2,67 @@ name: Update TypeScript API references
 
 on:
   workflow_dispatch:
-  # schedule:
-  #   # Check upstream frontend library references every Monday at 05:30 UTC.
-  #   - cron: "30 5 * * 1"
+    inputs:
+      runtime_ref:
+        description: Runtime revision containing the shared TypeDoc renderer
+        default: main
+        required: true
 
 concurrency:
   group: update-typedoc-references
   cancel-in-progress: false
 
 jobs:
-  prepare:
-    name: Read reference-export manifest
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: read
-    outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "24"
-      - id: matrix
-        name: Build package matrix
-        run: |
-          echo "matrix=$(node tools/typedoc_reference/workflow.mjs matrix \
-            --manifest tools/typedoc_reference/packages.toml)" >> "$GITHUB_OUTPUT"
-
-  export:
-    name: Export ${{ matrix.id }}
-    needs: prepare
+  import:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
       pull-requests: write
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      DOCS_CONTENT_BUCKET: docs-content
+      R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || secrets.R2_ASSETS_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || secrets.R2_ASSETS_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ matrix.node_version }}
-      - id: source_ref
-        name: Resolve source ref
+      - name: Validate private runtime read access
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          DOCS_RUNTIME_READ_TOKEN: ${{ secrets.DOCS_RUNTIME_READ_TOKEN }}
         run: |
-          node tools/typedoc_reference/workflow.mjs resolve-source-ref \
-            --manifest tools/typedoc_reference/packages.toml \
-            --package-id "${{ matrix.id }}" \
-            --github-output "$GITHUB_OUTPUT"
-      - name: Validate source SSH key
-        env:
-          TYPEDOC_REFERENCE_SOURCE_SSH_KEY: ${{ secrets.TYPEDOC_REFERENCE_SOURCE_SSH_KEY }}
-        run: |
-          if [ -z "$TYPEDOC_REFERENCE_SOURCE_SSH_KEY" ]; then
-            echo "::error title=Missing source SSH key::Configure TYPEDOC_REFERENCE_SOURCE_SSH_KEY with a read-only deploy key for the private source repository."
+          if [ -z "$DOCS_RUNTIME_READ_TOKEN" ]; then
+            echo "::error::Configure DOCS_RUNTIME_READ_TOKEN with read access to luxonis/docs-runtime."
             exit 1
           fi
-      - name: Check out ${{ matrix.source }} at ${{ steps.source_ref.outputs.source_ref }}
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
-          repository: ${{ matrix.source }}
-          ref: ${{ steps.source_ref.outputs.source_ref }}
-          path: upstream
+          repository: luxonis/docs-runtime
+          ref: ${{ inputs.runtime_ref }}
+          token: ${{ secrets.DOCS_RUNTIME_READ_TOKEN }}
+          path: _runtime
           persist-credentials: false
-          ssh-key: ${{ secrets.TYPEDOC_REFERENCE_SOURCE_SSH_KEY }}
       - uses: actions/setup-node@v5
         with:
-          node-version: ${{ matrix.node_version }}
+          node-version: '24'
           cache: npm
-          cache-dependency-path: upstream/package-lock.json
-      - id: source
-        name: Record immutable source revision
-        run: |
-          echo "source_sha=$(git -C upstream rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Install source dependencies
-        working-directory: upstream
-        run: npm ci
-      - name: Generate strict API reference
-        run: |
-          node tools/typedoc_reference/workflow.mjs export \
-            --manifest tools/typedoc_reference/packages.toml \
-            --package-id "${{ matrix.id }}" \
-            --source-root "$GITHUB_WORKSPACE/upstream" \
-            --output-dir "$RUNNER_TEMP/typedoc-reference-${{ matrix.id }}" \
-            --source-ref "${{ steps.source_ref.outputs.source_ref }}" \
-            --source-sha "${{ steps.source.outputs.source_sha }}"
-      - id: apply
-        name: Apply changed generated tree
-        run: |
-          node tools/typedoc_reference/workflow.mjs apply \
-            --manifest tools/typedoc_reference/packages.toml \
-            --package-id "${{ matrix.id }}" \
-            --reference-dir "$RUNNER_TEMP/typedoc-reference-${{ matrix.id }}" \
-            --repository-root "$GITHUB_WORKSPACE" \
-            --source-ref "${{ steps.source_ref.outputs.source_ref }}" \
-            --source-sha "${{ steps.source.outputs.source_sha }}" \
-            --release-notes "$RUNNER_TEMP/typedoc-reference-${{ matrix.id }}-release-notes.md" \
-            --github-output "$GITHUB_OUTPUT"
-      - name: Commit generated reference updates
-        if: steps.apply.outputs.changed == 'true'
+          cache-dependency-path: _runtime/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: _runtime
+      - name: Verify released artifacts and regenerate both references
         env:
-          BRANCH: automation/typedoc-reference-${{ matrix.id }}
-        run: |
-          git config user.name "luxonis-docs-bot"
-          git config user.email "docs-bot@luxonis.com"
-          git fetch origin "$BRANCH" || true
-          git switch -C "$BRANCH"
-          git add -- \
-            "${{ steps.apply.outputs.reference_destination_dir }}" \
-            "${{ steps.apply.outputs.parent_data_path }}"
-          git commit -m "${{ steps.apply.outputs.pr_title }}"
-          remote_sha=$(git ls-remote --heads origin "$BRANCH" | awk '{print $1}')
-          if [ -n "$remote_sha" ]; then
-            lease="refs/heads/$BRANCH:$remote_sha"
-          else
-            lease="refs/heads/$BRANCH:"
-          fi
-          git push --force-with-lease="$lease" origin "HEAD:refs/heads/$BRANCH"
-      - name: Create or update pull request
-        if: steps.apply.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: automation/typedoc-reference-${{ matrix.id }}
-          PR_TITLE: ${{ steps.apply.outputs.pr_title }}
-          PR_BODY: ${{ runner.temp }}/typedoc-reference-${{ matrix.id }}-release-notes.md
-          REVIEWER: TimurMuradian
-        run: |
-          pr_number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
-          if [ -n "$pr_number" ]; then
-            gh pr edit "$pr_number" \
-              --title "$PR_TITLE" \
-              --body-file "$PR_BODY" \
-              --add-reviewer "$REVIEWER"
-          else
-            gh pr create \
-              --base main \
-              --head "$BRANCH" \
-              --title "$PR_TITLE" \
-              --body-file "$PR_BODY" \
-              --reviewer "$REVIEWER"
-          fi
+          DOCS_CONTENT_DIR: ${{ github.workspace }}
+        run: node _runtime/tools/generate-frontend-references.mjs
+      - name: Open reference update PR
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: automation/frontend-library-references
+          commit-message: 'docs: update frontend library API references'
+          title: 'docs: update frontend library API references'
+          body: |
+            Regenerated Viewer Common and Pipeline Library references from verified
+            TypeDoc reflection models in docs-content R2. Both artifacts for every
+            indexed version were verified before generating either reference tree.
+            Handwritten homepages and guides are preserved.
+          add-paths: |
+            docs/software-v3/depthai/tools/frontend-libraries/depthai-viewer-common/api-reference
+            docs/software-v3/depthai/tools/frontend-libraries/depthai-pipeline-lib/api-reference
+            config/frontend-libraries-release.json

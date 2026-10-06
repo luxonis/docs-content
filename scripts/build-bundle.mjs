@@ -399,6 +399,15 @@ async function buildLibraryCache(inventory) {
   const usedLibraries = [...new Set(usages.map((usage) => usage.library))].filter((library) => libraries[library]);
   const manifests = {};
   for (const library of usedLibraries) {
+    if (["depthai-viewer-common", "depthai-pipeline-lib"].includes(library)) {
+      const release = JSON.parse(await readFile("config/frontend-libraries-release.json", "utf8"));
+      const manifest = { language: "javascript", latestVersion: release.versions[0], versions: release.versions };
+      manifests[library] = manifest;
+      const manifestPath = path.join(cacheDir, "manifests", `${library}.json`);
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+      inventory[`${libraryCacheRoot}/manifests/${library}.json`] = { sha256: await hashFile(manifestPath), bytes: (await stat(manifestPath)).size };
+      continue;
+    }
     const response = await fetch(`https://docs-assets.luxonis.com/libs/${library}/manifest.json`);
     if (!response.ok) throw new Error(`Failed to fetch manifest for ${library}: ${response.status} ${response.statusText}`);
     const manifest = await response.json();
@@ -426,6 +435,8 @@ async function buildLibraryCache(inventory) {
   }
 
   for (const [library, versions] of schemaVersionsByLibrary) {
+    // Frontend TypeDoc models already live in docs-content at immutable version keys.
+    if (["depthai-viewer-common", "depthai-pipeline-lib"].includes(library)) continue;
     for (const version of [...versions].filter(Boolean)) {
       const response = await fetch(`https://docs-assets.luxonis.com/libs/${library}/${version}/schema`);
       if (!response.ok) {
