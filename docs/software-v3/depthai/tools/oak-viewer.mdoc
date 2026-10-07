@@ -1,11 +1,20 @@
 ---
 title = "OAK Viewer"
-description = "OAK Viewer is a GUI tool for real-time visualization and configuration of OAK cameras based on DepthAI v3. It supports USB and PoE cameras, allowing you to run demos, visualize streams, and configure AI models and camera settings."
+description = "OAK Viewer is a desktop app for real-time visualization and configuration of OAK cameras based on DepthAI v3. Preview stereo, neural and ToF depth, point clouds and AI models, recalibrate the device, and manage OS updates over USB or Ethernet."
 ---
 
 # OAK Viewer
 
-OAK Viewer is a GUI application that allows you to easily evaluate the camera by visualizing its output in real-time.
+OAK Viewer is a desktop application for evaluating OAK cameras without writing any code. Connect a camera over USB or Ethernet, pick a pipeline, and see depth, point clouds, and neural network results from the device in real time. It works with every RVC2 (OAK) and RVC4 (OAK4) device, because it connects through DepthAI v3.
+
+With OAK Viewer you can:
+- Compare classical **stereo depth**, on-device **neural depth (LENS)**, and **Neural Assisted Stereo** on the same scene, as a depth map and as a colored point cloud.
+- Run AI models from the Luxonis Model Zoo and see their detections overlaid on the video.
+- Check and recover depth quality with **Dynamic Calibration**.
+- Tune sensors, stereo filters, and model parameters, and inspect the DepthAI pipeline the Viewer builds.
+- Update Luxonis OS (RVC4) or the bootloader (RVC2), and set up devices in {% link href="article://cloud.hub.connect-oak" %}Luxonis Hub{% /link %}.
+
+{% img src="software/depthai-viewer/viewer_pipeline_1.webp" preview=true /%}
 
 ## Download
 {% alert status="note" %}
@@ -14,70 +23,146 @@ If you are updating OAK Viewer via {% link href="article://software-v3.oak-apps.
 
 {% partial file="software/install/install-oakviewer" /%}
 
-## Features
+## Connecting a device
 
-### Local Viewer and OAK4 Default App
+When OAK Viewer starts, the **Dashboard** lists every OAK device it can find over USB and Ethernet. Each device card shows the platform (RVC2 or RVC4), OS version, power state, and connection. Click **Connect** to open the device. You can also switch devices at any time from the selector in the top bar.
 
-{% alert status="note" %}
-Please note that all features of Viewer work only in Chrome. The local version includes a bundled Chrome browser. However, the web version can be opened in any browser, albeit with some limitations. All browsers should support RAW streams. Encoded streams and features based on them are supported only in Chrome because they require the full set of the [WebCodecs API](https://developer.mozilla.org/en-US/docs/Web/API/VideoDecoder), which currently only Chrome provides with high quality and performance.
+If your device isn't listed (for example, it's on a different subnet), open the device selector and choose **Add Custom IP**. See {% link href="scroll-to://Troubleshooting" %}Troubleshooting{% /link %} if the device still doesn't appear.
+
+While connecting, the Viewer measures the bandwidth between your computer and the camera. It then opens the best pipeline the device supports and your connection can sustain. For a depth-capable OAK4 that is usually **Neural Assisted 3D**.
+
+## Pipelines
+
+The **Pipelines** section of the sidebar is the main way to use OAK Viewer. Each pipeline is a ready-made DepthAI pipeline built for one task. The Viewer shows only the pipelines your device supports. Hover over a pipeline to see what it does.
+
+| Pipeline | What it's for | Devices |
+| --- | --- | --- |
+| **Stereo 3D** | Depth from classical stereo matching, plus a colored point cloud | Stereo devices |
+| **Neural 3D** | Depth from the on-device neural stereo model (LENS), plus a point cloud | Stereo RVC4 devices |
+| **Neural Assisted 3D** | Neural depth fused with classical stereo into one dense depth map | Stereo RVC4 devices |
+| **Vision ToF** | Depth and point cloud from the Time-of-Flight sensor | ToF devices |
+| **Vision AI** | A neural network running on the color camera, with annotations on the video | All devices |
+| **Dynamic Calibration** | Check calibration quality and recalibrate the stereo pair | Stereo devices |
+| **Advanced** | Every stream, configurable stereo depth, a selectable model, and device sensors | Devices with a color camera |
+
+### Depth pipelines
+
+OAK Viewer lets you compare all depth methods side by side on your own scene. Switch between the depth pipelines while pointing the camera at the same view.
+
+- **Stereo 3D** computes depth with the stereo hardware block of the device, using the calibrated left and right cameras. On devices with an IR dot projector, the projector is enabled to add texture to plain surfaces. To tune the stereo algorithm itself, use the **Advanced** pipeline.
+- **Neural 3D** replaces classical matching with {% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" %}LENS (Luxonis Edge Neural Stereo){% /link %}, a neural network that runs fully on the device. It handles low-texture surfaces, repetitive patterns, reflections, and difficult lighting much better than classical stereo. In **Configure → Models** you can choose the model size, which trades resolution for frame rate:
+  - **Large**: 768x480 (default)
+  - **Medium**: 576x360
+  - **Small**: 480x300
+  - **Nano**: 384x240
+
+  You can also adjust the **Confidence Threshold** and **Edge Threshold** to filter out uncertain pixels.
+- **Neural Assisted 3D** uses {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo{% /link %}: a small neural depth model guides the classical stereo block. You get the robustness of neural depth with the full-resolution detail and accuracy of stereo, which makes it a good general-purpose choice.
+- **Vision ToF** uses the Time-of-Flight sensor on ToF-equipped devices. In **Configure → ToF** you can choose the **Low Range**, **Mid Range**, or **High Range** preset.
+
+{% alert status="note" title="Neural depth requires OAK4" %}
+**Neural 3D** and **Neural Assisted 3D** run only on RVC4 (OAK4) stereo devices. They don't appear in the sidebar for RVC2 devices. To compare the depth methods in more detail, see the {% link href="article://overview.toplevel-features.depth" %}Depth overview{% /link %}.
 {% /alert %}
 
-It is possible to run the Viewer as a local application or as a default app that can be installed during device setup. Both versions provide similar features. The main difference is that the default app on OAK4 works only with the device itself. On the other hand, the local version includes a device selector in the header that displays all OAK cameras the Viewer can detect, including devices available via Ethernet and USB. The Viewer uses DepthAI V3 for connections, so any RVC2 or RVC4 device is supported.
+All depth pipelines show a **Point Cloud** panel, computed in the Viewer from the depth and color streams. Use the **Maximum Distance** slider in the depth panel to cut off the background.
 
-{% img src="software/depthai-viewer/viewer_pipeline_3.webp" preview=true /%}
+### Vision AI
 
-The local version uses WebSocket for communication between the frontend and backend, and therefore it is limited only by the speed of the local network. The default app supports two modes. The first mode involves a direct connection to the device, typically using https://device-IP:9000. The exact URL can be found in the application logs. A self-signed certificate is required for the encoded streams to function properly. If multiple applications are running, the second port 9001 is used. It is recommended to verify the exact URL in the application logs.
-
-The second option to open the Viewer as a default app is through remote access. Internally, WebRTC is used, and therefore the theoretical bandwidth throughput supported is around 400 Mbps locally. It can be lower when the connection is over the internet, depending on actual connectivity. In this case, the URL will look like this: https://viewer.luxonis.app/1.2.1/?t=xxxx. The specific URL can be found in the application logs, or the UI can be opened remotely via the Hub, where the correct URL is available.
-
-{% alert status="note" %}
-Please note that this URL is valid only for 15 minutes and is then regenerated. It is not necessary to reopen the UI, as it will automatically refresh, but it is not possible to bookmark this URL.
-{% /alert %}
-
-### Pipelines
-
-You can choose from four predefined pipelines. Each pipeline uses its own DepthAI pipeline.
-- **Vision 3D**: Focused on output from the main camera and point clouds.
-- **Vision AI**: Focused on outputs from selected neural network (NN) model and their annotations.
-- **Dynamic Calibration**: You can {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}recalibrate{% /link %} your device in this pipeline. All OAK Series 2 full stereo lineup (excluding FFC) and OAK Series 4 full stereo lineup are supported. [Learn more.](https://discuss.luxonis.com/blog/6346-dynamic-calibration-keeping-stereo-depth-accurate)
-- **Advanced**: Allows in‑depth configuration of all features and access to calibration data.
-
-{% img src="software/depthai-viewer/viewer_pipeline_1.webp" preview=true /%}
-
-### Streams and Pipeline Graph
-
-There are two main tabs available in the Viewer. The first one is **Streams**. It displays a predefined set of streams that the device can provide. These streams depend on the supported features, such as the main RGB camera, left/right cameras (if available), depth stream, temperature, etc. Additionally, there is a stream from the selected NN model. These models are loaded from the Luxonis Models ZOO. If a YOLO model is selected, annotations can be displayed on the RGB camera stream, and so on. Among the streams, there is also the depth and point cloud, which are computed on the frontend based on depth and RGB data to be bandwidth-efficient. All these features offer simple configuration options.
+Vision AI runs a neural network on the main color camera and draws its output on the video. Use **Swap Model** in the header to choose a different model. You can also adjust its parameters, such as **Confidence Threshold**, **IoU Threshold**, **Maximum Detections**, and which **Labels** to show. The available models cover object detection (YOLOv6 nano, COCO classes), pose estimation (YOLOv8 nano pose), face detection (YuNet), monocular depth (MiDaS v2), and open-vocabulary detection (YOLO-World, RVC4 only).
 
 {% alert status="warning" title="Custom models cannot be uploaded in OAK Viewer" %}
 OAK Viewer supports only a selected subset of Luxonis Models Zoo models. Users cannot upload custom models or run models outside that subset. See the {% link href="article://cloud.tutorials.use-custom-models-on-hub-ai" %}Use custom models on HubAI{% /link %} tutorial.
 {% /alert %}
 
-The second tab is **Pipeline Graph**. This tab shows the active pipeline that the Viewer backend has created in DepthAI V3. It provides a visual representation of all nodes, their parameters, and connections.
+{% img src="software/depthai-viewer/viewer_pipeline_4.webp" preview=true /%}
 
-### Streams features in Advanced Pipeline
+### Dynamic Calibration
 
-The following actions are available on the Streams screen:
-- **Configuration**: Allows configuration of sensors, stereo depth, and advanced settings.
-- **Neural Network**: Displays a list of NN models from the Luxonis ZOO that can be quickly tested and configured.
-- **Streams**: Shows a list of all streams available on the device based on the current configuration.
-- **Point Cloud**: Displays a real-time point cloud based on depth data and colored by the RGB camera.
-- **Panel Layout**: Provides a quick way to set the layout of visible panels.
+Stereo depth relies on an accurate calibration between the left and right cameras. Mechanical shocks and temperature changes can shift that calibration over time. The Dynamic Calibration pipeline {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}recalibrates{% /link %} the device using the natural scene in front of it, so no calibration target is needed.
+
+1. Open **Dynamic Calibration** and click **Check Calibration**. The **Calibration Details** panel shows the current calibration quality: **Good**, **Improve**, or **Recalibrate**.
+1. If needed, click **Recalibrate**. Slowly sweep the camera across a scene with texture across the whole field of view and even lighting, until the coverage grid is filled.
+1. The new calibration is flashed to the device automatically. You can switch back to the **Factory** or **Previous** calibration at any time.
+
+All OAK Series 2 stereo devices (excluding FFC) and OAK Series 4 stereo devices are supported. [Learn more about Dynamic Calibration.](https://discuss.luxonis.com/blog/6346-dynamic-calibration-keeping-stereo-depth-accurate)
+
+{% img src="software/depthai-viewer/viewer_pipeline_3.webp" preview=true /%}
+
+### Advanced
+
+The Advanced pipeline combines everything in one place: the camera streams, configurable stereo depth and point cloud, a selectable neural network, and the available device sensors (IMU, thermal, and IR projectors). Use it to explore and fine-tune the full device. In **Configure → Advanced** you can choose a stereo depth preset (**Default**, **Robotics**, **Face**, **High Detail**, **Fast Density**, **Fast Accuracy**) and adjust individual stereo filters, such as the spatial, speckle, temporal, and median filters, or the left-right check. For what each setting does, see {% link href="article://hardware.platform.depth.configuring-stereo-depth" %}Configuring Stereo Depth{% /link %}.
 
 {% img src="software/depthai-viewer/viewer_pipeline_2.webp" preview=true /%}
 
+### Why is a pipeline disabled?
+
+Each pipeline needs a minimum bandwidth between your computer and the camera. When the measured bandwidth is too low, the pipeline is shown with a warning icon and can't be selected. Its tooltip shows the measured speed. To measure again, for example after you change the cable, click the refresh button next to the pipeline list.
+
+| Pipeline | Approximate bandwidth required |
+| --- | --- |
+| Stereo 3D, Neural Assisted 3D | 690 Mbps |
+| Neural 3D | 580 Mbps |
+| Dynamic Calibration | 500 Mbps |
+| Vision ToF, Advanced | 400 Mbps |
+| Vision AI | 95 Mbps |
+
+A USB 2.0 connection is not enough for the depth pipelines. Use a USB 3 cable and port (USB 3.1 with 10 Gbps for the best results), or a gigabit Ethernet connection.
+
+## Working with streams
+
+The **Streams** tab shows the live output of the current pipeline, one stream per panel. The **Pipeline** tab shows the DepthAI pipeline the Viewer built for it: every node, its parameters, and the connections between nodes. This is a good starting point if you want to recreate the same pipeline in your own DepthAI code.
+
+The header above the panels gives you:
+- **Configure**: the settings available for the current pipeline. Depending on the pipeline, these are grouped into **Sensors** (resolution, FPS, maximum distance), **Preview**, **Advanced** (stereo depth), **Calibration**, **Models** (neural depth), and **ToF**.
+- **Swap Model**: choose and configure the neural network (Vision AI and Advanced).
+- **Streams**: show or hide individual streams, including the point cloud.
+- **Performance Metrics**: show frame rate and throughput on every panel.
+
 ### Stream panel
 
-Every stream panel has a unique name, resolution, and several performance metrics. It includes the following FPS metrics:
-- **Camera**: The FPS requested based on the configuration.
-- **Network**: The FPS delivered over the network.
-- **Decoding**: The FPS decoded on the client side.
-- **Rendering**: The FPS rendered on the client side.
+Each panel shows the stream name and resolution. With performance metrics turned on, it also shows:
+- **Target**: the frame rate requested by the configuration.
+- **Network**: the frame rate received by the browser for this stream.
+- **Decode**: the frame rate decoded into renderable data.
+- **Render**: the frame rate drawn by the panel.
+- **Throughput**: the network data received for this stream. This doesn't include traffic between DepthAI and the device.
 
-Throughput is calculated as the sum of all the frames actually delivered to the client in the browser over the network from the Viewer backend. It doesn’t include traffic between DepthAI and the device. Other buttons provide options to control which annotations are visible, panel position, and fullscreen mode.
+From the panel menu you can toggle annotations, move the panel, switch to fullscreen, or close the stream.
 
-{% img src="software/depthai-viewer/viewer_pipeline_4.webp" preview=true /%}
+## Device management
 
-## Troubleshooting device discovery
+Use the device card on the Dashboard, or the sidebar while connected, to manage the device:
+- **OS updates (RVC4)**: when the device runs an older Luxonis OS than the Viewer requires, the Viewer offers to update it. You can also check for an update from the device card.
+- **Bootloader updates (RVC2)**: the Viewer prompts you to update an outdated bootloader on Ethernet devices.
+- **Luxonis Hub (RVC4)**: **Set Up**, **Add To Hub**, or **Change Hub Team** to manage the device remotely. See {% link href="article://cloud.hub.connect-oak" %}Connect OAK to Hub{% /link %}.
+- **App Store (RVC4)**: browse and install OAK Apps on the device.
+- **Power status (RVC4)**: the device card shows **Full Power** (PoE+ or USB-C Power Delivery) or **Limited Power** (15 W budget). Heavier pipelines can make a device on limited power disconnect.
+- **Motion Stats**: live IMU data, available in Stereo 3D and Advanced.
+- **Logs**: view and download the Viewer logs. Attach them when you report an issue on [Discuss](https://discuss.luxonis.com/) or to support.
+
+You can switch between light, dark, and system theme, and between metric and imperial units, from the menu in the top-right corner.
+
+## Desktop app and OAK4 default app
+
+{% alert status="note" %}
+All Viewer features work only in Chrome. The desktop app includes a bundled Chrome browser. The web version can be opened in any browser, but with some limitations. All browsers support RAW streams. Encoded streams, and the features based on them, work only in Chrome, because they need the full [WebCodecs API](https://developer.mozilla.org/en-US/docs/Web/API/VideoDecoder).
+{% /alert %}
+
+You can run OAK Viewer as a desktop app on your computer, or as the default app installed on an OAK4 device during setup. Both provide the same pipelines. The default app works only with the device it runs on. The desktop app can connect to any OAK camera it can reach over Ethernet or USB, and adds device management features such as OS updates, Hub setup, and the App Store.
+
+The desktop app streams from its local backend over WebSocket, so it is limited only by the speed of your connection to the camera.
+
+The OAK4 default app can be opened in two ways:
+- **Directly on the device**, usually at `https://<device-IP>:9000`. If another app is already using that port, `9001` is used instead. Check the application logs for the exact URL. A self-signed certificate is needed for the encoded streams to work.
+- **Through remote access**, over WebRTC. The theoretical throughput is around 400 Mbps on a local network, and lower over the internet, depending on your connection. The URL looks like `https://viewer.luxonis.app/1.2.1/?t=xxxx`. You can find it in the application logs, or open the Viewer remotely from Luxonis Hub.
+
+{% alert status="note" %}
+The remote access URL is valid for only 15 minutes and is then regenerated. An open Viewer refreshes automatically, but you can't bookmark the URL.
+{% /alert %}
+
+## Troubleshooting
+
+### Device is not listed
 
 {% alert status="warning" title="Device visible in oakctl, missing in OAK Viewer" %}
 `oakctl list` and OAK Viewer can disagree on some networks. `oakctl` discovery uses mDNS, while DepthAI discovery used by OAK Viewer depends on local network broadcast behavior.
@@ -86,14 +171,42 @@ Throughput is calculated as the sum of all the frames actually delivered to the 
 1. Update to the latest versions:
    - Run `oakctl self-update` on the host.
    - Run `oakctl device update` for the camera.
-1. Verify the host and camera are on the same subnet and that broadcast traffic is not blocked on your network.
-1. Check firewall rules on the host:
+1. Verify the host and camera are on the same subnet and that broadcast traffic is not blocked on your network. If they are on different subnets, connect with **Add Custom IP**.
+1. Check firewall rules on the host (on Ubuntu, `ufw` blocks discovery by default):
    - Allow `11491/udp` for discovery.
    - Allow `11490/tcp` for XLink connection.
+1. On OAK4 devices, make sure **DepthAI Peripheral Mode** is enabled (see {% link href="article://cloud.hub.connect-oak" %}device setup options{% /link %}). Without it, `oakctl` can see the device, but DepthAI and OAK Viewer can't connect to it.
 1. Disable VPN temporarily and test again.
 1. If the host has multiple interfaces (for example Wi-Fi and Ethernet), set routing so the camera subnet is reached through the correct interface.
 
+For USB devices, open the device selector and choose **USB Device Troubleshooting**.
+
+### Connection is too slow
+
+If the Viewer reports **Insufficient USB speed** or **Bad Connection**, the link to the camera is too slow for the pipeline. Connect the camera to a USB 3 port with a USB 3 cable (avoid hubs and long passive extensions), or use gigabit Ethernet. See {% link href="scroll-to://Why is a pipeline disabled?" %}Why is a pipeline disabled?{% /link %}
+
+### Not enough power
+
+If the Viewer reports **Not enough power** or **Limited power**, the device can't sustain the selected pipeline:
+- **RVC4**: use USB-C Power Delivery (15 W minimum, 30 W recommended) or PoE+ (802.3at, 30 W).
+- **RVC2**: use a USB Y-adapter to provide additional power.
+
+### Application already running
+
+Only one application can use a device at a time. If the Viewer reports **Application already running**, close the other application, including other open Viewer windows. On OAK4, the desktop app can stop the running OAK App for you when you choose **Continue to Viewer**.
+
 ## Release Notes
+
+### Version 4.1.6 (September 24, 2026)
+- Default Neural Depth FPS increased for all models
+
+### Version 4.1.5 (September 18, 2026)
+- Performance improvements across the board
+- Significant stability improvements
+- Overhauled OS update flow (RVC4)
+- Power status handling (RVC4)
+- macOS releases now use DMG installers
+- UI/UX improvements
 
 ### Version 3.9.8 (September 1, 2026)
 - Added support for bootloader updates on RVC2 devices
