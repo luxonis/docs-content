@@ -1,13 +1,79 @@
 ---
 title = "Connection lifecycle"
-description = "Connection lifecycle guide placeholder."
+description = "How a custom frontend connects, discovers streams, and exchanges service requests."
 layout = "article"
 ---
 
 # Connection lifecycle
 
-This guide is awaiting authored content.
+A custom frontend loads as a web application, then opens a separate connection to the DepthAI backend. This guide follows the [raw-stream example](https://github.com/luxonis/oak-examples/tree/main/custom-frontend/raw-stream) and the documented Viewer Common 4.2.0 interfaces. Use the {% link href="article://software-v3.depthai.tools.frontend-libraries.getting-started" %}getting started guide{% /link %} to run it.
 
-Planned content: connection setup, lifecycle events, cleanup, and documented errors, verified against the selected release.
+## Addresses and responsibilities
 
-See {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common.api-reference" %}Viewer Common API reference{% /link %}.
+In the example's local peripheral setup, the Python backend runs on your computer and communicates with the OAK device.
+
+| Address or component | Responsibility |
+| --- | --- |
+| `http://localhost:8082` | The example's Python HTTP server delivers the built React application. |
+| `ws://localhost:8765` | The local `RemoteConnection` endpoint accepts the frontend connection for streams and services. |
+| Vite development URL | Delivers the frontend during development; the DepthAI backend must still be running separately. |
+| OAK device | Runs the device side of the DepthAI pipeline and supplies camera frames. |
+
+`localhost` refers to the machine where the browser runs. If the browser and backend run on different machines, use a reachable backend address and configure the servers for that arrangement. Loading the frontend successfully does not establish that the backend connection works.
+
+## From startup to frames
+
+1. **Prepare the backend.** Python creates `dai.RemoteConnection(serveFrontend=False)`. It registers a camera output as `"Raw Stream"` and a handler as `"Message Service"`, then starts the pipeline. The separate HTTP server serves `frontend/dist`.
+2. **Load the frontend.** The browser downloads the HTML, JavaScript, and styles. `BrowserRouter` supplies routing state; `DepthAIContext` composes the shared data, connection, and visualizer runtime providers.
+3. **Resolve connection settings.** For the local example, `?ws_url=ws://localhost:8765` specifies the backend endpoint. The shared data provider also supports connection configuration supplied by the host application, and WebRTC credentials supplied through `t` and `cid`.
+4. **Open the transport.** The connection provider delegates to `useCreateConnection`, which creates and initializes a `DAIConnection`. `useDaiConnection().connected` becomes true when the underlying connection opens. This reports an open connection; topic discovery and the first frame can still be pending.
+5. **Discover topics and subscribe.** Backend topic information populates `topics`. The connection tracks the enabled topics and subscribes to their data. `Streams` displays the selected streams; `defaultTopics={['Raw Stream']}` requests automatic selection of the example's camera topic. Topic names must match the backend registration.
+6. **Decode and render frames.** Incoming stream messages pass through the visualizer's decoding and rendering stack. `Streams` supplies the stream panels, so the application does not need to parse image payloads itself.
+7. **Exchange service requests.** When the user clicks Send, `postToService` requests `"Message Service"` with the entered text. Python invokes the registered handler and returns `{"response": "Message received"}`. The frontend callback receives the decoded response envelope and the example logs it in the browser console.
+
+## Choose the connection settings
+
+For a frontend that owns its endpoint configuration, supply it explicitly:
+
+```tsx
+<DepthAIContext
+  connectionConfig={{ type: 'ws', wsUrl: 'ws://localhost:8765' }}
+>
+  <App />
+</DepthAIContext>
+```
+
+For the URL-driven local flow, use `ws_url`. WebRTC uses an authentication token and client ID, provided through `t` and `cid` or a WebRTC `connectionConfig`. Avoid mixing settings from different connection modes in one URL. See {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common.api-reference.dataproviderprops" %}DataProviderProps{% /link %} for the configuration types.
+
+For remote access, use the connection information supplied by Luxonis Hub. Follow {% link href="article://cloud.api.guides.streaming-and-visualizer" %}Hub streaming and visualizer{% /link %} and the [advanced frontend example](https://github.com/luxonis/oak-examples/tree/main/custom-frontend/open-vocabulary-object-detection) for WebRTC and HTTPS setup. HTTPS and encoded-stream requirements depend on the browser features and transport used; a local raw-stream setup does not establish remote deployment compatibility.
+
+## Separate polling from user actions
+
+`DepthAIContext.activeServices` selects services to poll while the connection is alive. It does not register Python handlers. The raw-stream example also includes its message service in `activeServices`, so backend logs can contain polling activity as well as requests initiated by the Send button.
+
+For a service used only by a button, call `postToService` when the user acts and leave that service out of `activeServices`. Validate that the connection is available before sending, show pending and error states, and handle the response rather than assuming that sending succeeded. The API exposes response and error callbacks plus a request timeout; check {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common.api-reference.daiconnection" %}DAIConnection{% /link %} for the selected release's signature.
+
+## Handle connection changes
+
+Read state through {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common.api-reference.usedaiconnection" %}useDaiConnection{% /link %}:
+
+- `connected` controls whether connection-dependent actions should be available.
+- `topicsLoading` and `topics` describe discovery separately from transport readiness.
+- `unsupportedTopics` identifies streams reported as unsupported by the visualizer.
+- `pipeline`, `fullPipeline`, and `pipelineState` hold pipeline information as it arrives. Your stream UI can be ready before all graph data is available.
+
+On reconnect, close, or disconnect, the hook marks the connection disconnected and resets topics and pipeline state. Let the current context drive your UI instead of retaining a previous `daiConnection` instance or treating old topic data as current. Recovery behavior depends on the transport and host configuration; do not promise a fixed retry interval or successful reconnection.
+
+If your application creates a `DAIConnection` directly, its `dispose()` method closes the connection, stops service polling, and terminates the decoder worker. Tie that cleanup to the lifetime of the owner. In a provider-based application, keep connection ownership in the provider flow and clean up any listeners or timers your own components create.
+
+## Diagnose the stage that failed
+
+| Symptom | Check |
+| --- | --- |
+| The frontend does not load | Confirm the frontend build exists, `OAKAPP_STATIC_FRONTEND_PATH` points to `frontend/dist`, and the HTTP server is running. |
+| The page loads but stays disconnected | Confirm the Python backend is running and `ws_url` points to its WebSocket endpoint from the browser's machine. Inspect browser connection errors. |
+| Connected, but no camera frames | Confirm the pipeline is running, `Raw Stream` is advertised, and the topic is selected. An open transport alone does not prove frame delivery. |
+| Send produces no expected response | Confirm `Message Service` is registered under exactly that name, inspect backend logs, and handle service errors and timeouts. |
+| Works locally but fails remotely | Check reachable endpoints, Hub session credentials, and the advanced example's HTTPS and transport requirements. |
+
+The {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common.api-reference.connectiondata" %}ConnectionData reference{% /link %} describes the state fields in detail. The reference currently covers Viewer Common's main entry point; the `/visualizer` and `/vite` subpaths do not yet have separate documentation models.
