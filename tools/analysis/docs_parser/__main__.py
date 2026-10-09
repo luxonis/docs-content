@@ -2,11 +2,13 @@ from xml.etree import ElementTree as ET
 import json
 
 from complex_node import Root
+from utils import load_member_index
 
 
 def main():
     print("[parser] Parsing XML...")
     root = ET.parse(f"./xml/index.xml")
+    load_member_index(root)
 
     print("[parser] Parsing docs (JSON)...")
     docs = Root(root)
