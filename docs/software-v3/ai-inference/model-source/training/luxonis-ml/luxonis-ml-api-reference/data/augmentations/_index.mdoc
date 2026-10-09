@@ -12,6 +12,16 @@ Augmentation engines and custom transforms for LDF samples.
 
 This package provides the augmentation interface used by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %}. The default implementation is {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.albumentations_engine" scroll-to="albumentations_engine-Classes-AlbumentationsEngine" %}AlbumentationsEngine{% /link %}, which adapts LDF labels to Albumentations targets before transformation and converts them back after transformation.
 
+Table of Contents
+
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations" scroll-to="augmentations-Configuration" %}Configuration{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations" scroll-to="augmentations-Custom%20Transforms" %}Custom Transforms{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations" scroll-to="augmentations-Engine%20Interface" %}Engine Interface{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations" scroll-to="augmentations-Tips%20and%20Tricks" %}Tips and Tricks{% /link %}
+  - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations" scroll-to="augmentations-Tips%20and%20Tricks-Rotated%20Bounding%20Boxes%20Are%20Too%20Large" %}Rotated Bounding Boxes Are Too Large{% /link %}
+
+## Configuration
+
 Augmentation configuration is a list of records. Each record contains a `name` identifying an Albumentations transform or a transform registered in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom" scroll-to="custom-Attributes-TRANSFORMATIONS" %}TRANSFORMATIONS{% /link %}, optional `params`, optional `use_for_resizing`, and optional stage filtering through `apply_on_stages`. When `apply_on_stages` is omitted, the transform applies to `"train"`.
 
 ```python
@@ -99,6 +109,54 @@ A custom engine should subclass {% link href="article://software-v3.ai-inference
 - `batch_size` to tell {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}LuxonisLoader{% /link %} how many source samples are needed per augmented output.
 
 Engines may also override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.base_engine" scroll-to="base_engine-Classes-AugmentationEngine-Attributes-applied_augmentations" %}AugmentationEngine.applied_augmentations{% /link %} to report the configured paths and runtime parameters of their latest call.
+
+## Tips and Tricks
+
+### Rotated Bounding Boxes Are Too Large
+
+`Affine`, `Rotate`, `SafeRotate`, and `ShiftScaleRotate` can leave bounding boxes much larger than the objects in them once they rotate or shear the image. Tall or wide objects, such as standing people, show it the most.
+
+{% img src="https://raw.githubusercontent.com/luxonis/luxonis-ml/30a7530c1725538e1e9816b3d188e9df400db636/luxonis_ml/data/augmentations/media/bbox_rotation_original.png" alt="https://raw.githubusercontent.com/luxonis/luxonis-ml/30a7530c1725538e1e9816b3d188e9df400db636/luxonis_ml/data/augmentations/media/bbox_rotation_original.png" max-width="600" /%}
+
+The sample before augmentation.
+
+{% img src="https://raw.githubusercontent.com/luxonis/luxonis-ml/30a7530c1725538e1e9816b3d188e9df400db636/luxonis_ml/data/augmentations/media/bbox_rotation_largest_box.png" alt="https://raw.githubusercontent.com/luxonis/luxonis-ml/30a7530c1725538e1e9816b3d188e9df400db636/luxonis_ml/data/augmentations/media/bbox_rotation_largest_box.png" max-width="600" /%}
+
+Rotated with the default `rotate_method="largest_box"`.
+
+{% img src="https://raw.githubusercontent.com/luxonis/luxonis-ml/30a7530c1725538e1e9816b3d188e9df400db636/luxonis_ml/data/augmentations/media/bbox_rotation_ellipse.png" alt="https://raw.githubusercontent.com/luxonis/luxonis-ml/30a7530c1725538e1e9816b3d188e9df400db636/luxonis_ml/data/augmentations/media/bbox_rotation_ellipse.png" max-width="600" /%}
+
+The same rotation with `rotate_method="ellipse"`.
+
+A box says nothing about the shape of the object inside it, so after a rotation or a shear Albumentations has to guess the new box. The `rotate_method` parameter of these transforms selects the guess:
+
+- `"largest_box"` (default)`: Takes the box around the four transformed corners, as if the object filled its whole box. The box is never too small, but often too large. A *w*×*h* box rotated by *θ* becomes *w*|cos*θ*| + *h*|sin*θ*| wide.
+- `"ellipse"`: Takes the box around the transformed ellipse inscribed in the box. The box is tighter, but cuts off the corners of objects that fill their box. The same box becomes √(*w*2cos2*θ* + *h*2sin2*θ*) wide.
+
+A 120×315 person box rotated by 20° becomes 221 pixels wide with `"largest_box"` and 156 with `"ellipse"`. A square object rotated by 45° spans 1.41*w*, but `"ellipse"` gives it *w*. Without rotation or shear, both methods give the same box.
+
+Use `"ellipse"` when objects do not reach the corners of their boxes, as with people or animals. Keep `"largest_box"` for rectangular objects such as cars or screens. [Towards Rotation Invariance in Object Detection](https://arxiv.org/abs/2109.13488) shows that oversized boxes can make a detector worse than training without rotation at all.
+
+```python
+[
+    {
+        "name": "Affine",
+        "params": {
+            "rotate": [-30, 30],
+            "shear": [-15, 15],
+            "rotate_method": "ellipse",
+        },
+    },
+]
+```
+
+Check the augmented boxes before you train:
+
+```bash
+luxonis_ml data inspect <dataset> --aug-config augmentations.yaml
+```
+
+Add `--list-augmentations` to print the sampled rotation and scale of each `Affine`. Albumentations does not report the sampled shear.
 
 ## Child Pages
 

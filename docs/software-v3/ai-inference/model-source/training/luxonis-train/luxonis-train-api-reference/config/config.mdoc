@@ -1,0 +1,1912 @@
+---
+title = "config"
+description = "Generated API reference for luxonis_train.config.config."
+layout = "article"
+---
+
+# config
+
+Python API: `luxonis_train.config.config`
+
+The schema of the configuration file.
+
+Every section of the YAML file is a model here, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config" %}Config{% /link %} is the root. The models reject an unknown key, so a typo fails at load time.
+
+## Classes
+
+### AdaroundConfig
+
+Adaptive rounding of the weights during quantization.
+
+AIMET rounds a weight to the nearest quantized value by default. AdaRound instead learns the rounding from the calibration data, to reduce the quantization error.
+
+#### Attributes
+
+##### active
+
+Learn the rounding of the weights.
+
+##### default_beta_range
+
+The start and the end of the beta annealing.
+
+##### default_num_iterations
+
+How many iterations to optimize for. Left out, the AIMET default applies.
+
+##### default_reg_param
+
+The trade-off between the rounding loss and the reconstruction loss.
+
+##### default_warm_start
+
+The share of the iterations during which the rounding loss has no effect.
+
+### AIMETConfig
+
+Quantization with [AIMET](https://quic.github.io/aimet-pages/releases/latest/index.html).
+
+`luxonis_train quantize` runs a post-training quantization on the validation view, then a quantization-aware training, and exports the result.
+
+#### Methods
+
+##### serialize_enums
+
+```python
+def serialize_enums(value: Any) -> str:
+```
+
+Dump an enum member by its name.
+
+`default_data_type` and `quant_scheme` are strings in the schema, so a string passes through. An `Enum` member assigned after validation dumps as its `name`.
+
+**Parameters**
+
+- `value` (`Any`): The value of the field.
+
+**Returns**
+
+- `str`: The `name` of an `Enum` member, otherwise `value` unchanged.
+
+##### validate_config
+
+```python
+def validate_config(value: ParamValue) -> Any:
+```
+
+Load `config` from a JSON file when it is given as a path.
+
+The path may be local or remote; `LuxonisFileSystem` of `luxonis_ml` reads it. A dictionary passes through.
+
+**Parameters**
+
+- `value` (`ParamValue`): The raw value of the `config` field.
+
+**Returns**
+
+- `Any`: The parsed JSON for a path, otherwise `value`.
+
+**Raises**
+
+- `ValueError`: When the file cannot be read or parsed.
+
+#### Attributes
+
+##### active
+
+Quantize with AIMET. It also adds the AIMET callback to the training.
+
+##### adaround
+
+Adaptive rounding of the weights.
+
+##### batch_norm_reestimation
+
+Re-estimate the batch normalization statistics after the quantization-aware training. Without `config`, it selects the per-channel AIMET config.
+
+##### config
+
+Extra AIMET settings, inline or as the path of a JSON file. See the [AIMET documentation](https://quic.github.io/aimet-pages/releases/latest/techniques/runtime_config.html).
+
+##### cross_layer_equalization
+
+Balance the weight ranges across consecutive layers before the quantization.
+
+##### default_data_type
+
+The data type of a quantized value.
+
+##### default_output_bw
+
+The bit width of the activations.
+
+##### default_param_bw
+
+The bit width of the parameters.
+
+##### epochs
+
+How many epochs of quantization-aware training to run.
+
+##### fold_batch_norms
+
+Fold the batch normalization layers into the preceding layers. This happens before the quantization, or after the re-estimation when `batch_norm_reestimation` is set.
+
+##### max_calibration_images
+
+How many validation images calibrate the quantization. It takes the first images of the view. Left out, it uses the whole view. It is independent of `trainer.n_validation_batches`.
+
+##### optimizer
+
+The optimizer of the quantization-aware training.
+
+##### quant_scheme
+
+How AIMET chooses the quantization ranges.
+
+##### scheduler
+
+The scheduler of the quantization-aware training.
+
+##### sequential_mse
+
+Optimize the quantization of each layer against the output of the float model.
+
+### ArchiveConfig
+
+How the NN Archive is named and uploaded.
+
+#### Attributes
+
+##### name
+
+The name of the archive, without the suffix. Without it, `model.name` names the archive.
+
+##### upload_to_run
+
+Attach the archive to the tracked run.
+
+##### upload_url
+
+A remote location to upload the archive to as well.
+
+### AttachedModuleConfig
+
+The fields every attached module shares.
+
+`name` is the class name of a registered loss, metric, or visualizer, and `params` reaches its constructor.
+
+#### Attributes
+
+##### alias
+
+The name of this module in the logs and in the metric keys. Without it, the identifier is the class name. When that name repeats one in the same node, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-ModelConfig-Methods-check_unique_names" %}ModelConfig.check_unique_names{% /link %} derives an alias.
+
+##### identifier
+
+The alias of the module, or its class name without an alias.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> MetricModuleConfig(name="F1Score").identifier
+'F1Score'
+>>> MetricModuleConfig(name="F1Score", alias="f1").identifier
+'f1'
+```
+{% /alert %}
+
+### AugmentationConfig
+
+One augmentation.
+
+`name` is the name of an `Albumentations` transform, or of a custom transform of `luxonis_ml` such as `Mosaic4`, `MixUp`, or `CutMix`, and `params` reaches its constructor.
+
+`HorizontalFlip`, `VerticalFlip`, and `Transpose` move the keypoints but do not swap a left keypoint with its right counterpart. Use `HorizontalSymmetricKeypointsFlip`, `VerticalSymmetricKeypointsFlip`, or `TransposeSymmetricKeypoints` for a symmetric skeleton.
+
+#### Attributes
+
+##### active
+
+Apply this augmentation. An inactive entry stays in the config but does not reach the loader.
+
+##### apply_on_stages
+
+The stages that apply this augmentation. The loader applies `Normalize` on every stage, whatever this field says.
+
+##### use_for_resizing
+
+Resize with this augmentation instead of the default one.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-PreprocessingConfig-Methods-check_use_for_resizing" %}PreprocessingConfig.check_use_for_resizing{% /link %} overrides its `height` and `width` with `train_image_size`, and sets `p` to `1.0` when it is left out. With `p` of `1`, `keep_aspect_ratio` has no effect. With a lower `p`, the default resize handles the other images, so every image is resized. Only one augmentation can carry this flag.
+
+### BlobconverterExportConfig
+
+Conversion to the `.blob` format.
+
+`blobconverter` is deprecated and only converts for RVC2. Use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-HubAIExportConfig" %}HubAIExportConfig{% /link %} instead. It supports only `FP16` and `FP32`, and it falls back to `FP16` for any other `quantization_mode`, with a warning.
+
+#### Attributes
+
+##### active
+
+Convert to `.blob`.
+
+##### shaves
+
+How many SHAVE cores the blob targets.
+
+##### version
+
+The OpenVINO version to convert with.
+
+### CallbackConfig
+
+One callback.
+
+`name` is the class name of a registered callback and `params` reaches its constructor. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks" %}luxonis_train.callbacks{% /link %} for the callbacks, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-smart_auto_populate" %}Config.smart_auto_populate{% /link %} for the ones added by default.
+
+#### Attributes
+
+##### active
+
+Run this callback. An inactive callback stays in the config, and the trainer logs that it skips it.
+
+### Config
+
+The root of a configuration file.
+
+Every section has defaults. A training run needs at least the `model` section, because the default holds no nodes.
+
+#### Methods
+
+##### check_environment
+
+```python
+def check_environment(data: Params) -> Params:
+```
+
+Log a warning when the file holds an `ENVIRON` section.
+
+**Parameters**
+
+- `data` (`Params`): The raw config dictionary.
+
+**Returns**
+
+- `Params`: `data`, unchanged.
+
+##### check_rich_logging
+
+```python
+def check_rich_logging(data: Params) -> Params:
+```
+
+Set up the logging before the sections are validated.
+
+The validators of the sections log warnings, so the logger must exist first. The call configures the global `loguru` logger with or without `rich`. It skips the setup when the import of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils" %}luxonis_train.utils{% /link %} fails.
+
+**Parameters**
+
+- `data` (`Params`): The raw config dictionary.
+
+**Returns**
+
+- `Params`: `data`, unchanged.
+
+**Raises**
+
+- `TypeError`: When `rich_logging` is not a boolean.
+
+##### check_tune_storage
+
+```python
+def check_tune_storage(self) -> Self:
+```
+
+Fill in the defaults of the tuner storage.
+
+With the `sqlite` backend, a missing `database` becomes `study_local.db`, with a warning. With the `postgresql` backend, each field left out is read from the matching `POSTGRES_*` variable of `ENVIRON`. An inactive storage stays as it is.
+
+**Returns**
+
+- `Self`: This instance, with the storage defaults filled in.
+
+##### get_config
+
+```python
+def get_config(cfg: PathType | Params | None = None, overrides: Params | list[str] | tuple[str, ...] | None = None) -> Config:
+```
+
+Load a config from a file, a URL, or a dictionary.
+
+It downloads a remote path into `.cache/luxonis_train/` first. It accepts any location `LuxonisFileSystem` of `luxonis_ml` reads, such as S3, GCS, or `mlflow://`. It then migrates the data to the current schema with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.upgrade" scroll-to="upgrade-Functions-upgrade_config" %}upgrade_config{% /link %}, merges the overrides in, and validates the instance. An `mlflow://` source also sets `tracker.project_id` and `tracker.run_id` to the run the config came from. When `trainer.smart_cfg_auto_populate` is set, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-smart_auto_populate" %}smart_auto_populate{% /link %} runs last.
+
+**Parameters**
+
+- `cfg` (`PathType | Params | None`): The path or URL of a YAML or JSON file, or a dictionary. `None` starts from the defaults.
+- `overrides` (`Params | list[str] | tuple[str, ...] | None`): Values that replace the loaded ones, keyed by the dotted path of a field, as in `trainer.epochs`. A list or a tuple alternates keys and values, as the CLI passes them. A string value is parsed as a Python literal when possible.
+
+**Returns**
+
+- `Config`: The validated config.
+
+**Raises**
+
+- `ValueError`: When both `cfg` and `overrides` are `None`, when a list of overrides has an odd length, or when an override names an invalid path.
+
+##### model_dump
+
+```python
+def model_dump(exclude: set[str] | None = None, **kwargs) -> dict[str, Any]:
+```
+
+Dump the config as a dictionary, without `ENVIRON`.
+
+**Parameters**
+
+- `exclude` (`set[str] | None`): Extra top-level fields to leave out.
+- `**kwargs`: Further arguments of `pydantic.BaseModel.model_dump`.
+
+**Returns**
+
+- `dict[str, Any]`: The config, without `ENVIRON` and the excluded fields.
+
+##### model_dump_json
+
+```python
+def model_dump_json(exclude: set[str] | None = None, **kwargs) -> str:
+```
+
+Dump the config as a JSON string, without `ENVIRON`.
+
+**Parameters**
+
+- `exclude` (`set[str] | None`): Extra top-level fields to leave out.
+- `**kwargs`: Further arguments of `pydantic.BaseModel.model_dump_json`.
+
+**Returns**
+
+- `str`: The config as JSON, without `ENVIRON` and the excluded fields.
+
+##### smart_auto_populate
+
+```python
+def smart_auto_populate(self) -> Self:
+```
+
+Fill in the fields a config leaves out, with a log line each.
+
+The rules run in this order:
+
+- `Mosaic4` without `out_width` or `out_height` takes both from `trainer.preprocessing.train_image_size`.
+- When `train_view`, `val_view`, and `test_view` are the same and `trainer.n_validation_batches` is unset, it becomes `10`, so validation does not run over the whole training set. The rule keeps an explicit value, `-1` included, and warns instead.
+- A predefined model gets `trainer.accumulate_grad_batches` of `max(1, 64 // batch_size)`, unless it is set. For the `DetectionModel`, `InstanceSegmentationModel`, and `KeypointDetectionModel` families, the `loss_params` of the model get fixed loss weights scaled by that factor. The last two families also get the accumulation schedule `{0: 1, 1: (1 + n) // 2, 2: n}`, where `n` is the factor, when a `GradientAccumulationScheduler` callback is present.
+- `UploadCheckpoint`, `TestOnTrainEnd`, and `ConvertOnTrainEnd` are added when they are missing.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-get_config" %}get_config{% /link %} calls it when `trainer.smart_cfg_auto_populate` is set.
+
+**Returns**
+
+- `Self`: This instance, with the fields filled in.
+
+**Raises**
+
+- `ValueError`: When the `loss_params` of the predefined model is not a dictionary.
+
+#### Attributes
+
+##### archiver
+
+How the NN Archive is named and uploaded.
+
+##### ENVIRON
+
+The environment variables, read from the process environment and a `.env` file. `model_dump` leaves it out.
+
+Do not set it in a config file. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-check_environment" %}check_environment{% /link %} warns, because a secret in a config file is a security risk. Set a real environment variable, or use a `.env` file.
+
+##### exporter
+
+How the trained model is exported and converted.
+
+##### loader
+
+Where the data comes from.
+
+##### model
+
+The model graph.
+
+##### rich_logging
+
+Render the logs and the progress bar with `rich`.
+
+##### tracker
+
+Where the metrics and the artifacts go.
+
+##### trainer
+
+How the model trains.
+
+##### tuner
+
+The hyperparameter search that `luxonis_train tune` runs.
+
+##### version
+
+The schema version the file was written for. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-get_config" %}get_config{% /link %} reads it to migrate an older file, and `luxonis_train upgrade config` rewrites the file. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-get_config" %}get_config{% /link %} drops the older key `config_version` with a log line; a direct `Config(...)` call accepts it as an alias. It dumps as a string.
+
+### ExportConfig
+
+How the trained model is exported and converted.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel-Methods-export" %}LuxonisModel.export{% /link %} writes an ONNX file and a `modelconverter` YAML file beside it. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel-Methods-convert" %}LuxonisModel.convert{% /link %} then archives the ONNX file and runs the conversions of `blobconverter` and `hubai` that are active.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> ExportConfig(quantization_mode="fp16").quantization_mode
+'FP16_STANDARD'
+>>> ExportConfig(data_type="FP32").quantization_mode
+'FP32_STANDARD'
+```
+{% /alert %}
+
+#### Methods
+
+##### check_values
+
+```python
+def check_values(values: ParamValue) -> Any:
+```
+
+Expand a single number to three channel values.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> ExportConfig(scale_values=255).scale_values
+[255.0, 255.0, 255.0]
+```
+{% /alert %}
+
+**Parameters**
+
+- `values` (`ParamValue`): The raw value of `scale_values` or `mean_values`.
+
+**Returns**
+
+- `Any`: A three-element list for a number, otherwise `values` unchanged.
+
+#### Attributes
+
+##### aimet
+
+Quantization with AIMET.
+
+##### blobconverter
+
+Conversion to `.blob`, which is deprecated.
+
+##### hubai
+
+Conversion through the HubAI SDK.
+
+##### input_shape
+
+Not read by the export, which takes the input shape from the loader.
+
+##### mean_values
+
+The mean of the input normalization, per channel. A single number applies to all three channels. Left out, it comes from `trainer.preprocessing.normalize`, scaled by 255, or stays `None` when `normalize` is inactive.
+
+##### name
+
+The name of the exported files, without the suffix. Without it, `model.name` names the files.
+
+##### onnx
+
+The options of the ONNX export.
+
+##### quantization_mode
+
+The precision the conversion targets. One of `INT8_STANDARD`, `INT8_ACCURACY_FOCUSED`, `INT8_INT16_MIXED`, `INT8_INT16_MIXED_ACCURACY_FOCUSED`, `FP16_STANDARD`, or `FP32_STANDARD`, in any case. `FP16` and `FP32` are short for the standard modes. The YAML key `data_type` is an alias.
+
+##### reverse_input_channels
+
+Swap the channel order in the `.blob` export. Left out, it is `True` when `color_space` is `RGB`.
+
+##### scale_values
+
+The scale of the input normalization, per channel. A single number applies to all three channels. Left out, it comes from `trainer.preprocessing.normalize`, scaled by 255, or stays `None` when `normalize` is inactive.
+
+##### upload_to_run
+
+Attach the exported files to the tracked run.
+
+##### upload_url
+
+A remote location to upload the exported files to as well.
+
+### FinetuningConfig
+
+A different optimizer or scheduler for part of a node.
+
+Use it to train a pretrained backbone at a lower learning rate than a fresh head.
+
+The trainer evaluates the entries of a node in order, and the first entry whose pattern matches a parameter claims it. Put the specific rules first and the general ones last. An entry that claims no parameter raises `ValueError` when the optimizers are built.
+
+Entries that share an optimizer name, a scheduler name, and the scheduler `params` collapse into one optimizer. Each entry keeps its own parameter group, so a different `lr` between entries still applies. Any other difference produces a separate inner optimizer, and one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.optimizers.composite_optimizer" scroll-to="composite_optimizer-Classes-CompositeOptimizer" %}CompositeOptimizer{% /link %} drives them all. Training therefore stays in the automatic optimization of Lightning, and gradient accumulation and gradient clipping keep working.
+
+Every parameter reaches an optimizer. A parameter that no entry claims falls to a default group that uses the base optimizer and scheduler. A frozen parameter stays in its group, and the optimizer skips it while it is frozen. A node that unfreezes mid-training therefore already has an optimizer.
+
+Every parameter group carries a name, so `lightning.pytorch.callbacks.LearningRateMonitor` logs one series for each group instead of `pg1`, `pg2`, and so on. A finetuning entry is named `<node>/<index>`, a strategy group `strategy/<tag>`, and the default group `default`. A group that is scoped to one node gains the node name, as in `default/<node>`. A configuration that produces a single group leaves it unnamed.
+
+#### Methods
+
+##### validate_parameters
+
+```python
+def validate_parameters(value: Any) -> Any:
+```
+
+Normalize `parameters` into a list of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-ParameterPattern" %}ParameterPattern{% /link %}.
+
+A single string, dictionary, or pattern becomes a one-element list. Inside the list, a string becomes a pattern on the parameter name, and a dictionary becomes a pattern with the given fields. Any other value passes through, so pydantic reports it.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> FinetuningConfig(parameters="backbone").parameters
+[ParameterPattern(name='backbone', module_type=None)]
+>>> cfg = FinetuningConfig(parameters=[{"module_type": "^Conv"}])
+>>> cfg.parameters[0].module_type
+'^Conv'
+```
+{% /alert %}
+
+**Parameters**
+
+- `value` (`Any`): The raw value of the `parameters` field.
+
+**Returns**
+
+- `Any`: The list of patterns, or `value` unchanged when it is not a string, a dictionary, a pattern, or a list.
+
+**Raises**
+
+- `ValueError`: When the list is empty. Pydantic reports it as a validation error.
+- `TypeError`: When a list item is not a string, a dictionary, or a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-ParameterPattern" %}ParameterPattern{% /link %}.
+
+#### Attributes
+
+##### optimizer
+
+The optimizer for the claimed parameters. Left out, the base optimizer applies.
+
+##### parameters
+
+The parameters this entry claims. Left out, the entry claims every parameter of the node. A plain string is short for a pattern on the parameter name.
+
+##### scheduler
+
+The scheduler for the claimed parameters. Left out, the base scheduler applies.
+
+### FinetuningOptimizerConfig
+
+An optimizer override for a finetuning entry.
+
+An override that omits `name`, or that repeats the name of the base optimizer, keeps that name and merges its `params` into the base `params`. An override that names a different optimizer drops the base `params` and uses only its own. The base is `trainer.optimizer`, or the optimizer a training strategy provides.
+
+#### Attributes
+
+##### name
+
+The class name of the optimizer, or `None` to keep the base one.
+
+### FinetuningSchedulerConfig
+
+A scheduler override for a finetuning entry.
+
+An override that omits `name`, or that repeats the name of the base scheduler, keeps that name and merges its `params` into the base `params`. An override that names a different scheduler drops the base `params` and uses only its own. The base is `trainer.scheduler`, or the scheduler a training strategy provides.
+
+#### Attributes
+
+##### name
+
+The class name of the scheduler, or `None` to keep the base one.
+
+### FreezingConfig
+
+Whether a node trains, and when it starts.
+
+#### Attributes
+
+##### active
+
+Freeze the node. Its weights do not update, and its batch normalization layers stop tracking statistics. The other two fields have no effect without it.
+
+##### lr_after_unfreeze
+
+The base learning rate of the parameter groups of this node from the unfreeze epoch on.
+
+On that epoch it replaces the `lr` and the `initial_lr` of each group, and the matching `base_lrs` entry of the scheduler. The scheduler then continues from its current position with the new base. Left out, the groups keep the rate the scheduler has reached.
+
+##### unfreeze_after
+
+When to unfreeze. An integer is an epoch number. A float is a share of `trainer.epochs`, truncated to a whole epoch. Left out, the node stays frozen for the whole run.
+
+### HubAIExportConfig
+
+Conversion through the [HubAI SDK](https://github.com/luxonis/hubai-sdk).
+
+This is the supported way to convert a model for a device. It needs the `HUBAI_API_KEY` environment variable.
+
+The upload targets the HubAI model named `model.name`. When that model does not exist, the SDK creates it. The converted variant is named `<model.name>:<dataset name>`, or `model.name` when the loader has no dataset name. The [Luxonis documentation](https://docs.luxonis.com/cloud/hubai/model-registry/concepts/) describes models, variants, and versions.
+
+#### Methods
+
+##### validate_platform
+
+```python
+def validate_platform(self) -> Self:
+```
+
+Require `platform` when active, and reject Hailo.
+
+**Returns**
+
+- `Self`: This instance, unchanged.
+
+**Raises**
+
+- `ValueError`: When `active` is true and `platform` is `None`.
+- `NotImplementedError`: When `platform` is `"hailo"`.
+
+#### Attributes
+
+##### active
+
+Convert through the HubAI SDK.
+
+##### delete_remote_model
+
+Clean up on HubAI when the conversion ends. Delete the model this run created, also after a failure. When the model existed before, delete only the new variant, and only after a success.
+
+##### params
+
+Extra keyword arguments for the conversion call of the SDK.
+
+##### platform
+
+The device to convert for. It is required when `active` is true. `"hailo"` is not supported yet.
+
+### ImageSize
+
+The height and the width of an image, in pixels.
+
+A list in the YAML file maps to it in the same order, height first.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> size = ImageSize(256, 320)
+>>> size.height, size.width
+(256, 320)
+```
+{% /alert %}
+
+#### Attributes
+
+##### height
+
+The height of the image.
+
+##### width
+
+The width of the image.
+
+### LoaderConfig
+
+Where the data comes from, and which splits each stage reads.
+
+`name` is the class name of a registered loader and `params` reaches its constructor. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders" %}luxonis_train.loaders{% /link %}.
+
+#### Methods
+
+##### serialize_name
+
+```python
+def serialize_name(info: SerializationInfo) -> str:
+```
+
+Dump `name` without the `DummyLoader` fallback.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> LoaderConfig(name="DummyLoader").model_dump()["name"]
+'LuxonisLoaderTorch'
+```
+{% /alert %}
+
+**Parameters**
+
+- `info` (`SerializationInfo`): The serialization context of pydantic. Unused.
+
+**Returns**
+
+- `str`: `"LuxonisLoaderTorch"` when `name` is `"DummyLoader"`, otherwise `name`.
+
+##### serialize_params
+
+```python
+def serialize_params(info: SerializationInfo) -> Any:
+```
+
+Dump `params` without the fields of a `DummyLoader`.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel" %}LuxonisModel{% /link %} falls back to a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.dummy_loader" scroll-to="dummy_loader-Classes-DummyLoader" %}DummyLoader{% /link %} when `allow_empty_dataset` is set and the loader fails to build. Its `n_classes`, `n_keypoints`, and `class_names` describe the missing dataset, so the dump drops them and the saved config loads with a real loader again.
+
+**Parameters**
+
+- `info` (`SerializationInfo`): The serialization context of pydantic. Unused.
+
+**Returns**
+
+- `Any`: A copy of `params`, without the three keys when `name` is `"DummyLoader"`.
+
+##### validate_params
+
+```python
+def validate_params(self) -> Self:
+```
+
+Normalize `dataset_type` in `params` to lower case.
+
+It matches the value against the members of `luxonis_ml.enums.DatasetType` without case, and stores it in lower case. Without `dataset_type`, `params` stays as it is.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> LoaderConfig(params={"dataset_type": "COCO"}).params
+{'dataset_type': 'coco'}
+```
+{% /alert %}
+
+**Returns**
+
+- `Self`: This instance, with `dataset_type` normalized.
+
+**Raises**
+
+- `TypeError`: When `dataset_type` is not a string.
+- `ValueError`: When `dataset_type` names no known dataset type.
+
+##### validate_view
+
+```python
+def validate_view(splits: ParamValue) -> list[Any]:
+```
+
+Wrap a single split name into a list.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> LoaderConfig(train_view="train").train_view
+['train']
+>>> LoaderConfig(val_view=["val", "test"]).val_view
+['val', 'test']
+```
+{% /alert %}
+
+**Parameters**
+
+- `splits` (`ParamValue`): The raw value of `train_view`, `val_view`, or `test_view`.
+
+**Returns**
+
+- `list[Any]`: A one-element list for a string, otherwise the list unchanged.
+
+**Raises**
+
+- `TypeError`: When the value is neither a string nor a list.
+
+#### Attributes
+
+##### image_source
+
+The name of the loader output that holds the main image.
+
+##### name
+
+The class name of a registered loader.
+
+##### test_view
+
+The dataset splits to test on.
+
+##### train_view
+
+The dataset splits to train on. A string names a single split.
+
+##### val_view
+
+The dataset splits to validate on.
+
+### LossModuleConfig
+
+A loss attached to a node.
+
+`name` is the class name of a registered loss and `params` reaches its constructor. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses" %}luxonis_train.attached_modules.losses{% /link %}. The training step raises `ValueError` when no node produces a loss.
+
+#### Methods
+
+##### validate_weight
+
+```python
+def validate_weight(self) -> Self:
+```
+
+Log a warning when `weight` is `0`.
+
+**Returns**
+
+- `Self`: This instance, unchanged.
+
+#### Attributes
+
+##### weight
+
+The factor this loss contributes to the total. With `0`, the loss still runs, its main value logs as `0`, and it adds nothing to the total. The sub-losses log unscaled.
+
+### MetricModuleConfig
+
+A metric attached to a node.
+
+`name` is the class name of a registered metric and `params` reaches its constructor. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics" %}luxonis_train.attached_modules.metrics{% /link %}.
+
+#### Attributes
+
+##### is_main_metric
+
+Make this metric the main metric. The main metric selects the best checkpoint. A `ReduceLROnPlateau` scheduler in `max` mode monitors it. The tuner judges a trial on it when `tuner.monitor` is `"metric"`. At most one metric in a config can set it. When none does, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-ModelConfig-Methods-check_main_metric" %}ModelConfig.check_main_metric{% /link %} picks the first metric.
+
+### ModelConfig
+
+The model graph, or the predefined model that generates one.
+
+Build the graph by hand with `nodes`, or name a predefined model and let it contribute the nodes. A config may hold both: the nodes a predefined model generates follow the listed ones.
+
+#### Methods
+
+##### check_for_invalid_characters
+
+```python
+def check_for_invalid_characters(self) -> Self:
+```
+
+Reject a `/` in the name or the alias of a node or module.
+
+`/` separates the parts of the logged keys, so a name may not contain it.
+
+**Returns**
+
+- `Self`: This instance, unchanged.
+
+**Raises**
+
+- `ValueError`: When a node, a loss, a metric, or a visualizer has a `/` in its `name` or `alias`.
+
+##### check_graph
+
+```python
+def check_graph(self) -> Self:
+```
+
+Reject a cyclic graph and fill in `outputs`.
+
+Left empty, `outputs` becomes the identifiers of the nodes that no other node lists in `inputs`, in the order of `nodes`.
+
+**Returns**
+
+- `Self`: This instance, with `outputs` filled in.
+
+**Raises**
+
+- `ValueError`: When the graph has a cycle, or when `nodes` is not empty and no output remains.
+
+##### check_main_metric
+
+```python
+def check_main_metric(self) -> Self:
+```
+
+Ensure that at most one metric is the main metric.
+
+When no metric sets `is_main_metric`, the first metric of the first node with metrics becomes the main metric, with a warning. A config without metrics only draws a warning. The main metric is logged.
+
+**Returns**
+
+- `Self`: This instance, with one main metric when any metric exists.
+
+**Raises**
+
+- `ValueError`: When more than one metric sets `is_main_metric`.
+
+##### check_unique_names
+
+```python
+def check_unique_names(self) -> Self:
+```
+
+Give every attached module of a node a unique identifier.
+
+The check treats the losses, the metrics, and the visualizers of a node as three groups, each together with the node itself. A module without an alias whose class name repeats an earlier identifier gets the alias `<name>_<alias of the node>`. That alias reads `<name>_None` when the node has no alias. When an explicit alias, or that derived alias, repeats an earlier identifier, the check appends a counter, as in `<alias>_0`, and logs a warning.
+
+**Returns**
+
+- `Self`: This instance, with unique aliases.
+
+##### validate_nodes
+
+```python
+def validate_nodes(nodes: ParamValue) -> Any:
+```
+
+Fill in the `inputs` a node leaves out.
+
+The rule assumes a linear topology with several heads: `backbone -> (neck) -> head1, head2, ...`. A node with neither `inputs` nor `input_sources` gets one input. Before the first head, that input is the node listed just above. From the first head on, it is the last node before that head, so every head reads from the same body. A node counts as a head when its `name` contains `Head`. The first node keeps its empty `inputs`, so it reads from the loader. The validator logs a warning for each filled input.
+
+**Parameters**
+
+- `nodes` (`ParamValue`): The raw value of the `nodes` field.
+
+**Returns**
+
+- `Any`: The same list with `inputs` filled in, or `nodes` unchanged when it is not a list of dictionaries.
+
+**Raises**
+
+- `ValueError`: When a node has no `name`.
+
+##### validate_predefined_model
+
+```python
+def validate_predefined_model(self) -> Self:
+```
+
+Append the nodes a predefined model generates.
+
+It resolves the model class from `predefined_model.name` and `predefined_model.version`. It logs the name, and the registry key it resolved to when that differs. It builds the model from `params` and `variant`, and appends the nodes it generates to `nodes`. The `include_*` flags decide whether the losses, the metrics, and the visualizers come along. Without `predefined_model`, nothing changes.
+
+**Returns**
+
+- `Self`: This instance, with the generated nodes appended.
+
+**Raises**
+
+- `ValueError`: When the family or the version is unknown, or when the version in `name` conflicts with `version`.
+
+#### Attributes
+
+##### head_nodes
+
+The nodes whose registered class is a head.
+
+A node counts when its `name` is registered and the class subclasses {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead" %}BaseHead{% /link %}. An unregistered name is left out.
+
+##### name
+
+The name of the model. It names the checkpoint files, the exported files, and the model on HubAI.
+
+##### nodes
+
+The nodes of the graph.
+
+##### outputs
+
+The identifiers of the nodes whose outputs the model returns. Left empty, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-ModelConfig-Methods-check_graph" %}check_graph{% /link %} fills it with the nodes that feed no other node.
+
+##### predefined_model
+
+A predefined model that generates the nodes. `model_dump` leaves it out, because the generated nodes are dumped in `nodes`.
+
+##### weights
+
+An existing local checkpoint to start from. `trainer.resume_training` decides whether the optimizer state comes with it. `model_dump` leaves it out.
+
+### NodeConfig
+
+One node of the model graph.
+
+`name` is the class name of a registered node and `params` reaches its constructor. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes" %}luxonis_train.nodes{% /link %} for the nodes.
+
+#### Methods
+
+##### validate_finetuning
+
+```python
+def validate_finetuning(value: Any) -> Any:
+```
+
+Wrap a single `finetuning` mapping into a list.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> node = NodeConfig(name="ClassificationHead", finetuning={})
+>>> node.finetuning
+[FinetuningConfig(parameters=None, optimizer=None, scheduler=None)]
+```
+{% /alert %}
+
+**Parameters**
+
+- `value` (`Any`): The raw value of the `finetuning` field.
+
+**Returns**
+
+- `Any`: A one-element list when `value` is a dictionary, otherwise `value` unchanged.
+
+#### Attributes
+
+##### alias
+
+The name of this node in the graph. Other nodes refer to it in `inputs`, the checkpoint keys carry it, and the logs use it. Without it, the identifier is the class name.
+
+##### finetuning
+
+The optimizer and scheduler overrides for this node. A single entry does not need the list.
+
+##### freezing
+
+Whether this node trains, and when it starts.
+
+##### identifier
+
+The alias of the node, or its class name without an alias.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> NodeConfig(name="EfficientRep", alias="backbone").identifier
+'backbone'
+>>> NodeConfig(name="EfficientRep").identifier
+'EfficientRep'
+```
+{% /alert %}
+
+##### input_sources
+
+The loader outputs that feed this node directly, by name.
+
+##### inputs
+
+The nodes that feed this one. A node with neither `inputs` nor `input_sources` reads every output of the loader. From the second node on, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-ModelConfig-Methods-validate_nodes" %}ModelConfig.validate_nodes{% /link %} fills in an omitted `inputs`.
+
+##### losses
+
+The losses attached to this node.
+
+##### metadata_task_override
+
+New names for the metadata labels the task of the node requires. A string renames the single required label. A dictionary maps the default label names to the new ones.
+
+##### metrics
+
+The metrics attached to this node.
+
+##### remove_on_export
+
+Skip this node in the exported model.
+
+##### task_name
+
+The dataset task this node reads. Without it, the node takes the single task of the dataset. A head on a dataset with several tasks must set it.
+
+##### variant
+
+The variant of the node. `"default"` selects the default variant of the node class. `"none"` or `None` builds the node without variant parameters. Each node docstring lists the variants it declares.
+
+##### visualizers
+
+The visualizers attached to this node.
+
+### NormalizeAugmentationConfig
+
+The normalization of the image values.
+
+The default `params` hold the ImageNet mean and standard deviation. A `Normalize` entry in `augmentations` overrides `params`; see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-PreprocessingConfig-Methods-check_normalize" %}PreprocessingConfig.check_normalize{% /link %}. The loader applies it on every stage, as the last pixel-level augmentation. The resize may still follow it.
+
+#### Attributes
+
+##### active
+
+Normalize the images.
+
+##### params
+
+The parameters of the `Albumentations` `Normalize` transform.
+
+### OnnxExportConfig
+
+The options of the ONNX export.
+
+`opset_version` and `dynamic_axes` reach `torch.onnx.export`.
+
+#### Attributes
+
+##### disable_onnx_simplification
+
+Keep the graph as exported, without the `onnxsim` pass.
+
+##### dynamic_axes
+
+The axes that stay dynamic in the exported model, keyed by input or output name.
+
+##### opset_version
+
+The ONNX opset to target.
+
+##### unique_onnx_initializers
+
+Duplicate an initializer that several nodes share, so each node owns its own copy.
+
+### OptimizerConfig
+
+The optimizer to use.
+
+`name` is the class name of any optimizer of `torch.optim`, and `params` reaches its constructor. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.optimizers" %}luxonis_train.optimizers{% /link %}.
+
+#### Methods
+
+##### to_finetuning
+
+```python
+def to_finetuning(self) -> FinetuningOptimizerConfig:
+```
+
+Copy this config into a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-FinetuningOptimizerConfig" %}FinetuningOptimizerConfig{% /link %}.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> cfg = OptimizerConfig(name="SGD", params={"lr": 0.01})
+>>> cfg.to_finetuning()
+FinetuningOptimizerConfig(name='SGD', params={'lr': 0.01})
+```
+{% /alert %}
+
+**Returns**
+
+- `FinetuningOptimizerConfig`: An override with the same `name` and `params`.
+
+#### Attributes
+
+##### name
+
+
+
+### ParameterPattern
+
+A pattern that selects the parameters of a node.
+
+Both fields are regular expressions. `re.search` matches them without anchors and without case. `module_type: Linear` therefore also claims `LazyLinear` and the `NonDynamicallyQuantizableLinear` inside `nn.MultiheadAttention`, and `name: conv1` also claims `branch1.conv10.weight`. Anchor the pattern, as in `module_type: ^Linear$`, for an exact match.
+
+#### Methods
+
+##### matches
+
+```python
+def matches(module_type: str, parameter_name: str) -> bool:
+```
+
+Check whether a parameter matches this pattern.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> exact = ParameterPattern(module_type="^Linear$")
+>>> exact.matches("Linear", "head.fc.weight")
+True
+>>> exact.matches("LazyLinear", "head.fc.weight")
+False
+>>> loose = ParameterPattern(name="conv1")
+>>> loose.matches("Conv2d", "conv10.bias")
+True
+```
+{% /alert %}
+
+**Parameters**
+
+- `module_type` (`str`): The class name of the module that owns the parameter.
+- `parameter_name` (`str`): The dotted name of the parameter.
+
+**Returns**
+
+- `bool`: `True` when every set field matches. A field left as `None` matches everything.
+
+##### validate_pattern
+
+```python
+def validate_pattern(self) -> Self:
+```
+
+Require at least one field, and reject an empty string.
+
+**Returns**
+
+- `Self`: This instance, unchanged.
+
+**Raises**
+
+- `ValueError`: When both fields are `None`, or when a field is an empty string.
+
+#### Attributes
+
+##### module_type
+
+A pattern matched against the class name of the module that owns the parameter.
+
+##### name
+
+A pattern matched against the dotted name of a parameter, relative to the node, such as `stem.conv.weight`.
+
+### PredefinedModelConfig
+
+A reference to a predefined model, with its parameters.
+
+`name` selects the model family, such as `DetectionModel`, and `params` reaches its constructor. The name may carry a version suffix, as in `DetectionModel:v1` or `DetectionModel:latest`. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models" %}luxonis_train.config.predefined_models{% /link %} for the models and the parameters each one accepts.
+
+#### Attributes
+
+##### include_losses
+
+Add the losses of the model.
+
+##### include_metrics
+
+Add the metrics of the model.
+
+##### include_visualizers
+
+Add the visualizers of the model.
+
+##### variant
+
+The variant to build. `"default"` selects the default variant of the model, and each model documents the others. `"none"` or `None` builds the model without variant parameters. A non-empty `variant` inside `params` takes precedence.
+
+##### version
+
+The version of the model. `"latest"` follows the newest one, and an integer pins the graph a config was written against. A version in `name` must agree with `version`, unless `version` is `"latest"`.
+
+### PreprocessingConfig
+
+The resizing and the augmentations applied to every image.
+
+The augmentations come from [Albumentations](https://albumentations.ai/docs/). Name any pixel-level or spatial-level transform of that library here. The batch augmentations `Mosaic4`, `MixUp`, and `CutMix` of `luxonis_ml` are also available.
+
+#### Methods
+
+##### check_normalize
+
+```python
+def check_normalize(self) -> Self:
+```
+
+Reconcile `normalize` with a `Normalize` augmentation.
+
+The check removes a `Normalize` entry from `augmentations` and copies its `params` into `normalize.params`. It logs a warning when `normalize` is active, because the entry wins. When `normalize` is active, it then appends a `Normalize` augmentation with `normalize.params`. When `normalize` is inactive, no normalization runs.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> [a.name for a in PreprocessingConfig().augmentations]
+['Normalize']
+>>> cfg = PreprocessingConfig(normalize={"active": False})
+>>> cfg.augmentations
+[]
+```
+{% /alert %}
+
+**Returns**
+
+- `Self`: This instance, with `augmentations` and `normalize` reconciled.
+
+##### check_use_for_resizing
+
+```python
+def check_use_for_resizing(self) -> Self:
+```
+
+Align the resize augmentation with `train_image_size`.
+
+For each augmentation with `use_for_resizing`, the check sets `p` to `1.0` when it is left out, and sets `height` and `width` to `train_image_size`. It logs a warning when the sizes differed, and another one when `keep_aspect_ratio` is set and `p` is `1`, because the flag then has no effect.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> cfg = PreprocessingConfig(
+...     train_image_size=[256, 320],
+...     keep_aspect_ratio=False,
+...     augmentations=[
+...         {
+...             "name": "RandomResizedCrop",
+...             "use_for_resizing": True,
+...             "params": {"height": 256, "width": 320},
+...         }
+...     ],
+... )
+>>> cfg.augmentations[0].params
+{'height': 256, 'width': 320, 'p': 1.0}
+```
+{% /alert %}
+
+**Returns**
+
+- `Self`: This instance, with the resize parameters aligned.
+
+##### get_active_augmentations
+
+```python
+def get_active_augmentations(self) -> list[AugmentationConfig]:
+```
+
+Return the active augmentations as fresh configs.
+
+Each copy keeps `name`, `params`, `use_for_resizing`, and `apply_on_stages`. The loader receives this list.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> cfg = PreprocessingConfig(
+...     normalize={"active": False},
+...     augmentations=[
+...         {"name": "HorizontalFlip"},
+...         {"name": "Rotate", "active": False},
+...     ],
+... )
+>>> [a.name for a in cfg.get_active_augmentations()]
+['HorizontalFlip']
+```
+{% /alert %}
+
+**Returns**
+
+- `list[AugmentationConfig]`: One copy for each augmentation whose `active` is `True`, in the same order.
+
+##### serialize_model
+
+```python
+def serialize_model(info: SerializationInfo) -> Params:
+```
+
+Dump the section without the `Normalize` augmentation.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-PreprocessingConfig-Methods-check_normalize" %}check_normalize{% /link %} appends that augmentation on every load, so the dump drops it to keep a saved config stable.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> PreprocessingConfig().model_dump()["augmentations"]
+[]
+```
+{% /alert %}
+
+**Parameters**
+
+- `info` (`SerializationInfo`): The serialization context of pydantic. Unused.
+
+**Returns**
+
+- `Params`: The public fields of the section, with `Normalize` removed from `augmentations`.
+
+#### Attributes
+
+##### augmentations
+
+The augmentations. The loader groups them by kind, so the order here is not the order they apply in.
+
+##### color_space
+
+The color space the model trains on.
+
+##### keep_aspect_ratio
+
+Pad the image to the size instead of stretching it.
+
+##### normalize
+
+The normalization applied to every image, on every stage.
+
+##### train_image_size
+
+The size every image is resized to, as height and width.
+
+### SchedulerConfig
+
+The scheduler to use.
+
+`name` is the class name of any scheduler of `torch.optim.lr_scheduler`, and `params` reaches its constructor. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.schedulers" %}luxonis_train.schedulers{% /link %}.
+
+`CosineAnnealingLR` without `T_max` gets `trainer.epochs` when the trainer builds the schedulers, with a warning.
+
+#### Methods
+
+##### get_sequential_lr_params
+
+```python
+def get_sequential_lr_params(self) -> SequentialLRParams:
+```
+
+Parse `params` as the arguments of `SequentialLR`.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> cfg = SchedulerConfig(
+...     name="SequentialLR",
+...     params={
+...         "schedulers": [
+...             {"name": "LinearLR"},
+...             {"name": "ConstantLR"},
+...         ],
+...         "milestones": [5],
+...     },
+... )
+>>> seq = cfg.get_sequential_lr_params()
+>>> [s.name for s in seq.schedulers]
+['LinearLR', 'ConstantLR']
+>>> seq.milestones, seq.last_epoch
+([5], -1)
+```
+{% /alert %}
+
+**Returns**
+
+- `SequentialLRParams`: The child schedulers, the milestones, and the last epoch.
+
+**Raises**
+
+- `RuntimeError`: When `name` is not `"SequentialLR"`.
+- `ValueError`: When `params` lacks `schedulers` or `milestones`.
+
+##### to_finetuning
+
+```python
+def to_finetuning(self) -> FinetuningSchedulerConfig:
+```
+
+Copy this config into a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-FinetuningSchedulerConfig" %}FinetuningSchedulerConfig{% /link %}.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> cfg = SchedulerConfig(name="StepLR", params={"step_size": 5})
+>>> cfg.to_finetuning()
+FinetuningSchedulerConfig(name='StepLR', params={'step_size': 5})
+```
+{% /alert %}
+
+**Returns**
+
+- `FinetuningSchedulerConfig`: An override with the same `name` and `params`.
+
+#### Attributes
+
+##### name
+
+
+
+### SequentialLRParams
+
+The parameters `SequentialLR` requires.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-SchedulerConfig-Methods-get_sequential_lr_params" %}SchedulerConfig.get_sequential_lr_params{% /link %} builds it from the `params` of a `SequentialLR` config.
+
+#### Attributes
+
+##### last_epoch
+
+The epoch to resume from. `-1` starts from the beginning.
+
+##### milestones
+
+The epochs at which one child hands over to the next.
+
+##### schedulers
+
+The child schedulers, in the order they run.
+
+### StorageConfig
+
+Where Optuna keeps the study.
+
+Optuna reaches the database through SQLAlchemy, so `backend` is any driver name [SQLAlchemy](https://docs.sqlalchemy.org/en/latest/core/engines.html#database-urls) accepts. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-check_tune_storage" %}Config.check_tune_storage{% /link %} fills in the defaults: with `sqlite`, a missing `database` becomes `study_local.db`; with `postgresql`, a field left out is read from `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, and `POSTGRES_DB`.
+
+#### Attributes
+
+##### active
+
+Keep the study in a database, so it survives the process. Left false, the study lives in memory.
+
+##### backend
+
+The SQLAlchemy driver name.
+
+##### database
+
+The name of the database, or the file path for `sqlite`.
+
+##### host
+
+The host of the database.
+
+##### password
+
+The password of the database.
+
+##### port
+
+The port of the database.
+
+##### username
+
+The user of the database.
+
+### TrackerConfig
+
+Where the metrics, the images, and the checkpoints go.
+
+More than one backend can be active at once, and at least one must be. Weights and Biases and MLFlow need `project_name` or `project_id`.
+
+#### Attributes
+
+##### is_mlflow
+
+Log to MLFlow. It needs the `MLFLOW_TRACKING_URI` environment variable.
+
+##### is_tensorboard
+
+Log to TensorBoard.
+
+##### is_wandb
+
+Log to Weights and Biases.
+
+##### project_id
+
+The project identifier. MLFlow uses it instead of `project_name` when both are set. Weights and Biases then uses `project_name`.
+
+##### project_name
+
+The project the run belongs to.
+
+##### run_id
+
+An existing MLFlow run to continue.
+
+##### run_name
+
+The name of the run. Left out, the tracker generates one.
+
+##### save_directory
+
+The directory that holds one subdirectory for each run, with the logs, the checkpoints, and the exported files. `model_dump` leaves it out.
+
+##### wandb_entity
+
+The Weights and Biases entity that owns the run. Required when `is_wandb` is set.
+
+### TrainerConfig
+
+Everything about how the model trains.
+
+The trainer calls the callbacks in the order this section lists them, except that `EMACallback` moves to the front.
+
+#### Methods
+
+##### check_convert_callbacks
+
+```python
+def check_convert_callbacks(self) -> Self:
+```
+
+Resolve the overlap between the conversion callbacks.
+
+`ConvertOnTrainEnd` exports, archives, and converts. Beside an active one, the check deactivates an active `ExportOnTrainEnd` or `ArchiveOnTrainEnd` and logs a warning. Without `ConvertOnTrainEnd`, an active pair of `ExportOnTrainEnd` and `ArchiveOnTrainEnd` only draws a warning that suggests `ConvertOnTrainEnd`.
+
+**Returns**
+
+- `Self`: This instance, with the redundant callbacks deactivated.
+
+##### check_n_workers_platform
+
+```python
+def check_n_workers_platform(self) -> Self:
+```
+
+Force `n_workers` to `0` on Windows and macOS.
+
+It logs a warning when it changes the value.
+
+**Returns**
+
+- `Self`: This instance, with `n_workers` adjusted.
+
+##### check_validation_interval
+
+```python
+def check_validation_interval(self) -> Self:
+```
+
+Clamp `validation_interval` to `epochs`.
+
+A larger interval would never validate, so no checkpoint would be written. It logs a warning when it changes the value.
+
+**Returns**
+
+- `Self`: This instance, with the interval clamped.
+
+##### reorder_callbacks
+
+```python
+def reorder_callbacks(self) -> Self:
+```
+
+Move `EMACallback` to the front of `callbacks`.
+
+The EMA weights must update before the other callbacks run. The sort is stable, so the other callbacks keep their order.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> cfg = TrainerConfig(
+...     n_workers=0,
+...     callbacks=[
+...         {"name": "UploadCheckpoint"},
+...         {"name": "EMACallback"},
+...     ],
+... )
+>>> [cb.name for cb in cfg.callbacks]
+['EMACallback', 'UploadCheckpoint']
+```
+{% /alert %}
+
+**Returns**
+
+- `Self`: This instance, with the callbacks reordered.
+
+##### validate_deterministic
+
+```python
+def validate_deterministic(self) -> Self:
+```
+
+Set `deterministic` to `True` when `seed` is set.
+
+It applies only when `deterministic` is left out, and it logs a warning, because some layers have no deterministic kernel.
+
+**Returns**
+
+- `Self`: This instance, with `deterministic` resolved.
+
+##### validate_gradient_acc_scheduler
+
+```python
+def validate_gradient_acc_scheduler(self) -> Self:
+```
+
+Cast string epoch keys of an accumulation schedule to `int`.
+
+YAML may write the epochs of `params.scheduling` of a `GradientAccumulationScheduler` callback as strings. The callback needs integers. A key that is not a string of digits stays as it is.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> cfg = TrainerConfig(
+...     n_workers=0,
+...     callbacks=[
+...         {
+...             "name": "GradientAccumulationScheduler",
+...             "params": {"scheduling": {"0": 1, "4": 2}},
+...         }
+...     ],
+... )
+>>> cfg.callbacks[0].params["scheduling"]
+{0: 1, 4: 2}
+```
+{% /alert %}
+
+**Returns**
+
+- `Self`: This instance, with integer keys.
+
+##### validate_overfit_batches
+
+```python
+def validate_overfit_batches(self) -> Self:
+```
+
+Warn when `overfit_batches` is set without `seed`.
+
+**Returns**
+
+- `Self`: This instance, unchanged.
+
+#### Attributes
+
+##### accelerator
+
+The hardware to train on.
+
+##### accumulate_grad_batches
+
+How many batches to accumulate before an optimizer step. It raises the effective batch size without more memory. A `GradientAccumulationScheduler` in `callbacks` takes precedence over it.
+
+##### batch_size
+
+How many samples one step uses.
+
+##### callbacks
+
+The callbacks to run.
+
+##### deterministic
+
+Use the deterministic kernels of PyTorch. Some layers have none, and `"warn"` lets those through. Left out with a `seed`, it becomes `True`.
+
+##### devices
+
+How many devices to use, or which ones.
+
+##### epochs
+
+How many epochs to train.
+
+##### gradient_clip_algorithm
+
+Clip the gradients by their norm, or element by element.
+
+##### gradient_clip_val
+
+The value to clip the gradients at. Left out, the gradients are not clipped.
+
+##### log_sub_losses
+
+Log the parts of a loss beside the total.
+
+##### log_sub_metrics
+
+Log the parts of a metric, such as `map_small` beside `map`.
+
+##### matmul_precision
+
+The internal precision of a float32 matrix multiplication.
+
+##### n_log_images
+
+How many visualization images each node logs on a validation or test epoch.
+
+##### n_sanity_val_steps
+
+How many validation batches to run before the training starts.
+
+##### n_validation_batches
+
+How many batches of the validation view and of the test view to evaluate.
+
+A positive number takes the first batches of each view, and `-1` takes the views in full. Without it, each view runs in full, unless {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-smart_auto_populate" %}Config.smart_auto_populate{% /link %} sets it.
+
+##### n_workers
+
+How many worker processes load the data. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-TrainerConfig-Methods-check_n_workers_platform" %}check_n_workers_platform{% /link %} sets it to `0` on Windows and macOS.
+
+##### optimizer
+
+The optimizer, for the parameters that no finetuning entry and no strategy claims. It is also the base a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-FinetuningOptimizerConfig" %}FinetuningOptimizerConfig{% /link %} merges into.
+
+##### overfit_batches
+
+Train and validate on this many batches only.
+
+Use it to check that a config learns at all, or to test a visualizer. Lightning turns off the shuffling, so each stage keeps its batches across epochs. Training and validation draw from their own views. A warning asks for `seed` when it is left out.
+
+##### pin_memory
+
+Pin the memory of the data loaders, which speeds up the transfer to a GPU.
+
+##### precision
+
+The numeric precision of the training, as Lightning defines it.
+
+##### preprocessing
+
+The resizing and the augmentations.
+
+##### profiler
+
+The Lightning profiler, which reports where the time goes.
+
+##### resume_training
+
+Continue the run that `model.weights` came from.
+
+The optimizer, the scheduler, and the epoch count all continue. A warning fires when `epochs` is lower than the `epochs` the checkpoint was trained with. Left false, only the weights load and the training state starts fresh, which is what a finetuning run wants.
+
+##### run_validation_after_first_epoch
+
+Also validate after the first epoch, whatever `validation_interval` says.
+
+##### save_top_k
+
+How many checkpoints to keep, for the best loss and for the best metric each. `-1` keeps every one.
+
+##### scheduler
+
+The scheduler, for the same parameters. It is also the base a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-FinetuningSchedulerConfig" %}FinetuningSchedulerConfig{% /link %} merges into.
+
+##### seed
+
+The seed of every random number generator. Set it to make a run reproducible.
+
+##### skip_last_batch
+
+Drop the last training batch of an epoch when it is smaller than the others.
+
+##### smart_cfg_auto_populate
+
+Fill in the fields a config leaves out, and log what was filled. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-Config-Methods-smart_auto_populate" %}Config.smart_auto_populate{% /link %} for the rules.
+
+##### strategy
+
+The distribution strategy.
+
+##### strict_weights_loading
+
+Require every checkpoint key to match the model. Left off, the loader remaps a mismatched node through the execution order, or loads the keys that match. On a resume with this flag, only the keys through which a loss, a metric, or a visualizer refers to its node may still mismatch.
+
+##### training_strategy
+
+A strategy that owns the optimization schedule. When it provides its own base optimizer and scheduler, they replace `optimizer` and `scheduler`. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies" %}luxonis_train.strategies{% /link %}.
+
+##### use_weighted_sampler
+
+Not implemented. `True` raises `NotImplementedError` when the loaders are built.
+
+##### validation_interval
+
+How many epochs pass between two validation runs. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-TrainerConfig-Methods-check_validation_interval" %}check_validation_interval{% /link %} clamps a value above `epochs` to `epochs`.
+
+### TunerConfig
+
+The hyperparameter search that `luxonis_train tune` runs.
+
+Each trial trains a copy of the config with the sampled values. The tuner removes the callbacks that would upload, export, archive, or test the model of a single trial: `UploadCheckpoint`, `ExportOnTrainEnd`, `ArchiveOnTrainEnd`, and `TestOnTrainEnd`. `ConvertOnTrainEnd` stays.
+
+#### Attributes
+
+##### continue_existing_study
+
+Add the trials to a study of the same name, instead of starting over.
+
+##### monitor
+
+Judge a trial on the validation loss and minimize it, or on the main metric and maximize it.
+
+##### n_trials
+
+How many trials this process runs. Left out, it runs until `timeout`.
+
+##### params
+
+The parameters to search, and the range of each.
+
+A key is the path of a config field with a type suffix, as in `trainer.optimizer.params.lr_float`. The suffix selects the [Optuna](https://optuna.readthedocs.io/en/stable/reference/generated/optuna.trial.Trial.html) method that samples the value:
+
+- `categorical`: a list of choices.
+- `int`: `[low, high]` or `[low, high, step]`, as integers.
+- `float`: `[low, high]` or `[low, high, step]`, as floats.
+- `uniform`: `[low, high]` as floats.
+- `loguniform`: `[low, high]` as floats, sampled on a logarithmic scale.
+- `subset`: only for `trainer.preprocessing.augmentations`. Give a list of augmentation names and a count. Each trial activates that many of them and deactivates the others in the list. `Normalize` and an unknown name are left out of the sample, with a warning.
+
+##### storage
+
+Where Optuna keeps the study.
+
+##### study_name
+
+The name of the study.
+
+##### timeout
+
+How many seconds the study runs for. Left out, only `n_trials` limits it.
+
+##### use_pruner
+
+Stop a trial early once its result falls behind the median of the earlier trials.

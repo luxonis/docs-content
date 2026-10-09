@@ -1,0 +1,175 @@
+---
+title = "mobileone"
+description = "Generated API reference for luxonis_train.nodes.backbones.mobileone.mobileone."
+layout = "article"
+---
+
+# mobileone
+
+Python API: `luxonis_train.nodes.backbones.mobileone.mobileone`
+
+The MobileOne backbone, which trains with multiple branches and folds the branches of each block into one convolution in export mode.
+
+## Classes
+
+### MobileOne
+
+MobileOne backbone for mobile devices.
+
+The backbone is a stem and four stages. The stem is a 3×3 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-GeneralReparameterizableBlock" %}GeneralReparameterizableBlock{% /link %} with a stride of `2` and one dense branch. The four stages have 2, 8, 10, and 1 blocks. Each block is a 3×3 depthwise and a 1×1 pointwise {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-GeneralReparameterizableBlock" %}GeneralReparameterizableBlock{% /link %}. Both have `n_conv_branches` dense branches. The first block of each stage has a stride of `2`. In export mode, each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-GeneralReparameterizableBlock" %}GeneralReparameterizableBlock{% /link %} folds its branches into one convolution.
+
+- `Inputs:`:
+  - `inputs` (`Tensor`): [*B*, *C*, *H*, *W*]
+- `Outputs:`:
+  - `features` (`list[Tensor]`): stem and four stages; strides 2, 4, 8, 16, 32
+
+{% alert status="info" title="References" %}
+- Source: Adapted from [apple/ml-mobileone](https://github.com/apple/ml-mobileone). Paper: [MobileOne: An Improved One millisecond Mobile Backbone](https://arxiv.org/abs/2206.04040).
+- License: [Apple Software License Agreement](https://github.com/apple/ml-mobileone/blob/main/LICENSE)
+{% /alert %}
+
+{% alert status="info" title="Notes" %}
+All variants use four dense branches. Only `"s0"` sets `n_conv_branches`, and the constructor default is also `4`. The `"s4"` variant **does not run**. Its `use_se=True` makes {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.mobileone.mobileone" scroll-to="mobileone-Classes-MobileOne-Methods-forward" %}forward{% /link %} raise `RuntimeError`. The `use_se` argument of `__init__` gives the cause.
+{% /alert %}
+
+- `Variants:`:
+  -
+    - `"s0"`:`:
+      - Default: yes
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `width_multipliers`: `(0.75, 1.0, 1.0, 2.0)`
+          - `n_conv_branches`: `4`
+          - `use_se`: `False`
+  -
+    - `"s1"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `width_multipliers`: `(1.5, 1.5, 2.0, 2.5)`
+          - `use_se`: `False`
+  -
+    - `"s2"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `width_multipliers`: `(1.5, 2.0, 2.5, 4.0)`
+          - `use_se`: `False`
+  -
+    - `"s3"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `width_multipliers`: `(2.0, 2.5, 3.0, 4.0)`
+          - `use_se`: `False`
+  -
+    - `"s4"`:`:
+      - Default: no
+      - Aliases: None
+      -
+        - `Parameters:`:
+          - `width_multipliers`: `(3.0, 3.5, 3.5, 4.0)`
+          - `use_se`: `True`
+
+{% alert status="info" title="Example" %}
+A node entry in the `model.nodes` section of a config:
+
+```yaml
+- name: MobileOne
+  variant: s0
+```
+{% /alert %}
+
+- `Compatible with:`:
+  - Attach index: `-1`, the last output of the input node
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(width_multipliers: tuple[float, float, float, float] = (0.75, 1.0, 1.0, 2.0), n_conv_branches: int = 4, use_se: bool = False, **kwargs):
+```
+
+Initialize the stem and the four stages.
+
+**Parameters**
+
+- `width_multipliers` (`tuple[float, float, float, float]`): The channel multipliers `w` of the four stages. The stages have `int(64 * w[0])`, `int(128 * w[1])`, `int(256 * w[2])`, and `int(512 * w[3])` output channels. The stem has `min(64, int(64 * w[0]))` output channels.
+- `n_conv_branches` (`int`): The number of dense branches of each depthwise and pointwise convolution in the stages. The stem always has one dense branch.
+- `use_se` (`bool`): Whether to add {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SqueezeExciteBlock" %}SqueezeExciteBlock{% /link %} layers. They go into the last 5 blocks of stage 3 and into the only block of stage 4. Each has `int(256 * w[2]) // 16` hidden channels. The depthwise and the pointwise convolution of a block share one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SqueezeExciteBlock" %}SqueezeExciteBlock{% /link %}. The pointwise convolution of stage 4 has `int(512 * w[3])` output channels. Thus {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.mobileone.mobileone" scroll-to="mobileone-Classes-MobileOne-Methods-forward" %}forward{% /link %} raises `RuntimeError` unless that number is equal to `int(256 * w[2])`.
+- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+
+##### forward
+
+```python
+def forward(inputs: Tensor) -> list[Tensor]:
+```
+
+Run the stem and the four stages on a batch of images.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes.backbones import MobileOne
+>>> shapes = [{"features": [Size([2, 3, 64, 64])]}]
+>>> node = MobileOne(input_shapes=shapes, variant="s0")
+>>> features = node(torch.zeros(2, 3, 64, 64))
+>>> [tuple(feature.shape) for feature in features]
+[(2, 48, 32, 32), (2, 48, 16, 16), (2, 128, 8, 8),
+ (2, 256, 4, 4), (2, 1024, 2, 2)]
+```
+{% /alert %}
+
+**Parameters**
+
+- `inputs` (`Tensor`): The input images, of shape `[B, C, H, W]`.
+
+**Returns**
+
+- `list[Tensor]`: Five feature maps. The first is the output of the stem, and the others are the outputs of the stages. Their strides are 2, 4, 8, 16, and 32. For a height and a width that are multiples of `32`, a map with the stride `s` has the height `H / s` and the width `W / s`. `width_multipliers` sets the channels.
+
+##### get_variants
+
+```python
+def get_variants() -> tuple[str, dict[str, Kwargs]]:
+```
+
+Return the default variant name and the five MobileOne variants.
+
+The variants `"s0"` to `"s4"` set `width_multipliers` and `use_se`. Only `"s0"` sets `n_conv_branches`. Only `"s4"` sets `use_se` to `True`. The `Variants` section of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.mobileone.mobileone" scroll-to="mobileone-Classes-MobileOne" %}MobileOne{% /link %} lists all values. Each call builds new dictionaries.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from luxonis_train.nodes.backbones import MobileOne
+>>> default, variants = MobileOne.get_variants()
+>>> default, sorted(variants)
+('s0', ['s0', 's1', 's2', 's3', 's4'])
+>>> variants["s4"]
+{'width_multipliers': (3.0, 3.5, 3.5, 4.0), 'use_se': True}
+```
+{% /alert %}
+
+**Returns**
+
+- `tuple[str, dict[str, Kwargs]]`: The name of the default variant, `"s0"`, and a dictionary that maps each variant name to its constructor arguments.
+
+#### Attributes
+
+##### in_channels
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
+- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+
+##### stages

@@ -1,196 +1,233 @@
 ---
 title = "Benchmarking"
-description = "The ModelConverter benchmark tool provides a way to measure the on-device performance of converted models on supported targets (RVC2 and RVC4)."
+description = "Measure model performance on RVC2, RVC3, and RVC4 devices with ModelConverter."
 ---
 
 # Benchmarking
 
 ## Overview
 
-The **ModelConverter** [benchmark tool](https://github.com/luxonis/modelconverter#benchmarking) provides a way to measure the on-device performance of converted models on supported targets (`RVC2` and `RVC4`). It is intended to produce the same kinds of performance results typically shown in [HubAI Model Zoo](https://models.luxonis.com/) model cards.
+The ModelConverter benchmark command measures converted models on physical RVC2, RVC3, and RVC4 devices. It reports throughput and, when the selected backend exposes it, inference latency. RVC4 can also report device power, DSP, memory, and CPU utilization.
+
+Benchmark inputs are generated randomly from the model's tensor metadata. The results measure runtime performance, not model accuracy.
+
+{% alert status="info" %}
+ModelConverter does not currently provide a Hailo benchmark implementation.
+{% /alert %}
 
 ## Installation
 
-To use the benchmark tool, install **ModelConverter** and ensure its benchmarking dependencies are included. You can follow the installation steps in the [ModelConverter repository](https://github.com/luxonis/modelconverter#installation) or the corresponding {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter" %}ModelConverter documentation section{% /link %}.
+Install ModelConverter with its benchmark dependencies:
 
-To install ModelConverter from PyPI **with benchmarking support**, use:
 ```bash
-pip install modelconv[bench]
+pip install "modelconv[bench]"
 ```
-## Usage
 
-You can benchmark a model as follows:
+See the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter" %}ModelConverter guide{% /link %} for the base installation and Docker requirements.
+
+## Run a Benchmark
+
+The `--model-path` option is required:
+
 ```bash
-modelconverter benchmark <target> --model-path <path_or_slug>
+modelconverter benchmark <platform> --model-path <path_url_or_slug>
 ```
-The command prints a results table to the console. If you pass `--save`, it also writes the results to a CSV file in the current working directory.
 
-### Basic Example
-To benchmark the **[YOLOv6 Nano](https://models.luxonis.com/luxonis/yolov6-nano/face58c4-45ab-42a0-bafc-19f9fee8a034?backTo=%2F)** model on **RVC4**, run:
-```bash
-modelconverter benchmark rvc4 --model-path yolov6-nano:r2-coco-512x288 --save
-```
-This benchmarks the model, prints the results to the console, and saves them as `yolov6-nano_benchmark_results.csv`.
+The command prints a table containing the configuration and measured results. Add `--save` to also write `<model_name>_benchmark_results.csv` in the current working directory.
 
-For more advanced examples and options, see the {% link href="scroll-to://Advanced Examples" %}Advanced Examples{% /link %} section.
+For example, benchmark a public HubAI model on RVC4:
 
-### Supported Targets
-The benchmark command supports multiple targets via the positional `<target>` argument:
-- `RVC2`: DepthAI (DAI) pipeline benchmarking.
-- `RVC4`: DepthAI (DAI) pipeline benchmarking (default) or SNPE-based benchmarking via ADB connection to the RVC4 device.
-
-### Model Sources
-The `--model-path` argument is **required** and accepts the following model sources:
-- **Local model artifacts**: `.blob` files (for RVC2) or `.dlc` files (for RVC4)
-- **Local NN Archives**: {% link href="article://software-v3.ai-inference.nn-archive" %}Luxonis NN Archives{% /link %} (`.tar.xz` files containing model executables and configuration)
-- **HubAI Model Slugs**: Model slugs from [HubAI's Model Zoo](https://models.luxonis.com/), such as `yolov6-nano:r2-coco-512x288`
-
-**Note:** When using HubAI slugs, ensure your `HUBAI_API_KEY` environment variable is configured with valid credentials.
-
-### Output Results
-By default, results are printed to the console as a table.
-
-If `--save` is provided, results are written to a CSV file. The file name is derived from the model name and follows the pattern: `<model_name>_benchmark_results.csv`.
-
-### CLI Options
-You can customize the benchmarking process using additional command-line options:
-
-| Parameter | Description | Default | Platforms |
-| --- | --- | ---: | --- |
-| `full` | Run full benchmark with all configurations. | `False` | RVC2, RVC4 |
-| `save` | Save benchmark results to CSV file. | `False` | RVC2, RVC4 |
-| `repetitions` | Number of repetitions for DAI benchmark. | `10` | RVC2, RVC4 |
-| `benchmark-time` | Benchmark duration in seconds. | `20` | RVC2, RVC4 |
-| `num-threads` | Number of threads for inference (DAI only). | `2` | RVC2, RVC4 |
-| `num-messages` | Messages to send per inference run (DAI only). | `50` | RVC2, RVC4 |
-| `profile` | SNPE performance profile to use. | `balanced` | RVC4 |
-| `runtime` | SNPE runtime to use for inference. | `dsp` | RVC4 |
-| `num-images` | Number of images for SNPE inference. | `1000` | RVC4 |
-| `device-ip` | IP address of target device. | `None` | RVC4 |
-| `device-id` | Unique ID of target device. | `None` | RVC4 |
-| `dai-benchmark` | Use DAI benchmark instead of SNPE tools. | `True` | RVC4 |
-| `power-benchmark` | Measure power consumption (requires ADB). | `False` | RVC4 |
-| `dsp-benchmark` | Measure DSP utilization (requires ADB). | `False` | RVC4 |
-
-### Controlling Benchmark Duration
-
-You can control how long benchmarking runs in two ways:
-- Time-based (recommended for stable averages): `--benchmark-time <seconds>`
-- Fixed repetitions: `--repetitions <N>`
-
-By default, time-based benchmarking is enabled (`--benchmark-time 20`) and takes precedence over `--repetitions` both for RVC2 and RVC4 targets.
-
-To run a fixed number of repetitions instead, disable time-based benchmarking:
 ```bash
 modelconverter benchmark rvc4 \
-  --model-path <path_or_slug> \
+  --model-path yolov6-nano:r2-coco-512x288 \
+  --save
+```
+
+## Supported Platforms and Model Sources
+
+Accepted inputs depend on the platform and, for RVC4, the benchmark backend:
+
+| Platform and backend | Supported `--model-path` values |
+| --- | --- |
+| RVC2, DepthAI | A `.blob`, an NN Archive (`.tar.xz`), or a HubAI model slug. |
+| RVC3, OpenVINO VPUX | A compiled `.blob`. |
+| RVC4, DepthAI (default) | An NN Archive (`.tar.xz`) or a HubAI model slug. A standalone `.dlc` is not supported by this backend. |
+| RVC4, SNPE | A `.dlc`, an NN Archive (`.tar.xz`), or a HubAI model slug. |
+
+File inputs can be local paths or remote URLs. NN Archives use the {% link href="article://software-v3.ai-inference.nn-archive" %}Luxonis NN Archive format{% /link %}.
+
+HubAI slugs use this form:
+
+```text
+[team_name/]model_name:variant[:instance]
+```
+
+For example, `luxonis/yolov6-nano:r2-coco-512x384` identifies a model and variant, while the optional final segment selects a specific instance. Set `HUBAI_API_KEY` when accessing a private model or team.
+
+## CLI Options
+
+| Option | Description | Default | Applies to |
+| --- | --- | --- | --- |
+| `--model-path` | Model path, remote URL, or HubAI slug. | Required | All platforms |
+| `--full` | Sweep the platform's predefined configurations instead of running one configuration. | `false` | All platforms |
+| `--save` | Save the results to CSV in addition to printing them. | `false` | All platforms |
+| `--repetitions` | Number of benchmark reports when time-based execution is disabled. | `10` | RVC2; RVC4 DepthAI |
+| `--benchmark-time` | Duration in seconds. A positive value takes precedence over `--repetitions`. | `20` | RVC2; RVC4 DepthAI |
+| `--input-fps` | Input send rate: a positive FPS value or `-1` for unlimited. | `-1` | RVC2; RVC4 DepthAI |
+| `--num-threads` | Number of neural-network inference threads. | `2` | RVC2; RVC4 DepthAI |
+| `--num-messages` | Messages included in each benchmark report. | `50` | RVC2; RVC4 DepthAI |
+| `--requests` | Concurrent OpenVINO inference requests. | `1` | RVC3 |
+| `--profile` | SNPE/DepthAI performance profile. | `balanced` | RVC4 |
+| `--runtime` | Inference runtime: `dsp` or `cpu`. | `dsp` | RVC4 |
+| `--num-images` | Number of generated inputs processed by the SNPE backend. | `500` | RVC4 SNPE |
+| `--device-ip` | Address of the RVC4 device. | Auto-detect | RVC4 |
+| `--device-id` | DepthAI device ID or ADB serial. Takes precedence over `--device-ip`. | Auto-detect | RVC4 |
+| `--dai-benchmark` / `--no-dai-benchmark` | Select the DepthAI or SNPE RVC4 backend. | DepthAI | RVC4 |
+| `--device-monitor` / `--no-device-monitor` | Collect available device utilization measurements. | Enabled | RVC4 |
+
+Run `modelconverter benchmark --help` to see the option values supported by the installed release.
+
+### Single and Full Runs
+
+Without `--full`, ModelConverter runs one benchmark with the defaults and any overrides you provide.
+
+With `--full`, it performs a platform-specific sweep:
+
+- RVC2 tests one, two, and three inference threads.
+- RVC3 tests one through five concurrent inference requests.
+- RVC4 tests each supported performance profile with one and two inference threads. This sweep is intended for the DepthAI backend because SNPE benchmarking does not use `--num-threads`.
+
+Because full RVC4 sweeps run many configurations and device monitoring is enabled by default, they can take considerably longer than a single benchmark.
+
+### Duration Control
+
+RVC2 and the RVC4 DepthAI backend use time-based execution by default. A positive `--benchmark-time` takes precedence over `--repetitions`.
+
+To run a fixed number of reports instead, disable time-based execution with a non-positive duration:
+
+```bash
+modelconverter benchmark rvc4 \
+  --model-path <archive_or_slug> \
   --benchmark-time -1 \
   --repetitions 50
 ```
 
-### RVC4 Related Options
+RVC3 runs a fixed internal workload of 1,000 asynchronous inferences. Use `--requests` to control its concurrency.
 
-#### Selecting the Device
+## RVC4 Backends
 
-On RVC4 you can target a specific device by either:
-- `--device-ip <ip>`. Specifies the IP address of the target RVC4 device.
-- `--device-id <id>`. Specifies the unique ID of the target RVC4 device.
+### DepthAI
 
-If neither is provided, the device is selected automatically from the available devices. If both are provided, `device-id` takes precedence.
+DepthAI is the default RVC4 backend. It accepts an NN Archive or HubAI model slug, runs a DepthAI benchmark pipeline, and reports mean throughput and mean per-inference latency.
 
-#### Power and DSP Monitoring
+The `--profile`, `--runtime`, `--num-threads`, `--num-messages`, `--benchmark-time`, `--input-fps`, and `--repetitions` options affect this backend.
 
-On RVC4, the tool can optionally record additional metrics during the benchmark run:
-- `--power-benchmark`: When enabled, the benchmark collects power readings from device hwmon nodes (when available) and reports the average power consumption statistics for the system and the processor during the benchmark run.
-- `--dsp-benchmark`: When enabled, the benchmark collects DSP utilization data from the device and reports the average DSP utilization during the benchmark run.
+Use it for normal RVC4 measurements and for results comparable to other DepthAI workloads:
 
-These options require (root) ADB access to the device.
+```bash
+modelconverter benchmark rvc4 \
+  --model-path ./model.tar.xz \
+  --profile high_performance \
+  --benchmark-time 30
+```
 
-#### DAI vs SNPE Benchmarking
+### SNPE
 
-RVC4 supports two benchmarking approaches:
-- **DAI benchmark** (default): Enabled with `--dai-benchmark`.
-- **SNPE tools over ADB**: Enabled with `--no-dai-benchmark`.
+Pass `--no-dai-benchmark` to execute `snpe-parallel-run` directly on the RVC4 device. This backend also accepts a standalone `.dlc` and reports throughput; per-inference latency is reported as unavailable.
 
-**When to use each approach:**
-- Use the default DAI benchmark for most use cases.
-- Use the SNPE path when you need manual SNPE-style benchmarking or want to benchmark `.dlc` files directly.
+```bash
+modelconverter benchmark rvc4 \
+  --model-path ./model.dlc \
+  --no-dai-benchmark \
+  --runtime dsp \
+  --profile balanced \
+  --num-images 500
+```
 
-**SNPE benchmark requirements:**
+The SNPE backend needs the DLC input tensor metadata. ModelConverter first tries `snpe-dlc-info` on the host, then on the connected device. For an NN Archive, it can fall back to the archive's input metadata.
 
-The SNPE path requires ADB access to the device. The tool uses `snpe-parallel-run` internally with the following behavior:
-- Prepares and sends a set of images to the device for inference (configured via `--num-images`).
-- Supports runtime and performance customization via `--runtime` and `--profile` options.
-- Runs on two threads by default (to match DAI defaults).
+ModelConverter creates at most 100 distinct random input samples on the device and hard-links any additional entries requested by `--num-images`, limiting storage use. If `snpe-parallel-run` is killed because the device runs out of memory, reduce `--num-images`.
 
-## Manual SNPE benchmarking
+## RVC4 Device Selection and Monitoring
 
-For advanced use cases or custom workflows, you can benchmark models using SNPE tools directly **without** `modelconverter benchmark`. This approach is useful when:
-- Building custom benchmarking scripts or automation
-- Integrating with existing SNPE pipelines
-- Requiring fine-grained control over benchmarking parameters
+For DepthAI-only benchmarking with monitoring disabled, normal DepthAI connectivity is sufficient:
 
-### Workflow
+```bash
+modelconverter benchmark rvc4 \
+  --model-path ./model.tar.xz \
+  --no-device-monitor
+```
 
-1. **Inspect the DLC model**
-   Extract input tensor metadata including tensor names, shapes, and data types. Use `snpe-dlc-info` to retrieve this information.
-2. **Prepare input data**
-   - Create input `.raw` files matching the expected tensor shapes and types.
-   - Generate an `input_list.txt` file that lists all input files for processing.
-3. **Run SNPE benchmarking tools**
-   Choose the appropriate tool based on your benchmarking goals:
-   - **[`snpe-parallel-run`](https://docs.qualcomm.com/nav/home/SNPE_general_tools.html?product=1601111740010412#snpe-parallel-run)**.
-   - **[`snpe-throughput-net-run`](https://docs.qualcomm.com/nav/home/SNPE_general_tools.html?product=1601111740010412#snpe-throughput-net-run)**.
+The SNPE backend always requires shell and file-transfer access to the device. The default DepthAI run also requires it because `--device-monitor` is enabled by default. ModelConverter prefers ADB and falls back to SSH when `--device-ip` is supplied and ADB is unavailable.
 
-For detailed usage and options for these tools, refer to the [SNPE General Tools documentation](https://docs.qualcomm.com/nav/home/SNPE_general_tools.html?product=1601111740010412).
+Select a device with either:
 
-## Advanced Examples
+- `--device-ip <address>`
+- `--device-id <depthai_id_or_adb_serial>`
 
-### NN Archive with Custom Duration
+If both are supplied and identify different devices, `--device-id` takes precedence and ModelConverter warns about the mismatch. If neither is supplied, the first suitable device is selected.
 
-Benchmark an exported **NN Archive** on RVC2 with a longer test duration and save results for later comparison.
+The RVC4 device monitor samples the counters available on the device, including:
+
+- system and processor power,
+- DSP utilization,
+- used RAM,
+- CPU utilization and frequency, and
+- thermal-zone temperatures.
+
+The results include an idle baseline where available. Missing counters are reported as unavailable rather than preventing the benchmark.
+
+## Results
+
+Every platform reports frames per second (`fps`). RVC2, RVC3, and RVC4 DepthAI runs also report inference latency in milliseconds. RVC4 SNPE runs report latency as unavailable.
+
+When RVC4 device monitoring is enabled, the console table adds the available system power, processor power, DSP utilization, used memory, and CPU utilization. Saved CSV files also contain the collected result fields and the configuration used for each run.
+
+Use identical hardware, device software, runtime, performance profile, and benchmark settings when comparing results. Throughput can vary with device state and background workloads.
+
+## Examples
+
+### RVC2 NN Archive
+
+Run an RVC2 archive for 60 seconds and save the result:
+
 ```bash
 modelconverter benchmark rvc2 \
-  --model-path path/to/model_archive.tar.xz \
+  --model-path ./model.tar.xz \
   --benchmark-time 60 \
   --save
 ```
 
-**Key points:**
-- Runs a 60-second time-based benchmark for more stable results
-- Prints results to console and saves to CSV for comparison
+### RVC3 Concurrency
 
----
+Benchmark an RVC3 blob with four concurrent inference requests:
 
-### HubAI Model with Power Monitoring
+```bash
+modelconverter benchmark rvc3 \
+  --model-path ./model.blob \
+  --requests 4
+```
 
-Benchmark a Model Zoo model using its HubAI Model Slug on RVC4 with power consumption and DSP utilization metrics.
+Use `--full` to compare one through five requests automatically.
+
+### RVC4 HubAI Model with Monitoring
+
+Benchmark a HubAI model on a selected device and retain the default device metrics:
+
 ```bash
 modelconverter benchmark rvc4 \
   --model-path yolov6-nano:r2-coco-512x288 \
   --device-ip 192.168.1.50 \
-  --power-benchmark \
-  --dsp-benchmark
+  --device-monitor \
+  --save
 ```
 
-**Key points:**
-- Use `--device-id <id>` as an alternative to `--device-ip <ip>`
-- Power and DSP monitoring require ADB access and device support
+## Manual SNPE Benchmarking
 
----
+For custom automation or lower-level control, invoke Qualcomm's SNPE tools directly instead of `modelconverter benchmark`:
 
-### Local DLC via SNPE
+1. Inspect the DLC with `snpe-dlc-info` to determine its input tensor names, shapes, and data types.
+2. Create matching `.raw` inputs and an `input_list.txt` file.
+3. Run [`snpe-parallel-run`](https://docs.qualcomm.com/nav/home/SNPE_general_tools.html?product=1601111740010412#snpe-parallel-run) or [`snpe-throughput-net-run`](https://docs.qualcomm.com/nav/home/SNPE_general_tools.html?product=1601111740010412#snpe-throughput-net-run) on the device.
 
-Benchmark a local `.dlc` file using SNPE tools with a controlled workload size.
-```bash
-modelconverter benchmark rvc4 \
-  --model-path path/to/model.dlc \
-  --no-dai-benchmark \
-  --device-ip 192.168.1.50 \
-  --num-images 500
-```
-
-**Key points:**
-- Uses SNPE benchmarking path instead of DAI (via `--no-dai-benchmark`)
-- Processes 500 generated input images
-- Targets a specific device by IP address
+Refer to Qualcomm's [SNPE general tools documentation](https://docs.qualcomm.com/nav/home/SNPE_general_tools.html?product=1601111740010412) for the options and input formats supported by the installed SNPE release.

@@ -1,0 +1,148 @@
+---
+title = "hrnet"
+description = "Generated API reference for depthai_nodes.node.parsers.hrnet."
+layout = "article"
+---
+
+# hrnet
+
+Python API: `depthai_nodes.node.parsers.hrnet`
+
+## Classes
+
+### HRNetParser
+
+Parser class for parsing the output of the HRNet pose estimation model. The code is inspired by [https://github.com/ibaiGorordo/ONNX-HRNET-Human-Pose-Estimation](https://github.com/ibaiGorordo/ONNX-HRNET-Human-Pose-Estimation).
+
+{% alert status="info" title="Note" %}
+Emits `dai.beta.Keypoints` messages. Output containing detected body keypoints.
+{% /alert %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(output_layer_name: str = '', score_threshold: float = 0.5, label_names: list[str] | None = None, edges: list[tuple[int, int]] | None = None):
+```
+
+Initializes the parser node.
+
+**Parameters**
+
+- `output_layer_name` (`str`): Name of the output layer relevant to the parser.
+- `score_threshold` (`float`): Confidence score threshold for detected keypoints.
+- `label_names` (`list[str] | None`): Label names for the keypoints.
+- `edges` (`list[tuple[int, int]] | None`): Pairs of keypoint indexes defining skeleton edges. For example, `[(0, 1), (1, 2)]` connects keypoint 0 to 1 and 1 to 2.
+
+##### build
+
+```python
+def build(head_config: dict[str, Any]) -> HRNetParser:
+```
+
+Configures the parser.
+
+**Parameters**
+
+- `head_config` (`dict[str, Any]`): The head configuration for the parser.
+
+**Returns**
+
+- `HRNetParser`: The parser object with the head configuration set.
+
+##### compute
+
+```python
+def compute(heatmaps: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+```
+
+Compute parser results from extracted tensors without sending messages.
+
+{% alert status="info" title="Note" %}
+Uses {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.utils.hrnet" scroll-to="hrnet-Functions-compute_hrnet_keypoints" %}depthai_nodes.node.parsers.utils.hrnet.compute_hrnet_keypoints{% /link %}; see that helper for tensor layout and validation details.
+{% /alert %}
+
+**Parameters**
+
+- `heatmaps` (`np.ndarray`): Heatmaps of shape `(1, keypoints, height, width)` or `(keypoints, height, width)`. The first axis is removed when its size is 1.
+
+**Returns**
+
+- `tuple[np.ndarray, np.ndarray]`: A pair of normalized `(N, 2)` XY coordinates and `(N,)` peak scores clipped to [0, 1].
+
+##### emit
+
+```python
+def emit(output: dai.NNData, keypoints: np.ndarray, scores: np.ndarray):
+```
+
+Create a `dai.beta.Keypoints` message and send it on `out`.
+
+Copies source timestamps and sequence number, and carries the source image transformation when present.
+
+**Parameters**
+
+- `output` (`dai.NNData`): Neural network output carrying tensors and source timestamps, sequence number, and optional image transformation.
+- `keypoints` (`np.ndarray`): Normalized keypoint coordinates returned by `compute()`.
+- `scores` (`np.ndarray`): Confidence scores corresponding to the computed payload.
+
+##### extract
+
+```python
+def extract(output: dai.NNData) -> np.ndarray:
+```
+
+Select and dequantize the model tensors needed for parsing.
+
+**Parameters**
+
+- `output` (`dai.NNData`): Neural network output carrying tensors and source timestamps, sequence number, and optional image transformation.
+
+**Returns**
+
+- `np.ndarray`: Dequantized heatmaps requested in NCHW storage order.
+
+**Raises**
+
+- `ValueError`: If no output name is configured and the message does not contain exactly one layer, or configured class requirements are not met.
+
+##### run
+
+```python
+def run(self):
+```
+
+Read queued network outputs, parse them, and emit results while running.
+
+The pipeline invokes this processing loop. It exits when the input queue closes or the node stops.
+
+##### setOutputLayerName
+
+```python
+def setOutputLayerName(output_layer_name: str):
+```
+
+Sets the name of the output layer.
+
+**Parameters**
+
+- `output_layer_name` (`str`): The name of the output layer.
+
+#### Attributes
+
+##### edges
+
+Pairs of keypoint indexes defining skeleton edges. For example, `[(0, 1), (1, 2)]` connects keypoint 0 to 1 and 1 to 2.
+
+##### label_names
+
+Label names for the keypoints.
+
+##### output_layer_name
+
+Name of the output layer relevant to the parser.
+
+##### score_threshold
+
+Confidence score threshold for detected keypoints.

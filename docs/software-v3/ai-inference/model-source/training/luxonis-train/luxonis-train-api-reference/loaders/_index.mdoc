@@ -1,0 +1,32 @@
+---
+title = "loaders"
+description = "Generated API reference for luxonis_train.loaders."
+layout = "article"
+---
+
+# loaders
+
+Python API: `luxonis_train.loaders`
+
+Loaders that feed batches to the training loop.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.luxonis_loader_torch" scroll-to="luxonis_loader_torch-Classes-LuxonisLoaderTorch" %}LuxonisLoaderTorch{% /link %} is the default. It reads an existing `LuxonisDataset`, or parses a supported directory into a new one. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.luxonis_perlin_loader_torch" scroll-to="luxonis_perlin_loader_torch-Classes-LuxonisLoaderPerlinNoise" %}LuxonisLoaderPerlinNoise{% /link %} adds synthetic anomalies inside a Perlin noise mask, for the anomaly detection task. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.dummy_loader" scroll-to="dummy_loader-Classes-DummyLoader" %}DummyLoader{% /link %} yields samples of zeros, so a model can build when no dataset is available.
+
+- `Labels:`:
+  {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.base_loader" scroll-to="base_loader-Classes-BaseLoaderTorch-Methods-collate_fn" %}BaseLoaderTorch.collate_fn{% /link %} returns each label of a batch under its `"<task_name>/<label>"` key. `B` is the batch size, and `N` is the number of instances in the whole batch.
+  - `classification`: `[B, C]`, the multi-hot class vector of each image.
+  - `segmentation`: `[B, C, H, W]`, one mask channel for each class.
+  - `boundingbox`: `[N, 6]`, the rows `[batch_index, class, x, y, w, h]`.
+  - `keypoints`: `[N, 3K + 1]`, a batch index and then `(x, y, visibility)` for each of the `K` keypoints.
+  - `instance_segmentation`: `[N, H, W]`, one mask for each box, in the order of the boxes.
+  - `metadata/text`: `[B, S]`, the character codes of the text of each image, padded with zeros to the length `S` of the longest text. The `ocr` task reads this label.
+  - Other `metadata/<name>` labels: the values of all samples, joined along the first dimension. The result has the shape `[B]` when each image has one value, such as the `metadata/id` label of the `embeddings` task.
+- `Writing a custom loader:`: Subclass {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.base_loader" scroll-to="base_loader-Classes-BaseLoaderTorch" %}BaseLoaderTorch{% /link %} and implement `input_shapes`, `__len__`, `__getitem__`, and `get_classes`. A loader with keypoint labels must also implement `get_n_keypoints`. Override `collate_fn` when the labels need other merge rules. Put the name of the subclass in the `loader.name` field of a config.
+
+## Child Pages
+
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.base_loader" %}base_loader{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.dummy_loader" %}dummy_loader{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.luxonis_loader_torch" %}luxonis_loader_torch{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.luxonis_perlin_loader_torch" %}luxonis_perlin_loader_torch{% /link %}
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" %}perlin{% /link %}

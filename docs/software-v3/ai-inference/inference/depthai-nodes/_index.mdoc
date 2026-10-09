@@ -1,146 +1,126 @@
 ---
 title = "DepthAI Nodes"
-description = "Host-side DepthAI v3 nodes and message types for parser, utility, and helper workflows."
+description = "Inference wrappers, host parsers, message utilities, and runtime integrations for DepthAI v3."
 ---
 
 # DepthAI Nodes
 
 ## Overview
 
-In DepthAI pipelines, **messages** are used to send information between **nodes**.
-While DepthAI natively supports many message and node types, some use cases need extra host-side components for postprocessing, filtering, visualization, or higher-level pipeline composition.
+`depthai-nodes` is an open-source Python library for **DepthAI v3** pipelines. It combines inference and parser nodes with host-side postprocessing, image utilities, and message handling.
 
-`depthai-nodes` is an open-source Python library of host-side nodes and message types for **DepthAI v3** pipelines.
-It extends standard DepthAI workflows with parser, utility, and helper nodes that run on the host machine while remaining compatible with the rest of the pipeline.
+The library includes:
 
-The library is organized into two main modules:
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" %}Pipeline nodes{% /link %} for model loading, parser selection, filtering, cropping, and visualization.
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" %}Message helpers{% /link %} for creating native DepthAI messages and grouping results in custom containers.
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.runtime" %}Runtime integrations{% /link %}, including an ONNX Runtime helper for the OAK4 DSP.
 
-- `node` for host-side pipeline components
-- `message` for richer message types used by those components
+Inference wrappers create native DepthAI nodes internally. The choice of parser implementation and where it runs are separate concerns; the library is not limited to host-only inference or postprocessing.
 
-For more examples and package-level documentation, see the [GitHub repository](https://github.com/luxonis/depthai-nodes) and the {% link href="article://software-v3.ai-inference.inference.depthai-nodes.api-reference" %}API reference{% /link %}.
+Browse the {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference" %}API reference{% /link %} for signatures and configuration options. The [GitHub repository](https://github.com/luxonis/depthai-nodes) contains the source and examples.
 
 ## Installation
 
-`depthai-nodes` requires Python 3.10 or newer and is intended for `depthai` v3 pipelines.
-
-Install it from PyPI with:
+The current package requires **Python 3.10 or newer** and **DepthAI 3.9 or newer**. Install the published package with:
 
 ```bash
-pip install depthai-nodes
+python -m pip install depthai-nodes
 ```
 
-If you want to work from source, clone the repository and install it locally:
+To work from source:
 
 ```bash
-git clone git@github.com:luxonis/depthai-nodes.git
+git clone https://github.com/luxonis/depthai-nodes.git
 cd depthai-nodes
-pip install .
+python -m pip install -e .
 ```
 
-## Modules
+## Inference and parser selection
 
-### Node
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsing_neural_network" scroll-to="parsing_neural_network-Classes-ParsingNeuralNetwork" %}`ParsingNeuralNetwork`{% /link %} creates a `dai.node.NeuralNetwork` and the native DepthAI parser nodes described by the model's {% link href="article://software-v3.ai-inference.nn-archive" %}NN Archive{% /link %} heads.
 
-The `node` module provides a collection of custom node objects that extend the functionality of standard DepthAI nodes.
-These nodes are grouped into **parser**, **utility**, and **helper** categories.
+Its `build(input, nnSource, fps=None)` method accepts a camera or an upstream output. For `nnSource`, provide a Model Zoo reference string, a `dai.NNModelDescription`, or a `dai.NNArchive`. Wrap a local archive path in `dai.NNArchive(path)`; a plain string is treated as a Model Zoo reference.
 
-#### Typical workflow
+Choose the helper that matches your pipeline:
 
-For most AI use cases, `ParsingNeuralNetwork` is the main entry point.
-It creates the underlying `NeuralNetwork` node together with the parser nodes required for the selected model.
-Model sources can be provided as a Luxonis Models reference, a local {% link href="article://software-v3.ai-inference.nn-archive" %}NN Archive{% /link %}, or a `dai.NNModelDescription`.
+| Helper | Purpose |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsing_neural_network" scroll-to="parsing_neural_network-Classes-ParsingNeuralNetwork" %}`ParsingNeuralNetwork`{% /link %} | Inference with native DepthAI parsers selected from archive metadata. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.host_parsing_neural_network" scroll-to="host_parsing_neural_network-Classes-HostParsingNeuralNetwork" %}`HostParsingNeuralNetwork`{% /link %} | The same inference wrapper with Python host parsers from `depthai-nodes`. The underlying neural-network node is unchanged. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parser_generator" scroll-to="parser_generator-Classes-ParserGenerator" %}`ParserGenerator`{% /link %} | Create parsers from archive heads when assembling a pipeline yourself. `hostOnly=False` selects native parsers; `hostOnly=True` selects this package's Python parsers. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.extended_neural_network" scroll-to="extended_neural_network-Classes-ExtendedNeuralNetwork" %}`ExtendedNeuralNetwork`{% /link %} | Wrap `ParsingNeuralNetwork` with input resizing and coordinate remapping for generic image streams. Currently unsupported on RVC2. |
 
-Related helpers include:
+Native parsers are not guaranteed to run on the device: execution placement depends on DepthAI, the parser, and the platform. There is no automatic fallback to a Python parser when a native parser is unavailable; select `HostParsingNeuralNetwork` explicitly when you need the Python implementation.
 
-- `HostParsingNeuralNetwork` for a host-side version of the same workflow
-- `ParserGenerator` when you need to generate parser nodes from an NN Archive
+For a single-head model, read `nn.out`. For multiple heads, use `nn.getOutput(head_index)` for an individual stream, or `nn.outputs` for synchronized `dai.MessageGroup` messages keyed by string head indexes such as `"0"` and `"1"`. `nn.out` is only available for a single head, and `nn.outputs` requires multiple heads. Use `nn.getParser(...)` to access a parser's configuration methods. See {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsing_neural_network" %}ParsingNeuralNetwork outputs and methods{% /link %} for details.
 
-#### Parsers
+## Host parsers
 
-Parser nodes are used to interpret the outputs of AI models.
-Their primary purpose is to encapsulate and abstract away postprocessing logic, allowing users to interact directly with clean, structured outputs.
-Depending on the parser, outputs can be standard DepthAI messages such as `dai.ImgDetections`, `dai.TrackedFeatures`, or `dai.ImgFrame`, or custom `depthai_nodes.message` types.
+The Python parsers can be imported from `depthai_nodes.node` or `depthai_nodes.node.parsers`. They consume neural-network tensors in `dai.NNData` and emit native DepthAI messages. The archive metadata, tensor names, and tensor shapes must match the selected parser; a model's task alone does not establish compatibility.
 
-Below is an overview of the available parser nodes, along with their corresponding tasks and usage examples.
-We list only a small fraction of examples as many more are available on [Luxonis Models](https://models.luxonis.com/).
-For detailed information on each individual parser, please refer to the [Parser Node documentation](https://github.com/luxonis/depthai-nodes/tree/main/depthai_nodes/node#parser-nodes).
+| Parser | Task | Output |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.detection" scroll-to="detection-Classes-DetectionParser" %}`DetectionParser`{% /link %} | Generic bounding boxes and scores | `dai.ImgDetections` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.yolo" scroll-to="yolo-Classes-YOLOExtendedParser" %}`YOLOExtendedParser`{% /link %} | Supported YOLO detection, instance segmentation, and pose variants | `dai.ImgDetections` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.rf_detr" scroll-to="rf_detr-Classes-RFDETRParser" %}`RFDETRParser`{% /link %} | RF-DETR detection and optional instance masks | `dai.ImgDetections` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.yunet" scroll-to="yunet-Classes-YuNetParser" %}`YuNetParser`{% /link %} | Face detection | `dai.ImgDetections` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.scrfd" scroll-to="scrfd-Classes-SCRFDParser" %}`SCRFDParser`{% /link %} | SCRFD detection | `dai.ImgDetections` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.mediapipe_palm_detection" scroll-to="mediapipe_palm_detection-Classes-MPPalmDetectionParser" %}`MPPalmDetectionParser`{% /link %} | MediaPipe palm detection | `dai.ImgDetections` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.ppdet" scroll-to="ppdet-Classes-PPTextDetectionParser" %}`PPTextDetectionParser`{% /link %} | PaddleOCR text detection | `dai.ImgDetections` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.classification" scroll-to="classification-Classes-ClassificationParser" %}`ClassificationParser`{% /link %} | Class labels and scores | `dai.beta.Classifications` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.classification_sequence" scroll-to="classification_sequence-Classes-ClassificationSequenceParser" %}`ClassificationSequenceParser`{% /link %} | Sequence classification, including text recognition | `dai.beta.Classifications` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.segmentation" scroll-to="segmentation-Classes-SegmentationParser" %}`SegmentationParser`{% /link %} | Semantic segmentation | `dai.SegmentationMask` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.fastsam" scroll-to="fastsam-Classes-FastSAMParser" %}`FastSAMParser`{% /link %} | Prompted segmentation | `dai.SegmentationMask` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.keypoints" scroll-to="keypoints-Classes-KeypointParser" %}`KeypointParser`{% /link %} | 2D or 3D keypoints | `dai.beta.Keypoints` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.superanimal_landmarker" scroll-to="superanimal_landmarker-Classes-SuperAnimalParser" %}`SuperAnimalParser`{% /link %} | Animal landmarks | `dai.beta.Keypoints` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.hrnet" scroll-to="hrnet-Classes-HRNetParser" %}`HRNetParser`{% /link %} | Body keypoints from heatmaps | `dai.beta.Keypoints` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.xfeat" scroll-to="xfeat-Classes-XFeatMonoParser" %}`XFeatMonoParser`{% /link %} | Feature extraction and matching from one source | `dai.TrackedFeatures` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.xfeat" scroll-to="xfeat-Classes-XFeatStereoParser" %}`XFeatStereoParser`{% /link %} | Feature matching between two sources | `dai.TrackedFeatures` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.lane_detection" scroll-to="lane_detection-Classes-LaneDetectionParser" %}`LaneDetectionParser`{% /link %} | UFLD lane points | `dai.beta.Clusters` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.mlsd" scroll-to="mlsd-Classes-MLSDParser" %}`MLSDParser`{% /link %} | Line detection | `dai.beta.Lines` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.embeddings" scroll-to="embeddings-Classes-EmbeddingsParser" %}`EmbeddingsParser`{% /link %} | Embedding tensors | `dai.NNData` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.regression" scroll-to="regression-Classes-RegressionParser" %}`RegressionParser`{% /link %} | Regression values | `dai.beta.Predictions` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.map_output" scroll-to="map_output-Classes-MapOutputParser" %}`MapOutputParser`{% /link %} | Numeric maps, such as depth estimates | `dai.beta.Map2D` |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.image_output" scroll-to="image_output-Classes-ImageOutputParser" %}`ImageOutputParser`{% /link %} | Image-to-image results | `dai.ImgFrame` |
 
-| Parser | Task | Usage Example |
-|----------|----------|----------|
-| `YOLOExtendedParser` | Object Detection, Instance Segmentation, Instance Pose Estimation | [YOLOv8 Instance Segmentation Nano](https://models.luxonis.com/luxonis/yolov8-instance-segmentation-nano/9c1ea8c4-7ab4-46d2-954b-de237c7b4a05), [YOLOv8 Nano Pose Estimation](https://models.luxonis.com/luxonis/yolov8-nano-pose-estimation/12acd8d7-25c0-4a07-9dff-ab8c5fcae7b1) and other YOLO based models |
-| `RFDETRParser` | Object Detection, Instance Segmentation | [RF-DETR Nano](https://models.luxonis.com/luxonis/rf-detr-nano/aim_XhzwWA4gawZ1a5g5ayirrb), [RF-DETR Nano Instance Segmentation](https://models.luxonis.com/luxonis/rf-detr-nano-instance-segmentation/aim_VWNN4569rNtANS9owXTJCJ) |
-| `YuNetParser` | Object Detection | [YuNet](https://models.luxonis.com/luxonis/yunet/5d635f3c-45c0-41d2-8800-7ca3681b1915) |
-| `SCRFDParser` | Object Detection | [SCRFD Person detection](https://models.luxonis.com/luxonis/scrfd-person-detection/c3830468-3178-4de6-bc09-0543bbe28b1c) |
-| `MPPalmDetectionParser` | Object Detection | [MediaPipe Palm Detection](https://models.luxonis.com/luxonis/mediapipe-palm-detection/9531aba9-ef45-4ad3-ae03-808387d61bf3) |
-| `PPTextDetectionParser` | Object Detection | [Paddle Text Detection](https://models.luxonis.com/luxonis/paddle-text-detection/131d855c-60b1-4634-a14d-1269bb35dcd2) |
-| `ClassificationParser` | Classification | [EfficientNet-Lite](https://models.luxonis.com/luxonis/efficientnet-lite/fdacd30d-97f4-4c55-843f-8b7e872d8acb) |
-| `ClassificationSequenceParser` | Classification | [Paddle Text Recognition](https://models.luxonis.com/luxonis/paddle-text-recognition/9ae12b58-3551-49b1-af22-721ba4bcf269) |
-| `SegmentationParser` | Segmentation | [DeepLab-V3-Plus](https://models.luxonis.com/luxonis/deeplab-v3-plus/1189a661-fd0a-44fd-bc9e-64b94d60cb49) |
-| `FastSAMParser` | Segmentation | [FastSAM s](https://models.luxonis.com/luxonis/fastsam-s/4af2416c-2ba4-4c85-97d0-fd26f089fc69) |
-| `KeypointParser` | Keypoints Detection | [MediaPipe Hand Landmarker](https://models.luxonis.com/luxonis/mediapipe-hand-landmarker/42815cca-deab-4860-b4a9-d44ebbe2988a) |
-| `SuperAnimalParser` | Keypoints Detection | [SuperAnimal Landmarker](https://models.luxonis.com/luxonis/superanimal-landmarker/894cf1a2-23fb-4c96-8944-a0d1be38a7c7) |
-| `HRNetParser` | Keypoints Detection | [Lite-HRNet](https://models.luxonis.com/luxonis/lite-hrnet/c7c9e353-9f6d-43e1-9b45-8edeae82db70) |
-| `XFeatMonoParser` | Feature Matching | [XFeat](https://models.luxonis.com/luxonis/xfeat/6c2790a1-bf68-4e89-a4b3-5c9ae68183b5) |
-| `XFeatStereoParser` | Feature Matching | [XFeat](https://models.luxonis.com/luxonis/xfeat/6c2790a1-bf68-4e89-a4b3-5c9ae68183b5) |
-| `LaneDetectionParser` | Other | [Ultra Fast Lane Detection](https://models.luxonis.com/luxonis/ultra-fast-lane-detection/b15d067f-2cde-48a0-85bf-52e1174b1ac0) |
-| `MLSDParser` | Other | [M-LSD](https://models.luxonis.com/luxonis/m-lsd/9e3e01d8-2303-4113-bf69-cb10ec56ad5b) |
-| `EmbeddingsParser` | Other | [ArcFace](https://models.luxonis.com/luxonis/arcface/e24a577e-e2ff-4e4f-96b7-4afb63155eac) |
-| `RegressionParser` | Other | [Head pose estimation](https://models.luxonis.com/luxonis/head-pose-estimation/068ac18a-de71-4a6e-9f0f-42776c0ef980) |
-| `MapOutputParser` | Other | [Depth Anything V2](https://models.luxonis.com/luxonis/depth-anything-v2/c5bf9763-d29d-4b10-8642-fbd032236383) |
-| `ImageOutputParser` | Other | [Zero-DCE](https://models.luxonis.com/luxonis/zero-dce/8eaae754-6195-4766-a39c-2d19a856a492) |
+Detection messages can include keypoints or instance masks when supported by the model and parser. XFeat parsers encode matched point pairs in a `dai.TrackedFeatures` message; consult their API entries for reference-frame selection and input configuration.
 
+## Utility and helper nodes
 
-#### Utility & Helpers
+| Node | Purpose |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.apply_colormap" scroll-to="apply_colormap-Classes-ApplyColormap" %}`ApplyColormap`{% /link %} | Colorize maps and masks into image frames. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.apply_depth_colormap" scroll-to="apply_depth_colormap-Classes-ApplyDepthColormap" %}`ApplyDepthColormap`{% /link %} | Colorize depth or disparity with percentile normalization; non-positive values appear black. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.depth_merger" scroll-to="depth_merger-Classes-DepthMerger" %}`DepthMerger`{% /link %} | Combine detections with aligned depth and device calibration to produce `dai.SpatialImgDetections`. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.host_spatials_calc" scroll-to="host_spatials_calc-Classes-HostSpatialsCalc" %}`HostSpatialsCalc`{% /link %} | Compute spatial coordinates from depth regions on the host. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.frame_cropper" scroll-to="frame_cropper-Classes-FrameCropper" %}`FrameCropper`{% /link %} | Crop and resize frames using detections or groups of `dai.ImageManipConfig` messages. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling" %}`Tiling`{% /link %} | Generate groups of tile configurations for downstream cropping, with runtime configuration updates. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.img_frame_overlay" scroll-to="img_frame_overlay-Classes-ImgFrameOverlay" %}`ImgFrameOverlay`{% /link %} | Blend two image streams. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.coordinates_mapper" scroll-to="coordinates_mapper-Classes-CoordinatesMapper" %}`CoordinatesMapper`{% /link %} | Map supported messages from crops or tiles into a target image transformation. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.img_detections_filter" scroll-to="img_detections_filter-Classes-ImgDetectionsFilter" %}`ImgDetectionsFilter`{% /link %} | Filter detections by label, confidence, or area, with suppression, sorting, and count limits. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.instance_to_semantic_mask" scroll-to="instance_to_semantic_mask-Classes-InstanceToSemanticMask" %}`InstanceToSemanticMask`{% /link %} | Convert instance IDs in a mask to detection class labels. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.gather_data" scroll-to="gather_data-Classes-GatherData" %}`GatherData`{% /link %} | Gather timestamp-matched messages around a reference into `GatheredData`. By default, the expected count comes from the reference's detections. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.message_collector" scroll-to="message_collector-Classes-MessageCollector" %}`MessageCollector`{% /link %} | Batch messages from one stream within half a frame interval into a `Collection`. A newer out-of-window message triggers emission; there is no final flush when the stream stops. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.snaps_uploader" scroll-to="snaps_uploader-Classes-SnapsUploader" %}`SnapsUploader`{% /link %} | Upload `SnapData` through the native Luxonis Hub EventsManager, with configurable offline caching. |
 
-This group includes nodes designed to assist with common tasks such as data processing, filtering, and pipeline management.
-It also contains abstract base nodes that serve as templates for building custom node implementations.
+To implement custom nodes, use {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_host_node" scroll-to="base_host_node-Classes-BaseHostNode" %}`BaseHostNode`{% /link %} for synchronized `process()` callbacks or {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_threaded_host_node" scroll-to="base_threaded_host_node-Classes-BaseThreadedHostNode" %}`BaseThreadedHostNode`{% /link %} for your own `run()` loop. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser" %}`BaseParser`{% /link %} provides the common neural-network input and parsed-output interface for custom parsers.
 
-Below is a brief overview of the available utility and helper nodes, along with their corresponding tasks and usage explanations.
-You can find more information about each individual node in the [Utility & Helper Nodes documentation](https://github.com/luxonis/depthai-nodes/tree/main/depthai_nodes/node#utility--helper-nodes).
+## Messages
 
-| Node | Task | Purpose |
-|----------|----------|----------|
-| `BaseHostNode` | Abstract Class | Host node base class |
-| `BaseThreadedHostNode` | Abstract Class | Threaded host node base class |
-| `ApplyColormap` | Image Processing | Applies a colormap |
-| `ApplyDepthColormap` | Image Processing | Applies percentile-normalized depth or disparity coloring |
-| `DepthMerger` | Image Processing | Merges depth and detections |
-| `FrameCropper` | Image Processing | Crops and resizes image regions from detections or upstream manip-config groups |
-| `ImgFrameOverlay` | Image Processing | Overlays two images |
-| `Tiling` | Image Processing | Produces tiled `dai.ImageManipConfig` groups for downstream cropping pipelines |
-| `ExtendedNeuralNetwork` | Neural Network Processing | Convenience wrapper around `dai.node.NeuralNetwork` for model-zoo and NN archive sources |
-| `ParsingNeuralNetwork` | Neural Network Processing | Creates a `NeuralNetwork` node and relevant parser(s) for the given model |
-| `HostParsingNeuralNetwork` | Neural Network Processing | Host-side `ParsingNeuralNetwork` implementation |
-| `ParserGenerator` | Neural Network Processing | Generates parsers from the given NN archive |
-| `CoordinatesMapper` | Detection and Filtering | Remaps coordinates between image-transformation spaces for supported messages |
-| `HostSpatialsCalc` | Detection and Filtering | Computes host-side spatial coordinates using depth data and calibration information |
-| `ImgDetectionsFilter` | Detection and Filtering | Filters detections message |
-| `InstanceToSemanticMask` | Detection and Filtering | Converts instance-id masks into semantic masks |
-| `GatherData` | Data Management | Gathers messages into one |
-| `MessageCollector` | Data Management | Collects same-timestamp messages from a stream into a single collection |
-| `SnapsUploader` | Cloud Integration | Uploads `SnapData` messages to the Luxonis Hub Events API |
+Parser outputs use native types such as `dai.ImgDetections`, `dai.SegmentationMask`, and the `dai.beta` types listed above. Access classifications, keypoints, and numeric maps through `dai.beta.Classifications`, `dai.beta.Keypoints`, and `dai.beta.Map2D`, respectively.
 
-### Message
+The package provides three custom containers:
 
-The `message` module provides a set of custom message types that extend the standard DepthAI messages.
-These custom types make it easier to work with the outputs of various AI models and integrate them into visualization or processing pipelines.
+| Message | Purpose |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.collection" scroll-to="collection-Classes-Collection" %}`Collection`{% /link %} | A collection whose items share one runtime type. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.gathered_data" scroll-to="gathered_data-Classes-GatheredData" %}`GatheredData`{% /link %} | A `Collection` with a reference message; assigning the reference copies its timestamps and sequence number. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.snap_data" scroll-to="snap_data-Classes-SnapData" %}`SnapData`{% /link %} | A snap name, `dai.FileGroup`, optional tags, and string metadata for Luxonis Hub uploads. |
 
-Here is a quick overview of the message types currently implemented in the library.
-For field-level details, see the [Message Type documentation](https://github.com/luxonis/depthai-nodes/tree/main/depthai_nodes/message#message-types) and the {% link href="article://software-v3.ai-inference.inference.depthai-nodes.api-reference" %}API reference{% /link %}.
+Use {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.creators" %}message creators{% /link %} to construct native messages from arrays, and {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.utils" %}message utilities{% /link %} for copying and detection geometry. Creator functions populate payloads; when emitting messages from a pipeline, also set the appropriate timestamps, sequence number, and image transformation. Consult {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" %}the message reference{% /link %} for payload conventions and copy behavior.
 
-| Message Type | Stores |
-|----------|----------|
-| `Classifications` | Object class labels with probability scores |
-| `Cluster` | A group of related points |
-| `Clusters` | Multiple `Cluster` objects |
-| `Collection` | A typed collection of messages or other same-type items |
-| `GatheredData` | Reference data together with the gathered messages for that reference |
-| `Keypoints` | Keypoints together with optional skeleton edges |
-| `Line` | Line coordinates with confidence |
-| `Lines` | Multiple `Line` objects |
-| `Map2D` | 2D float array |
-| `Prediction` | Single float value |
-| `Predictions` | Multiple `Prediction` objects |
-| `SegmentationMask` | 2D integer array |
-| `SnapData` | Single snap event with files, tags, and extra metadata for Luxonis Hub upload |
+## ONNX Runtime on OAK4
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.runtime.onnx_qnn" scroll-to="onnx_qnn-Functions-onnx_qnn_session" %}`onnx_qnn_session()`{% /link %} creates an ONNX Runtime session for the OAK4 DSP through the QNN execution provider. It supports compiled-context caching and configurable CPU fallback. This helper returns an ONNX Runtime session for use outside the DepthAI node graph.
+
+The helper expects a model with static input shapes and the `onnxruntime` variant of `oakapp-base`, which supplies the QNN plugin and device setup. Installing `depthai-nodes` alone does not provide that environment. See the {% link href="article://software-v3.ai-inference.inference.onnx-runtime-qnn" %}ONNX Runtime with QNN guide{% /link %} for setup and usage.

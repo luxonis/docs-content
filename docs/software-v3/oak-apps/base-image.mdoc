@@ -17,13 +17,13 @@ The base image is a minimal Docker image that provides the necessary environment
 You can check it in this definition [oakapp.toml](https://github.com/luxonis/oak-examples/blob/main/apps/default-app/oakapp.toml). Key parts are as follows:
 
 ```toml
-identifier = "com.example.default"
-entrypoint = ["bash", "-c", "/usr/bin/runsvdir -P /etc/service"]
-app_version = "1.0.0"
+identifier = "com.example.apps.default-app"
+entrypoint = ["/entrypoint.sh", "python3", "-u", "/app/main.py"]
+app_version = "1.1.0"
 assign_frontend_port = true
 ```
 - `identifier` - the name of the app in Java-like format (with dots as separators). Please note that the identifier must be unique in the Hub, so it is recommended to use your team name as a prefix.
-- `entrypoint` - an array of strings (a command in argv format). This is the command executed when the app starts. In this case, it runs the service manager (the `runit` supervisor), which is responsible for running all default services as well as user-defined services in applications that use the base image. It first starts the internal `nginx`, which handles HTTPS and port exposing. Then it runs the `ak_webrtc` tool, which manages remote access via WebRTC. Finally, it executes any script defined in the `/etc/service/` folder. In our case, that is the file `/etc/service/backend/run`, which includes `exec python3.12 /app/main.py` to start the app’s backend. You can add more services as needed for your application to run.
+- `entrypoint` - an array of strings (a command in argv format). This is the command executed when the app starts. The base image's `/entrypoint.sh` starts its supporting services and runs the supplied backend command, `python3 -u /app/main.py`. Passing the backend command to `/entrypoint.sh` allows the app to shut down gracefully when stopped.
 - `app_version` - the version of the app. It is recommended to use semantic versioning.
 - `assign_frontend_port` - if true, the app will be assigned a frontend port, which is then used by the internal `nginx` server to serve the frontend files. If false, the app will not get a frontend port assigned and will not be able to serve any frontend files on the standard port. The agent running on OAK4 handles port assignment, and a unique port is assigned to each app, so it is not necessary to specify the port in the `oakapp.toml` file.
 
@@ -36,15 +36,6 @@ prepare_container = [
 This section defines the steps to prepare the container for the application. It includes copying the `requirements.txt` file into the container and installing the required Python packages using `pip`. This ensures that all necessary dependencies are available when the application starts. Additionally, it guarantees that dependencies are installed only once or as needed when the `oakctl app run` command is executed.
 
 ```toml
-build_steps = [
-    "mkdir -p /etc/service/backend",
-    "cp /app/backend-run.sh /etc/service/backend/run",
-    "chmod +x /etc/service/backend/run",
-]
-```
-This section registers the backend service that will be started when the app is launched. It creates a directory for the service, copies the `backend-run.sh` script to the appropriate location, and sets the necessary permissions to make it executable. This script is responsible for starting the backend of the application. You can add more services as needed for your app to run.
-
-```toml
 [base_image]
 api_url = "https://registry-1.docker.io"
 service = "registry.docker.io"
@@ -52,30 +43,26 @@ oauth_url = "https://auth.docker.io/token"
 auth_type = "repository"
 auth_name = "luxonis/oakapp-base"
 image_name = "luxonis/oakapp-base"
-image_tag = "1.2.5"
+image_tag = "1.3.0"
 ```
 {% alert status="warning" title="Note" %}
 Starting from Luxonis OS 1.40.0, the preferred way of specifying a custom base image is the new compact syntax:
 ```toml
-base_image = "luxonis/oakapp-base:1.2.5"
+base_image = "luxonis/oakapp-base:1.3.0"
 ```
 {% /alert %}
 
 You can use any Docker image (supporting ARM64 architecture if you are running apps on OAK4) as a base for your application, but it is recommended to use the `luxonis/oakapp-base` image, as it is specifically designed for OAK4 Apps and includes all necessary dependencies and configurations. 
 
-Another important part is the file [backend-run.sh](https://github.com/luxonis/oak-examples/blob/main/apps/default-app/backend-run.sh), which includes a simple command to start the Python backend. It uses Python 3.12, which is part of the base image, so it is not necessary to install it again.
+The backend source is [main.py](https://github.com/luxonis/oak-examples/blob/main/apps/default-app/main.py), launched by the `entrypoint` command above. Python is included in the base image, so it is not necessary to install it again.
 
 ## Open Vocabulary Object Detection
 
 This is a more complex example that uses all features. The app definition is available here: [oakapp.toml](https://github.com/luxonis/oak-examples/blob/main/custom-frontend/open-vocabulary-object-detection/oakapp.toml). Key differences from the previous example are:
 
 ```toml
+entrypoint = ["/entrypoint.sh", "python3", "-u", "/app/backend/src/main.py"]
 prepare_build_container = [{type = "RUN", command = "bash -c 'curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash && . \"$HOME/.nvm/nvm.sh\" && nvm install 24'"}]
-build_steps = [
-    "mkdir -p /etc/service/backend",
-    "cp /app/backend-run.sh /etc/service/backend/run",
-    "chmod +x /etc/service/backend/run",
-]
 
 [static_frontend]
 dist_path = "./frontend/dist"

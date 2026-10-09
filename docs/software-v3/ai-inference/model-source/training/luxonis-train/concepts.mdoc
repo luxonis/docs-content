@@ -1,103 +1,108 @@
 ---
 title = "Concepts"
-description = "Core concepts for configuring and customizing your LuxonisTrain workflows."
+description = "Configure model graphs, select predefined models, and register custom LuxonisTrain components."
 ---
 
 # Concepts
 
-## Overview
-
-Before diving into data preparation and model training, it's crucial to understand the core concepts that make LuxonisTrain highly flexible and customizable. This section will walk you through the fundamentals of **Configuration** and **Customization**.
-
-## Configuration
-
-LuxonisTrain uses YAML configuration files to define every aspect of your training pipeline, from model architecture to optimization settings, offering flexibility in how you configure your training process. This page will guide you through the various configuration options available, ensuring you can tailor the tool to your needs. For a complete list of all parameters, their possible values, and default settings, please visit the [LuxonisTrain configuration reference](https://github.com/luxonis/luxonis-train/blob/main/luxonis_train/configs/README.md).
-
-### Configuration Components
-
-- **Model**: Defines the architecture of your model, including nodes, losses, visualizers and metrics.
-- **Loader**: Configures data loading by selecting the appropriate dataset. For more details on how to create a dataset, refer to the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.data-preparation" %}Data Preparation{% /link %} section.
-- **Trainer**: Specifies training parameters, including batch size, epochs, preprocessing (normalization, augmentations), optimizer, scheduler, callbacks, and more. For more details, refer to the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.training" %}Training{% /link %} section.
-- **Tracker**: Monitors and logs training metrics for analysis. For more details, refer to the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.training" scroll-to="Training-Tracking" %}Tracking{% /link %} section.
-- **Exporter**: Defines export, archiving, and conversion settings for trained models. For more details, refer to the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.exporting" %}Exporting{% /link %} section.
-- **Tuner**: Tunes hyperparameters to optimize model performance. For more details, refer to the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.training" scroll-to="Training-Hyperparameter Tuning" %}Hyperparameter Tuning{% /link %} section.
-
-
-### Example Configuration File
-
-Here's a sample YAML configuration file to give you an idea of how to structure your LuxonisTrain setup:
-
-```yaml
-model:
-  name: model_name
-
-  # Use a predefined detection model instead of manually defining the architecture
-  predefined_model:
-    name: DetectionModel
-    params:
-      variant: light
-      loss_params:
-        iou_type: "siou"
-        n_warmup_epochs: 0
-
-# Dataset configuration: Download and parse the COCO dataset from Roboflow
-loader:
-  params:
-    dataset_name: coco_test
-    dataset_dir: "roboflow://team-roboflow/coco-128/2/coco"
-
-trainer:
-  batch_size: 8
-  epochs: 200
-  n_workers: 8
-  validation_interval: 10
-
-  preprocessing:
-    train_image_size: [384, 384]
-
-    # Image normalization using ImageNet standards
-    normalize:
-      active: true
-
-    # Image augmentations using Albumentations library
-    augmentations:
-      - name: Defocus
-      - name: Sharpen
-      - name: Flip
-
-  callbacks:
-    - name: ConvertOnTrainEnd
-    - name: TestOnTrainEnd
-
-  optimizer:
-    name: SGD
-    params:
-      lr: 0.02
-
-  scheduler:
-    name: ConstantLR
-```
-
-The dataset in the example above is parsed using the LuxonisML parser. To learn more about it, refer to the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-parser" %}LuxonisParser documentation{% /link %}.
-
-This example demonstrates the use of a predefined detection model, which you can explore further [here](https://github.com/luxonis/luxonis-train/tree/main/luxonis_train/config/predefined_models#detectionmodel). 
+LuxonisTrain combines a model graph, dataset loaders, a trainer, and an experiment tracker in a `LuxonisModel`. Configure these through YAML and run the same workflows from the CLI or Python.
 
 ## Predefined Models
 
-You don't need to start designing architecture from scratch; you can use a predefined model based on the task you want to solve. Those models are well tested to be fast and accurate. You can check out all of them [here](https://github.com/luxonis/luxonis-train/blob/main/luxonis_train/config/predefined_models/README.md).
+Packaged configurations provide architectures and training settings for tasks such as classification, detection, segmentation, keypoint detection, and OCR. Discover the available models and variants with:
 
+```bash
+luxonis_train list-models
+luxonis_train info --model detection --variant light
+```
+
+Use `--model` to select a packaged configuration. `--variant` selects its model variant and requires `--model`:
+
+```bash
+luxonis_train train \
+  --model detection --variant light \
+  loader.params.dataset_name "my_dataset" \
+  trainer.epochs 50
+```
+
+The equivalent Python call is:
+
+```python
+from luxonis_train import LuxonisModel
+
+model = LuxonisModel(
+    model="detection",
+    variant="light",
+    opts={
+        "loader.params.dataset_name": "my_dataset",
+        "trainer.epochs": 50,
+    },
+)
+model.train()
+```
+
+`--model` and `--config` are mutually exclusive. In Python, use either `model=` or the `cfg` argument. A packaged configuration is read from the installed package; it does not require a local `configs/` directory.
+
+## Configuration
+
+Use a YAML file when you want to maintain your own settings. The top-level sections are:
+
+| Section | Purpose |
+| --- | --- |
+| `model` | Predefined architecture or a graph of nodes, with attached losses, metrics, and visualizers. |
+| `loader` | Loader implementation, dataset parameters, and the splits used for each view. |
+| `trainer` | Image preprocessing, batching, epochs, optimization, hardware, and callbacks. |
+| `tracker` | Run names, output directory, and TensorBoard, MLflow, or Weights & Biases logging. |
+| `exporter` | ONNX export, preprocessing metadata, platform conversion, and AIMET settings. |
+| `archiver` | NN Archive naming and upload destinations. |
+| `tuner` | Optuna search space, study storage, and optimization target. |
+
+Each component's `name` selects a registered implementation, and `params` supplies its constructor arguments. The [configuration schema](https://github.com/luxonis/luxonis-train/blob/main/luxonis_train/config/config.py) defines the fields and defaults; the [packaged configurations](https://github.com/luxonis/luxonis-train/tree/main/luxonis_train/configs) provide task-specific examples.
+
+The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.training" %}Training{% /link %} page includes a complete `config.yaml` example. Run it with:
+
+```bash
+luxonis_train train --config config.yaml trainer.epochs 50
+```
+
+Overrides are alternating dotted keys and values. In Python, pass them as `opts={"trainer.epochs": 50}`. The Python constructor accepts a config path, a dictionary, or a `Config` instance; `opts` does not apply when you supply an already constructed `Config` instance.
+
+A LuxonisTrain checkpoint stores its configuration and dataset metadata. Commands with `--weights` can use that configuration when neither `--config` nor `--model` is supplied. Dataset-based operations still need access to the dataset. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.evaluation" %}Evaluation{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.exporting" %}Exporting{% /link %} for examples.
+
+### Model Graphs
+
+`model.predefined_model` expands a registered model family into nodes and attached modules. To define a graph yourself, use `model.nodes`. A node's `inputs` names preceding nodes; `input_sources` names inputs from the loader. Use `alias` to distinguish multiple instances of the same node class.
+
+This classification model connects a backbone to a head and attaches a loss, a metric, and a visualizer:
+
+```yaml
+model:
+  name: custom_classifier
+  nodes:
+    - name: ResNet
+      alias: backbone
+      variant: "18"
+      input_sources: [image]
+    - name: ClassificationHead
+      inputs: [backbone]
+      losses:
+        - name: CrossEntropyLoss
+      metrics:
+        - name: Accuracy
+          is_main_metric: true
+      visualizers:
+        - name: ClassificationVisualizer
+```
+
+Use this `model` section with loader and trainer settings for a classification dataset. On a dataset with multiple tasks, set each head's `task_name` to the task it should learn. Set `is_main_metric: true` on the metric used to select the best metric checkpoint. A node's `freezing` and `finetuning` settings control which parameters train and their optimizer or scheduler settings.
 
 ## Customization
 
-LuxonisTrain's modular architecture allows you to customize and extend the framework to fit your specific needs. You can customize components like Loaders, Nodes, Losses, Metrics, Visualizers, Callbacks, Optimizers, and Schedulers. Additionally, the training strategy can be fully customized, allowing you to implement different learning rates for different parameter groups, apply various schedulers to different weights, and create complex warmup phases. This granular control enables sophisticated optimization strategies that can significantly improve model convergence and performance.
+Custom nodes, losses, metrics, visualizers, and loaders subclass the corresponding base classes and register automatically. Callbacks can be registered explicitly with `CALLBACKS`. The framework also exposes registries for optimizers, schedulers, and training strategies.
 
+### Custom Callback
 
-### Custom Components
-
-To implement a custom component, subclass the respective base class and register it. Here are some examples:
-
-### Example: Custom Callback
-
+Save this callback in `custom_components.py`:
 
 ```python
 import lightning.pytorch as pl
@@ -108,12 +113,10 @@ from luxonis_train.registry import CALLBACKS
 
 @CALLBACKS.register()
 class CustomCallback(pl.Callback):
-    def __init__(self, message: str, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, message: str):
+        super().__init__()
         self.message = message
 
-    # Will be called at the end of each training epoch.
-    # Consult the PyTorch Lightning documentation for more callback methods.
     def on_train_epoch_end(
         self,
         trainer: pl.Trainer,
@@ -122,68 +125,71 @@ class CustomCallback(pl.Callback):
         print(self.message)
 ```
 
-### Example: Custom Loss Function
+Add it to your configuration:
+
+```yaml
+trainer:
+  callbacks:
+    - name: CustomCallback
+      params:
+        message: "Training epoch completed"
+```
+
+### Custom Loss
+
+A loss implements `forward` and declares its supported tasks. Input parameter names determine which predictions and labels it receives: `predictions` selects the task's main output, and `target` selects its single required label. For tasks with multiple labels, use names such as `target_boundingbox`.
+
+Add this single-label classification loss to `custom_components.py`. It consumes classification logits and the loader's one-hot class targets:
 
 ```python
+import torch.nn.functional as F
 from torch import Tensor
 
 from luxonis_train import BaseLoss, Tasks
 
 
-# Subclasses of `BaseNode`, `BaseLoss`, `BaseMetric`
-# and `BaseVisualizer` are registered automatically.
-class CustomLoss(BaseLoss):
-    supported_tasks = [Tasks.CLASSIFICATION, Tasks.SEGMENTATION]
+class SmoothedClassificationLoss(BaseLoss):
+    supported_tasks = [Tasks.CLASSIFICATION]
 
-    def __init__(self, smoothing: float, **kwargs):
+    def __init__(self, smoothing: float = 0.1, **kwargs):
         super().__init__(**kwargs)
         self.smoothing = smoothing
 
-    def forward(self, predictions: Tensor, targets: Tensor) -> Tensor:
-        # Implement the actual loss logic here.
-        value = predictions.sum() * self.smoothing
-        return value.abs()
+    def forward(self, predictions: Tensor, target: Tensor) -> Tensor:
+        return F.cross_entropy(
+            predictions,
+            target.argmax(dim=1),
+            label_smoothing=self.smoothing,
+        )
 ```
 
-### Using Custom Components in Configuration
-
-To use custom components in your training configuration, specify the component name and parameters in the YAML file. Here's an example:
+Use it with a classification model that has at least two classes:
 
 ```yaml
 model:
-  nodes:
-  - name: SegmentationHead
-    losses:
-    - name: CustomLoss
-      params:
-        smoothing: 0.0001
-
-trainer:
-  callbacks:
-    - name: CustomCallback
-      params:
-        lr: "Hello from the custom callback!"
+  predefined_model:
+    name: ClassificationModel
+    variant: light
+    params:
+      loss: SmoothedClassificationLoss
+      loss_params:
+        smoothing: 0.1
 ```
 
-### Including Custom Components in Training
+### Load Custom Components
 
-After creating custom components, you need to import them before starting training. There are two ways to accomplish this:
-
-#### Using the CLI
+Import the component definitions before constructing the model. From the CLI, use the global `--source` option; repeat it for multiple files:
 
 ```bash
 luxonis_train --source custom_components.py train --config config.yaml
 ```
 
-#### Using the Python API
+In Python:
 
 ```python
-# Import your custom components first
-from custom_components import *
+import custom_components
 from luxonis_train import LuxonisModel
 
 model = LuxonisModel("config.yaml")
 model.train()
 ```
-
-Either method ensures your custom components are registered and available during the training process.

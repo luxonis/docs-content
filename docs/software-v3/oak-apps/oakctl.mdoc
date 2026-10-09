@@ -8,7 +8,7 @@ description = "oakctl is a command-line tool for managing OAK devices. It allows
 `oakctl` is a command-line tool that allows you to interact with your OAK4 cameras. It can be used to create, deploy, and manage apps
 and devices that are running the `oak-agent` service and are on the local network.
 
-{% img src="software/tools/oakctl.excalidraw.webp" /%}
+{% img src="software/tools/oakctl.excalidraw.png" /%}
 
 Note that oak-agent is pre-installed on OAK4 devices (it's baked into the {% link href="article://software-v3.sw-stack.luxonis-os" %}**Luxonis OS**{% /link %}),
 so you can start using `oakctl` right away.
@@ -48,11 +48,11 @@ oakctl usbd enable
 
 This installs the service if needed, enables it, and starts it. The command requires elevated privileges, so `oakctl` may prompt for administrator or root access.
 
-{% alert status="warning" title="Windows requirement" %}
-On Windows, `oakctl usbd` depends on Hyper-V. Before enabling USB internet sharing, enable Hyper-V on the host by following Microsoft's {% link href="https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/Install-Hyper-V" %}Install Hyper-V{% /link %} instructions. Because Microsoft does not provide the Hyper-V role on Windows 10 Home or Windows 11 Home, `oakctl usbd` is not supported on Home editions of Windows.
+{% alert status="warning" title="Windows limitation" %}
+On Windows, `oakctl-usbd` can share the internet with only one OAK4 device at a time. When multiple devices are connected, use `oakctl usbd status` to see which device is selected and `oakctl usbd share-to <device>` to select a different one. `<device>` can be a device serial number or a USB location such as `usb:0-1.4`. Use `oakctl usbd share-to auto` to restore automatic selection.
 {% /alert %}
 
-You can check whether the service is currently enabled:
+You can check whether the service is enabled and see the sharing state of connected devices:
 
 ```bash
 oakctl usbd status
@@ -168,6 +168,26 @@ Persistent storage paths are used to store data that should persist across app r
 - `OAKAGENT_STORAGE_SHARED` is a storage path that is shared between all apps with the same identifier. It is useful for storing data that should be accessible by different installations of the same app.
 - `OAKAGENT_STORAGE_GLOBAL` is a global storage path that is not tied to any specific app. It is useful for storing data that should be accessible regardless of which apps are installed or running.
 {% /alert %}
+
+### Inspect a Running App
+
+`oakctl inspect` connects to the {% link href="article://software-v3.depthai.tools.oak-visualizer" %}DepthAI `RemoteConnection`{% /link %} exposed by a running app. It provides a quick way to understand a live pipeline, examine its topics, and capture data.
+
+| Command | Description |
+|---|---|
+| `oakctl inspect topics` | List advertised topics as JSON. |
+| `oakctl inspect pipeline` | Print the complete pipeline graph as JSON. |
+| `oakctl inspect frames <topic> --count <count> --out <dir>` | Save decoded image frames as PNG files. |
+| `oakctl inspect dump <topic> --count <count>` | Stream decoded topic messages as JSONL. Use `--seconds <duration>` instead of `--count` to capture for a fixed time. |
+| `oakctl inspect snapshot --out <dir>` | Capture the first sample received from every advertised topic. |
+
+Use `-d <device>` to inspect an app on an OAK device:
+
+```bash
+oakctl inspect topics -d 1
+```
+
+Without `-d` or `--url`, `oakctl inspect` connects to `ws://127.0.0.1:8765`. A topic is advertised only after the app publishes its first message on that topic. Discovery waits for up to 10 seconds by default; change this with `--timeout <duration>`.
 
 ### App Management
 
@@ -396,6 +416,16 @@ Device Info:
 
 Use `--check_internet` flag to check internet connectivity as well.
 
+#### Device Statistics
+
+Use `oakctl device stats` to monitor resource usage while developing, deploying, or troubleshooting an app:
+
+```bash
+oakctl device stats
+```
+
+The report brings CPU usage, SoC temperature, memory, power, filesystem usage, and network activity into one view. Use `--watch [<interval>]` for continuous monitoring, `--all` to include every filesystem in the default output, or `--format json` for machine-readable output. Running `--watch` without an interval refreshes every two seconds. Some metrics, such as power data, may not be available on every platform.
+
 #### Device Update
 Device can be updated with the following command - possible values for `CHANNEL` are `stable` and `beta`:
 ```bash
@@ -415,13 +445,25 @@ oakctl device update --url=[URL]
 oakctl device update --path=[PATH]
 ```
 
+To download an OTA update package to the host without installing it on the device, specify a destination directory:
+
+```bash
+oakctl device update --download <DIR>
+```
+
 The update command works only if the device is connected to the internet.
 If yours is not, the flag `--local` can be used to download the file locally on your machine and then transfer it to the device once download is complete:
 ```bash
 oakctl device update --local
 ```
 
-The `--local` flag can also be used in combination with `--url` or other flags.
+To show the latest OS update status recorded on the device, run:
+
+```bash
+oakctl device update --status
+```
+
+The status command does not start an update and is not supported on self-hosted agent.
 
 #### Device Reboot
 You can reboot the device using `oakctl`:
@@ -447,6 +489,12 @@ oakctl device reflash [<path-to-tar.xz>]
 
 Path to the `*.tar.xz` image is optional; if not specified, the latest stable image will be downloaded and flashed. For detailed flashing and OS update instructions see {% link href="article://software-v3.sw-stack.luxonis-os" %}updating OS page{% /link %}.
 
+To download the full OS image without flashing the device, run:
+
+```bash
+oakctl device reflash --download <DIR>
+```
+
 ## oak-agent
 
 `oak-agent` is a service that runs on the OAK4 device and manages the containers. It's responsible for:
@@ -460,6 +508,67 @@ Path to the `*.tar.xz` image is optional; if not specified, the latest stable im
 We opted-in for `runc` because it's lightweight and gives us full control over the container lifecycle.
 
 ## Release Notes for oakctl and oak-agent
+
+### oakctl v0.30.1 (September 3, 2026)
+
+#### Added
+- On Windows, added: `oakctl usbd share-to <device|auto>` to be able to control which device
+  the internet is shared to.
+- `oakctl device stats` to show CPU, Memory, Filesystem usage and other useful device data.
+- Added a hint for oakapp.toml parsing errors that likely originated from an ill-positioned `[base_image]` section.
+- `oakctl device update --status` to show the latest OS update status recorded by `agentconfd`.
+
+#### Fixed
+- USB internet sharing on `Windows Home`.
+- Preserve `=` for app config values passed through the `--env` flag.
+
+#### Changed
+- Expanded `oakctl usbd status` to include more details about the `oakctl-usbd` state.
+
+### agent v0.27.1 (September 3, 2026)
+
+#### Added
+- Automatic app restart support through the `restart_policy` field in `oakapp.toml`.
+- Support for `oakctl device stats`.
+
+#### Fixed
+- Fixed a prolonged time-synchronization delay when the internet was unreachable upon device startup.
+- WebRTC stability improvements.
+- Improved internal handling of losing the connection to oakctl during `oakctl app run/build`.
+- "App is in unknown state" after power cycle (`.process.pid file exists`).
+- `static-fe: no such file or directory` error when running `oakctl app run` consecutively.
+- Generic `log detach` error hiding build errors when running `oakctl app run`.
+- `static-fe: no such file or directory` error on `oakctl app run .` after changing the `base_image` in `oakapp.toml`.
+- `app config` getting deleted after `oakctl app install --update`.
+- `oakctl app restart` now changes the app state into `restarting` instead of `stopping` followed by `starting`.
+
+### oakctl v0.29.1 (August 26, 2026)
+
+#### Fixed
+- oakctl Windows installer error: `0x80070666`. The error could occur on some computers due to conflicting `vc_redist` versions.
+
+### oakctl v0.29.0 (August 25, 2026)
+
+#### Added
+- `oakctl inspect` to list DepthAI RemoteConnection topics, print the pipeline graph, and capture frames or snapshots from a running DepthAI app.
+
+### oakctl v0.28.0 (August 20, 2026)
+
+#### Added
+- `--download <DIR>` argument to `oakctl device update` and `oakctl device reflash`, which allows you to download the update package to your computer without flashing it.
+
+### oakctl v0.27.3 (August 12, 2026)
+
+#### Fixed
+- oakctl self-update: resource is busy error when `oakctl-usbd` is enabled.
+
+### oakctl v0.27.2 (August 11, 2026)
+
+#### Fixed
+- oakctl signature on Windows.
+
+#### Changed
+- Better error message when using the new `base_image` syntax with an old agent.
 
 ### oakctl v0.27.1 (August 3, 2026)
 

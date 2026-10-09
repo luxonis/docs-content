@@ -1,0 +1,344 @@
+---
+title = "blocks"
+description = "Generated API reference for luxonis_train.nodes.backbones.ddrnet.blocks."
+layout = "article"
+---
+
+# blocks
+
+Python API: `luxonis_train.nodes.backbones.ddrnet.blocks`
+
+The blocks of the DDRNet backbone.
+
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-BasicDDRBackbone" %}BasicDDRBackbone{% /link %} holds the stem and the stages `layer1` to `layer4`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} pools the deepest features at several scales. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Functions-make_layer" %}make_layer{% /link %} stacks residual blocks into one stage.
+
+{% alert status="info" title="References" %}
+- Adapted from: [super-gradients](https://github.com/Deci-AI/super-gradients/blob/master/src/super_gradients/training/models/segmentation_models/ddrnet.py)
+- Original code: [ydhongHIT/DDRNet](https://github.com/ydhongHIT/DDRNet)
+- Paper: [Deep Dual-resolution Networks for Real-time and Accurate Semantic Segmentation of Road Scenes](https://arxiv.org/pdf/2101.06085.pdf)
+- License: [Apache License 2.0](https://github.com/Deci-AI/super-gradients/blob/master/LICENSE.md)
+{% /alert %}
+
+## Classes
+
+### BasicDDRBackbone
+
+The stem and the ResNet-like stages of DDRNet.
+
+The stem is two `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers. Each layer has stride `2`, a bias, a batch norm, and a ReLU. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Functions-make_layer" %}make_layer{% /link %} builds the stages from `block`. This list gives the output channels and the output height of each part, for an input of height `H`. The width follows the same scale.
+
+- `stem`: `stem_channels` channels at `H / 4`.
+- `layer1`: `stem_channels` channels at `H / 4`.
+- `layer2`: `2 * stem_channels` channels at `H / 8`.
+- `layer3`: a `torch.nn.ModuleList` of `max(layer3_repeats, 1)` stages, with `4 * stem_channels` channels at `H / 16`. Only the first stage has stride `2`.
+- `layer4`: `8 * stem_channels` channels at `H / 32`.
+
+The class does not implement `forward`, so a call of the module raises `NotImplementedError`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.ddrnet" scroll-to="ddrnet-Classes-DDRNet" %}DDRNet{% /link %} calls the stem and the stages one by one, and puts its high-resolution branch beside `layer3` and `layer4`.
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(block: type[nn.Module], stem_channels: int, layers: list[int], in_channels: int, layer3_repeats: int = 1):
+```
+
+Build the stem and the four stages.
+
+**Parameters**
+
+- `block` (`type[nn.Module]`): Block class of every stage, for example {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBlock" %}ResNetBlock{% /link %}. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Functions-make_layer" %}make_layer{% /link %} lists the arguments that the class must accept.
+- `stem_channels` (`int`): Number of output channels of the stem and of `layer1`. `layer2`, `layer3`, and `layer4` have 2, 4, and 8 times as many channels.
+- `layers` (`list[int]`): Number of blocks in `layer1`, `layer2`, each `layer3` stage, and `layer4`. The backbone reads the first four entries.
+- `in_channels` (`int`): Number of input channels.
+- `layer3_repeats` (`int`): Number of `layer3` stages. A value below `1` still builds one stage. Defaults to `1`.
+
+##### get_backbone_output_number_of_channels
+
+```python
+def get_backbone_output_number_of_channels(self) -> dict[str, int]:
+```
+
+Return the number of output channels of the later stages.
+
+The method runs a random CPU tensor of shape `[1, in_channels, 320, 320]` through the stem and all stages, so the backbone must be on the CPU. It reads the channel dimension after `layer2`, after the last `layer3` stage, and after `layer4`. The run draws from the global random generator of PyTorch. In the training state, the run also updates the running statistics of the batch norms.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from luxonis_train.nodes.blocks import ResNetBlock
+>>> backbone = BasicDDRBackbone(
+...     ResNetBlock,
+...     stem_channels=8,
+...     layers=[1, 1, 1, 1],
+...     in_channels=3,
+... )
+>>> backbone.get_backbone_output_number_of_channels()
+{'layer2': 16, 'layer3': 32, 'layer4': 64}
+```
+{% /alert %}
+
+**Returns**
+
+- `dict[str, int]`: The channel counts under the keys `"layer2"`, `"layer3"`, and `"layer4"`.
+
+#### Attributes
+
+##### layer1
+
+
+
+##### layer2
+
+
+
+##### layer3
+
+
+
+##### layer4
+
+
+
+##### stem
+
+
+
+### DAPPM
+
+Deep Aggregation Pyramid Pooling Module (DAPPM) of DDRNet.
+
+The block runs one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPMBranch" %}DAPPMBranch{% /link %} and a chain of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-MergeDAPPMBranch" %}MergeDAPPMBranch{% /link %} layers on the same input. Each merge branch adds the output of the branch before it. The block concatenates the outputs of all branches along the channel axis. A batch norm, a ReLU, and a `1x1` convolution compress them to `out_channels`. A shortcut of a batch norm, a ReLU, and a `1x1` convolution maps the input to `out_channels`. The output is the sum of the compressed map and the shortcut.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> spp = DAPPM(
+...     in_channels=8,
+...     branch_channels=4,
+...     out_channels=16,
+...     kernel_sizes=[1, 5, 9, 17, 0],
+...     strides=[1, 2, 4, 8, 0],
+... )
+>>> len(spp.branches)
+4
+>>> spp(torch.zeros(1, 8, 16, 16)).shape
+torch.Size([1, 16, 16, 16])
+```
+{% /alert %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(in_channels: int, branch_channels: int, out_channels: int, kernel_sizes: list[int], strides: list[int], interpolation_mode: str = 'bilinear'):
+```
+
+Initialize the branches, the compression, and the shortcut.
+
+**Parameters**
+
+- `in_channels` (`int`): Number of input channels.
+- `branch_channels` (`int`): Number of output channels of each branch.
+- `out_channels` (`int`): Number of output channels.
+- `kernel_sizes` (`list[int]`): Kernel size of each branch. The first entry configures the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPMBranch" %}DAPPMBranch{% /link %}. Each other entry configures one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-MergeDAPPMBranch" %}MergeDAPPMBranch{% /link %}.
+- `strides` (`list[int]`): Stride of each branch, in the order of `kernel_sizes`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPMBranch" %}DAPPMBranch{% /link %} explains the values `0`, `1`, and larger.
+- `interpolation_mode` (`str`): Mode of `torch.nn.functional.interpolate` for the resize in each branch. Defaults to `"bilinear"`.
+
+**Raises**
+
+- `IndexError`: When `kernel_sizes` or `strides` is empty.
+- `ValueError`: When `kernel_sizes` and `strides` have different lengths.
+
+##### forward
+
+```python
+def forward(x: Tensor) -> Tensor:
+```
+
+Pool `x` at every scale and fuse the results.
+
+**Parameters**
+
+- `x` (`Tensor`): Input of shape `[B, in_channels, H, W]`.
+
+**Returns**
+
+- `Tensor`: Output of shape `[B, out_channels, H, W]`.
+
+#### Attributes
+
+##### branches
+
+
+
+##### compression
+
+
+
+##### shortcut
+
+
+
+##### start_branch
+
+
+
+### DAPPMBranch
+
+One pooling branch of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} block.
+
+The branch applies a batch norm, an optional downscale, a ReLU, and a `1x1` convolution to `branch_channels`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-UpscaleOnline" %}UpscaleOnline{% /link %} then resizes the result to the height and width of the input. The `stride` selects the downscale:
+
+- `0`: a global average pool to `1x1`.
+- `1`: no downscale.
+- Above `1`: a depthwise convolution with the kernel size `kernel_size`, the stride `stride`, and the padding `stride`.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> branch = DAPPMBranch(8, kernel_size=5, stride=2, branch_channels=4)
+>>> branch(torch.zeros(1, 8, 16, 16)).shape
+torch.Size([1, 4, 16, 16])
+```
+{% /alert %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(in_channels: int, kernel_size: int, stride: int, branch_channels: int, interpolation_mode: str = 'bilinear'):
+```
+
+Initialize the downscale layers and the upscale.
+
+**Parameters**
+
+- `in_channels` (`int`): Number of input channels.
+- `kernel_size` (`int`): Kernel size of the depthwise convolution. The branch uses it only when `stride` is above `1`.
+- `stride` (`int`): Selects the downscale. `0` selects a global average pool, `1` selects no downscale, and a larger value selects a depthwise convolution with this stride.
+- `branch_channels` (`int`): Number of output channels.
+- `interpolation_mode` (`str`): Mode of `torch.nn.functional.interpolate` for the resize to the input size. Defaults to `"bilinear"`.
+
+##### forward
+
+```python
+def forward(x: Tensor) -> Tensor:
+```
+
+Run the branch on `x` and resize the output to `[H, W]`.
+
+**Parameters**
+
+- `x` (`Tensor`): Input of shape `[B, in_channels, H, W]`.
+
+**Returns**
+
+- `Tensor`: Output of shape `[B, branch_channels, H, W]`.
+
+#### Attributes
+
+##### down_scale
+
+
+
+##### up_scale
+
+
+
+### MergeDAPPMBranch
+
+A {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} branch that merges the output of the previous branch.
+
+The branch computes the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPMBranch" %}DAPPMBranch{% /link %} output and adds the output of the previous branch to it. A batch norm, a ReLU, and a `3x3` convolution then process the sum. The convolution keeps `branch_channels`.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> branch = MergeDAPPMBranch(
+...     8, kernel_size=5, stride=2, branch_channels=4
+... )
+>>> previous = torch.zeros(1, 4, 16, 16)
+>>> branch(torch.zeros(1, 8, 16, 16), previous).shape
+torch.Size([1, 4, 16, 16])
+```
+{% /alert %}
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(in_channels: int, kernel_size: int, stride: int, branch_channels: int, interpolation_mode: str = 'bilinear'):
+```
+
+Initialize the branch layers and the merge layers.
+
+**Parameters**
+
+- `in_channels` (`int`): Number of input channels.
+- `kernel_size` (`int`): Kernel size of the depthwise convolution. The branch uses it only when `stride` is above `1`.
+- `stride` (`int`): Selects the downscale. `0` selects a global average pool, `1` selects no downscale, and a larger value selects a depthwise convolution with this stride.
+- `branch_channels` (`int`): Number of output channels. The output of the previous branch must have the same number.
+- `interpolation_mode` (`str`): Mode of `torch.nn.functional.interpolate` for the resize to the input size. Defaults to `"bilinear"`.
+
+##### forward
+
+```python
+def forward(x: Tensor, skip_x: Tensor) -> Tensor:
+```
+
+Run the branch on `x` and merge the previous branch output.
+
+**Parameters**
+
+- `x` (`Tensor`): Input of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ddrnet.blocks" scroll-to="blocks-Classes-DAPPM" %}DAPPM{% /link %} block, of shape `[B, in_channels, H, W]`.
+- `skip_x` (`Tensor`): Output of the previous branch, of shape `[B, branch_channels, H, W]`.
+
+**Returns**
+
+- `Tensor`: Output of shape `[B, branch_channels, H, W]`.
+
+#### Attributes
+
+##### process
+
+
+
+## Functions
+
+### make_layer
+
+```python
+def make_layer(block: type[nn.Module], in_channels: int, channels: int, n_blocks: int, stride: int = 1, expansion: int = 1) -> nn.Sequential:
+```
+
+Stack `n_blocks` residual blocks into one stage.
+
+The function calls `block` once for each block. Each call passes the input channels and `channels` as positional arguments, and `stride`, `final_relu`, and `expansion` as keyword arguments. The first block gets `in_channels` and `stride`. The other blocks get `channels * expansion` input channels and the stride `1`. The last block gets `final_relu=False`, and every other block gets `final_relu=True`. Thus the stage output has no final ReLU. A value of `n_blocks` below `1` still builds one block.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> import torch
+>>> from luxonis_train.nodes.blocks import ResNetBlock
+>>> stage = make_layer(ResNetBlock, 8, 16, n_blocks=3, stride=2)
+>>> [type(block.final_relu).__name__ for block in stage]
+['ReLU', 'ReLU', 'Identity']
+>>> stage(torch.zeros(1, 8, 8, 8)).shape
+torch.Size([1, 16, 4, 4])
+```
+{% /alert %}
+
+**Parameters**
+
+- `block` (`type[nn.Module]`): Block class, for example {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBlock" %}ResNetBlock{% /link %} or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBottleneck" %}ResNetBottleneck{% /link %}. It must accept the arguments above and output `channels * expansion` channels.
+- `in_channels` (`int`): Number of input channels of the first block.
+- `channels` (`int`): Number of hidden channels of each block.
+- `n_blocks` (`int`): Number of blocks.
+- `stride` (`int`): Stride of the first block. Defaults to `1`.
+- `expansion` (`int`): Expansion factor of every block. Defaults to `1`.
+
+**Returns**
+
+- `nn.Sequential`: The blocks in order. The stage outputs `channels * expansion` channels.

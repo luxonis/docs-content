@@ -1,114 +1,95 @@
 ---
 title = "Evaluation"
-description = "LuxonisTrain evaluation"
+description = "Evaluate checkpoints, visualize predictions, and annotate image datasets with LuxonisTrain."
 ---
 
 # Evaluation
 
-## Overview
+Use `test` to compute configured losses and metrics, `infer` to visualize predictions, and `annotate` to turn predictions into a LuxonisDataset.
 
-LuxonisTrain provides tools to evaluate your trained models effectively. This means you can both **test** the model to gather performance metrics and **infer** to visually inspect model predictions.
+The examples use a LuxonisTrain checkpoint containing its configuration and dataset metadata. To supply configuration separately, add `--config config.yaml` in the CLI or pass `"config.yaml"` as the first argument to `LuxonisModel`. Pass checkpoint weights to the Python constructor so their metadata is available when the model is built.
 
 ## Testing
 
-
-To evaluate the performance of your model, you can run various tests to get metrics such as accuracy, precision, recall, and more. These metrics help you understand how well your model is performing on your test dataset.
-
-You can evaluate your trained model on different dataset views, such as train, validation (val), or test, to get a comprehensive understanding of its performance.
-
-The results of testing are also logged to the location configured in the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.training" scroll-to="Training-Tracking" %}tracking{% /link %} section.
+Testing evaluates the losses and metrics attached to the model's nodes. Select `train`, `val`, or `test` with `--view`; the default is `test`. These names refer to the views configured in `loader`, so the corresponding dataset must be available.
 
 ### CLI
 
 ```bash
-luxonis_train test --config configs/detection_light_model.yaml \
-                   --view val                                  \
-                   --weights path/to/checkpoint.ckpt
+luxonis_train test --weights path/to/checkpoint.ckpt --view val
 ```
 
 ### Python API
+
 ```python
 from luxonis_train import LuxonisModel
 
-model = LuxonisModel("configs/detection_light_model.yaml")
-model.test(weights="path/to/checkpoint.ckpt")
+model = LuxonisModel(weights="path/to/checkpoint.ckpt")
+metrics = model.test(view="val")
+print(metrics)
 ```
 
-> **Note:** The testing process can be started automatically at the end of the training by using the TestOnTrainEnd callback.
+The synchronous Python call returns a mapping of logged values. Metric keys use the `test/` prefix for every selected view. Results are sent to the configured {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.training" scroll-to="Training-Tracking" %}tracking backends{% /link %}.
 
+`test()` finalizes the tracked run by default. If you continue that run with another operation, pass `finalize_tracker=False` and call `model.finalize_run()` when finished.
+
+`TestOnTrainEnd` evaluates a checkpoint after training. It selects the best main-metric checkpoint, falling back to the checkpoint with the lowest validation loss. Automatic configuration adds this callback unless an entry with that name is already configured.
 
 ## Inference
 
-Inferring involves using the model to make predictions on new data. This allows you to visually inspect how well the model performs and observe the predictions it generates. 
+`infer` runs the model and renders predictions through its attached visualizers. Without `save_dir`, it opens visualization windows; press a key to advance, or `q` or `Esc` to stop. Set `--save-dir` to write results to disk, including when running without a graphical display.
 
-
-To run inference on images, datasets, or videos using LuxonisTrain, you can use either the CLI or the Python API to perform inference with your trained models.
-
-### CLI
-
-#### Inference on a Dataset View
+### Dataset View
 
 ```bash
-luxonis_train infer --config configs/detection_light_model.yaml \
-                    --view val                                  \
-                    --weights path/to/checkpoint.ckpt
+luxonis_train infer \
+  --weights path/to/checkpoint.ckpt \
+  --view val \
+  --save-dir predictions
 ```
 
-#### Inference on a Video File
+The default inference view is `val`. Dataset inference requires a working loader for the selected view.
+
+### Images and Videos
+
+Use `--source-path` for a single image, a directory of images, or a video file:
 
 ```bash
-luxonis_train infer --config configs/detection_light_model.yaml \
-                    --weights path/to/checkpoint.ckpt           \
-                    --source-path path/to/video.mp4
-
+luxonis_train infer \
+  --weights path/to/checkpoint.ckpt \
+  --source-path path/to/images \
+  --save-dir predictions
 ```
 
-#### Inference on an Image Directory
+Replace `path/to/images` with an image such as `path/to/image.jpg` or a video such as `path/to/video.mp4`. A directory contributes image files directly inside it; subdirectories are not traversed. Visualizations are saved as PNG images or MP4 videos.
 
-```bash
-luxonis_train infer --config configs/detection_light_model.yaml \
-                    --weights path/to/checkpoint.ckpt           \
-                    --source-path path/to/images
-```
-
-#### Inference on a single Image
-```bash
-luxonis_train infer --config configs/detection_light_model.yaml \
-                    --weights path/to/checkpoint.ckpt           \
-                    --source-path path/to/image.jpg
-```
+Image and directory inference can use checkpoint metadata without the original dataset. Video inference requires a working validation loader because it uses that loader's image preprocessing.
 
 ### Python API
 
 ```python
 from luxonis_train import LuxonisModel
 
-model = LuxonisModel("configs/detection_light_model.yaml")
-
-# Infer on a dataset view
-model.infer(weights="path/to/checkpoint.ckpt", view="val")
-
-# Infer on a video file
-model.infer(weights="path/to/checkpoint.ckpt", source_path="path/to/video.mp4")
-
-# Infer on an image directory and save the results
-model.infer(
+model = LuxonisModel(
     weights="path/to/checkpoint.ckpt",
-    source_path="path/to/images",
-    save_dir="path/to/save_directory",
+    allow_empty_dataset=True,
 )
+model.infer(source_path="path/to/images", save_dir="predictions")
 ```
+
+`allow_empty_dataset=True` lets a dummy loader stand in when the dataset cannot be loaded. It is suitable for this image-directory example; it does not supply real samples for dataset inference or the preprocessing needed for video inference.
 
 ## Annotation
 
-LuxonisTrain can also annotate a directory of images using the model predictions and create a new LDF dataset. This is useful when you want to bootstrap labels from an already trained model.
+`annotate` predicts labels for images directly inside a directory and writes them to a named LuxonisDataset. The output heads must support annotation for their tasks.
 
 ### CLI
 
 ```bash
-luxonis_train annotate --config configs/detection_light_model.yaml \
-                       --weights path/to/checkpoint.ckpt           \
-                       --source-path path/to/images
+luxonis_train annotate \
+  --weights path/to/checkpoint.ckpt \
+  --dir-path path/to/images \
+  --dataset-name annotated_dataset
 ```
 
 ### Python API
@@ -116,16 +97,20 @@ luxonis_train annotate --config configs/detection_light_model.yaml \
 ```python
 from luxonis_train import LuxonisModel
 
-model = LuxonisModel("configs/detection_light_model.yaml")
+model = LuxonisModel(
+    weights="path/to/checkpoint.ckpt",
+    allow_empty_dataset=True,
+)
 dataset = model.annotate(
     dir_path="path/to/images",
     dataset_name="annotated_dataset",
-    weights="path/to/checkpoint.ckpt",
 )
 ```
 
-The resulting dataset is returned as a `LuxonisDataset`, so it can be inspected, exported, or reused directly in a later training run.
+The method returns a `LuxonisDataset`. A non-empty result receives train, validation, and test splits in an 80/10/10 ratio. Review the generated labels before using them for training. Annotation supports `bucket_storage="local"` or `"gcs"`.
 
+{% alert status="warning" %}
+Annotation deletes an existing dataset with the target name by default, including its remote copy. Use a new dataset name, or set both `delete_local=False` and `delete_remote=False` in Python to preserve an existing dataset and add records. The CLI equivalents are `--no-delete-local --no-delete-remote`.
+{% /alert %}
 
-
-By using both testing and inference, you can gain comprehensive insights into your model's performance and make necessary adjustments to improve its accuracy and reliability.
+Image-directory inference and annotation also use the temporary local dataset name `infer_from_directory`. They replace any existing local dataset of that name and remove the temporary dataset afterwards; reserve that name for these operations.

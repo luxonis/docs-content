@@ -23,7 +23,7 @@ oakctl usbd enable  # run on host PC
 
 ### Enabling SSH on the camera
 By default SSH access via password is disabled on devices running OS version 1.18 and newer. **There are two ways of enabling it**:
- - Setting up the camera with {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" scroll-to="OAK4 Getting Started-Optional: Connect to Luxonis Hub"%}**Luxonis Hub**{% /link %} or {% link href="scroll-to://Local Setup" %}**locally**{% /link %} enables SSH access with the given password,
+ - Setting up the camera with {% link href="scroll-to://Optional: Connect to Luxonis Hub"%}**Luxonis Hub**{% /link %} or {% link href="scroll-to://Local Setup" %}**locally**{% /link %} enables SSH access with the given password,
  - **executing `oakctl device unlock` on host computer** while device is connected on the same network ({% link href="article://software-v3.oak-apps.oakctl" %}download and install oakctl{% /link %}).
 
 ### Usage
@@ -50,7 +50,7 @@ $ scp -r folder/ root@IP_ADDRESS:/data/
 ### Connecting with USB-C
 ADB is available only over USB. Connect the camera directly to a USB 3.0 port that can provide at least 15 W; otherwise, the camera may not power on. {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" scroll-to="OAK4 Getting Started-Power the camera"%}See alternative powering options{% /link %}.   
 
-{% img src="hardware/deploy/oak4-over-usb.drawio.webp" preview=true /%}
+{% img src="hardware/deploy/oak4-over-usb.drawio.png" preview=true /%}
 
 ### Communication:
 When connected to the computer via USB-C, OAK4 will be detected as a USB device and will be accessible via ADB ([Android Debug Bridge](https://developer.android.com/tools/adb)). This is useful for debugging and development purposes, but **does not allow running depthAI and oakctl scripts**.
@@ -108,7 +108,7 @@ A static IP is helpful when the camera must maintain a constant, predictable add
 {% /alert %}
 
  You can set static IP manually in:
- - advanced settings when setting up the camera either with {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" scroll-to="OAK4 Getting Started-Optional: Connect to Luxonis Hub"%}**Luxonis Hub**{% /link %} or {% link href="scroll-to://Local Setup" %}**locally**{% /link %}.
+ - advanced settings when setting up the camera either with {% link href="article://cloud.hub.connect-oak"%}**Luxonis Hub**{% /link %} or {% link href="scroll-to://Local Setup" %}**locally**{% /link %}.
  - by connecting to the camera (either {% link href="scroll-to://Connect to the camera through SSH or ADB" %}ADB/SSH{% /link %} ) and using `agentconfd configure` tool:
 
 ```bash
@@ -174,16 +174,23 @@ This section covers an **advanced path for setting up an OAK device using oakctl
 
 Use local setup in these scenarios or any environment where network restrictions or workflow requirements prevent using the standard cloud-based setup.
 
-### 1. Power device
-Connect the PoE/ETH cable to power up the device
-### 2. Verify oakctl version
+{% procedure %}
+{% procedure-step title="Power the device" %}
+Connect the PoE/ETH cable to power up the device.
+{% /procedure-step %}
+
+{% procedure-step title="Verify the oakctl version" %}
 Ensure you have oakctl version `0.16.2` or higher installed by executing `oakctl version`. If necessary, update with `oakctl self-update`.
-### 3. Put device in Setup Mode
+{% /procedure-step %}
+
+{% procedure-step title="Put the device in Setup Mode" %}
 Ensure the device is ready for setup (status light on camera blinking blue) by setting it in Setup Mode:
 ```bash
 oakctl start-setup
 ```
-### 4. Setup your device
+{% /procedure-step %}
+
+{% procedure-step title="Set up your device" %}
 #### Using setup.luxonis.com
 Use this option if you want a simple, guided local setup experience. The web-based wizard automatically generates configuration values for your deployment. Go to {% link href="https://setup.luxonis.com" %}setup.luxonis.com{% /link %} and select `Setup Locally`, then follow the on-screen instructions to configure your camera.
 
@@ -193,7 +200,8 @@ This option is useful if you don't have internet access and/or want to setup you
 oakctl setup -p <INSERT_PASSWORD_HERE> --dont-check-internet
 ```
 And make sure you replace `<INSERT_PASSWORD_HERE>` in the command with your preferred password. To see other options execute `oakctl setup --help`.
-
+{% /procedure-step %}
+{% /procedure %}
 
 {% alert status="note" title="" %}
 If multiple devices are connected to the same network, `oakctl` may prompt you to select which device to configure.
@@ -202,6 +210,26 @@ If multiple devices are connected to the same network, `oakctl` may prompt you t
 {% alert status="info" title="Need WiFi connectivity?" %}
 See {% link href="article://hardware.platform.deploy.oak4-wifi" %}OAK4 WiFi{% /link %} for supported USB-C WiFi dongles and setup instructions.
 {% /alert %}
+
+## Factory reset
+
+{% alert status="warning" title="Factory reset warning" %}
+This will reset the device to factory settings, removing all configurations and data. Make sure to **back up any important data before proceeding**.
+{% /alert %}
+
+If you need to factory reset your OAK4 device, you can do so by pressing the **hardware reset button** while the device is powered on:
+
+{% procedure %}
+{% procedure-step title="Press and hold the reset button" %}
+Press and hold the reset button for **10 seconds**. The front LED blinks **orange** after \~5 seconds. Keep holding; at \~10 seconds the LED blinks **red** and then **turns off**, indicating that the factory reset has started.
+{% /procedure-step %}
+
+{% procedure-step title="Release the reset button" %}
+Release the button once the LED turns off and wait for the device to reboot (this may take a few seconds).
+{% /procedure-step %}
+{% /procedure %}
+
+{% video src="factory-reset.webm" inline=true /%}
 
 ## Frequently asked questions
 **Can USB and PoE be used simultaneously?**

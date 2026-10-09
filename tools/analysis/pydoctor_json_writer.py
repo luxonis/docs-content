@@ -20,6 +20,16 @@ def remove_html_tags(text):
   return re.sub(clean, '', text)
 
 
+def flatten(text: str):
+  """Collapse the line breaks pydoctor wraps long rendered values with.
+
+  A nested annotation is laid out over several lines -- `list[int]` comes back
+  as "list\n\n[\n\n\n\nint\n]" -- and the schema stores one line per value, so
+  every consumer would otherwise have to strip them itself.
+  """
+  return ''.join(text.strip().splitlines())
+
+
 def serialize_annotation(annotation: str):
   # annotation == <code>{annotation_type}</code>
   return annotation.replace("<code>", "").replace("</code>", "")
@@ -34,19 +44,17 @@ def serialize_parameter(parameter: Parameter):
   if parameter.annotation is not Parameter.empty:
     formatter = parameter.annotation
     node = formatter._colorized.to_node()
-    data["type"] = node.astext()
-    data["type"] = remove_html_tags(data["type"])
+    data["type"] = flatten(remove_html_tags(node.astext()))
     data["type_in_parts"] = node_to_nested_refs(node, None, formatter._linker)
   if parameter.default is not Parameter.empty:
-    data["default"] = colorize_inline_pyval(parameter.default).to_node().astext()
-    data["default"] = remove_html_tags(data["default"])
+    data["default"] = flatten(remove_html_tags(colorize_inline_pyval(parameter.default).to_node().astext()))
 
   return data
 
 
 def serialize_attribute(obj, attr: Attribute):
   if (attr.annotation is not None):
-    obj["type"] = colorize_inline_pyval(attr.annotation).to_node().astext()
+    obj["type"] = flatten(colorize_inline_pyval(attr.annotation).to_node().astext())
 
   if (attr.value is not None):
     doc = colorize_pyval(
@@ -55,7 +63,7 @@ def serialize_attribute(obj, attr: Attribute):
       maxlines=attr.system.options.pyvalreprmaxlines
     )
 
-    obj["value"] = doc.to_node().astext()
+    obj["value"] = flatten(doc.to_node().astext())
 
 
 def node_to_nested_refs(node, ref=None, linker=None):
@@ -77,23 +85,37 @@ def node_to_nested_refs(node, ref=None, linker=None):
       entries.append(entry)
   return entries
 
+def serialize_signature(signature: Signature):
+  data = {
+    "parameters": list(map(serialize_parameter, signature.parameters.values()))
+  }
+
+  if signature.return_annotation is not Signature.empty:
+    node = signature.return_annotation._colorized.to_node()
+    name = flatten(node.astext())
+    data["return_annotation"] = {
+      "name": name,
+      "kind": "RETURN_TYPE",
+      "type": name,
+      "type_in_parts": node_to_nested_refs(node, None, signature.return_annotation._linker)
+    }
+
+  return data
+
+
 def serialize_function(obj, func: Function):
   obj["is_async"] = func.is_async
 
   if func.signature is not None:
-    obj["signature"] = {
-      "parameters": list(map(serialize_parameter, func.signature.parameters.values()))
-    }
+    obj["signature"] = serialize_signature(func.signature)
 
-    if func.signature.return_annotation is not Signature.empty:
-      node = func.signature.return_annotation._colorized.to_node()
-      name = ''.join(node.astext().strip().splitlines())
-      obj["signature"]["return_annotation"] = { 
-        "name": name,
-        "kind": "RETURN_TYPE",
-        "type": name,
-        "type_in_parts": node_to_nested_refs(node, None, func.signature.return_annotation._linker)
-      }
+  # pybind11 emits every overloaded method as a set of @overload stubs. pydoctor
+  # keeps those out of `signature` -- which stays None -- so without this the
+  # method renders with no parameters at all. Publish them all, and use the
+  # first as `signature` so a single-signature reader still shows something.
+  if func.overloads:
+    obj["overloads"] = [serialize_signature(o.signature) for o in func.overloads]
+    obj.setdefault("signature", obj["overloads"][0])
 
 
 def serialize_docstring_field(field: Field):
