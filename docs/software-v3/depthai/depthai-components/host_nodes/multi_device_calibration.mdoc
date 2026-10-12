@@ -1,0 +1,263 @@
+---
+title='MultiDeviceCalibration'
+description = "Estimates the metric pose between two or more OAK devices from synchronized camera images and returns it as a calibration graph the pipeline can apply."
+tags=['rvc4']
+---
+
+# MultiDeviceCalibration
+
+Estimates the metric pose between two or more devices in a {% link href="article://software-v3.depthai.depthai-components.multi-device" %}multi-device pipeline{% /link %}. The node collects synchronized images from cameras of every device while all of them look at the same scene, solves for the rigid transform between the devices with the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}Dynamic Calibration{% /link %} library and emits the result as pure data: a **calibration graph** of `MultiDeviceExtrinsics` edges. The graph is what `Pipeline.setMultiDeviceCalibration()` needs to express the frames of all devices in one coordinate system, for example to merge their point clouds or to stitch their images.
+
+{% flow file="software-v3.depthai.multi-device-calibration.graph" /%}
+
+The result for three devices: one edge per non-reference device, mapping the local calibration origin of that device onto the origin of the reference device. The edges are between the **origin cameras** of the devices (`CAM_A` on a typical OAK), not between the cameras you registered.
+
+{% alert status="warning" title="Beta API" %}
+`dai.beta.node.MultiDeviceCalibration`, its messages and `dai.beta.MultiDeviceCalibrationHandler` are a {% link href="article://software-v3.depthai.examples.beta-features" %}Beta feature{% /link %} added in DepthAI **v3.11.0**. The API may still change between releases.
+{% /alert %}
+
+{% alert %}
+Runs on the **host** only and needs DepthAI built with OpenCV and Dynamic Calibration support (`DEPTHAI_OPENCV_SUPPORT`, `DEPTHAI_DYNAMIC_CALIBRATION_SUPPORT` and `DEPTHAI_BUILD_BETA`, all enabled by default). Like the rest of the multi-device support it is available for **RVC4** devices only.
+{% /alert %}
+
+## How to place it
+
+The node is created once per pipeline and the camera outputs of all devices are registered with `addCamera()`:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+from datetime import timedelta
+
+with dai.Pipeline(createImplicitDevice=False) as pipeline:
+    calibration = pipeline.create(dai.beta.node.MultiDeviceCalibration)
+    calibration.setSampleCount(10)
+    calibration.sync.setSyncThreshold(timedelta(seconds=5))
+
+    for ip in ["192.168.1.11", "192.168.1.12"]:
+        device = pipeline.addDevice(ip)
+        for socket in (dai.CameraBoardSocket.CAM_B, dai.CameraBoardSocket.CAM_C):
+            camera = pipeline.create(dai.node.Camera, device).build(socket, sensorFps=5)
+            calibration.addCamera(camera.requestFullResolutionOutput(fps=5))
+
+    controlQueue = calibration.inputControl.createInputQueue()
+    resultQueue = calibration.calibrationOutput.createOutputQueue()
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline(false);
+auto calibration = pipeline.create<dai::beta::node::MultiDeviceCalibration>();
+calibration->setSampleCount(10);
+calibration->sync->setSyncThreshold(std::chrono::seconds(5));
+
+for(const auto& ip : {"192.168.1.11", "192.168.1.12"}) {
+    auto device = pipeline.addDevice(ip);
+    for(auto socket : {dai::CameraBoardSocket::CAM_B, dai::CameraBoardSocket::CAM_C}) {
+        auto camera = pipeline.create<dai::node::Camera>(device)->build(socket, std::nullopt, 5.0f);
+        calibration->addCamera(*camera->requestFullResolutionOutput(std::nullopt, 5.0f));
+    }
+}
+
+auto controlQueue = calibration->inputControl.createInputQueue();
+auto resultQueue = calibration->calibrationOutput.createOutputQueue();
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+## Inputs and Outputs
+
+{% depthai-node
+titles=["MultiDeviceCalibration"]
+inputs=[
+  { "title": "inputControl (Control)", "url": "article://software-v3.depthai.depthai-components.messages.multi_device_calibration_control" },
+  { "title": "inputs[...] (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "..." }
+]
+outputs=[
+  { "title": "calibrationOutput (Result)", "url": "article://software-v3.depthai.depthai-components.messages.multi_device_calibration_result" }
+] /%}
+
+- **`inputControl`** - {% link href="article://software-v3.depthai.depthai-components.messages.multi_device_calibration_control" %}MultiDeviceCalibrationControl{% /link %} commands: `start()`, `stop()` and `reset()`.
+- **`inputs`** - one `ImgFrame` input per registered camera. `addCamera()` creates the input, named `camera_<deviceId>_<socket>`, and links the output to it. The inputs are grouped by an internal {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} subnode exposed as `calibration.sync`, which runs on the host.
+- **`calibrationOutput`** - exactly one {% link href="article://software-v3.depthai.depthai-components.messages.multi_device_calibration_result" %}MultiDeviceCalibrationResult{% /link %} per run, whether it passed or not.
+
+## How it works
+
+The node is **one-shot**: it is configured, started once, emits one result and stays in its completed state until it is reset.
+
+{% flow file="software-v3.depthai.multi-device-calibration.lifecycle" /%}
+
+1. **Configure** the node while it is idle: register the cameras and set the sample count, scale constraints and initial guesses. All configuration methods raise if the node is not idle.
+2. **Start** with `MultiDeviceCalibrationControl.start()`. The node waits for synchronized groups that contain a frame from **every** registered camera. The first complete group initializes the solver: it reads the calibration of every device (live from the device, or from `setDeviceCalibration()`), resolves the local origin of every registered camera and takes the intrinsics from the frames.
+3. **Collect** `setSampleCount()` complete groups (default 10). Groups with a missing or empty frame are skipped.
+4. **Solve and emit**. The solver estimates the pose of every device with respect to the reference device and the node sends one result with `passed`, the `graph`, `dataConfidence`, `sampsonError` and, on failure, an `info` text explaining why.
+5. **Reset** with `reset()` to return to idle, change the configuration and start another run. `stop()` aborts a run in progress with a result whose `info` is `"stopped"` and returns to idle directly.
+
+```python
+pipeline.start()
+controlQueue.send(dai.beta.MultiDeviceCalibrationControl.start())
+result = resultQueue.get(timedelta(minutes=3))
+
+if result is None or not result.passed:
+    raise RuntimeError(result.info if result is not None else "Calibration timed out")
+result.getHandler().toJsonFile("multi_device_calibration.json")
+print(f"Confidence: {result.dataConfidence:.3f}, Sampson error: {result.sampsonError:.4f}")
+```
+
+### Requirements
+
+- **At least two devices**, each with at least one registered camera.
+- **A common, static, textured scene.** All cameras must see the same scene with enough texture while the samples are collected, and the devices must not move. A textured wall, a cluttered room or a calibration chart in the overlap all work; a blank wall or a scene in motion does not. Because the solver matches features between the cameras, the views of different devices must **overlap**.
+- **A source of metric scale**, see below. Images alone determine the pose only up to scale.
+
+### Metric scale
+
+Image features fix the rotation and the direction of the translation between the devices, but not its length. The node takes the scale from one of two sources:
+
+- **A calibrated camera pair on one device.** When two registered cameras belong to the same device, their factory calibration gives a known baseline that anchors the scale. This is the reason the example registers `CAM_B` and `CAM_C` of every device. By default every pair of registered cameras on the same device may anchor the scale; `setStereoPair(deviceId, leftSocket, rightSocket)` restricts it to one explicit pair, for example the one with the widest baseline.
+- **A measured distance.** `setKnownDistance(fromDeviceId, fromSocket, toDeviceId, toSocket, distance, unit)` supplies a tape-measured distance between the centers of two registered cameras on **different** devices. With a single camera per device this is the only source of scale; with stereo pairs it is an additional constraint.
+
+```python
+# One camera per device, scale from a measured distance between the two camera centers
+calibration.addCamera(cameraA.requestFullResolutionOutput(fps=5))
+calibration.addCamera(cameraB.requestFullResolutionOutput(fps=5))
+calibration.setKnownDistance(idA, dai.CameraBoardSocket.CAM_A, idB, dai.CameraBoardSocket.CAM_A, 80.0, dai.LengthUnit.CENTIMETER)
+```
+
+### Initial guesses
+
+The solver starts from the identity pose. Devices that are strongly rotated with respect to each other, or a previous result that should only be refined, are better served by a starting point:
+
+- `setInitialGuess(guess)` takes a `dai.MultiDeviceExtrinsics`: `fromDeviceId` and `fromSocket` on one side, `extrinsics` with `toDeviceId` and `toCameraSocket` on the other, with the transform `X_to = R * X_from + t`. The guess may connect any two sockets the device calibrations know, registered or not; the node converts it to the calibration origins when the run starts. One guess per device pair, the last one wins.
+- `setInitialGuesses(graph)` and `setInitialGuesses(handler)` seed the run with every edge of a previous result, either its `graph` or a `MultiDeviceCalibrationHandler` loaded from a file.
+
+```python
+guess = dai.MultiDeviceExtrinsics()
+guess.fromDeviceId = idA
+guess.fromSocket = dai.CameraBoardSocket.CAM_A
+extrinsics = dai.Extrinsics(rotation, dai.Point3f(-80, 0, 0), dai.CameraBoardSocket.CAM_A, dai.LengthUnit.CENTIMETER)
+extrinsics.toDeviceId = idB
+guess.extrinsics = extrinsics
+calibration.setInitialGuess(guess)
+
+calibration.setInitialGuesses(dai.beta.MultiDeviceCalibrationHandler("previous.json"))  # or a previous result.graph
+```
+
+### Registering cameras
+
+- `addCamera(output)` reads the device ID and the socket from the `Camera` node that owns the output, so the output must come straight from a `Camera` created on a device. Request full-resolution outputs: more pixels give the solver more features. A low frame rate (5 FPS in the examples) keeps the host load low; the node needs only `sampleCount` groups.
+- `addCamera(deviceId, socket, output)` registers an output with an explicit identity. Use it for outputs that do not come directly from a `Camera`: an `ImageManip` in between, a host node, or a {% link href="article://software-v3.depthai.depthai-components.host_nodes.replay_video" %}replayed{% /link %} recording. Frame metadata is not a reliable cross-device identity, so the identity is passed in.
+- `setDeviceCalibration(deviceId, calibrationHandler)` overrides the live calibration of a device. It is required for replayed or recorded streams, where no device is connected, and lets you test a calibration file before flashing it. Without an override the node reads the calibration from the device itself.
+- Each (device, socket) pair can be registered once. The frames may be of any image type that `getCvFrame()` can convert; the examples use the default `NV12` full-resolution output.
+
+### Synchronization
+
+The internal `Sync` subnode groups the frames of all cameras by their host timestamps. Its threshold (`calibration.sync.setSyncThreshold()`, Sync default 10 ms) is deliberately set to seconds in the examples: the scene is static and the devices are not hardware-synchronized, so a group only has to contain one frame per camera from roughly the same moment. Tighten it when the scene is not perfectly static, or synchronize the devices with FSYNC or PTP as described in {% link href="article://software-v3.depthai.depthai-components.multi-device" scroll-to="Synchronizing frames across devices" %}Multi-Device Pipelines{% /link %}.
+
+## Calibration origins and the result graph
+
+Every device has a **local calibration origin**, the camera at the root of its extrinsics chain (`CAM_A` on a typical OAK device, see {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}Coordinate Systems{% /link %}). The node resolves every registered camera to that origin through the device calibration, so the registered sockets only matter for the image data: the edges of the result, the initial guesses and the graph a pipeline applies are all between the **origins** of the devices.
+
+The device with the **lowest device ID** (string comparison) is the reference device. The result graph contains one `MultiDeviceExtrinsics` edge per other device, from that device's origin to the reference origin, with translations in **meters**. A `MultiDeviceCalibrationHandler` wrapped around the graph resolves it for the pipeline:
+
+{% table %}
+- Method
+- Description
+---
+- Constructor, `fromJson()`
+- Construct from a list of edges, from the path of a JSON file or from a parsed JSON object. The graph is validated: edges must connect the origins of different devices, form a forest without cycles and use one origin socket per device.
+---
+- `toJson()`, `toJsonFile()`
+- Serialize with translations in **centimeters**.
+---
+- `getGraph()`
+- The validated edges with translations in **meters**, the form the pipeline's `setMultiDeviceCalibration()` takes.
+---
+- `getDeviceSocket()`
+- The origin socket a device uses in the graph, or `None` when the device is not part of it.
+---
+- `getExtrinsicsToOrigin()`
+- Takes a device ID and its local origin socket. Transform from the device's local origin to the common origin of its connected component, in meters. The common origin is the lowest (device ID, socket) pair of the component, which for a result of this node is the reference device.
+{% /table %}
+
+The JSON file written by `toJsonFile()` holds the same edges under a `graph` key. The example below maps device `232264861` onto device `1531764865`, both through their `CAM_A` origin (socket `0`), with the translation in centimeters (`lengthUnit: 1`):
+
+```json
+{
+  "graph": [
+    {
+      "fromDeviceId": "232264861",
+      "fromSocket": 0,
+      "extrinsics": {
+        "toDeviceId": "1531764865",
+        "toCameraSocket": 0,
+        "lengthUnit": 1,
+        "rotationMatrix": [[0.688, -0.007, 0.726], [-0.008, 1.000, 0.017], [-0.726, -0.017, 0.688]],
+        "translation": {"x": -223.2, "y": 1.08, "z": 67.9},
+        "specTranslation": {"x": 0.0, "y": 0.0, "z": 0.0}
+      }
+    }
+  ]
+}
+```
+
+## Using the result
+
+The node never writes anything to a device. To put the devices into one coordinate system, hand the graph to the pipeline that should use it, typically a different pipeline than the one that calibrated:
+
+```python
+handler = dai.beta.MultiDeviceCalibrationHandler("multi_device_calibration.json")
+pipeline = dai.Pipeline(createImplicitDevice=False)
+pipeline.setMultiDeviceCalibration(handler.getGraph())
+```
+
+From then on the `Camera` and `ToF` nodes of every device in the graph publish frames whose extrinsics point to the common origin (`toDeviceId` and `toCameraSocket` of the reference device), so a {% link href="article://software-v3.depthai.depthai-components.host_nodes.pointcloud" %}PointCloud{% /link %} per device yields clouds that overlap in one frame and a {% link href="article://software-v3.depthai.depthai-components.host_nodes.stitching" %}Stitching{% /link %} node can compose the cameras of several devices from their calibration. The graph can also be set or cleared while the pipeline runs; see {% link href="article://software-v3.depthai.depthai-components.multi-device" scroll-to="Common coordinate system" %}Multi-Device Pipelines{% /link %} for the details and the validation rules.
+
+## Troubleshooting
+
+{% table %}
+- Symptom
+- Cause and fix
+---
+- No result within the timeout
+- No synchronized group with a frame from every camera was formed. Check that every registered camera streams, raise the sync threshold or lower the frame rate.
+---
+- `passed` is `False` with `DynamicCalibration failed: ... optimization failed`
+- The views do not overlap enough or the scene lacks texture. Point all devices at the same richly textured area, add light, increase the sample count or provide an initial guess.
+---
+- `no explicit or live calibration is available for device ...`
+- The stream comes from a replay or from a device without calibration. Provide one with `setDeviceCalibration()`.
+---
+- `known-distance endpoints must both be registered cameras`
+- `setKnownDistance()` names a (device, socket) that was not passed to `addCamera()`.
+---
+- A configuration call raises `cannot be changed unless the node is idle`
+- The node has already run. Send `reset()` before changing the configuration.
+---
+- `MultiDeviceCalibration needs at least two cameras on two devices`
+- Only one device, or only one camera, was registered.
+{% /table %}
+
+## Examples
+
+- [Multi-device calibration](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDeviceCalibration/multi_device_calibration.py) - The minimal flow: `CAM_B` and `CAM_C` of every device, scale from the factory stereo calibration, result saved to JSON.
+- [Multi-device calibration with constraints](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDeviceCalibration/multi_device_calibration_constraints.py) - A single camera per device with a measured distance, initial guesses, a previous result as seed and calibration loaded from files.
+
+C++ versions of both live in [examples/cpp/MultiDeviceCalibration](https://github.com/luxonis/depthai-core/tree/main/examples/cpp/MultiDeviceCalibration).
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::beta::node::MultiDeviceCalibration" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

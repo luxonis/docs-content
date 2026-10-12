@@ -455,37 +455,14 @@ int main() {
 
 ## Multi-device setups
 
-The node can also stitch cameras that belong to different devices, as long as all of them are part of the same pipeline and the stitching runs on the host. The devices need a common clock. For calibrated panorama and planar projection, the frames also need extrinsics expressed in one common coordinate system instead of each device's own origin camera. The following setup uses a calibrated panorama.
+The node can also stitch cameras that belong to different devices, as long as all of them are part of the same {% link href="article://software-v3.depthai.depthai-components.multi-device" %}multi-device pipeline{% /link %} and the stitching runs on the host. Two things have to be in place: the devices need a common clock, and the frames need extrinsics expressed in one common coordinate system instead of each device's own origin camera.
 
 {% alert status="warning" title="Beta API" %}
 Cross-device calibration (`dai.beta.MultiDeviceCalibrationHandler`, `dai.beta.node.MultiDeviceCalibration`, `Pipeline.setMultiDeviceCalibration()`) is a {% link href="article://software-v3.depthai.examples.beta-features" %}Beta feature{% /link %}. Its API may still change between releases. The Stitching node itself is stable.
 {% /alert %}
 
 1. **Shared clock.** Synchronize the devices over {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}PTP{% /link %} and enable `TIME_PTP` frame sync on every camera, so the frames of all devices carry comparable timestamps and are captured in the same slots. Set the Sync subnode to the `SYSTEM` timestamp source, which is the one PTP aligns.
-2. **Common coordinate system.** Compute the extrinsics between the devices with the beta `MultiDeviceCalibration` node (the cameras of the different devices need to see a common scene while it runs) and store the resulting graph in a JSON file through `MultiDeviceCalibrationHandler.toJsonFile()`. In the stitching pipeline, load the file and hand the graph to `pipeline.setMultiDeviceCalibration()`. Every device then rebases the extrinsics of its frames to the common origin, which is what the calibrated panorama composition and the planar projection need.
-
-### Create the calibration file
-
-Run calibration once before the stitching pipeline. This snippet assumes a pipeline with camera outputs from the different devices, collected in `outputs`:
-
-```python
-calibration = pipeline.create(dai.beta.node.MultiDeviceCalibration)
-calibration.setSampleCount(10)
-for output in outputs:              # outputs of Camera nodes created on the different devices
-    calibration.addCamera(output)
-control = calibration.inputControl.createInputQueue()
-results = calibration.calibrationOutput.createOutputQueue()
-
-pipeline.start()
-control.send(dai.beta.MultiDeviceCalibrationControl.start())
-result = results.get()
-if result.passed:
-    result.getHandler().toJsonFile("multi_device_calibration.json")
-```
-
-### Stitch the calibrated inputs
-
-The complete example below loads the saved calibration file and stitches five devices on the host.
+2. **Common coordinate system.** Compute the extrinsics between the devices with the beta {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration" %}MultiDeviceCalibration{% /link %} node (the cameras of the different devices need to see a common scene while it runs) and store the resulting graph in a JSON file through `MultiDeviceCalibrationHandler.toJsonFile()`. In the stitching pipeline, load the file and hand the graph to `pipeline.setMultiDeviceCalibration()`. Every device then rebases the extrinsics of its frames to the common origin, which is what the calibrated panorama composition and the planar projection need.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -573,6 +550,23 @@ int main() {
 
 {% /pp-content %}
 {% /pick-panel %}
+
+The calibration file is produced once, with the beta {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration" %}MultiDeviceCalibration{% /link %} node:
+
+```python
+calibration = pipeline.create(dai.beta.node.MultiDeviceCalibration)
+calibration.setSampleCount(10)
+for output in outputs:              # outputs of Camera nodes created on the different devices
+    calibration.addCamera(output)
+control = calibration.inputControl.createInputQueue()
+results = calibration.calibrationOutput.createOutputQueue()
+
+pipeline.start()
+control.send(dai.beta.MultiDeviceCalibrationControl.start())
+result = results.get()
+if result.passed:
+    result.getHandler().toJsonFile("multi_device_calibration.json")
+```
 
 ## Examples
 
