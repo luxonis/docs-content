@@ -16,6 +16,8 @@ Runs on the **host** by default. On **RVC4** you can offload it to the device wi
 
 The two modes below use the same inputs: five OAK4 devices arranged in a ring on a city square.
 
+For configuration, go to {% link href="scroll-to://Panorama" %}Panorama{% /link %} or {% link href="scroll-to://Planar projection" %}Planar projection{% /link %}. For pipeline setup, start with {% link href="scroll-to://Create the node" %}Create the node{% /link %}.
+
 ### Panorama example
 
 Panorama stitching provides a view of the surroundings by warping the inputs onto a common sphere, cylinder or plane and blending them into one panorama. This example shows a full 360° view.
@@ -34,7 +36,7 @@ The central hole is the ground directly beneath the rig, outside all cameras' vi
 
 ## How to place it
 
-The node is built with the outputs it should stitch. The number of inputs is fixed at build time.
+Build the node with the camera outputs it should stitch. The number of inputs is fixed at build time. This minimal setup uses the default image-content panorama registration, which requires overlapping views with enough texture.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -46,8 +48,8 @@ import depthai as dai
 with dai.Pipeline() as pipeline:
     camB = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
     camC = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
-    outB = camB.requestOutput((640, 400), enableUndistortion=True)
-    outC = camC.requestOutput((640, 400), enableUndistortion=True)
+    outB = camB.requestOutput((640, 400))
+    outC = camC.requestOutput((640, 400))
 
     stitching = pipeline.create(dai.node.Stitching).build([outB, outC])
 ```
@@ -61,8 +63,8 @@ with dai.Pipeline() as pipeline:
 dai::Pipeline pipeline;
 auto camB = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
 auto camC = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_C);
-auto* outB = camB->requestOutput(std::make_pair(640, 400), std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
-auto* outC = camC->requestOutput(std::make_pair(640, 400), std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
+auto* outB = camB->requestOutput(std::make_pair(640, 400));
+auto* outC = camC->requestOutput(std::make_pair(640, 400));
 
 auto stitching = pipeline.create<dai::node::Stitching>()->build({outB, outC});
 ```
@@ -70,9 +72,11 @@ auto stitching = pipeline.create<dai::node::Stitching>()->build({outB, outC});
 {% /pp-content %}
 {% /pick-panel %}
 
-`build()` also accepts a number instead of a list of outputs (`build(numInputs)`). The inputs are then left unlinked and you can feed them from host queues through `stitching.inputs["input0"]`, `stitching.inputs["input1"]`, and so on.
+The mode examples below reuse `pipeline`, `camB` and `camC` from this setup. Choose one example to replace the output requests and Stitching node creation above. In Python, keep that code inside the `with dai.Pipeline()` block. The complete examples later on this page also show how to start the pipeline and display the output.
 
-## Inputs and Outputs
+`stitching.build(numInputs)` also accepts a number instead of a list of outputs. The inputs are then left unlinked and you can feed them from host queues through `stitching.inputs["input0"]`, `stitching.inputs["input1"]`, and so on.
+
+### Inputs and outputs
 
 {% depthai-node
 titles=["Stitching"]
@@ -90,7 +94,7 @@ outputs=[
 
 ## Panorama
 
-`dai.node.Stitching.Mode.PANORAMA` (the default) warps every input onto a common projection surface and blends the overlaps into one panorama. There are two ways to find where each image belongs on that surface:
+`dai.node.Stitching.Mode.PANORAMA` (the default) warps every input onto a common projection surface and combines the images into one panorama. Choose the projection surface with `stitching.setCameraModel()`, then choose how to position the inputs: {% link href="scroll-to://From calibration" %}from calibration{% /link %} or {% link href="scroll-to://From image content" %}from image content{% /link %}.
 
 ### Camera model
 
@@ -126,7 +130,11 @@ Five OAK4 devices in a ring, composed from their calibration onto a cylinder (`d
 
 ### From calibration
 
-With `stitching.setUseInputCalibration(True)`, the node reads the intrinsics and the rotation of every input from the `dai.ImgTransformation` the frames carry, and composes the panorama from them. No feature matching is involved, the first synchronized group already produces a panorama and the composition is reused for all following groups. Cameras do not need to overlap, but they must be calibrated with respect to each other and the inputs must be **undistorted** (request the camera outputs with `camera.requestOutput(..., enableUndistortion=True)`). The translation between the cameras is ignored: all camera centers are treated as coincident, which is the usual panorama assumption and holds well when the scene is far compared to the distance between the cameras.
+With `stitching.setUseInputCalibration(True)`, the node reads the intrinsics and rotation from each input's `dai.ImgTransformation`. The first synchronized group produces a panorama without feature matching, and the composition is reused for following groups.
+
+Cameras do not need to overlap during stitching, but they must be calibrated with respect to each other. Inputs must be **undistorted**, as shown by `enableUndistortion=True` in the output requests below.
+
+Camera translation is ignored: all camera centers are treated as coincident. This approximation works well when the scene is far away compared with the distance between cameras; nearby objects can remain misaligned.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -212,14 +220,14 @@ stitching->setMaxPanoramaSize(4096, 2048);                    // reject degenera
 
 #### Visual registration
 
-With `stitching.setUseInputCalibration(False)` the node estimates the camera rotations from matched features instead of reading them from the calibration. This takes time and can fail when the overlap is small or textureless, so the following settings control it:
+These settings control how often feature registration runs and which candidates it accepts:
 
 - `stitching.setContinuous(False)` (default): the node evaluates registration candidates from synchronized input groups, keeps the registration with the strongest geometrically consistent feature-match score, and then uses that fixed transform for all following frames. No panorama is emitted while the candidates are evaluated. Use this when the cameras are rigidly mounted.
 - `stitching.setContinuous(True)`: the registration is repeated for every synchronized group. Slow, but tolerates cameras that move relative to each other.
 - `stitching.setEstimationFrames(10)`: sets how many complete, valid registration candidates to evaluate before fixing the transform (default 10). Only applies when continuous registration is disabled. Failed registrations, oversized candidates and candidates that omit an input do not count.
 - `stitching.setPanoConfidenceThreshold(1.0)`: sets the confidence threshold used by OpenCV when selecting matching inputs (default 1.0). Continuous registration can produce a panorama from the confidently matched subset. With continuous registration disabled, a candidate that omits any input is rejected instead.
 
-Visual registration needs overlapping cameras and a textured scene. It cannot register a ring of cameras that look away from each other, and a stereo pair with a wide baseline and a close scene may fail as well; the calibrated composition handles both.
+Registration can fail when overlap or texture is insufficient. A wide camera baseline and nearby objects can also cause problems. Calibrated composition avoids feature matching, but its coincident-camera-center assumption still limits alignment of nearby objects.
 
 The shared {% link href="scroll-to://Panorama size limit" %}panorama size limit{% /link %} also applies to these registrations. To repeat a fixed registration after moving the cameras, see {% link href="scroll-to://Resetting the composition" %}Resetting the composition{% /link %}.
 
@@ -235,15 +243,25 @@ This setting does not apply to planar projection. Use `stitching.setMaxViewSize(
 
 {% img src="software/depthai/nodes/stitching_planar_projection_inputs.webp" preview=true alt="Six camera inputs of three OAK4 devices looking at the floor from different sides" /%}
 
+**Inputs:** `CAM_B` and `CAM_C` of three OAK4 devices placed around a room, tilted towards the floor.
+
 {% img src="software/depthai/nodes/stitching_planar_projection.webp" preview=true max-width="640" alt="Bird's-eye view of the floor composed from the six inputs" /%}
 
-Top: `CAM_B` and `CAM_C` of three OAK4 devices placed around a room, tilted towards the floor. Bottom: their planar projection onto the floor plane, a bird's-eye view with the calibration chart in the middle. Objects standing up from the floor, such as the shelves and the chair, are smeared away from the cameras because they do not lie on the plane.
+**Result:** A bird's-eye view of the floor, with the calibration chart in the middle. Shelves and chairs appear stretched because they rise above the projection plane.
+
+### Configuration
+
+Using the cameras from {% link href="scroll-to://Create the node" %}Create the node{% /link %}, request their outputs and define the plane to render:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 
 ```python
+outB = camB.requestOutput((640, 400))
+outC = camC.requestOutput((640, 400))
+stitching = pipeline.create(dai.node.Stitching).build([outB, outC])
+
 stitching.setMode(dai.node.Stitching.Mode.PLANAR_PROJECTION)
 stitching.setPlane(
     dai.Point3f(0, 1.0, 0),  # a point on the plane: the floor 1 m below the origin camera (Y points down)
@@ -261,6 +279,10 @@ stitching.setMaxViewSize(1280, 1280)              # upper bound of the automatic
 {% pp-content for="C++" %}
 
 ```cpp
+auto* outB = camB->requestOutput(std::make_pair(640, 400));
+auto* outC = camC->requestOutput(std::make_pair(640, 400));
+auto stitching = pipeline.create<dai::node::Stitching>()->build({outB, outC});
+
 stitching->setMode(dai::node::Stitching::Mode::PLANAR_PROJECTION);
 stitching->setPlane(
     dai::Point3f(0, 1.0f, 0),  // a point on the plane: the floor 1 m below the origin camera (Y points down)
@@ -274,10 +296,21 @@ stitching->setMaxViewSize(1280, 1280);                 // upper bound of the aut
 {% /pp-content %}
 {% /pick-panel %}
 
-- **`setPlane(point, normal, unit)`** is required. The plane is expressed in the coordinate system the input extrinsics refer to, which is the origin camera of the device (see {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}Coordinate Systems{% /link %}): X right, Y down, Z forward. All cameras must look at the plane from the same side; it does not have to be horizontal.
-- **`setView()` / `setViewAuto()`**: by default the node intersects the field of view of every input with the plane and places a virtual camera that looks straight at the plane so that all footprints fit, at a resolution derived from the inputs and bounded by `setMaxViewSize()` (default 1920x1920). To render a fixed region at a fixed resolution instead, pass a `Stitching.VirtualCamera` (pose with respect to the origin frame, intrinsics, width and height) to `setView()`.
-- **`setMaxRange()`** (default 10 m) and **`setMinIncidenceAngle()`** (default 5°) cut off the part of the plane near the horizon, where a few image pixels would be stretched over a large area.
-- Overlaps are blended with the seam finder selected by `setSeamFinder()`, like in panorama mode.
+#### Projection plane
+
+`stitching.setPlane(point, normal, unit)` is required. The plane is expressed in the coordinate system the input extrinsics refer to: the device's origin camera for a single device, or the common origin for calibrated multiple devices. The axes are X right, Y down and Z forward; see {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}Coordinate Systems{% /link %}. All cameras must look at the plane from the same side; it does not have to be horizontal.
+
+#### Virtual camera and output size
+
+By default, the node intersects each input's field of view with the plane and places a virtual camera so that all footprints fit. The output resolution is derived from the inputs and bounded by `stitching.setMaxViewSize(width, height)` (default 1920x1920).
+
+To render a fixed region at a fixed resolution, pass a `dai.node.Stitching.VirtualCamera` to `stitching.setView(view)`. It defines the pose relative to the origin frame, intrinsics, width and height. Use `stitching.setViewAuto()` to return to automatic view selection.
+
+#### Range and grazing angles
+
+`stitching.setMaxRange()` (default 10 m) and `stitching.setMinIncidenceAngle()` (default 5°) cut off the part of the plane near the horizon, where a few image pixels would be stretched over a large area.
+
+Overlapping inputs use the {% link href="scroll-to://Seam finder" %}seam finder{% /link %} selected by `stitching.setSeamFinder()`.
 
 ## Seam finder
 
@@ -343,7 +376,7 @@ Once calibrated, every camera output carries its extrinsics with respect to the 
 
 ### Example
 
-A two-module panorama stitched on the device. With more modules, append their outputs to the list.
+A complete calibrated panorama example for two modules on an RVC4 device. With more modules, append their outputs to the list.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -367,6 +400,7 @@ with dai.Pipeline() as pipeline:
     stitching = pipeline.create(dai.node.Stitching).build(outputs)
     stitching.setRunOnHost(False)  # stitch on the RVC4 device
     stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
+    stitching.setUseInputCalibration(True)
     stitching.setCameraModel(dai.CameraModel.Perspective)
     stitching.setMaxPanoramaSize(4096, 2048)
     stitching.setSyncThreshold(timedelta(seconds=1 / FPS))
@@ -401,6 +435,7 @@ int main() {
     auto stitching = pipeline.create<dai::node::Stitching>()->build(outputs);
     stitching->setRunOnHost(false);  // stitch on the RVC4 device
     stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
+    stitching->setUseInputCalibration(true);
     stitching->setCameraModel(dai::CameraModel::Perspective);
     stitching->setMaxPanoramaSize(4096, 2048);
     stitching->setSyncThreshold(std::chrono::milliseconds(33));
@@ -420,7 +455,7 @@ int main() {
 
 ## Multi-device setups
 
-The node can also stitch cameras that belong to different devices, as long as all of them are part of the same pipeline and the stitching runs on the host. Two things have to be in place: the devices need a common clock, and the frames need extrinsics expressed in one common coordinate system instead of each device's own origin camera.
+The node can also stitch cameras that belong to different devices, as long as all of them are part of the same pipeline and the stitching runs on the host. The devices need a common clock. For calibrated panorama and planar projection, the frames also need extrinsics expressed in one common coordinate system instead of each device's own origin camera. The following setup uses a calibrated panorama.
 
 {% alert status="warning" title="Beta API" %}
 Cross-device calibration (`dai.beta.MultiDeviceCalibrationHandler`, `dai.beta.node.MultiDeviceCalibration`, `Pipeline.setMultiDeviceCalibration()`) is a {% link href="article://software-v3.depthai.examples.beta-features" %}Beta feature{% /link %}. Its API may still change between releases. The Stitching node itself is stable.
@@ -429,7 +464,9 @@ Cross-device calibration (`dai.beta.MultiDeviceCalibrationHandler`, `dai.beta.no
 1. **Shared clock.** Synchronize the devices over {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}PTP{% /link %} and enable `TIME_PTP` frame sync on every camera, so the frames of all devices carry comparable timestamps and are captured in the same slots. Set the Sync subnode to the `SYSTEM` timestamp source, which is the one PTP aligns.
 2. **Common coordinate system.** Compute the extrinsics between the devices with the beta `MultiDeviceCalibration` node (the cameras of the different devices need to see a common scene while it runs) and store the resulting graph in a JSON file through `MultiDeviceCalibrationHandler.toJsonFile()`. In the stitching pipeline, load the file and hand the graph to `pipeline.setMultiDeviceCalibration()`. Every device then rebases the extrinsics of its frames to the common origin, which is what the calibrated panorama composition and the planar projection need.
 
-The calibration file is produced once, with the beta node:
+### Create the calibration file
+
+Run calibration once before the stitching pipeline. This snippet assumes a pipeline with camera outputs from the different devices, collected in `outputs`:
 
 ```python
 calibration = pipeline.create(dai.beta.node.MultiDeviceCalibration)
@@ -445,6 +482,10 @@ result = results.get()
 if result.passed:
     result.getHandler().toJsonFile("multi_device_calibration.json")
 ```
+
+### Stitch the calibrated inputs
+
+The complete example below loads the saved calibration file and stitches five devices on the host.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -471,6 +512,7 @@ for ip in IPS:
 
 stitching = pipeline.create(dai.node.Stitching).build(outputs)  # runs on the host
 stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
+stitching.setUseInputCalibration(True)
 stitching.setCameraModel(dai.CameraModel.Cylindrical)
 stitching.setMaxPanoramaSize(8192, 4096)
 stitching.setSyncThreshold(timedelta(milliseconds=2))
@@ -512,6 +554,7 @@ int main() {
 
     auto stitching = pipeline.create<dai::node::Stitching>()->build(outputs);  // runs on the host
     stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
+    stitching->setUseInputCalibration(true);
     stitching->setCameraModel(dai::CameraModel::Cylindrical);
     stitching->setMaxPanoramaSize(8192, 4096);
     stitching->setSyncThreshold(std::chrono::milliseconds(2));
