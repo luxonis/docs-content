@@ -380,16 +380,17 @@ The following section provide additional information and insights into the infer
 
 ### Concurrent Model Execution on RVC4
 
-When running multiple models concurrently on the **Hexagon Tensor Processor (HTP)** of a Qualcomm SoC, there are some important considerations to keep in mind regarding resource allocation and scheduling. The **HTP** shares compute and on-chip memory resources dynamically. Based on Qualcomm, there is **no direct way to prioritise one model over another on the HTP** and this is not user-tunable. You should treat the HTP as a black-box scheduler and pick the threading strategy that empirically works best.
+When running multiple models concurrently on the **Hexagon Tensor Processor (HTP)** of a Qualcomm SoC, there are some important considerations to keep in mind regarding resource allocation and scheduling. The **HTP** shares compute and on-chip memory resources dynamically. DepthAI's RVC4 SNPE backend accepts `priority_hint` through the NeuralNetwork node's `setBackendProperties()` method. This requests scheduling priority; it does not guarantee latency or a fixed share of compute. Measure the threading and priority settings with your workload.
 
 #### Resource allocation on HTP
 
 - HTP compute cores and V-TCM memory are shared **elastically** across all concurrent SNPE sessions.
-- The internal scheduler uses a round-robin strategy; the split of the resources is **not fixed** between multiple models and can vary frame-to-frame.
+- Resource allocation is **not fixed** between multiple models and can vary frame-to-frame.
 
 #### Control knobs
 
-- Resource steering is not supported. There is *no* per-model priority, core-affinity or quota API. The only global lever is the `--perf_profile` flag which affects power/perf trade-offs at the SoC level.
+- Use `priority_hint` in SNPE backend properties to request model scheduling priority. See {% link href="article://software-v3.depthai.depthai-components.nodes.neural_network" %}NeuralNetwork{% /link %}.
+- Priority hints do not provide core affinity or compute quotas. Performance profiles control power/performance trade-offs.
 
 #### Practical guidance
 
