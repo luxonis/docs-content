@@ -1,0 +1,245 @@
+---
+title = "Multi-Device Pipelines"
+description = "Run one DepthAI pipeline across several OAK devices: add devices, link nodes across them, synchronize their frames, handle device loss and express all cameras in one coordinate system."
+tags=['rvc4']
+---
+
+# Multi-Device Pipelines
+
+A single {% link href="article://software-v3.depthai.depthai-components.pipeline" %}Pipeline{% /link %} can span several {% link href="article://software-v3.depthai.depthai-components.device" %}devices{% /link %}. Every device node is created on the device it should run on, host nodes consume the streams of all devices alike, and a link between nodes of two different devices is relayed through the host automatically. The pipeline starts, monitors and stops all of its devices together, so a multi-camera application is written like a single-device one: one pipeline, one `start()`, one set of queues.
+
+{% flow file="software-v3.depthai.multi-device.pipeline" /%}
+
+Two devices in one pipeline. The `Camera` nodes run on their devices, the {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} node runs on the host and groups the frames of both devices into one `MessageGroup`.
+
+{% alert %}
+Multi-device pipelines (`Pipeline.addDevice()`, device state tracking and the cross-device calibration graph) were added in DepthAI **v3.11.0** and are supported on **RVC4** devices only.
+{% /alert %}
+
+## How to place it
+
+Create the pipeline without an implicit device, add the devices, and pass the device as the second argument of `create()` for every device node. Host nodes are created as usual.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import depthai as dai
+
+with dai.Pipeline(createImplicitDevice=False) as pipeline:
+    deviceA = pipeline.addDevice("192.168.1.11")  # device ID, IP address or name
+    deviceB = pipeline.addDevice("192.168.1.12")
+
+    cameraA = pipeline.create(dai.node.Camera, deviceA).build(dai.CameraBoardSocket.CAM_A)
+    cameraB = pipeline.create(dai.node.Camera, deviceB).build(dai.CameraBoardSocket.CAM_A)
+
+    sync = pipeline.create(dai.node.Sync)
+    sync.setRunOnHost(True)  # group the frames on the host
+    cameraA.requestOutput((640, 400)).link(sync.inputs["A"])
+    cameraB.requestOutput((640, 400)).link(sync.inputs["B"])
+    queue = sync.out.createOutputQueue()
+
+    pipeline.start()
+    while pipeline.isRunning():
+        group = queue.get()
+        frameA, frameB = group["A"], group["B"]
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::Pipeline pipeline(false);  // no implicit device
+auto deviceA = pipeline.addDevice("192.168.1.11");  // device ID, IP address or name
+auto deviceB = pipeline.addDevice("192.168.1.12");
+
+auto cameraA = pipeline.create<dai::node::Camera>(deviceA)->build(dai::CameraBoardSocket::CAM_A);
+auto cameraB = pipeline.create<dai::node::Camera>(deviceB)->build(dai::CameraBoardSocket::CAM_A);
+
+auto sync = pipeline.create<dai::node::Sync>();
+sync->setRunOnHost(true);  // group the frames on the host
+cameraA->requestOutput(std::make_pair(640, 400))->link(sync->inputs["A"]);
+cameraB->requestOutput(std::make_pair(640, 400))->link(sync->inputs["B"]);
+auto queue = sync->out.createOutputQueue();
+
+pipeline.start();
+while(pipeline.isRunning()) {
+    auto group = queue->get<dai::MessageGroup>();
+    auto frameA = group->get<dai::ImgFrame>("A");
+    auto frameB = group->get<dai::ImgFrame>("B");
+}
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+`addDevice()` accepts a device ID, an IP address or a device name, a `DeviceInfo`, or an already constructed `Device`. It connects to the device immediately and returns the `Device` object you then pass to `create()`.
+
+## Devices in a pipeline
+
+Every pipeline has a **default device**, also called the master. Nodes created without an explicit device run on it, and the pipeline methods without a device argument (`getCalibrationData()`, `setBoardConfig()`, ...) act on it. There are two ways to get one:
+
+- `dai.Pipeline()` connects to the first available device and makes it the default device. Further devices are added with `addDevice()`.
+- `dai.Pipeline(createImplicitDevice=False)` starts without any device. The first device added with `addDevice()`, or the first device passed to `create()`, becomes the default device.
+
+A device also joins the pipeline implicitly when it is first passed to `create()`, so an existing `dai.Device` object can be used without calling `addDevice()`. `getDevices()` lists all devices of the pipeline, the default device first and the others in the order they were added.
+
+{% table %}
+- Method
+- Description
+---
+- `addDevice(idOrIpOrName)`, `addDevice(deviceInfo)`, `addDevice(device)`
+- Add a device to the pipeline and return its `Device` object. Adding the same device again is a no-op.
+---
+- `create(NodeType, device, ...)`
+- Create a device node on the given device. Only device nodes accept a device; a host node is created without one.
+---
+- `getDefaultDevice()`, `getDevices()`
+- The default device, and all devices of the pipeline.
+---
+- `getCalibrationData(device)`, `setCalibrationData(device, handler)`, `setBoardConfig(device, config)`, `setCameraTuningBlobPath(device, path)`, `setXLinkChunkSize(device, size)`
+- Per-device variants of the single-device pipeline methods.
+{% /table %}
+
+Two restrictions apply: one physical device can be part of a pipeline only once (two `Device` objects for the same device ID are rejected), and devices cannot be added to a running pipeline.
+
+## Linking across devices
+
+Links are made with `output.link(input)` exactly as in a single-device pipeline; the pipeline works out where the data has to travel when it is built.
+
+- **Device to host.** Any host node can consume outputs of several devices. After the pipeline is built, `Input.getSourceDevice()` tells a host node which device feeds an input (or `None` for a host producer), and `inputs.getSourceDevices()` does the same for a whole input map. This is how a custom node can label its tiles by device or detect that a device went offline.
+- **Device to device.** An output of a node on device A can be linked to an input of a node on device B. At build time the pipeline inserts a relay through the host for every such link and logs an info line for it. The relay never blocks the producing device: its queue holds 8 messages and drops the oldest when the consuming device lags behind.
+
+{% flow file="software-v3.depthai.multi-device.relay" /%}
+
+A `Camera` on device A linked to an `ImageManip` on device B. The frames travel device A → host → device B; the relay nodes are added by the pipeline and are not visible in the user graph.
+
+```python
+camera = pipeline.create(dai.node.Camera, deviceA).build(dai.CameraBoardSocket.CAM_A)
+manip = pipeline.create(dai.node.ImageManip, deviceB)
+manip.initialConfig.setOutputSize(320, 200)
+camera.requestOutput((640, 400)).link(manip.inputImage)  # relayed through the host
+```
+
+## Synchronizing frames across devices
+
+Every device captures on its own clock, so grouping frames of several devices needs a common time base. DepthAI offers three levels:
+
+{% table %}
+- Method
+- What is aligned
+- Typical sync threshold
+---
+- **Host timestamps** (default)
+- Nothing on the sensors; the host clock synchronization of every device makes `getTimestamp()` comparable across devices and a host `Sync` node pairs the closest frames.
+- one frame period (the example uses 20 ms)
+---
+- {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}**FSYNC**{% /link %}
+- Exposure start, through a wire between the devices. One device strobes, the others lock to it.
+- 1 ms
+---
+- {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}**PTP**{% /link %} (Ethernet)
+- Exposure, through a shared network clock. Enable `TIME_PTP` frame sync on every camera and let the `Sync` node compare the `SYSTEM` timestamps, which the PTP clock aligns.
+- 1 ms
+{% /table %}
+
+In all three cases the grouping itself is done by a {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} node running on the host, as in the example above. The node emits a `MessageGroup` only when the spread of the timestamps in the group is within `setSyncThreshold()`.
+
+```python
+sync = pipeline.create(dai.node.Sync)
+sync.setRunOnHost(True)
+sync.setSyncThreshold(timedelta(milliseconds=1))
+sync.setTimestampSource(dai.node.Sync.TimestampSource.SYSTEM)  # PTP-aligned timestamps
+
+for device in pipeline.getDevices():
+    camera = pipeline.create(dai.node.Camera, device).build(dai.CameraBoardSocket.CAM_A, sensorFps=30)
+    camera.initialControl.setFrameSyncMode(dai.CameraControl.FrameSyncMode.TIME_PTP)
+    camera.requestOutput((1280, 800)).link(sync.inputs[device.getDeviceId()])
+```
+
+## Device loss
+
+Losing one device does not stop a multi-device pipeline by default. Each device of a running pipeline is in one of four states, available through `pipeline.getDeviceState(device)` or `device.getDeviceState()`:
+
+{% table %}
+- `DeviceState`
+- Meaning
+---
+- `RUNNING`
+- Connected and streaming.
+---
+- `DISCONNECTED`
+- The connection was lost; reconnection has not started yet.
+---
+- `RECONNECTING`
+- The device is being reconnected (see `Device.setMaxReconnectionAttempts()`).
+---
+- `FAILED`
+- Gone for good: closed, or the reconnection attempts are exhausted.
+{% /table %}
+
+While a device is being reconnected its streams go quiet and the rest of the pipeline keeps running. When a device reaches `FAILED`, the pipeline keeps running in the default **permissive** mode and stops only when the failed device was the last device alive or when it consumed streams of other devices (a device-to-device link makes the consuming device essential). With `setStopOnDeviceLoss(True)` (**strict** mode) the pipeline stops as soon as any device that runs a node is lost for good; to stop on the first disconnect instead, disable reconnection on the devices with `setMaxReconnectionAttempts(0)`. A stopped pipeline closes its output queues, so a blocking `queue.get()` raises `dai.MessageQueue.QueueException` in Python.
+
+`setDeviceStateCallback()` reports every transition. The callback runs on the monitor thread of the affected device, so it must not block and must not stop or start the pipeline itself.
+
+```python
+pipeline.setStopOnDeviceLoss(False)  # default: keep running without the lost device
+pipeline.setDeviceStateCallback(lambda device, state: print(device.getDeviceId(), state))
+
+pipeline.start()
+while pipeline.isRunning():
+    try:
+        frame = queue.get()
+    except dai.MessageQueue.QueueException:
+        break  # the pipeline stopped itself after a device loss
+    for device in pipeline.getDevices():
+        if pipeline.getDeviceState(device) != dai.DeviceState.RUNNING:
+            print(device.getDeviceId(), "is offline")
+```
+
+## Common coordinate system
+
+For a visual introduction and camera setup guidance, see {% link href="article://hardware.platform.depth.multi-device-calibration" %}Multi-Device Calibration{% /link %}.
+
+Every frame carries an {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} whose extrinsics describe the camera pose with respect to the {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}origin camera{% /link %} of its own device. The target of these extrinsics is identified by `toCameraSocket` **and** `toDeviceId`, so `CAM_A` of device A and `CAM_A` of device B are different reference frames. Fusing data of several devices (point clouds, panoramas, detections) therefore needs the poses between the devices.
+
+DepthAI expresses them as a **multi-device calibration graph**: a list of `MultiDeviceExtrinsics` edges, each mapping the origin of one device onto the origin of another device. The graph is estimated with the {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration" %}MultiDeviceCalibration{% /link %} node, stored as a JSON file by the `MultiDeviceCalibrationHandler`, and handed to the pipeline:
+
+```python
+handler = dai.beta.MultiDeviceCalibrationHandler("multi_device_calibration.json")
+pipeline.setMultiDeviceCalibration(handler.getGraph())
+```
+
+With the graph set, every device of the graph rebases the extrinsics of the frames of its `Camera` and `ToF` nodes to the **common origin** of the graph, the lowest (device ID, socket) pair of the connected devices. Downstream nodes such as {% link href="article://software-v3.depthai.depthai-components.host_nodes.pointcloud" %}PointCloud{% /link %} and {% link href="article://software-v3.depthai.depthai-components.host_nodes.stitching" %}Stitching{% /link %} read the extrinsics from the frames, so their outputs land in that common frame without further configuration. Devices that are not part of the graph keep publishing their local extrinsics.
+
+- `setMultiDeviceCalibration(graph)` validates the graph structure (a forest of edges between device origins, no cycles, one origin socket per device). On a built pipeline it also checks the graph against the local calibration of every device and pushes it to the devices at runtime, so streaming nodes switch to the new graph; if a device rejects it, the devices updated before are rolled back and the pipeline keeps the previous graph.
+- `getMultiDeviceCalibration()` returns the current graph or `None`, `clearMultiDeviceCalibration()` removes it and the devices publish their local extrinsics again.
+
+{% alert status="warning" title="Beta API" %}
+`dai.beta.node.MultiDeviceCalibration`, `dai.beta.MultiDeviceCalibrationHandler` and `Pipeline.setMultiDeviceCalibration()` are a {% link href="article://software-v3.depthai.examples.beta-features" %}Beta feature{% /link %}: the API may still change between releases.
+{% /alert %}
+
+## Starting and stopping
+
+`pipeline.start()` uploads the pipeline to all devices and starts them in parallel; with FSYNC the master devices are started before the slaves. If any device fails to start, the devices that already started are rolled back and `start()` raises. `pipeline.stop()` closes all devices in parallel. Everything in between works as in a single-device pipeline: output queues, `pipeline.isRunning()`, the Python context manager.
+
+## Examples
+
+- [Multi-device frame sync](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/multi_device_frame_sync.py) - `CAM_A` of every device grouped by a host `Sync` node, with host, FSYNC or PTP synchronization selectable on the command line.
+- [Multi-device camera sync](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/multi_device_cam_sync.py) - The minimal two-device pipeline with existing `Device` objects.
+- [Multi-device stream](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/multi_device_stream.py) - A custom host node composing a mosaic of all devices, labelling offline devices and optionally stopping on device loss.
+- [Device-to-device relay](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/device_to_device_relay.py) - A `Camera` on one device linked to an `ImageManip` on another.
+- [Multi-device calibration](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDeviceCalibration/multi_device_calibration.py) - Estimating the calibration graph between two devices.
+
+The C++ versions live in [examples/cpp/Misc/MultiDevice](https://github.com/luxonis/depthai-core/tree/main/examples/cpp/Misc/MultiDevice) and [examples/cpp/MultiDeviceCalibration](https://github.com/luxonis/depthai-core/tree/main/examples/cpp/MultiDeviceCalibration).
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::Pipeline" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}
