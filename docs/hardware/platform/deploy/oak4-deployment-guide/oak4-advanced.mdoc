@@ -162,6 +162,30 @@ PING google.com (142.250.203.142): 56 data bytes
 
 If `ping` by hostname fails but `ping` by IP succeeds, DNS is misconfigured. Adjust the DNS server or verify that outbound DNS is allowed on your network.
 
+## Enable DepthAI peripheral mode
+
+DepthAI peripheral mode lets DepthAI on other hosts find and connect to the camera. Enable it during setup with `--peripheral-mode`, or with **DepthAI Peripheral Mode** in the {% link href="article://cloud.hub.connect-oak" %}Luxonis Hub{% /link %} advanced options. If the camera was set up without it, DepthAI on the host cannot find the camera, also when you connect by IP:
+
+```text
+Cannot find any device with given deviceInfo
+```
+
+You can enable peripheral mode on a camera that is already set up, without a factory reset. Connect to the camera (either {% link href="scroll-to://Connect to the camera through SSH or ADB" %}ADB/SSH{% /link %}) and run:
+
+```bash
+# ADB/SSH into the device first, then on device run:
+sed -i 's/"discoveryHost": *"127.0.0.1"/"discoveryHost": "0.0.0.0"/' /etc/depthai-gate.json
+systemctl restart depthai_gate
+```
+
+The change takes effect immediately and keeps your apps and data. It stays after a reboot and after an OS update from Luxonis Hub or `oakctl`. A full OS reflash removes it.
+
+To check the result, run this on the host:
+
+```bash
+python3 -c "import depthai as dai; print(dai.Device.getAllAvailableDevices())"
+```
+
 
 ## Local Setup
 
@@ -200,6 +224,8 @@ This option is useful if you don't have internet access and/or want to setup you
 oakctl setup -p <INSERT_PASSWORD_HERE> --dont-check-internet
 ```
 And make sure you replace `<INSERT_PASSWORD_HERE>` in the command with your preferred password. To see other options execute `oakctl setup --help`.
+
+Add `--peripheral-mode` if you want to run DepthAI from a host computer. Without it, DepthAI on other hosts cannot find the camera. To enable it later, see {% link href="scroll-to://Enable DepthAI peripheral mode" %}Enable DepthAI peripheral mode{% /link %}.
 {% /procedure-step %}
 {% /procedure %}
 
