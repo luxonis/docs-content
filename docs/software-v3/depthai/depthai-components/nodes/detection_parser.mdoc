@@ -1,0 +1,38 @@
+---
+title = "DetectionParser"
+description = "Decode neural network outputs and update detection thresholds at runtime."
+---
+
+# DetectionParser
+
+`DetectionParser` decodes MobileNet-SSD or YOLO outputs from {% link href="article://software-v3.depthai.depthai-components.nodes.neural_network" %}NeuralNetwork{% /link %}. Its `input` accepts `NNData`, and `out` emits {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}.
+
+## Runtime thresholds
+
+Configure startup thresholds with `setConfidenceThreshold()`, `setIouThreshold()`, or `initialConfig`. After pipeline startup, send {% link href="article://software-v3.depthai.depthai-components.messages.detection_parser_config" %}DetectionParserConfig{% /link %} messages through `inputConfig` to change confidence and IoU thresholds. The input has a non-blocking queue of size 4 and does not wait for a configuration message by default.
+
+The following snippet assumes `pipeline`, a configured `nn` node, and its `nn_archive` already exist:
+
+```python
+parser = pipeline.create(dai.node.DetectionParser).build(nn.out, nn_archive)
+parser.setConfidenceThreshold(0.5)
+parser.setIouThreshold(0.5)
+config_queue = parser.inputConfig.createInputQueue()
+
+pipeline.start()
+
+config = dai.DetectionParserConfig()
+config.setConfidenceThreshold(0.6)
+config.setIouThreshold(0.4)
+config_queue.send(config)
+```
+
+The update applies to subsequent detections. IoU updates affect YOLO non-maximum suppression; MobileNet-SSD and end-to-end YOLO models do not use this threshold.
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::DetectionParser" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}
