@@ -161,6 +161,7 @@ Some environment variables are set in each app by default:
 | `OAKAGENT_STORAGE_SHARED` | Shared storage path accessible across apps with the same identifier. |
 | `OAKAGENT_STORAGE_GLOBAL` | Global storage path on the device. |
 | `OAK_WEBRTC_TURN_CREDENTIALS_URL` | TURN credentials endpoint derived from the device's Hub signaling URL. |
+| `OAKAGENT_PRIVATE_HTTP_PWD` | Dynamic password to access the {% link href="article://software-v3.oak-apps.internal-api" %}internal OAK App API{% /link %}. |
 
 {% alert status="info" title="Persistent Storage" %}
 Persistent storage paths are used to store data that should persist across app restarts and updates. These paths are mounted into the app's container. You can choose the target directory name for the storage in the container with `oakapp.toml` configuration (`storage_dir_name`).
@@ -203,11 +204,11 @@ If you setup the device and adopted in the Hub, you probably have one app instal
 
 ```bash
 $ oakctl app list
-+---+--------+---------------------------+---------+-------------------+
-| E | App Id | Identifier                | Status  | Frontend URL      |
-+====================================================================================================+
-| * | f8da5  | com.luxonis.default:1.3.8 | running | 10.0.1.24:9000    |
-+---+--------+---------------------------+---------+-------------------+
++---+--------+---------------------------+---------+----------------+-------------------+
+| E | App Id | Identifier                | Status  | Health         | Frontend URL      |
++=======================================================================================+
+| * | f8da5  | com.luxonis.default:1.3.8 | running | not configured | 10.0.1.24:9000    |
++---+--------+---------------------------+---------+----------------+-------------------+
 
 ```
 
@@ -385,6 +386,44 @@ Optional flags:
 If you publish the app, you need to specify the app's identifier and unique version in `oakapp.toml` file.
 
 Build packages left on the device, including builds made with `--no-download`, are removed after 24 hours.
+
+### App health
+
+App health is reported separately from the app's lifecycle status. Apps report health through **watchdogs**: each watchdog monitors progress using periodic pings and triggers a configured action if its timeout expires without a ping.
+
+| Health | Meaning |
+| --- | --- |
+| Not configured | The app has no active watchdogs. |
+| Healthy | The app has active watchdogs, and all are healthy. |
+| Degraded | One or more watchdogs are degraded. The health state's `reasons` lists the descriptions of the degraded watchdogs. |
+
+A watchdog with the `degrade` action marks the app as degraded when it becomes unhealthy. A watchdog with the `restart_app` action restarts the app instead.
+
+When an app stops or restarts, all of its watchdogs are stopped and deleted. Each app must therefore create the watchdogs it needs dynamically at startup and/or during runtime. Send pings after meaningful progress, such as processing a frame or completing a work cycle. See the {% link href="article://software-v3.oak-apps.internal-api" %}internal API reference{% /link %} for all watchdog operations.
+
+View app lifecycle status and health, including degradation reasons when applicable:
+
+```bash
+oakctl app status
+```
+
+Show all registered watchdogs:
+
+```bash
+oakctl app status --watchdogs
+```
+
+Show historical app health events, such as watchdog creation, health changes, and restarts triggered by a watchdog:
+
+```bash
+oakctl app status --history
+```
+
+Optionally, pass `N` to specify the number of events to show. For example, to show 10 events:
+
+```bash
+oakctl app status --history 10
+```
 
 ### Hub connection
 
