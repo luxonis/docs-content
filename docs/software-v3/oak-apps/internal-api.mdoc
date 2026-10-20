@@ -6,7 +6,7 @@ image_manip_all_opsdescription = "Internal HTTP API for OAK Apps"
 
 # Internal API
 
-`oak-agent` exposes an internal HTTP API for OAK Apps running on the same device. Apps can use it to reboot the device, stop or restart an app, and manage watchdogs that monitor app health.
+`oak-agent` exposes an internal HTTP API for OAK Apps running on the same device. Apps can use it to reboot the device, stop or restart themselves, and manage watchdogs that monitor their health.
 
 ## Accessing the API
 
@@ -22,19 +22,23 @@ curl --fail-with-body \
   "http://localhost:9091/v1/health"
 ```
 
-A successful request returns HTTP `200` with body `{"status":"ok"}`. This endpoint confirms API reachability and authentication; it does not assess app health or inspect watchdog state.
+A successful request returns HTTP `200` with body `{"status":"ok"}`.
+
+{% alert status="info" title="API health endpoint" %}
+This endpoint confirms API reachability and authentication, it does not assess app health.
+{% /alert %}
 
 ### Request errors
 
 Missing or incorrect credentials, an unmatched path or HTTP method, and request parsing failures return HTTP `404` with the JSON string `"error"`. This includes malformed JSON, missing required fields, and unsupported watchdog action values in watchdog creation requests.
 
-## Device routes
+## Device actions
 
 ### Reboot the device
 
 `POST /v1/device/reboot`
 
-Requests a normal device reboot. No request body is required. Rebooting interrupts running apps and device connections.
+Requests a device reboot. No request body is required. Rebooting interrupts running apps and device connections.
 
 ```bash
 curl --fail-with-body -X POST \
@@ -42,9 +46,9 @@ curl --fail-with-body -X POST \
   "http://localhost:9091/v1/device/reboot"
 ```
 
-Returns HTTP `200` with `{"status":"ok"}`, or HTTP `500` with `{"status":"error"}`.
+Returns HTTP `200` with body `{"status":"ok"}`, or HTTP `500` with body `{"status":"error"}`.
 
-## App routes
+## App actions
 
 In app route paths, replace `{app_id}` with the app's full UUID. The calling app's UUID is available in the environment variable `OAKAGENT_APP_ID`.
 
@@ -60,7 +64,7 @@ curl --fail-with-body -X POST \
   "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/stop"
 ```
 
-Returns HTTP `200` with `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
+Returns HTTP `200` with body `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
 
 ### Restart an app
 
@@ -74,13 +78,17 @@ curl --fail-with-body -X POST \
   "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/restart"
 ```
 
-Returns HTTP `200` with `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
+Returns HTTP `200` with body `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
 
 ## App health monitoring
 
-A **watchdog** associates an app with a timeout and an action to take if the app stops reporting progress. Create a watchdog, retain its UUID, and send pings while the app is healthy. Choose a ping interval comfortably below the watchdog timeout to allow for scheduling delays.
+A **watchdog** associates an OAK App with a timeout and an action to take if the app stops reporting progress. Each app can register and use multiple watchdogs at the same time.
 
+Create a watchdog, retain its UUID, and send pings while the app is healthy. Choose a ping interval comfortably below the watchdog timeout to allow for scheduling delays.
+
+{% alert status="info" title="Watchdog ping policy" %}
 Send pings after meaningful progress, such as processing a frame or completing a work cycle. An independent heartbeat loop can continue running while the main work is stuck, so it may hide the failure you want to detect. Delete a watchdog when its healthcheck is no longer needed.
+{% /alert %}
 
 ### Create a watchdog
 
@@ -144,7 +152,7 @@ curl --fail-with-body -X POST \
   "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/watchdogs/${WATCHDOG_UUID}/ping"
 ```
 
-Returns HTTP `200` with `{"status":"ok"}`. Invalid app or watchdog UUIDs return `400`; an operation failure returns `500`.
+Returns HTTP `200` with body `{"status":"ok"}`. Invalid app or watchdog UUIDs return `400`; an operation failure returns `500`.
 
 ### List watchdogs
 
@@ -165,7 +173,7 @@ Returns HTTP `200` with `status` set to `"ok"` and a `watchdogs` array. Each ent
 | `ident` | Object | Watchdog identity containing `uuid` and `description`. |
 | `ident.uuid` | String | Watchdog UUID. Use this value as `{watchdog_uuid}` in ping and delete requests. |
 | `ident.description` | String | Description provided when creating the watchdog. |
-| `timeout_seconds` | Unsigned integer | Configured timeout in whole seconds. |
+| `timeout_seconds` | Unsigned 64-bit integer | Configured timeout in whole seconds. |
 | `action` | String | Configured timeout action. |
 
 Example response:
@@ -188,7 +196,7 @@ Example response:
 
 If the app has no watchdogs, the response is `{"status":"ok","watchdogs":[]}`.
 
-An invalid app UUID returns HTTP `400` with `{"status":"invalid app_id","watchdogs":null}`. An operation failure returns HTTP `500` with `{"status":"error","watchdogs":null}`.
+An invalid app UUID returns HTTP `400` with body `{"status":"invalid app_id","watchdogs":null}`. An operation failure returns HTTP `500` with body `{"status":"error","watchdogs":null}`.
 
 ### Delete a watchdog
 
@@ -202,7 +210,7 @@ curl --fail-with-body -X POST \
   "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/watchdogs/${WATCHDOG_UUID}/delete"
 ```
 
-Returns HTTP `200` with `{"status":"ok"}`. Invalid app or watchdog UUIDs return `400`; an operation failure returns `500`.
+Returns HTTP `200` with body `{"status":"ok"}`. Invalid app or watchdog UUIDs return `400`; an operation failure returns `500`.
 
 ### Delete all watchdogs for an app
 
@@ -216,4 +224,4 @@ curl --fail-with-body -X POST \
   "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/watchdogs/delete-all"
 ```
 
-Returns HTTP `200` with `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
+Returns HTTP `200` with body `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
