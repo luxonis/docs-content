@@ -72,6 +72,56 @@ Returns HTTP `200` with `{"status":"ok"}`. An invalid app UUID returns `400`; an
 
 ## App health monitoring
 
-A watchdog associates an app with a timeout and an action to take if the app stops reporting progress. Create a watchdog, retain its UUID, and send pings while the app is healthy. Choose a ping interval comfortably below the watchdog timeout to allow for scheduling delays.
+A **watchdog** associates an app with a timeout and an action to take if the app stops reporting progress. Create a watchdog, retain its UUID, and send pings while the app is healthy. Choose a ping interval comfortably below the watchdog timeout to allow for scheduling delays.
 
 Send pings after meaningful progress, such as processing a frame or completing a work cycle. An independent heartbeat loop can continue running while the main work is stuck, so it may hide the failure you want to detect. Delete a watchdog when its healthcheck is no longer needed.
+
+### Create a watchdog
+
+`POST /v1/apps/{app_id}/watchdogs/create`
+
+Accepts a JSON object with these fields:
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `description` | String | Yes | Description of the work being monitored. |
+| `timeout_seconds` | Unsigned 64-bit integer | Yes | Watchdog timeout in seconds. |
+| `action` | Either `degrade` or `restart_app` | Yes | Action to perform on timeout. |
+| `activate_on_creation` | Boolean | No | Whether to activate the watchdog immediately. Defaults to `true` when omitted or `null`. If `false`, the watchdog is activated on the first received ping. |
+
+{% alert status="info" title="Watchdog actions" %}
+When it stops receiving pings, a watchdog activates its action, i.e. it either:
+- restarts the OAK App;
+- sets the health of the app to `degraded`, adding its UUID and description to the list of degradation reasons. Note that more than one watchdog can degrade the health of an app at the same time.
+{% /alert %}
+
+Example creation payload:
+
+```json
+{
+  "description": "Example watchdog",
+  "timeout_seconds": 30,
+  "action": "degrade"
+}
+```
+
+Example creation request:
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Authorization: ${OAKAGENT_PRIVATE_HTTP_PWD}" \
+  -H "Content-Type: application/json" \
+  -d '{"description":"Example watchdog","timeout_seconds":30,"action":"degrade"}' \
+  "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/watchdogs/create"
+```
+
+On successful watchdog creation, the request returns HTTP `200` with the new watchdog's UUID:
+
+```json
+{
+  "status": "ok",
+  "watchdog_uuid": "8d35db5a-f916-4095-98cb-1a7955e774e7"
+}
+```
+
+An invalid app UUID returns HTTP `400` with body `{"status":"invalid app_id","watchdog_uuid":null}`. An operation failure returns HTTP `500` with body `{"status":"error","watchdog_uuid":null}`.
