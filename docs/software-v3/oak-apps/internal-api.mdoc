@@ -86,7 +86,7 @@ Accepts a JSON object with these fields:
 | --- | --- | --- | --- |
 | `description` | String | Yes | Description of the work being monitored. |
 | `timeout_seconds` | Unsigned 64-bit integer | Yes | Watchdog timeout in seconds. |
-| `action` | Either `degrade` or `restart_app` | Yes | Action to perform on timeout. |
+| `action` | String | Yes | Action to perform on timeout. Options: `degrade`, `restart_app`. |
 | `activate_on_creation` | Boolean | No | Whether to activate the watchdog immediately. Defaults to `true` when omitted or `null`. If `false`, the watchdog is activated on the first received ping. |
 
 {% alert status="info" title="Watchdog actions" %}
@@ -125,3 +125,67 @@ On successful watchdog creation, the request returns HTTP `200` with the new wat
 ```
 
 An invalid app UUID returns HTTP `400` with body `{"status":"invalid app_id","watchdog_uuid":null}`. An operation failure returns HTTP `500` with body `{"status":"error","watchdog_uuid":null}`.
+
+### Ping a watchdog
+
+`POST /v1/apps/{app_id}/watchdogs/{watchdog_uuid}/ping`
+
+Reports progress to the specified watchdog. No request body is required. Store the UUID from creation in `WATCHDOG_UUID` before using this example:
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Authorization: ${OAKAGENT_PRIVATE_HTTP_PWD}" \
+  "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/watchdogs/${WATCHDOG_UUID}/ping"
+```
+
+Returns HTTP `200` with `{"status":"ok"}`. Invalid app or watchdog UUIDs return `400`; an operation failure returns `500`.
+
+### List watchdogs
+
+`POST /v1/apps/{app_id}/watchdogs/list`
+
+Lists watchdogs for the specified app. No request body is required.
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Authorization: ${OAKAGENT_PRIVATE_HTTP_PWD}" \
+  "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/watchdogs/list"
+```
+
+Returns HTTP `200` with `status` set to `"ok"` and a `watchdogs` array. Each entry contains:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `ident` | Object | Watchdog identity (UUID, description). |
+| `timeout_seconds` | Unsigned integer | Configured timeout in whole seconds. |
+| `action` | String | Configured timeout action. |
+
+An invalid app UUID returns HTTP `400` with `{"status":"invalid app_id","watchdogs":null}`. An operation failure returns HTTP `500` with `{"status":"error","watchdogs":null}`.
+
+### Delete a watchdog
+
+`POST /v1/apps/{app_id}/watchdogs/{watchdog_uuid}/delete`
+
+Removes the specified watchdog. No request body is required.
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Authorization: ${OAKAGENT_PRIVATE_HTTP_PWD}" \
+  "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/watchdogs/${WATCHDOG_UUID}/delete"
+```
+
+Returns HTTP `200` with `{"status":"ok"}`. Invalid app or watchdog UUIDs return `400`; an operation failure returns `500`.
+
+### Delete all watchdogs for an app
+
+`POST /v1/apps/{app_id}/watchdogs/delete-all`
+
+Removes all watchdogs associated with the specified app. No request body is required.
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Authorization: ${OAKAGENT_PRIVATE_HTTP_PWD}" \
+  "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/watchdogs/delete-all"
+```
+
+Returns HTTP `200` with `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
