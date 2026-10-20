@@ -12,9 +12,9 @@ image_manip_all_opsdescription = "Internal HTTP API for OAK Apps"
 
 The server listens on `localhost:9091` by default. Requests must originate from an environment that can reach the agent's loopback interface. The API is not bound to the device's LAN address.
 
-All routes require an `Authorization` header whose value must match a password that is generated dynamically by the agent at startup. The password is made available to OAK Apps via the environment variable `OAKAGENT_PRIVATE_HTTP_PWD`.
+All routes require an `Authorization` header whose value must exactly match a password that is generated dynamically by the agent at startup. The password is made available to OAK Apps via the environment variable `OAKAGENT_PRIVATE_HTTP_PWD`. Send the raw password without a `Bearer` or `Basic` prefix.
 
-For example, you can check connectivity and authentication from the app's runtime environment using the following requirest:
+For example, you can check connectivity and authentication from the app's runtime environment using the following request:
 
 ```bash
 curl --fail-with-body \
@@ -22,7 +22,11 @@ curl --fail-with-body \
   "http://localhost:9091/v1/health"
 ```
 
-A successful request returns HTTP `200` with body `{"status":"ok"}`.
+A successful request returns HTTP `200` with body `{"status":"ok"}`. This endpoint confirms API reachability and authentication; it does not assess app health or inspect watchdog state.
+
+### Request errors
+
+Missing or incorrect credentials, an unmatched path or HTTP method, and request parsing failures return HTTP `404` with the JSON string `"error"`. This includes malformed JSON, missing required fields, and unsupported watchdog action values in watchdog creation requests.
 
 ## Device routes
 
@@ -41,6 +45,8 @@ curl --fail-with-body -X POST \
 Returns HTTP `200` with `{"status":"ok"}`, or HTTP `500` with `{"status":"error"}`.
 
 ## App routes
+
+In app route paths, replace `{app_id}` with the app's full UUID. The calling app's UUID is available in the environment variable `OAKAGENT_APP_ID`.
 
 ### Stop an app
 
@@ -90,9 +96,9 @@ Accepts a JSON object with these fields:
 | `activate_on_creation` | Boolean | No | Whether to activate the watchdog immediately. Defaults to `true` when omitted or `null`. If `false`, the watchdog is activated on the first received ping. |
 
 {% alert status="info" title="Watchdog actions" %}
-When it stops receiving pings, a watchdog activates its action, i.e. it either:
-- restarts the OAK App;
-- sets the health of the app to `degraded`, adding its UUID and description to the list of degradation reasons. Note that more than one watchdog can degrade the health of an app at the same time.
+When an active watchdog's timeout expires without a ping, it performs its configured action:
+- it restarts the OAK App; or
+- it sets the health of the app to `degraded`, adding its UUID and description to the list of degradation reasons. Note that more than one watchdog can degrade the health of an app at the same time.
 {% /alert %}
 
 Example creation payload:
@@ -156,9 +162,31 @@ Returns HTTP `200` with `status` set to `"ok"` and a `watchdogs` array. Each ent
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `ident` | Object | Watchdog identity (UUID, description). |
+| `ident` | Object | Watchdog identity containing `uuid` and `description`. |
+| `ident.uuid` | String | Watchdog UUID. Use this value as `{watchdog_uuid}` in ping and delete requests. |
+| `ident.description` | String | Description provided when creating the watchdog. |
 | `timeout_seconds` | Unsigned integer | Configured timeout in whole seconds. |
 | `action` | String | Configured timeout action. |
+
+Example response:
+
+```json
+{
+  "status": "ok",
+  "watchdogs": [
+    {
+      "ident": {
+        "uuid": "8d35db5a-f916-4095-98cb-1a7955e774e7",
+        "description": "Example watchdog"
+      },
+      "timeout_seconds": 30,
+      "action": "degrade"
+    }
+  ]
+}
+```
+
+If the app has no watchdogs, the response is `{"status":"ok","watchdogs":[]}`.
 
 An invalid app UUID returns HTTP `400` with `{"status":"invalid app_id","watchdogs":null}`. An operation failure returns HTTP `500` with `{"status":"error","watchdogs":null}`.
 
