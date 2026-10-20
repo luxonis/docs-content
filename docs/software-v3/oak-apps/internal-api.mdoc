@@ -1,9 +1,77 @@
---- 
-title="Internal API"
-description = "Learn how to use the internal API that OAK Apps can use to interact with oak-agent."
+---
+title = "Internal API"
+description = "Use the internal oak-agent HTTP API to manage apps, reboot the device, and report app health with watchdogs."
 image_manip_all_opsdescription = "Internal HTTP API for OAK Apps"
 ---
 
-# Internal API (oakapp.toml)
+# Internal API
 
-TODO
+`oak-agent` exposes an internal HTTP API for OAK Apps running on the same device. Apps can use it to reboot the device, stop or restart an app, and manage watchdogs that monitor app health.
+
+## Accessing the API
+
+The server listens on `localhost:9091` by default. Requests must originate from an environment that can reach the agent's loopback interface. The API is not bound to the device's LAN address.
+
+All routes require an `Authorization` header whose value must match a password that is generated dynamically by the agent at startup. The password is made available to OAK Apps via the environment variable `OAKAGENT_PRIVATE_HTTP_PWD`.
+
+For example, you can check connectivity and authentication from the app's runtime environment using the following requirest:
+
+```bash
+curl --fail-with-body \
+  -H "Authorization: $OAKAGENT_PRIVATE_HTTP_PWD" \
+  "http://localhost:9091/v1/health"
+```
+
+A successful request returns HTTP `200` with body `{"status":"ok"}`.
+
+## Device routes
+
+### Reboot the device
+
+`POST /v1/device/reboot`
+
+Requests a normal device reboot. No request body is required. Rebooting interrupts running apps and device connections.
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Authorization: ${OAKAGENT_PRIVATE_HTTP_PWD}" \
+  "http://localhost:9091/v1/device/reboot"
+```
+
+Returns HTTP `200` with `{"status":"ok"}`, or HTTP `500` with `{"status":"error"}`.
+
+## App routes
+
+### Stop an app
+
+`POST /v1/apps/{app_id}/stop`
+
+Stops the specified app. No request body is required.
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Authorization: ${OAKAGENT_PRIVATE_HTTP_PWD}" \
+  "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/stop"
+```
+
+Returns HTTP `200` with `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
+
+### Restart an app
+
+`POST /v1/apps/{app_id}/restart`
+
+Restarts the specified app using the agent's default restart timeout. No request body is required.
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Authorization: ${OAKAGENT_PRIVATE_HTTP_PWD}" \
+  "http://localhost:9091/v1/apps/${OAKAGENT_APP_ID}/restart"
+```
+
+Returns HTTP `200` with `{"status":"ok"}`. An invalid app UUID returns `400`; an operation failure returns `500`.
+
+## App health monitoring
+
+A watchdog associates an app with a timeout and an action to take if the app stops reporting progress. Create a watchdog, retain its UUID, and send pings while the app is healthy. Choose a ping interval comfortably below the watchdog timeout to allow for scheduling delays.
+
+Send pings after meaningful progress, such as processing a frame or completing a work cycle. An independent heartbeat loop can continue running while the main work is stuck, so it may hide the failure you want to detect. Delete a watchdog when its healthcheck is no longer needed.
