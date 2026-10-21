@@ -228,11 +228,64 @@ additional_mounts = [
 ```
 - `additional_build_mounts` - same as `additional_mounts`, but only for build time; these mounts are not present at runtime
 
-- `allowed_devices` - list of devices that the app is allowed to access inside the container
+#### Device access
+
+Individual device nodes listed in `required_devices` and `optional_devices` automatically receive read, write, and mknod (`rwm`) permissions. Duplicate device source paths or container target paths are rejected.
+
+For example, forward a serial device into the container:
 
 ```toml
-allowed_devices = [{ allow = true, access = "rwm" }]
+required_devices = ["/dev/ttyUSB0:/dev/serial0"]
 ```
+
+Use `optional_devices` when the app can start without the device. Optional entries that are missing at startup are skipped.
+
+`allowed_devices` controls device permissions independently of mounts. Explicit rules are applied after the automatic grants, so they can restrict access. Each entry in `allowed_devices` requires an explicit `allow` (`true` or `false`); `access` defaults to `rwm` and can contain `r` (read), `w` (write), and `m` (mknod).
+
+Select a device by its absolute path on the device running the app:
+
+```toml
+required_devices = ["/dev/ttyUSB0:/dev/serial0"]
+allowed_devices = [
+    { path = "/dev/ttyUSB0", allow = false, access = "wm" },
+]
+```
+
+This example mounts the device at `/dev/serial0` and restricts it to read access. The `path` in an access rule always refers to the host device path, even when its container target differs.
+
+A path rule must refer to a character or block device. Set `optional = true` to skip the rule with a warning when that path is missing at startup:
+
+```toml
+optional_devices = ["/dev/ttyUSB0"]
+allowed_devices = [
+    { path = "/dev/ttyUSB0", optional = true, allow = true, access = "rw" },
+]
+```
+
+A skipped rule is not applied automatically if the device appears later. `optional` is only valid with `path`.
+
+Alternatively, select devices by `type` (`c` for character devices, `b` for block devices, or `a` for all devices), `major`, and `minor`. Major and minor numbers accept an integer or `"*"`:
+
+```toml
+allowed_devices = [
+    { type = "c", major = 189, minor = "*", allow = true, access = "rw" },
+]
+```
+
+Do not combine `path` with `type`, `major`, or `minor`. Access rules grant permissions; they do not mount a device into the container. Use `required_devices` or `optional_devices` to make the device node available there.
+
+{% alert status="info" icon=false title="Tip: Mount the entire /dev directory" %}
+To expose all device nodes to your app, mount `/dev` with `required_mounts` and allow access to all device types and numbers:
+
+```toml
+required_mounts = ["/dev:/dev:rw,rbind"]
+allowed_devices = [
+    { type = "a", major = "*", minor = "*", allow = true, access = "rwm" },
+]
+```
+
+This grants the app read, write, and mknod access to all devices on the host. Prefer individual device mounts and access rules when your app only needs specific devices.
+{% /alert %}
 
 ### Static frontend
 
