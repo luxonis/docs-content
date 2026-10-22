@@ -8,7 +8,7 @@ DepthAI bootloader is a small program which handles the booting process by **ini
 
 Bootloader is bundled inside with the ``depthai`` library, so to eg. flash the newest bootloader, you should use the newest ``depthai`` library.
 
-You can update the bootloader on RVC2 devices with {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}, which provides the guided flow below, or with the {% link href="article://software-v3.oak-apps.rvc2-device-management" %}`oakctl rvc2` command-line tool{% /link %}.
+You can update the bootloader on RVC2 devices with {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}, which provides the guided flow below, or with the {% link href="scroll-to://Bootloader - RVC2 only-Manage with oakctl" %}`oakctl rvc2` command-line tool{% /link %}.
 
 {% alert status="info" title="Recommended bootloader update for OAK PoE devices" %}
 DepthAI 3.9.0 ships bootloader version `0.0.29`. We recommend updating OAK PoE devices to this version because it significantly improves device discoverability on the network.
@@ -40,13 +40,136 @@ Once the bootloader update finishes, the device reconnects automatically.
 
 ## Manage with oakctl
 
+Use `oakctl rvc2` to manage RVC2 cameras from your computer. Install or update oakctl using the {% link href="article://software-v3.oak-apps.oakctl" %}oakctl guide{% /link %}.
+
+### Find and select a camera
+
+List RVC2 cameras and inspect a selected camera:
+
 ```bash
 oakctl rvc2 list
 oakctl rvc2 info --device <MXID-or-IP>
+```
+
+`list` shows the camera's connection state and platform. `info` includes identity, connection, bootloader, flashed application, and persistent configuration information. Both commands support `-f json`.
+
+Use the MXID or IP address shown by `oakctl rvc2 list` with `--device` (or `-d`). You can omit the selector when exactly one RVC2 camera is discoverable. RVC2 devices are listed separately from OAK4 devices found in `oakctl list`.
+
+Commands that change the camera prompt for confirmation. For automation, add `--yes` (or `-y`) after selecting the intended device.
+
+### Update the bootloader
+
+Use the bootloader bundled with your installed oakctl version:
+
+```bash
 oakctl rvc2 bootloader update --device <MXID-or-IP>
 ```
 
-For more information, see the {% link href="article://software-v3.oak-apps.rvc2-device-management" %}RVC2 device management guide{% /link %}.
+The command chooses which bootloader to update based on the device's support:
+
+- If the device supports a user bootloader, it updates the recoverable user bootloader and leaves the factory bootloader unchanged.
+- If the device does not support a user bootloader, it flashes the factory bootloader instead.
+
+Before flashing, oakctl shows the current and target versions and asks for confirmation, defaulting to **No**. The prompt warns that an interrupted factory bootloader write can brick the device. There is no additional confirmation when the command selects factory bootloader flashing. `--yes` (or `-y`) skips the confirmation prompt.
+
+For bootloader background, see {% link href="scroll-to://Bootloader - RVC2 only-Factory and User bootloader" %}Factory and User bootloader{% /link %}.
+
+Keep the camera powered and connected until flashing completes. An interrupted factory bootloader write can leave the device requiring recovery.
+
+#### Factory bootloader flashing
+
+{% alert status="warning" title="Risk of bricking the device" %}
+Flashing the factory bootloader can brick the device if the write fails or is interrupted. Prefer `oakctl rvc2 bootloader update` for routine updates, and keep the device powered and connected until flashing completes.
+{% /alert %}
+
+To flash the factory bootloader explicitly, use:
+
+```bash
+oakctl rvc2 bootloader flash-factory --device <MXID-or-IP> --type auto
+```
+
+`--type` accepts `auto` (default), `usb`, or `network`. This updates the factory bootloader and, on supported network devices, the user bootloader. Add `--factory-only` to leave the user bootloader unchanged.
+
+### Factory reset
+
+Factory reset erases flash, including bootloader configuration and the standalone application, and restores the selected bootloader type:
+
+```bash
+# USB camera.
+oakctl rvc2 factory-reset --device <MXID> --type usb
+
+# OAK PoE camera, including when connected through USB recovery.
+oakctl rvc2 factory-reset --device <MXID-or-IP> --type network
+```
+
+Choose the type for the camera being restored. Factory reset requires uninterrupted power and connectivity during the write.
+
+### Read and change configuration
+
+Inspect the persistent bootloader configuration:
+
+```bash
+oakctl rvc2 config show --device <MXID-or-IP>
+```
+
+On a camera with a network bootloader, configure a static IPv4 address:
+
+```bash
+oakctl rvc2 config set --device <MXID-or-IP> \
+  --ipv4-mode static \
+  --ip 192.168.1.42 \
+  --mask 255.255.255.0 \
+  --gateway 192.168.1.1 \
+  --dns 1.1.1.1
+```
+
+To return to dynamic IPv4 assignment:
+
+```bash
+oakctl rvc2 config set --device <MXID-or-IP> --ipv4-mode dynamic
+```
+
+On a camera with a USB bootloader, set the maximum USB speed or timeout:
+
+```bash
+oakctl rvc2 config set --device <MXID> --usb-speed super --usb-timeout-ms 5000
+```
+
+| Option | Description |
+| --- | --- |
+| `--ipv4-mode static\|dynamic` | Select static addressing or DHCP. |
+| `--ip`, `--mask`, `--gateway` | Set static IPv4 parameters. |
+| `--dns`, `--dns-alt` | Set primary and alternate DNS servers. |
+| `--network-timeout-ms` | Set the network timeout in milliseconds. |
+| `--mac` | Set the device MAC address. |
+| `--usb-speed` | Set the maximum USB speed: `low`, `full`, `high`, `super`, or `super-plus`. |
+| `--usb-timeout-ms` | Set the USB timeout in milliseconds. |
+
+Network options require a network bootloader; USB options require a USB bootloader. Changes are persistent and can change how the camera is reached. Use its new IP address or MXID after changing network settings.
+
+To clear persistent bootloader configuration:
+
+```bash
+oakctl rvc2 config clear --device <MXID-or-IP>
+```
+
+### Remove an existing standalone application
+
+Remove the standalone application stored in the camera's flash:
+
+```bash
+oakctl rvc2 application remove --device <MXID-or-IP>
+```
+
+This is useful for existing {% link href="article://software.depthai.standalone" %}legacy RVC2 standalone deployments{% /link %}. The command removes an existing application; application flashing is not provided by `oakctl rvc2`.
+
+### Boot into USB ROM
+
+Enter the USB ROM bootloader without erasing or flashing data:
+
+```bash
+oakctl rvc2 recovery usb-rom --device <MXID>
+```
 
 ## Factory and User bootloader
 
