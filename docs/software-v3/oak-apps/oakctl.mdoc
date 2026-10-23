@@ -5,8 +5,7 @@ description = "oakctl is a command-line tool for managing OAK devices. It allows
 
 # oakctl tool
 
-`oakctl` is a command-line tool that allows you to interact with your OAK4 cameras. It can be used to create, deploy, and manage apps
-and devices that are running the `oak-agent` service and are on the local network.
+`oakctl` is a command-line tool for OAK cameras. It can create, deploy, and manage apps on OAK4 devices and self-hosted systems running `oak-agent`. It also provides {% link href="article://software-v3.depthai.depthai-components.bootloader" scroll-to="Bootloader - RVC2 only-Manage with oakctl" %}RVC2 device management{% /link %} through `oakctl rvc2`.
 
 {% img src="software/tools/oakctl.excalidraw.png" /%}
 
@@ -123,7 +122,7 @@ Use `--oakapp-file` to select an alternative config file (for example `oakapp.de
 
 #### Example apps
 We prepared [example apps](https://github.com/luxonis/oak-examples/tree/main/neural-networks) that you can run on your OAK4 device. Below we'll use [Human pose detection](https://github.com/luxonis/oak-examples/tree/main/neural-networks/pose-estimation/human-pose)
-example, which also contains the {% link href="scroll-to://oakapp.toml" %}`oakapp.toml`{% /link %}:
+example, which also contains the {% link href="article://software-v3.oak-apps.configuration" %}`oakapp.toml`{% /link %}:
 
 ```bash
 git clone https://github.com/luxonis/oak-examples.git
@@ -161,6 +160,7 @@ Some environment variables are set in each app by default:
 | `OAKAGENT_STORAGE_APP` | App-specific persistent storage path.  |
 | `OAKAGENT_STORAGE_SHARED` | Shared storage path accessible across apps with the same identifier. |
 | `OAKAGENT_STORAGE_GLOBAL` | Global storage path on the device. |
+| `OAK_WEBRTC_TURN_CREDENTIALS_URL` | TURN credentials endpoint derived from the device's Hub signaling URL. |
 
 {% alert status="info" title="Persistent Storage" %}
 Persistent storage paths are used to store data that should persist across app restarts and updates. These paths are mounted into the app's container. You can choose the target directory name for the storage in the container with `oakapp.toml` configuration (`storage_dir_name`).
@@ -333,17 +333,32 @@ oakctl app install -u https://example.com/app.oakapp
 
 App updates can be performed using the `oakctl app install` command. By default, `oakctl app install` attempts to update an existing app with the same identifier. Use the `--force-new` flag to install a new instance instead of updating (this is useful for self-hosted oak-agent; Luxonis OS does not allow multiple DepthAI apps at the same time).
 
-If multiple apps share the same identifier, specify which one to update using the `--update <APP_ID>` flag.
+If multiple apps share the same identifier, specify which one to update using the `--update <APP_ID>` flag. Use the short app ID or full UUID from `oakctl app list`:
+
+```bash
+oakctl app install ./my-app.oakapp --update <APP_ID>
+```
 
 The update process follows these steps:
 1. The new app version is downloaded from the Hub, URL, or local `*.oakapp` file (depending on the source: `-i`, `-u`, or file path). The current version remains running during this step.
 2. Once the new version is downloaded and validated, the current version stops and the new version starts. Any previous rollback version is then removed.
 
 For more control, you can perform updates manually:
-1. Stage the new version: `oakctl app install --manual-update` downloads and prepares the new version without stopping the current one. Verify readiness with `oakctl app list`.
-2. Commit the update: `oakctl app update  <APP_ID> --commit` stops the current version and starts the new one.
-3. Rollback if needed: `oakctl app update <APP_ID> --rollback` reverts to the previous version if issues occur.
-4. Finalize when ready: `oakctl app update <APP_ID> --finalize` removes the old version kept for rollback once you confirm the new version is stable.
+
+{% procedure %}
+{% procedure-step title="Stage the new version" %}
+`oakctl app install --manual-update` downloads and prepares the new version without stopping the current one. Verify readiness with `oakctl app list`.
+{% /procedure-step %}
+{% procedure-step title="Commit the update" %}
+`oakctl app update <APP_ID> --commit` stops the current version and starts the new one.
+{% /procedure-step %}
+{% procedure-step title="Roll back if needed" %}
+`oakctl app update <APP_ID> --rollback` reverts to the previous version if issues occur.
+{% /procedure-step %}
+{% procedure-step title="Finalize when ready" %}
+`oakctl app update <APP_ID> --finalize` removes the old version kept for rollback once you confirm the new version is stable.
+{% /procedure-step %}
+{% /procedure %}
 
 #### Build And Publish App
 
@@ -368,6 +383,8 @@ Optional flags:
 - `--preserve-line-endings` - disable automatic CRLF to LF conversion before uploading files to device
 
 If you publish the app, you need to specify the app's identifier and unique version in `oakapp.toml` file.
+
+Build packages left on the device, including builds made with `--no-download`, are removed after 24 hours.
 
 ### Hub connection
 
@@ -424,7 +441,37 @@ Use `oakctl device stats` to monitor resource usage while developing, deploying,
 oakctl device stats
 ```
 
-The report brings CPU usage, SoC temperature, memory, power, filesystem usage, and network activity into one view. Use `--watch [<interval>]` for continuous monitoring, `--all` to include every filesystem in the default output, or `--format json` for machine-readable output. Running `--watch` without an interval refreshes every two seconds. Some metrics, such as power data, may not be available on every platform.
+The report brings CPU usage, DSP utilization, SoC temperature, memory, power, filesystem usage, and network activity into one view. Use `--watch [<interval>]` for continuous monitoring, `--all` to include every filesystem in the default output, or `--format json` for machine-readable output. Running `--watch` without an interval refreshes every two seconds. Some metrics, such as power and DSP data, may not be available on every platform.
+
+#### Device Diagnostics
+
+Collect a diagnostics bundle for troubleshooting:
+
+```bash
+oakctl device diagnostics
+```
+
+This saves the bundle locally as `oak-diagnostics-<timestamp>.tar.gz` in the current directory without uploading it. Existing files are not overwritten.
+
+{% alert status="warning" title="Diagnostics contain unredacted data" %}
+Bundles may contain sensitive logs and configuration, along with device identity.
+{% /alert %}
+
+Use `-d <DEVICE>` to select a device and `-o bundle.tar.gz` to choose the output path.
+
+To collect and upload directly from the device to Luxonis support:
+
+```bash
+oakctl device diagnostics -d <DEVICE> --upload
+```
+
+Add `-o bundle.tar.gz` to also download a local copy after a successful upload. If the device has no internet access, upload through your computer instead:
+
+```bash
+oakctl device diagnostics -d <DEVICE> --upload --via-host -o bundle.tar.gz
+```
+
+`--via-host` requires `--upload` and retains the completed local bundle if uploading fails. Successful uploads print a diagnostics ID to share with Luxonis support. Uploads do not retry or switch routes automatically. If an upload is interrupted before an ID is returned, contact support before retrying because the bundle may already have been stored.
 
 #### Device Update
 Device can be updated with the following command - possible values for `CHANNEL` are `stable` and `beta`:
@@ -451,8 +498,7 @@ To download an OTA update package to the host without installing it on the devic
 oakctl device update --download <DIR>
 ```
 
-The update command works only if the device is connected to the internet.
-If yours is not, the flag `--local` can be used to download the file locally on your machine and then transfer it to the device once download is complete:
+If the device has no internet connection, oakctl automatically downloads the update on your computer and transfers it to the device. Your computer needs internet access and a connection to the device. Use `--local` to force this path even when the device has internet access:
 ```bash
 oakctl device update --local
 ```
@@ -474,12 +520,20 @@ oakctl device reboot
 This command will reboot the device and wait for it to come back online.
 
 #### Device Unlock
-New devices have disabled SSH access by default. You can enable it using the following command:
+Devices have SSH access disabled by default. You can enable it using the following command:
 ```bash
 oakctl device unlock
 ```
 
 This command will prompt you to set a password.
+
+Use `-y` and `--password` to enable root SSH password login without prompts:
+
+```bash
+oakctl device unlock -d <DEVICE> -y --password '<new-root-password>'
+```
+
+Empty passwords are accepted.
 
 #### Device Flash
 You can flash the device (USB only) with a new Luxonis OS image using the following command:
@@ -488,6 +542,8 @@ oakctl device reflash [<path-to-tar.xz>]
 ```
 
 Path to the `*.tar.xz` image is optional; if not specified, the latest stable image will be downloaded and flashed. For detailed flashing and OS update instructions see {% link href="article://software-v3.sw-stack.luxonis-os" %}updating OS page{% /link %}.
+
+Add `-y` (or `--yes`) to skip interactive confirmation in an automated flashing workflow. Select the intended device with `-d <DEVICE>`.
 
 To download the full OS image without flashing the device, run:
 
@@ -534,6 +590,74 @@ Use `oakctl adb --help` for wrapper usage and `oakctl adb help` for the bundled 
 We opted-in for `runc` because it's lightweight and gives us full control over the container lifecycle.
 
 ## Release Notes for oakctl and oak-agent
+
+### oakctl v0.31.1 (October 21, 2026)
+
+#### Fixed
+
+- Fixed permission errors when updating from older oakctl versions on Linux and macOS by preserving executable permissions on the bundled RVC2 helper.
+- USB internet sharing on Linux now detects conflicting nftables table ownership before enabling the service and explains how to resolve it, including firewalld's `NftablesTableOwner` setting.
+- Fixed firewall backend detection when iptables compatibility warnings appear on stderr.
+- Updated ZIP and TLS dependencies to address security advisories.
+
+#### Changed
+
+- Clarified that `oakctl app install --update` accepts the short app ID or full UUID from `oakctl app list`, and added an update example to command help.
+
+### oakctl v0.31.0 (October 14, 2026)
+
+#### Added
+
+- {% link href="article://software-v3.depthai.depthai-components.bootloader" scroll-to="Bootloader - RVC2 only-Manage with oakctl" %}RVC2 device management{% /link %} through `oakctl rvc2`: discovery, device information, USB and network configuration, bootloader updates, factory reset, standalone application removal, and USB ROM recovery.
+- `oakctl device diagnostics` to save a diagnostics bundle locally or upload it to Luxonis support with `--upload`. Use `--via-host` with `--upload` when the device has no internet connection, and `-o` to save a local copy. Bundles contain unredacted logs and configuration; uploads return an ID to share with support.
+- Linux ARMv7 (32-bit, armhf) builds through the shell installer. These builds have second-tier support: they are not tested, and `oakctl adb` and `oakctl device reflash` are unavailable.
+- `oakctl update` as an alias for `oakctl self-update`.
+- Available teams and `-f json` output in `oakctl hub status`.
+- DSP utilization in `oakctl device stats` on supported devices.
+- `-y` and `--password` for non-interactive `oakctl device unlock`, including support for empty passwords.
+- `-y` for non-interactive `oakctl device reflash`.
+- `--enable-usbd` and `--skip-usbd` for the installer and self-update to explicitly enable USB internet sharing or skip service setup and updates. Linux also supports `--skip-udev` with `--skip-usbd` to defer USB rule setup.
+
+#### Changed
+
+- Linux and macOS installations now use `~/.local/bin`, migrate legacy installations, and update shell profiles unless `--no-modify-path` is passed. Self-update must run as the owner of the oakctl installation.
+- The installer and self-update ask whether to enable USB internet sharing when no preference has been saved. Non-interactive setup requires an explicit `--enable-usbd` or `--skip-usbd` choice when needed.
+- The USB sharing service uses a separate root-owned binary. On Linux, installation and self-update install the rule that prevents NetworkManager and systemd-networkd from managing OAK4 USB interfaces; disabling sharing retains the rule.
+- `oakctl device update` automatically downloads an OS update on your computer and transfers it to a device that has no internet connection. Use `--local` to force this behavior.
+- `oakctl device list` shows a notice when RVC2 cameras are detected; use `oakctl rvc2 list` to list and select them.
+- `oakctl app config get` and `set` accept `-d` after the subcommand.
+
+#### Fixed
+
+- `oakctl app logs` returns retained output for stopped or failed apps and reports a clear version requirement for agents without retained-log support.
+- Improved device discovery when mDNS retries or address recovery are needed, and fixed panics caused by invalid device selectors.
+- Downloads retry transient failures, resume interrupted transfers where supported, and detect stalled or incomplete downloads.
+- Fixed missing JSON transfer progress when sending a local OS update to the device.
+- Fixed Windows installation and self-update in non-interactive sessions and prevented the Windows installer from terminating the oakctl process performing an update.
+- Fixed self-update failing in non-interactive sessions when passwordless sudo is configured.
+
+### agent v0.28.0 (October 14, 2026)
+
+#### Added
+
+- Support for `oakctl device diagnostics` and DSP utilization in `oakctl device stats`.
+- {% link href="article://software-v3.oak-apps.configuration" %}Device-access rules{% /link %} that select a host device by `path`, with `optional = true` to skip a missing path at startup. Numeric rules also accept `major = "*"` and `minor = "*"`.
+- Configurable password login for the WebTerminal through `t=y` in the agent setup configuration. Omitting `t`, or setting `t=n`, keeps passwordless terminal access.
+- Automatic cleanup of idle build packages, including `oakctl app build --no-download` output, after 24 hours without a download request.
+
+#### Changed
+
+- Individual device nodes in `required_devices` and `optional_devices` automatically receive `rwm` permissions. Explicit `allowed_devices` rules apply afterward and can restrict access; omitted `access` defaults to `rwm`. Rebuild existing app packages to include automatic grants. Duplicate device sources or targets are rejected with a descriptive error.
+- Apps receive `OAK_WEBRTC_TURN_CREDENTIALS_URL`, derived from the Hub signaling URL, in place of `OAK_WEBRTC_HUB_API_URL`.
+- Updated the bundled container runtime, `runc`, from `v1.3.1` to `v1.5.1`.
+
+#### Fixed
+
+- Fixed `oakctl app exec` hanging when a command exits almost immediately under heavy device load, which could also block other app commands.
+- Fixed stopping apps during automatic restart and improved app start, stop, restart, and uninstall transitions.
+- The agent waits for containers to stop after `SIGKILL` before deleting them.
+- App builds recover from `Lower layer index out of bounds` failures.
+- Downloads retry transient network failures, resume interrupted transfers where supported, and detect stalled or incomplete downloads. Built packages remain available across retries until cleaned up.
 
 ### oakctl v0.30.1 (September 3, 2026)
 
