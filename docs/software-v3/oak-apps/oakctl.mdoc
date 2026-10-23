@@ -495,6 +495,32 @@ To download the full OS image without flashing the device, run:
 oakctl device reflash --download <DIR>
 ```
 
+### Access the device over USB with ADB
+
+`oakctl` includes a bundled ADB tool. Use `oakctl adb` on your host computer to access an OAK4 connected over USB. See {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}OAK4 Advanced{% /link %} for USB connection and power requirements.
+
+| Command | Description |
+|---|---|
+| `oakctl adb devices` | List connected ADB devices and their serial numbers. |
+| `oakctl adb shell` | Open an interactive shell; run `exit` to return to the host. |
+| `oakctl adb shell cat /etc/os-release` | Run a single command on the camera. |
+| `oakctl adb push ./file.txt /data/` | Transfer `./file.txt` from the host to `/data/file.txt` on the device. |
+| `oakctl adb pull /data/file.txt ./` | Transfer `/data/file.txt` from the device to the host at `./file.txt`. |
+
+The shell runs in the camera's OS. To open a shell inside an app container, use `oakctl app exec <app-id> -i /bin/bash` instead.
+
+With multiple ADB devices connected, use the serial from `oakctl adb devices`:
+
+```bash
+oakctl adb -s <ADB_SERIAL> shell
+```
+
+ADB uses `-s` for this selection; the usual oakctl `-d` device selector and saved `oakctl connect` connection do not select the ADB device.
+
+For operations requiring root permissions, run `oakctl adb root` (or `oakctl adb -s <ADB_SERIAL> root`). This restarts the camera's ADB daemon; wait for it to reconnect before retrying.
+
+Use `oakctl adb --help` for wrapper usage and `oakctl adb help` for the bundled ADB command reference.
+
 ## oak-agent
 
 `oak-agent` is a service that runs on the OAK4 device and manages the containers. It's responsible for:
