@@ -66,6 +66,8 @@ Extended disparity and subpixel can be enabled together on both RVC2 and RVC4. E
 On RVC2, the number of subpixel fractional bits comes from the preset (3 for `ROBOTICS`) unless you set it with `initialConfig.setSubpixelFractionalBits()`.
 On RVC4, subpixel is always enabled with 4 fractional bits, and `setSubpixel()` does not change this.
 
+On RVC2, the median filter supports a maximum disparity of 1024. With both modes enabled and 3 fractional bits, the maximum disparity is 1520 (190 × 8), so DepthAI disables the median filter and logs an error. Turn the median filter off yourself, as the example does.
+
 Set the preset first. A preset can change some of these settings, so apply your own settings after it.
 
 {% pick-panel default="Python" %}
@@ -83,6 +85,8 @@ with dai.Pipeline() as pipeline:
     stereo.setExtendedDisparity(True)
     # Better accuracy for longer distance:
     stereo.setSubpixel(True)
+    # RVC2: the median filter does not support extended disparity together with subpixel
+    stereo.initialConfig.setMedianFilter(dai.StereoDepthConfig.MedianFilter.MEDIAN_OFF)
 
     depthQueue = stereo.depth.createOutputQueue()
     pipeline.start()
@@ -106,6 +110,8 @@ int main() {
     stereo->setExtendedDisparity(true);
     // Better accuracy for longer distance:
     stereo->setSubpixel(true);
+    // RVC2: the median filter does not support extended disparity together with subpixel
+    stereo->initialConfig->setMedianFilter(dai::StereoDepthConfig::MedianFilter::MEDIAN_OFF);
 
     auto depthQueue = stereo->depth.createOutputQueue();
     pipeline.start();
