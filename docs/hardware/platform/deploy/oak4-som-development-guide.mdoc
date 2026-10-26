@@ -1,264 +1,579 @@
 ---
 title="OAK4 SoM Development Guide"
-description = "Configure OAK4 SoM peripherals such as I2C, SPI, and UART pins."
+description = "Configure I2C, SPI, and UART peripherals on the OAK4 SoM, with pin tables for SoM revisions R6 and R7 and their device configurations."
 ---
 
 # OAK4 SoM Development Guide
 
 Luxonis OAK4 SoM device supports flexible peripheral configuration, allowing users to enable or disable I2C, SPI, and UART functionality on a variety of pins.
 
-By default, most pins are configured as general-purpose I/O (GPIO). However, users can reconfigure supported pins to function as peripheral interfaces. It's important to note that not all pins support all peripherals. The table below outlines which QUPv3 and I2CHUB engines are available and how each can be configured.
+By default, most pins are configured as general-purpose I/O (GPIO). You can reconfigure supported pins as I2C, SPI, or UART interfaces. Each QUPv3 and I2CHUB serial engine supports only the protocol that the OS firmware assigns to it. That assignment depends on the SoM hardware revision and on the device configuration the SoM was flashed with, so use the table that matches your SoM.
 
-If your use case requires a configuration not listed in the table or if the pins are marked as "Not currently exposed", please contact Luxonis technical support to help with creating a custom configuration with different exposed options.
+## Identify your SoM revision and configuration
+
+The SoM revision is printed on the SoM next to the Luxonis logo, for example `DM3499 R7`. To read the device configuration, run this command on the device:
+
+```bash
+cat /proc/device-tree/model
+```
+
+| Model | SoM revision | Peripheral table |
+|---|---|---|
+| `Luxonis, Inc. OAK4-FFC R1` or `Luxonis, Inc. OAK4-FFC R2` | R7 | SoM R7 with the OAK4-FFC configuration |
+| `Luxonis, Inc. DEV-KIT R<n>` | R6 | SoM R6 with the DevKit configuration |
+| `Luxonis, Inc. OAK4-S R<n>` | R6 | SoM R6 with the DevKit configuration, except QUPv3_SE1. This configuration reserves GPIO33 and GPIO35, so SPI on QUPv3_SE1 is not available. |
+| `Luxonis, Inc. OAK4-FFC R0` | R6 | SoM R6 with the DevKit configuration, plus SPI on QUPv3_SE6 (pins C62, C64, C68, and C70). |
+
+Luxonis ships R7 SoMs with the OAK4-FFC configuration and R6 SoMs with the DevKit configuration. If you need a configuration that is not listed, or a peripheral on pins marked **GPIO only**, contact Luxonis technical support.
+
+## Peripheral tables
+
+In the **Pins** column, each entry gives the signal, the SoC GPIO, and the SoM connector pin. The connector pin is the connector letter (A, B, or C) and the pin number, as in the OAK4 SoM pinout. Use the **Device tree target** value as the `target` of your overlay fragment. Pins marked **GPIO only** reach the SoM connectors, but the engine has no peripheral function on them in this configuration.
+
+### SoM R7 with the OAK4-FFC configuration
+
 {% table-root %}
 
 {% table-header %}
   {% table-row %}
-    {% table-cell %}**QUPv3 engine**{% /table-cell %}
+    {% table-cell %}**Engine**{% /table-cell %}
     {% table-cell %}**Mode**{% /table-cell %}
     {% table-cell %}**Pins**{% /table-cell %}
+    {% table-cell %}**Device tree target**{% /table-cell %}
     {% table-cell %}**Note**{% /table-cell %}
   {% /table-row %}
 {% /table-header %}
 
 {% table-row %}
-  {% table-cell %}QUPv3_SE0{% /table-cell %}
+  {% table-cell %}QUPv3_SE0 (QUP1_SE0){% /table-cell %}
   {% table-cell %}I2C{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO28
-  - SCL: GPIO29
+  - SDA: GPIO28 (A29)
+  - SCL: GPIO29 (A27)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se0_i2c`{% /table-cell %}
+  {% table-cell %}Enabled by default. Used by OAK4-FFC base-board devices.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
-  {% table-cell %}QUPv3_SE1{% /table-cell %}
+  {% table-cell %}QUPv3_SE1 (QUP1_SE1){% /table-cell %}
   {% table-cell %}SPI{% /table-cell %}
   {% table-cell %}
-  - MISO: GPIO32
-  - MOSI: GPIO33
-  - SCLK: GPIO34
-  - CS0: GPIO35
+  - MISO: GPIO32 (B28)
+  - MOSI: GPIO33 (B30)
+  - SCLK: GPIO34 (B32)
+  - CS0: GPIO35 (B34)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se1_spi`{% /table-cell %}
+  {% table-cell %}Enabled by default.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
-  {% table-cell %}QUPv3_SE2{% /table-cell %}
-  {% table-cell %}SPI{% /table-cell %}
-  {% table-cell %}
-  - MISO: GPIO36
-  - MOSI: GPIO37
-  - SCLK: GPIO38
-  - CS0: GPIO39
-  - CS1: GPIO40
-  - CS2: GPIO41
-  - CS3: GPIO42
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE3{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE4{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO44
-  - SCL: GPIO45
-  {% /table-cell %}
-  {% table-cell %}Enabled by default{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE5{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO52
-  - SCL: GPIO53
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE6{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE7{% /table-cell %}
+  {% table-cell %}QUPv3_SE2 (QUP1_SE2){% /table-cell %}
   {% table-cell %}UART{% /table-cell %}
   {% table-cell %}
-  - TX: GPIO26
-  - RX: GPIO27
+  - TX: GPIO38 (B22)
+  - RX: GPIO39 (B24)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se2_uart`{% /table-cell %}
+  {% table-cell %}Enabled by default as `/dev/ttyHS1`.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
-  {% table-cell %}QUPv3_SE8{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO0
-  - SCL: GPIO1
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE9{% /table-cell %}
-  {% table-cell %}I3C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO60
-  - SCL: GPIO61
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE10{% /table-cell %}
-  {% table-cell %}SPI{% /table-cell %}
-  {% table-cell %}
-  - MISO: GPIO64
-  - MOSI: GPIO65
-  - SCLK: GPIO66
-  - CS0: GPIO67
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE11{% /table-cell %}
-  {% table-cell %}SPI{% /table-cell %}
-  {% table-cell %}
-  - MISO: GPIO68
-  - MOSI: GPIO69
-  - SCLK: GPIO70
-  - CS0: GPIO71
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE12{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO2
-  - SCL: GPIO3
-  {% /table-cell %}
-  {% table-cell %}Enabled by default{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE13{% /table-cell %}
+  {% table-cell %}QUPv3_SE3 (QUP1_SE3){% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors. GPIO43 (pin A34) is the `FORCE_USB_BOOT` strap.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
-  {% table-cell %}QUPv3_SE14{% /table-cell %}
+  {% table-cell %}QUPv3_SE4 (QUP1_SE4){% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  - MISO: GPIO44 (B54)
+  - MOSI: GPIO45 (B56)
+  - SCLK: GPIO46 (B53)
+  - CS0: GPIO47 (B55)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se4_spi`{% /table-cell %}
+  {% table-cell %}Enabled by default with an unused `goodix-berlin@0` child on CS0. Set that child's `status` to `"disabled"` in your overlay before you add a device on CS0.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE5 (QUP1_SE5){% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  - SDA: GPIO52 (B41)
+  - SCL: GPIO53 (B39)
+  - GPIO54 (B60), GPIO only
+  - GPIO55 (B62), GPIO only
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se5_i2c`{% /table-cell %}
+  {% table-cell %}Named I2C1 in the pinout. Enabled by default. Used by OAK4-FFC base-board devices.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE6 (QUP1_SE6){% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  - MISO: GPIO48 (C62)
+  - MOSI: GPIO49 (C64)
+  - SCLK: GPIO50 (C68)
+  - CS0: GPIO51 (C70)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se6_spi`{% /table-cell %}
+  {% table-cell %}Shares pins with SDC4/QSPI. Enabled by default with a CAN controller child `can@0` on CS0. Set that child's `status` to `"disabled"` in your overlay to use CS0.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE7 (QUP1_SE7){% /table-cell %}
   {% table-cell %}UART{% /table-cell %}
   {% table-cell %}
-  - CTS: GPIO76
-  - RFR: GPIO77
-  - TX: GPIO78
-  - RX: GPIO79
+  - TX: GPIO26 (A28)
+  - RX: GPIO27 (A30)
   {% /table-cell %}
-  {% table-cell %}High-speed UART, hardware flow control{% /table-cell %}
+  {% table-cell %}`&qupv3_se7_2uart`{% /table-cell %}
+  {% table-cell %}Debug console `/dev/ttyMSM0`, 115200 8N1.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
-  {% table-cell %}QUPv3_SE15{% /table-cell %}
+  {% table-cell %}QUPv3_SE8 (QUP2_SE0){% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO0 (A100)
+  - GPIO1 (A98)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Pins A100 and A98 carry the `CCI_I2C5` camera control bus.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE9 (QUP2_SE1){% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  - SDA: GPIO60 (C3)
+  - SCL: GPIO61 (C5)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se9_i2c`{% /table-cell %}
+  {% table-cell %}Enabled by default.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE10 (QUP2_SE2){% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE11 (QUP2_SE3){% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
+  {% table-cell %}
+  - GPIO68 (C30), GPIO only
+  - GPIO69 (C32), GPIO only
+  - TX: GPIO70 (C7)
+  - RX: GPIO71 (C9)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se11_uart`{% /table-cell %}
+  {% table-cell %}Enabled by default as `/dev/ttyHS2`. Pin C32 carries `CSI5_RESET_N`.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE12 (QUP2_SE4){% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO118 (C24)
+  - GPIO119 (C22)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}The I2C lanes (GPIO2, GPIO3) stay on the SoM. Pins C24 and C22 carry `CSI2_RESET_N` and `CSI3_RESET_N`.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE13 (QUP2_SE5){% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
+  {% table-cell %}
+  - TX: GPIO82 (A32)
+  - RX: GPIO83 (A36)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se13_uart`{% /table-cell %}
+  {% table-cell %}Enabled by default as `/dev/ttyHS3`.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE14 (QUP2_SE6){% /table-cell %}
+  {% table-cell %}UART with flow control{% /table-cell %}
+  {% table-cell %}
+  - CTS: GPIO76 (C84)
+  - RFR: GPIO77 (C86)
+  - TX: GPIO78 (C82)
+  - RX: GPIO79 (C80)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se14_4uart`{% /table-cell %}
+  {% table-cell %}The OAK4-FFC device tree uses GPIO76, GPIO78, and GPIO79 as GPIOs. Override those pin settings in your overlay before you enable this UART.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE15 (QUP2_SE7){% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO72 (C11)
+  - GPIO106 (C13)
+  - GPIO74 (C15)
+  - GPIO75 (C17)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE0{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE1{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE2{% /table-cell %}
   {% table-cell %}I2C{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO20
-  - SCL: GPIO21
+  - SDA: GPIO20 (C90)
+  - SCL: GPIO21 (C92)
   {% /table-cell %}
-  {% table-cell %}Enabled by default{% /table-cell %}
+  {% table-cell %}`&qupv3_hub_i2c2`{% /table-cell %}
+  {% table-cell %}Named I2C2 in the pinout. Enabled by default.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE3{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO22
-  - SCL: GPIO23
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors. The SoM uses this bus internally.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE4{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO4
-  - SCL: GPIO5
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE5{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE6{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE7{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE8{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE9{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO84 (B78)
+  - GPIO85 (B80)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Named `IMU1_LSM_INT` and `IMU2_LSM_INT` in the pinout.{% /table-cell %}
+{% /table-row %}
+
+{% /table-root %}
+
+### SoM R6 with the DevKit configuration
+
+{% table-root %}
+
+{% table-header %}
+  {% table-row %}
+    {% table-cell %}**Engine**{% /table-cell %}
+    {% table-cell %}**Mode**{% /table-cell %}
+    {% table-cell %}**Pins**{% /table-cell %}
+    {% table-cell %}**Device tree target**{% /table-cell %}
+    {% table-cell %}**Note**{% /table-cell %}
+  {% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE0 (QUP1_SE0){% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  - SDA: GPIO28 (A29)
+  - SCL: GPIO29 (A27)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se0_i2c`{% /table-cell %}
+  {% table-cell %}Enabled by default. Used by DevKit base-board devices.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE1 (QUP1_SE1){% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  - MISO: GPIO32 (B28)
+  - MOSI: GPIO33 (B30)
+  - SCLK: GPIO34 (B32)
+  - CS0: GPIO35 (B34)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se1_spi`{% /table-cell %}
+  {% table-cell %}Enabled by default.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE2 (QUP1_SE2){% /table-cell %}
   {% table-cell %}/{% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE3 (QUP1_SE3){% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors. GPIO43 (pin A34) is the `FORCE_USB_BOOT` strap.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE4 (QUP1_SE4){% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE5 (QUP1_SE5){% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  - SDA: GPIO52 (B41)
+  - SCL: GPIO53 (B39)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se5_i2c`{% /table-cell %}
+  {% table-cell %}Named I2C1 in the pinout. Enabled by default. Used by DevKit base-board devices.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE6 (QUP1_SE6){% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO48 (C62)
+  - GPIO49 (C64)
+  - GPIO50 (C68)
+  - GPIO51 (C70)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Shares pins with SDC4/QSPI. This configuration assigns the engine to the audio DSP.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE7 (QUP1_SE7){% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
+  {% table-cell %}
+  - TX: GPIO26 (A28)
+  - RX: GPIO27 (A30)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se7_2uart`{% /table-cell %}
+  {% table-cell %}Debug console `/dev/ttyMSM0`, 115200 8N1.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE8 (QUP2_SE0){% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO0 (A100)
+  - GPIO1 (A98)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Pins A100 and A98 carry the `CCI_I2C5` camera control bus.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE9 (QUP2_SE1){% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE10 (QUP2_SE2){% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE11 (QUP2_SE3){% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO69 (C32)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Pin C32 carries `CSI5_RESET_N`.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE12 (QUP2_SE4){% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO118 (C24)
+  - GPIO119 (C22)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}The I2C lanes (GPIO2, GPIO3) stay on the SoM. Pins C24 and C22 carry `CSI2_RESET_N` and `CSI3_RESET_N`.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE13 (QUP2_SE5){% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE14 (QUP2_SE6){% /table-cell %}
+  {% table-cell %}UART with flow control{% /table-cell %}
+  {% table-cell %}
+  - CTS: GPIO76 (C84)
+  - RFR: GPIO77 (C86)
+  - TX: GPIO78 (C82)
+  - RX: GPIO79 (C80)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se14_4uart`{% /table-cell %}
+  {% table-cell %}{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE15 (QUP2_SE7){% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE0{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE1{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE2{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  - SDA: GPIO20 (C90)
+  - SCL: GPIO21 (C92)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_hub_i2c2`{% /table-cell %}
+  {% table-cell %}Named I2C2 in the pinout. Enabled by default. Used by DevKit base-board devices.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE3{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors. The SoM uses this bus internally.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE4{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE5{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE6{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE7{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE8{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Not on the SoM connectors.{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE9{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  - GPIO84 (B78)
+  - GPIO85 (B80)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}Named `IMU1_LSM_INT` and `IMU2_LSM_INT` in the pinout.{% /table-cell %}
 {% /table-row %}
 
 {% /table-root %}
@@ -271,7 +586,7 @@ Peripheral configuration is achieved through Device Tree Overlays (DTOs), which 
 
 ### Connecting a BME280 Sensor via I2C
 
-Suppose you want to connect a Bosch BME280 pressure sensor using GPIO52 (SDA) and GPIO53 (SCL). According to the table above, these pins are managed by the QUPv3 SE5 engine.
+Suppose you want to connect a Bosch BME280 pressure sensor using GPIO52 (SDA) and GPIO53 (SCL). According to the peripheral tables, these pins (B41 and B39) belong to the QUPv3_SE5 engine on both SoM revisions.
 
 To enable this interface, create a device tree overlay (e.g. `bme280.dts`) in your working directory:
 
@@ -298,7 +613,7 @@ To enable this interface, create a device tree overlay (e.g. `bme280.dts`) in yo
 
 The important line is `status = "ok";` which actually enables the selected I2C engine. Without it, the peripheral remains disabled.
 
-> **Note:** For `target`, use `&qupv3_seX_i2c` for QUP engines, and `&qupv3_hub_i2cX` for HUB engines, where `X` is the engine index.
+> **Note:** For `target`, use the value from the **Device tree target** column of the table for your SoM.
 
 ### Compiling the Overlay
 
@@ -383,6 +698,8 @@ Upon the next boot the system will run in normal mode, where the default root pa
 ## Troubleshooting
 
 If an unsupported peripheral configuration is attempted—e.g., assigning a peripheral to an incompatible QUPv3 engine—the device may fail to boot. In such cases, the TrustZone engine is preventing the system from proceeding.
+
+If an overlay enables a protocol that the peripheral table does not list for that engine, the kernel driver logs `Invalid proto` and the bus does not probe. Use the mode from the table for your SoM.
 
 To recover:
 1. Enter **Emergency Download Mode (EDL)**.
