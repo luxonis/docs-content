@@ -199,45 +199,7 @@ function buildSensors(sensorsRows) {
         ...(rvc4Support ? { rvc4Support } : {}),
       };
     })
-    .reduce((acc, sensor) => {
-      const existing = acc[sensor.name];
-      if (existing) console.log(`Merging duplicate sensor rows for ${sensor.name}`);
-      return Object.assign(acc, {
-        [sensor.name]: existing ? mergeSensors(existing, sensor) : sensor,
-      });
-    }, {});
-}
-
-// Several sheet rows may describe one sensor (e.g. OG05B10 ships as mono and
-// color). They render as a single sensor: types are joined ("mono / color"),
-// resolutions and drivers are unioned, and the first non-empty value wins elsewhere.
-function mergeSensors(a, b) {
-  const types = [...new Set([...a.type.split(" / "), b.type].filter(Boolean))];
-  const rvc2Support = higherSupportLevel(a.rvc2Support, b.rvc2Support);
-  const rvc4Support = higherSupportLevel(a.rvc4Support, b.rvc4Support);
-  return {
-    name: a.name,
-    shutter: a.shutter !== "unknown" ? a.shutter : b.shutter,
-    size: a.size || b.size,
-    pixelSize: a.pixelSize > 0 ? a.pixelSize : b.pixelSize,
-    type: types.join(" / "),
-    rvc2Resolutions: mergeResolutions(a.rvc2Resolutions, b.rvc2Resolutions),
-    rvc2Drivers: a.rvc2Drivers || b.rvc2Drivers ? { ...b.rvc2Drivers, ...a.rvc2Drivers } : undefined,
-    rvc4Resolutions: mergeResolutions(a.rvc4Resolutions, b.rvc4Resolutions),
-    ...(rvc2Support ? { rvc2Support } : {}),
-    ...(rvc4Support ? { rvc4Support } : {}),
-  };
-}
-
-function mergeResolutions(a, b) {
-  if (!a || !b) return a ?? b;
-  const key = (res) => `${res.name}|${res.resolution}`;
-  const seen = new Set(a.map(key));
-  return [...a, ...b.filter((res) => !seen.has(key(res)))];
-}
-
-function higherSupportLevel(a, b) {
-  return sensorSupportLevels.indexOf(a) >= sensorSupportLevels.indexOf(b) ? a : b;
+    .reduce((acc, sensor) => Object.assign(acc, { [sensor.name]: sensor }), {});
 }
 
 function buildCcms(ccmsRows, sensors) {
