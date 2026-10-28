@@ -1,12 +1,12 @@
 ---
 title = "Internal API"
-description = "Use the internal oak-agent HTTP API to manage apps, reboot the device, and report app health with watchdogs."
+description = "Use the internal oak-agent HTTP API to manage apps, check Hub connectivity, reboot the device, and report app health with watchdogs."
 image_manip_all_opsdescription = "Internal HTTP API for OAK Apps"
 ---
 
 # Internal API
 
-`oak-agent` exposes an internal HTTP API for OAK Apps running on the same device. Apps can use it to reboot the device, stop or restart themselves, and manage watchdogs that monitor their health.
+`oak-agent` exposes an internal HTTP API for OAK Apps running on the same device. Apps can use it to check Hub connectivity, reboot the device, stop or restart themselves, and manage watchdogs that monitor their health.
 
 ## Accessing the API
 
@@ -25,12 +25,195 @@ curl --fail-with-body \
 A successful request returns HTTP `200` with body `{"status":"ok"}`.
 
 {% alert status="info" title="API health endpoint" %}
-This endpoint confirms API reachability and authentication, it does not assess app health.
+This endpoint confirms API reachability and authentication, it does not assess app health or connectivity to Hub services.
 {% /alert %}
 
 ### Request errors
 
-Missing or incorrect credentials, an unmatched path or HTTP method, and request parsing failures return HTTP `404` with the JSON string `"error"`. This includes malformed JSON, missing required fields, and unsupported watchdog action values in watchdog creation requests.
+Missing or incorrect credentials, an unmatched path or HTTP method, and most request parsing failures return HTTP `404` with the JSON string `"error"`. This includes malformed JSON, missing required fields, and unsupported watchdog action values in watchdog creation requests.
+
+The connectivity endpoint returns HTTP `400` for invalid query parameters, as described below.
+
+## Hub connectivity checks
+
+`GET /v1/network/health`
+
+Checks whether Luxonis Hub services and app/OS download paths are available from the device's network. Each request runs fresh checks; Agent does not schedule checks, cache results, or invoke application callbacks.
+
+Call it from your app using the private API password:
+
+```bash
+curl --fail-with-body \
+  -H "Authorization: $OAKAGENT_PRIVATE_HTTP_PWD" \
+  "http://localhost:9091/v1/network/health?timeoutMs=5000"
+```
+
+Agent uses the device's Hub credentials for authenticated checks. Your app does not need to provide a Hub token. Outbound Hub requests carrying the device JWT require HTTPS; the local Agent endpoint uses HTTP on loopback.
+
+### Timeout
+
+`timeoutMs` defaults to `5000` and accepts integers from `1` to `60000`.
+
+The timeout applies to each probe, not the entire endpoint request. For app downloads, it includes URL lookup and the full download. For OS downloads, it includes redirects and the full download. Local configuration retrieval and Hub service discovery each have separate five-second limits.
+
+Set your client's request timeout higher than `timeoutMs` to allow for configuration discovery.
+
+### Results
+
+HTTP `200` means the checks completed. Inspect the JSON `status` to determine the outcome:
+
+- `complete-ok`: all seven checks passed.
+- `complete-error`: at least one check failed. Other results remain available.
+
+The following successful response was captured on a device connected to production Hub. Service URLs depend on the device's Hub environment; applications should identify results by `serviceName`.
+
+```json
+{
+  "status": "complete-ok",
+  "fetchUrls": [
+    {
+      "url": "https://apps-ingest.cloud.luxonis.com/health",
+      "serviceName": "apps_api",
+      "status": "ok",
+      "statusCode": 200
+    },
+    {
+      "url": "https://broker.cloud.luxonis.com/api/health",
+      "serviceName": "broker",
+      "status": "ok",
+      "statusCode": 200
+    },
+    {
+      "url": "https://events.cloud.luxonis.com/v2/api-usage",
+      "serviceName": "events_api",
+      "status": "ok",
+      "statusCode": 200
+    },
+    {
+      "url": "https://easyml.cloud.luxonis.com/models/api/v1/health/",
+      "serviceName": "hubai",
+      "status": "ok",
+      "statusCode": 200
+    },
+    {
+      "url": "https://signal.cloud.luxonis.com/health",
+      "serviceName": "signaling_api",
+      "status": "ok",
+      "statusCode": 200
+    },
+    {
+      "serviceName": "app_download",
+      "status": "ok",
+      "statusCode": 200,
+      "phase": "download",
+      "bytesReceived": 10240
+    },
+    {
+      "url": "https://api.cloud.luxonis.com/v1/ota/firmware/releases/otr_PWsKQ69wjmTtf9ngd5AYMh/download",
+      "serviceName": "os_download",
+      "status": "ok",
+      "statusCode": 200,
+      "phase": "download",
+      "bytesReceived": 31
+    }
+  ]
+}
+```
+
+App download URLs are omitted because they may contain signed credentials. Optional fields such as `statusCode` and `error` are omitted when unavailable, rather than returned as `null`.
+
+### Failed checks
+
+The following are individual `fetchUrls` entries from separate illustrative responses. Each would make the aggregate status `complete-error`.
+
+**Unreachable service:**
+
+```json
+{
+  "serviceName": "events_api",
+  "url": "https://events.cloud.luxonis.com/v2/api-usage",
+  "status": "error",
+  "error": "connection"
+}
+```
+
+**Incomplete download, despite receiving HTTP 200:**
+
+```json
+{
+  "serviceName": "app_download",
+  "status": "error",
+  "statusCode": 200,
+  "phase": "download",
+  "bytesReceived": 512,
+  "error": "incomplete-body"
+}
+```
+
+**Download timed out after receiving some data:**
+
+```json
+{
+  "serviceName": "app_download",
+  "status": "error",
+  "statusCode": 200,
+  "phase": "download",
+  "bytesReceived": 512,
+  "error": "timeout"
+}
+```
+
+**Hub rate-limited the app download URL lookup:**
+
+```json
+{
+  "serviceName": "app_download",
+  "status": "error",
+  "statusCode": 429,
+  "phase": "lookup",
+  "error": "rate-limited"
+}
+```
+
+Other error values include `request`, `http`, `discovery`, `unexpected-body`, `body-too-large`, and `not-configured`. DNS, TLS, and TCP connection failures are grouped under `connection`.
+
+### Request-level errors
+
+| HTTP status | Meaning |
+| --- | --- |
+| `200` | Checks completed; inspect the aggregate and individual results. |
+| `400` | Invalid query or `timeoutMs` outside the allowed range. |
+| `404` | Missing or incorrect private API credentials. Checks do not run. |
+| `429` | Another connectivity check is already running. No new checks start. |
+| `503` | Checks could not run because Hub configuration, authentication, or discovery was unavailable. |
+
+For example, an overlapping request returns HTTP `429`:
+
+```json
+{
+  "status": "complete-error",
+  "fetchUrls": [],
+  "error": "A connectivity check is already running"
+}
+```
+
+This differs from a Hub service returning 429: that appears as an individual `rate-limited` result inside an HTTP 200 response.
+
+### What a successful check proves
+
+Service probes require HTTP 2xx. The broker probe uses HTTP health checking; it does not establish a WebSocket or MQTT connection. The Events probe checks authenticated team access and a quota lookup, but does not establish that upload quota remains available. The `apps_api` and `hubai` probes check endpoint liveness; `hubai` covers the Models endpoint only.
+
+App and OS download probes retrieve small test artifacts through the team's selected direct or proxied delivery path. Downloads require HTTP 200 and a complete, nonempty body; the OS probe also verifies the exact 31-byte content. Nothing is installed or saved. Transfers are capped at 1 MiB.
+
+Successful probes do not guarantee installation, update eligibility, release discovery, or download throughput. Download fixtures are configured for staging and production; custom Hubs return `not-configured` for downloads and therefore `complete-error` overall.
+
+### Calling frequency
+
+Applications decide when to request checks. Agent rejects overlapping requests but does not limit sequential calls.
+
+For repeated fleet checks, the provisional guidance is **at most one request per device every five minutes**, with randomized timing and caller-side caching. This is an estimate for approximately 10,000 devices, not a measured capacity guarantee or an enforced limit.
+
+Share results between application callers and back off after rate limiting or repeated failures. Each check generates Hub requests and downloads; the app download lookup also increments its download counter.
 
 ## Device actions
 
