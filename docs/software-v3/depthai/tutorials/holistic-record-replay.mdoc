@@ -11,15 +11,20 @@ Holistic record and replay works by recording the calibration, camera features i
 
 ## Holistic Record
 
-Holistic record records enabled source node streams to a `tar` file. This can be enabled in code:
+Holistic record records enabled source node streams to a `tar` file. This can be enabled in code. The output directory must already exist:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-with dai.Pipeline as pipeline:
+from pathlib import Path
+import depthai as dai
+
+Path("./recordings").mkdir(parents=True, exist_ok=True)
+
+with dai.Pipeline() as pipeline:
     config = dai.RecordConfig()
-    config.outputDir = "./recordings";
+    config.outputDir = "./recordings"
     config.videoEncoding.enabled = True # Use video encoding
     config.videoEncoding.profile = dai.VideoEncoderProperties.Profile.H264_MAIN
 
@@ -83,13 +88,15 @@ The configuration parameters are as follows:
 
 ## Holistic Replay
 
-Holistic replay replays recorded source streams. It automatically loops the input streams and updates message timestamps and sequence numbers accordingly. Similarly to holistic record it can be enabled in code:
+Holistic replay replays recorded source streams. It automatically loops the input streams and updates message timestamps and sequence numbers accordingly. Similarly to holistic record it can be enabled in code. Replace `./recordings/recording.tar` with the path of your recording. Holistic record names the file `recording_<date>_<time>.tar`:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-with dai.Pipeline as pipeline:
+import depthai as dai
+
+with dai.Pipeline() as pipeline:
     pipeline.enableHolisticReplay("./recordings/recording.tar")
 ```
 {% /pp-content %}
