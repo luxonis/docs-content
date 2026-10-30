@@ -7,8 +7,9 @@ description = "Base Image for OAK4 Apps"
 
 The base image is a minimal Docker image that provides the necessary environment for running complex OAK4 Apps. It includes Python 3.12 and other essential libraries, allowing developers to build and deploy applications on OAK4 cameras. Key components of the base image include:
 - `nginx` - a proxy used to serve static files or handle requests to the app's frontend. It exposes both the DAI WebSocket and the frontend on the same port. This is important, especially for access via IP address. Encoded streams are available only via HTTPS, and the only way to enable HTTPS for device access via IP is to use a self-signed certificate. Browsers allow only one self-signed certificate per IP, so `nginx` creates a reverse proxy for the frontend and DAI WebSocket, which internally run on different ports but must be publicly exposed on a single port with one certificate.
-- `oak_webrtc` - a tool for WebRTC communication, used to provide remote access to the app via the `*.luxonis.app domain`. It uses WebRTC to establish a connection between the app and the viewer, allowing for real-time streaming of video and other data. It can connect directly on a local network and should handle up to 400 Mbps throughput when network capacity allows. Communication via WebSocket is limited by browser performance and network bandwidth, but it can handle 1 Gbps+ without issues.
-- `python 3.12` - Python is used for the backend of the app, which utilizes DAI v3. Please note that DAI itself is installed in the application; an example of requirements file is here: [requirements.txt](https://github.com/luxonis/oak-examples/blob/main/custom-frontend/open-vocabulary-object-detection/backend/requirements.txt).
+<!-- TODO(docs-check, team: oak-agent / oakctl, Q-1): Which signaling server does oak_webrtc connect to, and how can an app that uses /entrypoint.sh run local-only without oak_webrtc? -->
+- `oak_webrtc` - a tool for WebRTC communication, used to provide remote access to the app via the `*.luxonis.app` domain. It uses WebRTC to establish a connection between the app and the viewer, allowing for real-time streaming of video and other data. It can connect directly on a local network and should handle up to 400 Mbps throughput when network capacity allows. Communication via WebSocket is limited by browser performance and network bandwidth, but it can handle 1 Gbps+ without issues.
+- `python 3.12` - Python is used for the backend of the app, which utilizes DAI v3. Please note that DAI itself is installed in the application; an example of requirements file is here: [requirements.txt](https://github.com/luxonis/oak-examples/blob/main/custom-frontend/open-vocabulary-object-detection/backend/requirements.txt). The default `luxonis/oakapp-base:<version>` tag includes Python 3.12. The `<version>-py311` and `<version>-py310` tags include Python 3.11 and 3.10; the full list of variants is in the [oakapp-base repository](https://github.com/luxonis/oakapp-base).
 
 # Examples
 
@@ -46,7 +47,7 @@ image_name = "luxonis/oakapp-base"
 image_tag = "1.3.0"
 ```
 {% alert status="warning" title="Note" %}
-Starting from Luxonis OS 1.40.0, the preferred way of specifying a custom base image is the new compact syntax:
+Starting from Luxonis OS 1.40.0, the preferred way of specifying a custom base image is the new compact syntax. Replace the entire `[base_image]` section with this top-level field, before any table headers:
 ```toml
 base_image = "luxonis/oakapp-base:1.3.0"
 ```
@@ -69,10 +70,10 @@ dist_path = "./frontend/dist"
 
 [static_frontend.build]
 source_path = "./frontend"
-steps = ["bash -c 'cd /app/frontend/src && export NODE_OPTIONS=--max-old-space-size=4096 && . $HOME/.nvm/nvm.sh && npm install && npm run build'"]
+steps = ["bash -c 'ulimit -n $(ulimit -Hn); cd /app/frontend/src && export NODE_OPTIONS=--max-old-space-size=4096 && . $HOME/.nvm/nvm.sh && npm install && npm run build'"]
 ```
 
 Instead of the Visualizer, which is part of DAI and used in the previous example, this example uses a custom frontend built with React.js. It uses `nvm` to install Node.js version 24 and then builds the frontend application. The frontend build is performed in the `static_frontend.build` section, where `npm` is used to install dependencies and build the application. This build is performed on the device as well, so running `oakctl app run .` is enough to build the entire app, including the frontend.
 - `dist_path` - the path to the built frontend application; this is where the built files are located after the build process is finished. It is recommended to follow the structure in this example, with one folder for the backend and another for the frontend. This is not required, but it helps keep the structure clean and organized.
 - `source_path` - the path to the source code of the frontend application; this is where the source code is located before the build process starts.
-- `steps` - an array of strings, each representing a command that will be executed in the container to build the frontend application. In this case, `npm` is used to install dependencies and build the application. The `NODE_OPTIONS` environment variable is set to increase the memory limit for Node.js, helping to avoid out-of-memory errors during the build process. The frontend uses the React.js library `@luxonis/depthai-viewer-common`, which provides high-level components for rendering streams and annotations, and enables communication with the backend using WebSocket for direct access and WebRTC for remote access via the `*.luxonis.app domain`.
+- `steps` - an array of strings, each representing a command that will be executed in the container to build the frontend application. In this case, the open-file limit is raised to the hard limit (`ulimit -n $(ulimit -Hn)`), and `npm` is used to install dependencies and build the application. The `NODE_OPTIONS` environment variable is set to increase the memory limit for Node.js, helping to avoid out-of-memory errors during the build process. The frontend uses the React.js library `@luxonis/depthai-viewer-common`, which provides high-level components for rendering streams and annotations, and enables communication with the backend using WebSocket for direct access and WebRTC for remote access via the `*.luxonis.app` domain.
