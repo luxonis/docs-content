@@ -2,6 +2,7 @@
 
 The DepthAI library only searches for available OAK PoE cameras inside the same subnet. You can still `ping` the camera, but autodiscovery won't find the device.
 If the camera is not in the same subnet, you can manually specify the device IP, as shown in the code below.
+Create the pipeline with that device (`dai.Pipeline(device)`). `dai.Pipeline()` without a device connects to the first device that discovery finds, so it can use another camera, or fail with `RuntimeError: No available devices`.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -9,13 +10,14 @@ If the camera is not in the same subnet, you can manually specify the device IP,
 {% pp-content for="Python" %}
 ```py
 import depthai as dai
-pipeline = dai.Pipeline()
-# ... Populate pipeline ...
 
 # Define IP address of the device
 device_info = dai.DeviceInfo("169.254.1.222")
 
-with dai.Device(device_info) as device:
+device = dai.Device(device_info)
+with dai.Pipeline(device) as pipeline:
+    print("Connected to", device.getDeviceId())
+    # ... Populate pipeline ...
     # Define queues, get messages...
 ```
 {% /pp-content %}
@@ -24,13 +26,12 @@ with dai.Device(device_info) as device:
 #include "depthai/depthai.hpp"
 
 int main(int argc, char** argv) {
-    dai::Pipeline pipeline;
-    // ... Populate pipeline ...
-
     // Define IP address of the device
     auto deviceInfo = dai::DeviceInfo("169.254.1.222");
 
-    dai::Device device(deviceInfo);
+    auto device = std::make_shared<dai::Device>(deviceInfo);
+    dai::Pipeline pipeline(device);
+    // ... Populate pipeline ...
 
     // Define queues, get messages...
     return 0;

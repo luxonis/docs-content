@@ -8,6 +8,9 @@ If you noticed low FPS or high message latency you should check the following:
 2. [OAK bandwidth test](https://github.com/luxonis/oak-examples/tree/master/random-scripts#oak-bandwidth-test) - Should be around 800/200 Mbps
 3. [OAK Latency test](https://github.com/luxonis/oak-examples/tree/master/random-scripts#oak-latency-test) - Should be below 10ms, but it depends on your network
 
+<!-- TODO(docs-check, team: DepthAI, Q-1): Is there a DepthAI v3 PoE link, bandwidth and latency test that also works on OAK4? The bandwidth and latency scripts use the v2 API. -->
+The PoE link test works with DepthAI v2 and v3 on RVC2 PoE devices. The bandwidth and latency tests use the DepthAI v2 API, so they work only with RVC2 devices. Run them in a separate environment with ``pip install "depthai<3"``.
+
 If you get lower bandwidth/latency as expected, you should check debugging steps below. We also have non-PoE-related [Low Latency documentation](article://software-v3.depthai.tutorials.optimizing).
 
 {% pick-panel %}
@@ -17,7 +20,7 @@ If you get lower bandwidth/latency as expected, you should check debugging steps
 {% pp-content for="Slow networking equipment" %}
 If your PoE link speed is below 1000 Mbps, there may be a bottleneck in your setup:
 
-- **Ethernet Cable**: Use Cat5e or higher. While Cat5e supports 1 Gbps, Cat5 is limited to 100 Mbps. It might also be that your cable is damaged, and only 2 pairs are working (up to 100Mbps)
+- **Ethernet Cable**: Use Cat5e or higher. Cat5e is rated for 1 Gbps, while older Cat5 cable may not reach 1 Gbps reliably. It might also be that your cable is damaged, and only 2 pairs are working (up to 100Mbps)
 - **PoE Switch**: Ensure it supports 1 Gbps speeds. Such switches are usually labeled 10/100/1000 Mbps.
 - **Router**: If applicable, ensure it can handle 1 Gbps. Some routers might have limited ports with this capability.
 - **PoE Injector**: Ensure it supports 1 Gbps. Some models are limited to 100 Mbps.
@@ -25,7 +28,7 @@ If your PoE link speed is below 1000 Mbps, there may be a bottleneck in your set
 - **Host Network Card**: Ensure it supports 1 Gbps. Older cards might be capped at 100 Mbps. If necessary, upgrade your network card.
 
 **Do not use WiFi** to connect to the PoE device. WiFi is not designed for high bandwidth applications, and will likely result in a bottleneck.
-If you must use it, use WiFi standards supporting at least 1 Gbps such as 802.11ac (WiFi 5), 802.11ax (WiFi 6), or 802.11ay (WiFi 6E). Note that bandwidth diminishes with distance and obstructions between the router and host.
+If you must use it, use WiFi standards supporting at least 1 Gbps such as 802.11ac (WiFi 5) or 802.11ax (WiFi 6 and WiFi 6E). Note that bandwidth diminishes with distance and obstructions between the router and host.
 {% /pp-content %}
 {% pp-content for="NIC settings" %}
 Some default Network Interface Card (NIC) settings on Linux might not be ideal for communication with OAK POE cameras, which can result
@@ -42,6 +45,8 @@ In one case configuring `sudo ethtool -C NAME rx-usecs 1022` (where NAME was enp
 
 For more advance users we have exposed some network settings that allows you to fine-tune the system for better performance.
 You can configure them with the device config object.
+Assign a new list to `config.board.sysctl`. Calling `append()` on it does not change the config.
+The default `mtu` is 0 (auto, usually 1500). depthai-core advises against values above 1500 for now.
 
 For {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %} ``sysctl`` configuration, see [available settings here](https://gist.github.com/Erol444/89a7fb1299d7a390b9f83c9028cfea81)
 (note that some settings are **read-only**, and some might **crash the system**).
@@ -49,11 +54,13 @@ Please refer to FreeBSD's documentation (12.0) for more information on sysctl se
 
 ```py
 config = dai.Device.Config()
-config.board.network.mtu = 9000 # Jumbo frames. Default 1500
+config.board.network.mtu = 9000 # Jumbo frames. Default 0 (auto, usually 1500)
 config.board.network.xlinkTcpNoDelay = False # Default True
-config.board.sysctl.append("net.inet.tcp.delayed_ack=1") # configure sysctl settings. 0 by default.
+config.board.sysctl = ["net.inet.tcp.delayed_ack=1"] # configure sysctl settings. 0 by default.
 
-with dai.Device(config) as device:
+device = dai.Device(config)
+with dai.Pipeline(device) as pipeline:
+    print("Connected to", device.getDeviceId())
     # Your code here
 ```
 {% /pp-content %}
