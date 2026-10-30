@@ -5,17 +5,15 @@ description = "Troubleshoot slow OAK applications by identifying host and device
 # My App is slow
 ## High CPU Usage with tryGet() in a Tight Loop
 ### The Problem
-If you run:
-```python
-while True:
-    queue.tryGet()
-```
+A loop that calls `tryGet()` without a delay can use too much CPU time.
 `tryGet()` is non-blocking - it returns immediately whether a frame is ready or not.
-In a tight loop, this means your program spins as fast as possible, maxing out a CPU core and starving other threads or processes.
+In a tight loop, your program can keep a CPU core busy and leave less CPU time for other work.
 ### The Fixes
 **a) Add a Small Sleep**
 
-Let the CPU breathe between calls:
+Add a delay between calls:
+
+These examples set the sensor rate to 19 FPS. The rate of frames received by the host can be lower. Raw frames are large, and their transfer can limit the rate.
 ```python
 #!/usr/bin/env python3
 import depthai as dai
@@ -30,11 +28,11 @@ with dai.Pipeline() as pipeline:
         rawFrame = rawQueue.tryGet()
         if rawFrame is not None:
             print("Got a raw frame")
-        time.sleep(0.001)  # prevents 100% CPU usage
+        time.sleep(0.001)  # avoids continuous polling
 ```
 **b) Use `get()` Instead of `tryGet()`**
 
-`get()` blocks until a frame is ready, so no busy looping:
+`get()` waits until a frame is ready, so the loop does not poll an empty queue:
 ```python
 #!/usr/bin/env python3
 import depthai as dai
