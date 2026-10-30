@@ -5,7 +5,7 @@ description = "Learn what telemetry Luxonis collects across Software V3 products
 
 # What telemetry does Luxonis collect?
 
-Luxonis collects opt-out, anonymous product telemetry to understand how products are used and how reliably common workflows complete. Aggregated usage and outcome data helps us prioritize improvements, focus compatibility testing, detect regressions, and identify workflows that need better reliability or documentation.
+Luxonis collects opt-out product telemetry to understand how products are used and how reliably common workflows complete. Aggregated usage and outcome data helps us prioritize improvements, focus compatibility testing, detect regressions, and identify workflows that need better reliability or documentation.
 
 The categories below are a high-level summary of the telemetry specification. They intentionally group related measurements rather than list every event property.
 
@@ -20,10 +20,14 @@ For ModelConverter and Tools CLI, optional system context also includes the oper
 
 ### DepthAI
 
-- **Pipeline lifecycle and complexity:** whether a pipeline starts or ends, its duration, and a sanitized summary of its nodes, connections, and host/device bridges. Node types and safe properties may be included; custom node names and sensitive properties are redacted. Raw pipeline schemas, scripts, and model paths are not collected.
+<!-- TODO(docs-check, team: DepthAI, Q-1): When will pipeline telemetry redact raw device IDs in DepthAI? -->
+<!-- TODO(docs-check, team: DepthAI, Q-2): When will Script names and file paths be redacted from node telemetry in DepthAI? -->
+In DepthAI 3.11.0, pipeline telemetry includes raw device IDs, and Script node telemetry includes the script name. With `Script.setScriptPath()`, the default script name is the file path. Set `DEPTHAI_TELEMETRY=0` before starting the application to prevent this collection.
+
+- **Pipeline lifecycle and complexity:** whether a pipeline starts or ends, its duration, and a sanitized summary of its nodes, connections, and host/device bridges. Node types and properties may be included; custom node types are replaced with `CUSTOM`, and `DetectionParser` and `SegmentationParser` properties are redacted. The pipeline schema includes node properties after this redaction. Script source is not included.
 - **Coarse runtime context:** the SDK language, host operating system and version, whether the application runs as an OAK App or through Python, and the SDK library version.
-- **Device lifecycle and connection:** SDK load, device connection, periodic keepalive, disconnection, and connection duration; coarse device model, platform, transport and speed, standalone mode, and device OS version. Short-lived random session, device, and pipeline IDs correlate these events without using hardware identifiers.
-- **Device resource usage:** periodic RVC2 and RVC4 summaries of memory use, CPU use, and chip temperatures. Logs, crash dumps, and raw device identifiers are not collected.
+- **Device lifecycle and connection:** SDK load, device connection, periodic keepalive, disconnection, and connection duration; coarse device model, platform, transport and speed, standalone mode, and device OS version. Short-lived random session, device, and pipeline IDs correlate these events. The DepthAI 3.11.0 pipeline schema also contains raw device IDs, as described above.
+- **Device resource usage:** periodic RVC2 and RVC4 summaries of memory use, CPU use, and chip temperatures. Logs and crash dumps are not part of these resource summaries.
 - **Pipeline camera settings:** configured camera socket, resolution, frame rate, frame-sync mode, and whether HDR is enabled.
 - **Model Zoo usage:** whether an official public model was loaded, its public model and team slugs, and whether it came from cache. Private model and team slugs are redacted.
 - **OAK Viewer**
@@ -52,7 +56,7 @@ For ModelConverter and Tools CLI, optional system context also includes the oper
 
 ## What Is Not Collected
 
-Telemetry is limited to predefined, structured fields. Luxonis telemetry does not collect:
+Telemetry is limited to predefined, structured fields. Except for the DepthAI 3.11.0 limits described above, Luxonis telemetry does not collect:
 
 - **Personally identifiable information (PII):** names, email addresses, user, team, or account IDs, or persistent hardware identifiers.
 - **Credentials:** passwords, API keys, access tokens, device adoption secrets, QR payloads, or environment-variable values.
