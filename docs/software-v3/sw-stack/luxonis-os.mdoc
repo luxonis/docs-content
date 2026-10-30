@@ -8,7 +8,7 @@ Luxonis OS is a custom Linux distribution based on Yocto. It is custom-designed 
 {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} chip, as the chip
 has 6core ARM CPU. The OS is **pre-installed on all OAK4 cameras** and can be updated for latest features.
 
-**We assume you already know how to {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}connect to your device using SSH or ADB{% /link %} as this is required for transferring files and sending some update commands.**
+**For update methods that run on the device, first learn how to {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}connect to your device using SSH or ADB{% /link %} to transfer files and run commands. The host update method does not require SSH or ADB.**
 
 First **check your OS version** by connecting to the device either through SSH or ADB and run the following command on the device:
 
@@ -17,7 +17,7 @@ cat /etc/os-release
 ```
 
 {% alert status="warning" title="Major startup changes in OS version 1.18 and later" %}
-Starting with OS version 1.18 (released in September 2025), OAK cameras are pre-configured for local use with **SSH password access disabled by default** to improve security, while `oakctl` access is set up to work without password. **If you update from an older OS version, you will lose SSH access**. To restore it, you'll need to reconfigure your camera through [setup.luxonis.com](https://setup.luxonis.com/).
+Starting with OS version 1.18 (released in September 2025), OAK cameras are pre-configured for local use with **SSH password access disabled by default** to improve security, while `oakctl` access is set up to work without password. **An update from an older OS version disables SSH password login**. To enable it, use `oakctl device unlock` on the host or configure SSH during setup at [setup.luxonis.com](https://setup.luxonis.com/).
 
 {% /alert %}
 
@@ -58,6 +58,7 @@ Then run the following command to update the device OS:
 oakctl device update
 ```
 
+<!-- TODO(docs-check, team: Luxonis OS, Q-1): Which supported commands and retained logs distinguish an unexpected OAK4 reboot from a watchdog reset, kernel crash or power loss? -->
 Wait for the update to complete. The device will reboot automatically after the update.
 
 #### Example output
@@ -101,7 +102,7 @@ reboot  # reboot device after update
 
 #### Option 2: Update using a downloaded OTA update file
 1. Download the [OTA update file](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-{{ $os_version }}.zip) for the **latest {{ $os_version }} version** (other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}).
-2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
+2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to `/data/` on the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
 3. SSH or ADB into the camera and run the following commands **on the device**:
 
 ```bash
@@ -133,7 +134,7 @@ oakctl device reflash https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCT
 
 #### Option 2: Flash using a downloaded file
 
-1. First, **download** the [full-flash .tar.xz image](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-{{ $os_version }}.tar.xz) (latest {{ $os_version }}, other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}) and **extract** it (e.g. with 7-Zip/WinRAR/`tar`).
+1. First, **download** the [full-flash .tar.xz image](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-{{ $os_version }}.tar.xz) (latest {{ $os_version }}, other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}). The archive does not need to be extracted; `oakctl device reflash` accepts the `.tar.xz` file directly.
 
 2. Perform the **full OS flash** using {% link href="article://software-v3.oak-apps.oakctl" %}**oakctl**{% /link %} and the path to the downloaded file.
 
@@ -156,7 +157,7 @@ This should be used only if the other methods don't work. Be careful to write co
 {% /alert %}
 
 1. Download the [OTA update file](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-{{ $os_version }}.zip) for the **latest version** (other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}).
-2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
+2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to `/data/` on the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
 3. SSH or ADB into the camera and run the following commands **on the device**:
 
 ```bash
@@ -165,19 +166,16 @@ recovery --wipe_cache --update_package=/data/full_update_luxonis_ext4-{{ $os_ver
 reboot
 ```
 
+<!-- TODO(docs-check, team: Luxonis OS, Q-3): What is the supported procedure to create and remove persistent systemd overrides on the /etc overlay, and what survives an OTA update or full flash? -->
 ### Enabling SSH
 
-In some newer OS versions SSH is disabled by default (OS versions 1.18 and later). To enable it, you first need to connect to the device via {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}ADB{% /link %} and enable the SSH.
-
-- Download the [sshd_config file](https://gist.githubusercontent.com/Erol444/ad1f7ad04a0499b5c85801682321f989/raw/3b6d806b518faffcf3dea059c56e416785568aa3/sshd_config) - right-click and save as `sshd_config`.
-- Open terminal and push the downloaded file to the device by running
+On OS 1.18 and later, SSH password login is disabled by default. To enable it, run this command on the host while the camera is connected to the same network:
 
 ```bash
-oakctl adb root && oakctl adb push sshd_config /etc/ssh/sshd_config
+oakctl device unlock
 ```
 
-- Reboot the device
-- [Optional] Now you can connect to the device via SSH (default password `oelinux123`). If you wish to disable password, run `passwd -d root` when connected to the device (either via ADB or SSH).
+The command enables root SSH password login and asks you to set a password. Use that password when you connect with SSH. You can also configure SSH during [device setup](https://setup.luxonis.com/).
 
 ### pip
 
@@ -187,7 +185,7 @@ By default, `pip` isn't installed on the OS, so user has to install it manually:
 python3 -m ensurepip
 ```
 
-{% alert status="note" title="Use oakctl" %}
+{% alert status="info" title="Use oakctl" %}
 Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}**oakctl**{% /link %} and install containerized apps on the device, as it's the recommended way to deploy applications on OAK4.
 {% /alert %}
 
@@ -201,6 +199,7 @@ Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}*
 * **Fix OV9282 black frames at low FPS and improve OV9282 and OV9782 frame timing with external synchronization**  
 * **Update the reported minimum frame rate for OV9282 and OV9782 at 1280x800 to 2 fps**  
 * **Fix bright image corners on OAK4-CS by adding dedicated IMX586 camera tuning**  
+<!-- TODO(docs-check, team: RVC4 firmware, Q-2): What do VD55H1 ERROR 35, GPIO35 and CSID zero-packet startup messages mean, and which checks should users make? -->
 * **Preserve existing VD55H1 ToF sensor settings when enabling external synchronization**  
 * **Bump STM32 FSYNC firmware to `57241` to fix measurements getting stuck in slave mode**  
 * **Fix persistent log rotation being skipped on PoE-powered devices, preventing unbounded log growth**  
