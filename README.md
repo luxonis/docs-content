@@ -19,6 +19,35 @@ config/      content/site configuration consumed by the bundle builder
 
 Do not add runtime React/Worker code here.
 
+## Sidebar grouping without URL changes
+
+`_data.toml` controls the default navigation derived from the content folders.
+`config/sidebar.json` can override the displayed sidebar for a top-level section
+without moving pages or changing their URLs or `article://` identifiers.
+
+Each entry references an existing `article` ID, or defines a `group` with a
+`title` and `children`. An article inherits its existing children unless an
+explicit `children` array is supplied. An optional `title` changes only the
+sidebar label. A leaf article can specify a `fragment` using an existing heading
+ID; keep that heading stable when editing the page.
+
+The bundle builder validates references and attaches a separate `sidebarNavigation`
+tree. The website runtime must support that field; older runtimes keep displaying
+the original navigation. Canonical routing, search, sitemap entries and internal
+link resolution continue to use the original content tree.
+
+After editing the sidebar, run `npm run check`. This builds the bundle and checks
+that every previously visible hardware page is still accessible at the same URL.
+
+For the rendered navigation check, start the local preview and run
+`npm run test:navigation:browser -- http://127.0.0.1:3017/hardware/` in another
+terminal. It uses installed Chrome (`CHROME_BIN` can override its path), expands
+the groups and verifies every page link, direct URL expansion and mobile access.
+
+Release the runtime support before the content change to show the new sidebar.
+Older runtimes ignore the optional override and show the original navigation;
+page URLs and article IDs remain unchanged.
+
 ## Requirements
 
 - Docker, for local website preview (`npm run dev:website` / `./start.sh develop`)

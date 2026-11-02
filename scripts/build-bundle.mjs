@@ -4,6 +4,7 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promi
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { buildLastUpdatedMap } from "./last-updated.mjs";
+import { applySidebarConfiguration, buildSidebarNavigation } from "./sidebar-navigation.mjs";
 
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
 const outputDir = process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle";
@@ -484,6 +485,13 @@ async function buildSiteStructure(inventory, language = "en", navTitles = {}, la
   }
   await applyDirConfig(navigation, "docs", navigation, "", navTitles);
   updateChildrenCounts(navigation);
+  if (language === "en" && existsSync("config/sidebar.json")) {
+    applySidebarConfiguration(
+      navigation,
+      JSON.parse(await readFile("config/sidebar.json", "utf8")),
+      navTitles,
+    );
+  }
   return { navigation, frontmatter: frontmatterByFile, routes };
 }
 
@@ -629,6 +637,19 @@ const navTitlesZh = await loadNavTitles();
 const lastUpdatedByFile = await buildLastUpdatedMap(["docs"], { fallbackDates: await loadLegacyLastUpdated() });
 const siteStructure = await buildSiteStructure(inventory, "en", {}, lastUpdatedByFile);
 const zhSiteStructure = await buildSiteStructure(inventory, "zh", navTitlesZh, lastUpdatedByFile);
+// Partial translations use the English route registry, just as the runtime's
+// localized navigation does. AutoLink adds the current language prefix.
+for (const [root, node] of Object.entries(siteStructure.navigation)) {
+  if (node.sidebarNavigation && zhSiteStructure.navigation[root]) {
+    const configuration = JSON.parse(await readFile("config/sidebar.json", "utf8"));
+    zhSiteStructure.navigation[root].sidebarNavigation = buildSidebarNavigation(
+      configuration[root],
+      siteStructure.navigation,
+      navTitlesZh,
+      zhSiteStructure.navigation,
+    );
+  }
+}
 const aiSearchMetadata = await buildAiSearchDocuments(inventory, siteStructure.routes, productCatalog);
 await writeFile(path.join(outputDir, "navigation.json"), `${JSON.stringify(siteStructure.navigation, null, 2)}\n`);
 await writeFile(path.join(outputDir, "frontmatter.json"), `${JSON.stringify(siteStructure.frontmatter, null, 2)}\n`);

@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { collectSidebarTitles } from './sidebar-navigation.mjs';
 
 // True when run directly; false when imported (e.g. by tests), so import stays side-effect free.
 const IS_MAIN = import.meta.url === pathToFileURL(process.argv[1] ?? '').href;
@@ -274,7 +275,7 @@ async function translateTree({ sourceRoot, targetRoot, onlyPaths, skipPrefix, ki
   }
 }
 
-// Translate every `sidebar_name` from docs/**/_data.toml into an English -> Chinese map.
+// Translate directory sidebar names and display-only sidebar labels into a map.
 // These group headers aren't part of any .mdoc page, so build-bundle.mjs applies this map.
 async function translateNavTitles() {
   const names = await collectSidebarNames(DOCS_DIR);
@@ -301,6 +302,10 @@ async function collectSidebarNames(root) {
     const source = await fs.readFile(file, 'utf8');
     const match = source.match(/sidebar_name\s*=\s*["']([^"']+)["']/m);
     if (match) names.add(match[1]);
+  }
+  if (existsSync('config/sidebar.json')) {
+    const configuration = JSON.parse(await fs.readFile('config/sidebar.json', 'utf8'));
+    for (const name of collectSidebarTitles(configuration)) names.add(name);
   }
   return [...names].sort();
 }
