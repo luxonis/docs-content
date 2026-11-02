@@ -79,7 +79,7 @@ while pipeline.isRunning():
         break
 ```
 
-This runs on RVC2 devices. Note that `ColorCamera`/`MonoCamera` nodes are deprecated on RVC4; see the next section for using `Camera` instead.
+This runs on RVC2 devices only. `ColorCamera`/`MonoCamera` nodes are deprecated, and RVC4 devices do not support them; see the next section for using `Camera` instead.
 
 ---
 
@@ -99,16 +99,18 @@ turns into
 
 ```python
 camRgb = pipeline.create(dai.node.Camera).build()  # don’t forget .build()
-cameraOutput = camRgb.requestOutput((300, 300), type=dai.ImgFrame.Type.RGB888p)  # replaces .preview
+cameraOutput = camRgb.requestOutput((300, 300), type=dai.ImgFrame.Type.RGB888i)  # replaces .preview
 outputQueue = cameraOutput.createOutputQueue()
 ```
 
+On RVC4, `Camera` outputs support only `NV12`, `GRAY8`, `RAW8`, `RGB888i` and `BGR888i`, so request an interleaved type instead of planar `RGB888p` (RVC2 supports both).
+
 Request multiple outputs simply by calling `requestOutput` again. For full‑resolution use‑cases that previously used `.isp`, call `requestFullResolutionOutput()` instead.
 
-For former `MonoCamera` pipelines, replace the `.out` output with `requestOutput`, e.g.
+For former `MonoCamera` pipelines, pass the mono camera socket to `build()` (without a socket, `build()` uses `CAM_A` when it is connected, and `CAM_A` is the color camera on OAK-D and OAK4-D devices) and replace the `.out` output with `requestOutput`, e.g.
 
 ```python
-mono = pipeline.create(dai.node.Camera).build()
+mono = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
 monoOut = mono.requestOutput((1280, 720), type=dai.ImgFrame.Type.GRAY8)
 ```
 
@@ -184,7 +186,7 @@ import depthai as dai
 pipeline = dai.Pipeline()
 
 camRgb = pipeline.create(dai.node.Camera).build()
-preview = camRgb.requestOutput((1000, 500), type=dai.ImgFrame.Type.RGB888p)
+preview = camRgb.requestOutput((1000, 500), type=dai.ImgFrame.Type.RGB888i)
 
 # In this example we use 2 imageManips for splitting the original 1000x500
 # preview frame into 2 500x500 frames
