@@ -9,8 +9,7 @@
 // Writes `diff-base.json` into the content bundle (read by the docs runtime)
 // and `dist/changed-pages.json` (used for the PR comment).
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { HeadObjectCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 
@@ -25,7 +24,9 @@ const diffBaseCommit = resolveDiffBaseCommit();
 const changedPages = await collectChangedPages(diffBaseCommit);
 // A failed lookup must not block the preview: the runtime then diffs against production.
 const release = await findReleaseForCommit(diffBaseCommit).catch((error) => {
-  console.warn(`Diff base release lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+  console.warn(
+    `Diff base release lookup failed: ${error instanceof Error ? error.message : String(error)}`,
+  );
   return null;
 });
 
@@ -142,9 +143,7 @@ async function pagesUsingPartials(changedPartials) {
   const result = new Map();
   if (changedPartials.length === 0) return result;
   const sources = new Map();
-  for (const root of ["docs", "partials"]) {
-    for (const file of await listMdoc(root)) sources.set(file, await readFile(file, "utf8"));
-  }
+  for (const file of trackedMdoc()) sources.set(file, await readFile(file, "utf8"));
   const references = (source, partial) =>
     [
       `file="${partial}"`,
@@ -174,17 +173,10 @@ async function pagesUsingPartials(changedPartials) {
   return result;
 }
 
-async function listMdoc(root) {
-  if (!existsSync(root)) return [];
-  const entries = await readdir(root, { recursive: true, withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".mdoc"))
-    .map((entry) =>
-      path
-        .join(entry.parentPath ?? entry.path, entry.name)
-        .split(path.sep)
-        .join("/"),
-    );
+// Authored pages and partials only: the preview job generates docs/zh/ (machine
+// translations) before this runs, and those would duplicate every English row.
+function trackedMdoc() {
+  return git("ls-files", "--", "docs/*.mdoc", "partials/*.mdoc").split("\n").filter(Boolean);
 }
 
 async function loadRoutes() {
