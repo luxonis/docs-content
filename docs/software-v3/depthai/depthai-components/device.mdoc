@@ -5,28 +5,33 @@ description = "The DepthAI Device API manages OAK cameras and RAE robots, handli
 
 # Device
 
-Device class represents a single Luxonis' hardware device (OAK camera or RAE robot). On all of our devices there's a powerful Robotics Vision Core
+Device class represents a single Luxonis' hardware device (OAK camera or RAE robot). Every device includes a Robotics Vision Core
 ([RVC](article://hardware.platform.rvc.rvc2)). The RVC is optimized for performing AI inference, CV operations, and
-for processing sensory inputs (eg. stereo depth, video encoders, etc.).
+for processing sensory inputs (e.g. stereo depth, video encoders, etc.).
 
 ## Device API
 
 `Device` object represents an OAK device. When starting the device, you have to upload a {% link href="article://software-v3.depthai.depthai-components.pipeline" %}Pipeline{% /link %} to it, which will get executed on the VPU.
-When you create the device in the code, firmware is uploaded together with the pipeline and other assets (such as NN blobs).
+When the pipeline starts, firmware is uploaded together with the pipeline and other assets (such as NN Archives).
 
 ```python
 with dai.Pipeline() as pipeline:
     device = pipeline.getDefaultDevice()
-    # Print DeviceID, USB speed, and available cameras on the device
+    # Print DeviceID, platform, connection speed and available cameras
     print('DeviceID:',device.getDeviceInfo().getDeviceId())
-    print('USB speed:',device.getUsbSpeed())
+    print('Platform:',device.getPlatformAsString())
+    print('USB speed:',device.getUsbSpeed()) # RVC2 only
     print('Connected cameras:',device.getConnectedCameras())
 ```
 
-## Connect to specified device
+## Connect to a specific device
 
 If you have {% link href="article://software-v3.depthai.tutorials.multi-device-setup" %}multiple devices{% /link %} and only want to connect to a specific one, or if your OAK PoE camera is outside of your
 subnet, you can specify the device (either with DeviceID, IP, or USB port name) you want to connect to.
+
+{% alert status="info" title="Tip" %}
+Run `oakctl list` to see the DeviceID and IP address of every device on your network.
+{% /alert %}
 
 ```python
 
@@ -41,8 +46,6 @@ with depthai.Device(device_info) as device:
 ## Health check
 
 DepthAI `3.8.0` adds a quick health check API you can run from the host before starting your main application logic. Use it to validate device status, connection type, bandwidth, power supply behavior, calibration, camera sensors, IR sensors, and any reported issues.
-
-The health check runs against a `DeviceInfo`, so you can select a target device first and then execute the diagnostic:
 
 ```python
 import depthai as dai
