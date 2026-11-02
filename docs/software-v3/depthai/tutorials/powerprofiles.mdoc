@@ -1,6 +1,6 @@
 ---
 title = "Power Profiles"
-description = "Optimize FPS and latency on OAK devices with DepthAI. This guide provides tips on adjusting configurations, measuring operation times, and reducing latency in AI pipelines for improved performance."
+description = "Choose a power profile on OAK4 cameras to prioritize neural-network throughput or CPU performance, switch it with agentconfd, and compare benchmark results for each profile."
 ---
 
 # Power Profiles
@@ -12,6 +12,8 @@ Adjusting the power profile is especially useful **in situations where the camer
 **Power profile selection is only supported on OAK-4 series cameras.**
 
 ## Available Power Profiles and their characteristics
+
+<!-- TODO(docs-check, team: Firmware, Q-1): Luxonis OS 1.45.0 also ships 15w_sustained, monitoring and oak4lite_poe_* profiles in /etc/agentconfd/power-profiles. Which profile does each device use by default (per model and power source), which other profiles may users select, and is best_effort safe on devices with a limited power input (for example a 15 W USB input)? -->
 
 1\. `best_effort`
 
@@ -37,19 +39,31 @@ Adjusting the power profile is especially useful **in situations where the camer
 
 ## Setting the Power Profile
 
-When ssh-ed onto the camera switch power profile with `agentconfd`:
+Connect to the camera with SSH and switch the power profile with `agentconfd`. SSH is disabled by default; enable it with `oakctl device unlock` (see {% link href="article://software-v3.oak-apps.oakctl" %}oakctl{% /link %}).
 
-```bash 
+```bash
 agentconfd power-switch --profile best_effort
 ```
 
-Replace best_effort with any of the supported profiles.
+Replace `best_effort` with any of the supported profiles. The profiles available on your camera are the files in `/etc/agentconfd/power-profiles`; use the file name without `.json` as the profile name:
+
+```bash
+ls /etc/agentconfd/power-profiles
+```
+
+The camera keeps the selected profile after a reboot (Luxonis OS 1.32.1 and later).
+
+To see which profile the camera uses now, run `oakctl device stats` on your host computer. The `Power profile` line (`power.profile` with `--format json`) shows the active profile:
+
+```bash
+oakctl device stats
+```
 
 
 ---
 
 ## Power Profiles Benchmark
-We benchmarked five neural networks across three available power profiles to understand how inference speed and CPU efficiency are affected - while stressing the CPU at 100% using the `stress-ng` tool in the background to simulate a heavy-load scenario.
+We benchmarked five neural networks on an OAK4-D across three available power profiles to understand how inference speed and CPU efficiency are affected - while stressing the CPU at 100% using the `stress-ng` tool in the background to simulate a heavy-load scenario.
 
 
 ### Benchmark Results (Under Full CPU Load)
@@ -74,7 +88,7 @@ It gives an estimate of how many CPU operations per second are executed. It's ca
 
 * Higher values = more efficient CPU execution
 
-* Measured via: [stress-ng](https://wiki.ubuntu.com/Kernel/Reference/stress-ng)
+* Measured via: [stress-ng](https://github.com/ColinIanKing/stress-ng)
 
 * Useful for comparing how much strain power profiles place on CPU resources
 
