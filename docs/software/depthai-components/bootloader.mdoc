@@ -8,57 +8,21 @@ DepthAI bootloader is a small program which handles the booting process, either 
 
 Bootloader is bundled inside with the ``depthai`` library, so to eg. flash the newest bootloader, you should use the newest ``depthai`` library.
 
-## Device Manager
+## Manage with oakctl
 
-``device_manager.py`` is a Python script that interfaces with device **Bootloader** and bootloader configuration.
-It can be found at [depthai-python/utilities](https://github.com/luxonis/depthai-python/tree/main/utilities).
+Use the {% link href="article://software-v3.depthai.depthai-components.bootloader" scroll-to="Bootloader - RVC2 only-Manage with oakctl" %}`oakctl rvc2` device manager{% /link %} to discover RVC2 cameras, inspect bootloader information, configure USB or network settings, update bootloaders, and recover devices.
 
-{% img src="software/depthai/device_manager.webp" preview=true /%}
+```bash
+oakctl rvc2 list
+oakctl rvc2 info --device <MXID-or-IP>
+oakctl rvc2 bootloader update --device <MXID-or-IP>
+```
 
-### About Device
+The update command uses the bootloader bundled with your installed oakctl version. On devices that support a user bootloader, it updates the recoverable user bootloader and leaves the factory bootloader unchanged. Otherwise, it flashes the factory bootloader. The command asks for confirmation before either operation; there is no second prompt for factory flashing. Use `--yes` to skip confirmation. Keep the camera powered and connected until flashing completes.
 
-Allows you to select the device you want to connect to, and you see metadata of connected device.
+For persistent configuration, factory bootloader flashing, application removal, and factory reset, follow the {% link href="article://software-v3.depthai.depthai-components.bootloader" scroll-to="Bootloader - RVC2 only-Manage with oakctl" %}RVC2 device management guide{% /link %}.
 
-* First we have to select the device we want to connect (boot) to, you can select that using:
-
-  * **Dropdown** which contains found device MX Ids. Dropdown will only get updated when starting the app.
-  * **Specify IP** button if your OAK PoE camera isn't in the same LAN.
-  * **Search** feature - a new window will show that has a table with all available cameras (either via USB port or on LAN - OAK PoEs), their MxId, name, and status. Clicking on a table row will select that device and boot to it.
-
-### Configuration settings
-
-After you select a device that has bootloader flashed, you can also configure bootloader configuration.
-
-- If the device has **NETWORK bootloader flashed**, you will be able to set its static/dynamic IP/mask/gateway, DNS, MAC, etc.
-- If the device has **USB bootloader flashed**, you will be able to set its USB max speed and USB timeout.
-
-After setting some values, you have to click on the ``Flash configuration`` button. You can also ``Clear configuration``, or ``View configuration`` (its JSON).
-
-{% img src="software/depthai/flash_ip.webp" alt="When flashing static IP, make sure to also set the gateway/mask" preview=true /%}
-
-## Danger Zone
-
-{% alert title="Soft-Brick" status="warning" %}
-This section can potentially soft-brick your device, so be careful when using it.
-{% /alert %}
-
-Here's a video tutorial on how to update the bootloader:
-
-{% video youtube-id="439qZda-pWk" /%}
-
-To prevent soft-bricking, OAK devices (since 2023) have a factory bootloader and an user bootloader. If user flashes a corrupted user bootloader, it will fallback to using factory bootloader. When updating bootloader,
-Device Manager will try to flash the user bootloader first, if flashed (factory) bootloader supports it. If it's not possible, it will flash the factory bootloader.
-
-* **Update Bootloader** button will flash the newest bootloader to the device. You can select AUTO, USB or NETWORK bootloader.
-
-  * AUTO will select the connection type of bootloader with which the camera is currently connected to. If you are connected via USB (doing factory reset) to an OAK PoE camera, you shouldn't select AUTO, as it will flash USB bootloader.
-  * USB bootloader will try to boot the application that is stored on flash memory. If it can't find flashed application, it will just behave as normal USB OAK - so it will wait until a host computer initializes the application.
-  * NETWORK bootloader is used by the OAK PoE cameras, and is flashed at the factory. It handles network initialization so the OAK PoE cameras can be booted through the LAN.
-* **Flash Factory Bootloader**: If you want to flash the factory bootloader, you can use this button. It will flash the factory bootloader, even if the user bootloader is already flashed.
-* **Factory reset** will erase the whole flash content and re-flash it with only the USB or NETWORK bootloader. Flashed application (pipeline, assets) and bootloader configurations will be lost.
-* **Boot into USB recovery mode** will force eg. OAK PoE camera to be available through the USB connector, even if its boot pins are set to PoE booting. It is mostly used by our firmware developers.
-
-### Factory and User bootloader
+## Factory and User bootloader
 
 There are two types of bootloaders:
 

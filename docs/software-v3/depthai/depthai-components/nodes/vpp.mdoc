@@ -1,0 +1,53 @@
+---
+title = "Vpp"
+description = "Apply a virtual projection pattern to stereo images using disparity or aligned depth."
+tags = ['rvc4']
+---
+
+# Vpp
+
+The Virtual Projection Pattern (VPP) node adds a pattern to rectified stereo images using disparity or depth information. Its `leftOut` and `rightOut` outputs can feed {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %}.
+
+{% alert %}
+Vpp can only run on **RVC4** devices.
+{% /alert %}
+
+## Depth input on RVC4
+
+On RVC4, VPP accepts aligned depth, for example from a {% link href="article://software-v3.depthai.depthai-components.nodes.tof" %}ToF{% /link %} sensor, instead of disparity. Link the depth stream to `depth` to select depth mode.
+
+- Supply RAW16 depth in millimetres, aligned to the full rectified left image.
+- Preserve stereo intrinsics and extrinsics on the image frames.
+- Connect rectified images to `left` and `right`, and use either `depth` or `disparity`. Confidence input is optional.
+- Use RVC4 firmware with VPP depth-input support.
+
+For example, with `rect` providing rectified stereo images and `align` providing ToF depth aligned to `rect.output1`:
+
+```python
+vpp = pipeline.create(dai.node.Vpp)
+rect.output1.link(vpp.left)
+rect.output2.link(vpp.right)
+align.outputAligned.link(vpp.depth)
+
+stereo = pipeline.create(dai.node.StereoDepth)
+stereo.setRectification(False)
+vpp.leftOut.link(stereo.left)
+vpp.rightOut.link(stereo.right)
+```
+
+Configure the pattern using `initialConfig`, or send {% link href="article://software-v3.depthai.depthai-components.messages.vpp_config" %}VppConfig{% /link %} messages to `inputConfig` at runtime.
+
+## Examples
+
+The ToF stereo VPP example aligns ToF depth to the rectified left image, applies VPP, and computes stereo depth from the resulting images:
+
+- [Python example](https://github.com/luxonis/depthai-core/blob/main/examples/python/Vpp/tof_stereo_vpp.py)
+- [C++ example](https://github.com/luxonis/depthai-core/blob/main/examples/cpp/Vpp/tof_stereo_vpp.cpp)
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::node::Vpp" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

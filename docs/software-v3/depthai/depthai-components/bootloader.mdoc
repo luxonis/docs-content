@@ -8,7 +8,7 @@ DepthAI bootloader is a small program which handles the booting process by **ini
 
 Bootloader is bundled inside with the ``depthai`` library, so to eg. flash the newest bootloader, you should use the newest ``depthai`` library.
 
-There are two ways to update the bootloader on RVC2 devices. The preferred method is {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}, which provides the guided flow below. The second option is Device Manager, which is covered later on this page.
+You can update the bootloader on RVC2 devices with {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}, which provides the guided flow below, or with the {% link href="scroll-to://Bootloader - RVC2 only-Manage with oakctl" %}`oakctl rvc2` command-line tool{% /link %}.
 
 {% alert status="info" title="Recommended bootloader update for OAK PoE devices" %}
 DepthAI 3.9.0 ships bootloader version `0.0.29`. We recommend updating OAK PoE devices to this version because it significantly improves device discoverability on the network.
@@ -38,84 +38,140 @@ Once the bootloader update finishes, the device reconnects automatically.
 {% /procedure-step %}
 {% /procedure %}
 
-## Device Manager
+## Manage with oakctl
 
-The second possibility to update the bootloader is with ``device_manager.py``. It is a Python script that interfaces with device **Bootloader** and bootloader configuration.
-It can be found at [depthai-core/utilities](https://github.com/luxonis/depthai-core/blob/main/utilities/device_manager.py).
+Use `oakctl rvc2` to manage RVC2 cameras from your computer. Install or update oakctl using the {% link href="article://software-v3.oak-apps.oakctl" %}oakctl guide{% /link %}.
 
-{% img src="software/depthai/device_manager.webp" preview=true /%}
+### Find and select a camera
 
-### About Device
+List RVC2 cameras and inspect a selected camera:
 
-Allows you to select the device you want to connect to, and you see metadata of connected device.
-
-* First we have to select the device we want to connect (boot) to, you can select that using:
-
-  * **Dropdown** which contains found device MX Ids. Dropdown will only get updated when starting the app.
-  * **Specify IP** button if your OAK PoE camera isn't in the same LAN.
-  * **Search** feature - a new window will show that has a table with all available cameras (either via USB port or on LAN - OAK PoEs), their MxId, name, and status. Clicking on a table row will select that device and boot to it.
-
-### Configuration settings
-
-After you select a device that has bootloader flashed, you can also configure bootloader configuration.
-
-- If the device has **NETWORK bootloader flashed**, you will be able to set its static/dynamic IP/mask/gateway, DNS, MAC, etc.
-- If the device has **USB bootloader flashed**, you will be able to set its USB max speed and USB timeout.
-
-After setting some values, you have to click on the ``Flash configuration`` button. You can also ``Clear configuration``, or ``View configuration`` (its JSON).
-
-{% img src="software/depthai/flash_ip.webp" alt="When flashing static IP, make sure to also set the gateway/mask" preview=true /%}
-
-### Applications settings
-
-{% alert status="warning" title="Deprecated and unsupported" %}
-Flashing DepthAI Application Packages (`.dap`) was used for {% link href="article://software-v3.depthai.tutorials.standalone" %}RVC2 standalone deployments{% /link %}. Both the package format and RVC2 standalone mode are deprecated and no longer supported. The example below is retained only as a reference for existing deployments.
-{% /alert %}
-
-- **Flash application** (legacy): Selected the DepthAI Application Package (`.dap`) to flash to the device.
-- **Remove application**: Removes/clears the flashed application from the device
-- **Open device streaming application**: Starts streaming frames from all connected cameras on the device.
-
-{% collapse title="Legacy .dap creation example" %}
-
-```Python
-
-import depthai as dai
-pipeline = dai.Pipeline()
-# ... add nodes to pipeline
-dai.DeviceBootloader.saveDepthaiApplicationPackage(
-    './file.dap', # Where to save the .dap file
-    pipeline, # My pipeline
-    compress=True, # Compress the FW and assets. In my case, it went from 24MB -> 9.5MB
-    applicationName='myAppName' # Optional, so you know which app is flashed afterwards
-  )
+```bash
+oakctl rvc2 list
+oakctl rvc2 info --device <MXID-or-IP>
 ```
 
-{% /collapse %}
+`list` shows the camera's connection state and platform. `info` includes identity, connection, bootloader, flashed application, and persistent configuration information. Both commands support `-f json`.
 
-### Danger Zone
+Use the MXID or IP address shown by `oakctl rvc2 list` with `--device` (or `-d`). You can omit the selector when exactly one RVC2 camera is discoverable. RVC2 devices are listed separately from OAK4 devices found in `oakctl list`.
 
-{% alert title="Soft-Brick" status="warning" %}
-This section can potentially soft-brick your device, so be careful when using it.
+Commands that change the camera prompt for confirmation. For automation, add `--yes` (or `-y`) after selecting the intended device.
+
+### Update the bootloader
+
+Use the bootloader bundled with your installed oakctl version:
+
+```bash
+oakctl rvc2 bootloader update --device <MXID-or-IP>
+```
+
+The command chooses which bootloader to update based on the device's support:
+
+- If the device supports a user bootloader, it updates the recoverable user bootloader and leaves the factory bootloader unchanged.
+- If the device does not support a user bootloader, it flashes the factory bootloader instead.
+
+Before flashing, oakctl shows the current and target versions and asks for confirmation, defaulting to **No**. The prompt warns that an interrupted factory bootloader write can brick the device. There is no additional confirmation when the command selects factory bootloader flashing. `--yes` (or `-y`) skips the confirmation prompt.
+
+For bootloader background, see {% link href="scroll-to://Bootloader - RVC2 only-Factory and User bootloader" %}Factory and User bootloader{% /link %}.
+
+Keep the camera powered and connected until flashing completes. An interrupted factory bootloader write can leave the device requiring recovery.
+
+#### Factory bootloader flashing
+
+{% alert status="warning" title="Risk of bricking the device" %}
+Flashing the factory bootloader can brick the device if the write fails or is interrupted. Prefer `oakctl rvc2 bootloader update` for routine updates, and keep the device powered and connected until flashing completes.
 {% /alert %}
 
-Here's a video tutorial on how to update the bootloader:
+To flash the factory bootloader explicitly, use:
 
-{% video youtube-id="439qZda-pWk" /%}
+```bash
+oakctl rvc2 bootloader flash-factory --device <MXID-or-IP> --type auto
+```
 
-To prevent soft-bricking, OAK devices (since 2023) have a factory bootloader and an user bootloader. If user flashes a corrupted user bootloader, it will fallback to using factory bootloader. When updating bootloader,
-Device Manager will try to flash the user bootloader first, if flashed (factory) bootloader supports it. If it's not possible, it will flash the factory bootloader.
+`--type` accepts `auto` (default), `usb`, or `network`. This updates the factory bootloader and, on supported network devices, the user bootloader. Add `--factory-only` to leave the user bootloader unchanged.
 
-* **Update Bootloader** button will flash the newest bootloader to the device. You can select AUTO, USB or NETWORK bootloader.
+### Factory reset
 
-  * AUTO will select the connection type of bootloader with which the camera is currently connected to. If you are connected via USB (doing factory reset) to an OAK PoE camera, you shouldn't select AUTO, as it will flash USB bootloader.
-  * USB bootloader will try to boot the application that is stored on flash memory. If it can't find flashed application, it will just behave as normal USB OAK - so it will wait until a host computer initializes the application.
-  * NETWORK bootloader is used by the OAK PoE cameras, and is flashed at the factory. It handles network initialization so the OAK PoE cameras can be booted through the LAN.
-* **Flash Factory Bootloader**: If you want to flash the factory bootloader, you can use this button. It will flash the factory bootloader, even if the user bootloader is already flashed.
-* **Factory reset** will erase the whole flash content and re-flash it with only the USB or NETWORK bootloader. Flashed application (pipeline, assets) and bootloader configurations will be lost.
-* **Boot into USB recovery mode** will force eg. OAK PoE camera to be available through the USB connector, even if its boot pins are set to PoE booting. It is mostly used by our firmware developers.
+Factory reset erases flash, including bootloader configuration and the standalone application, and restores the selected bootloader type:
 
-#### Factory and User bootloader
+```bash
+# USB camera.
+oakctl rvc2 factory-reset --device <MXID> --type usb
+
+# OAK PoE camera, including when connected through USB recovery.
+oakctl rvc2 factory-reset --device <MXID-or-IP> --type network
+```
+
+Choose the type for the camera being restored. Factory reset requires uninterrupted power and connectivity during the write.
+
+### Read and change configuration
+
+Inspect the persistent bootloader configuration:
+
+```bash
+oakctl rvc2 config show --device <MXID-or-IP>
+```
+
+On a camera with a network bootloader, configure a static IPv4 address:
+
+```bash
+oakctl rvc2 config set --device <MXID-or-IP> \
+  --ipv4-mode static \
+  --ip 192.168.1.42 \
+  --mask 255.255.255.0 \
+  --gateway 192.168.1.1 \
+  --dns 1.1.1.1
+```
+
+To return to dynamic IPv4 assignment:
+
+```bash
+oakctl rvc2 config set --device <MXID-or-IP> --ipv4-mode dynamic
+```
+
+On a camera with a USB bootloader, set the maximum USB speed or timeout:
+
+```bash
+oakctl rvc2 config set --device <MXID> --usb-speed super --usb-timeout-ms 5000
+```
+
+| Option | Description |
+| --- | --- |
+| `--ipv4-mode static\|dynamic` | Select static addressing or DHCP. |
+| `--ip`, `--mask`, `--gateway` | Set static IPv4 parameters. |
+| `--dns`, `--dns-alt` | Set primary and alternate DNS servers. |
+| `--network-timeout-ms` | Set the network timeout in milliseconds. |
+| `--mac` | Set the device MAC address. |
+| `--usb-speed` | Set the maximum USB speed: `low`, `full`, `high`, `super`, or `super-plus`. |
+| `--usb-timeout-ms` | Set the USB timeout in milliseconds. |
+
+Network options require a network bootloader; USB options require a USB bootloader. Changes are persistent and can change how the camera is reached. Use its new IP address or MXID after changing network settings.
+
+To clear persistent bootloader configuration:
+
+```bash
+oakctl rvc2 config clear --device <MXID-or-IP>
+```
+
+### Remove an existing standalone application
+
+Remove the standalone application stored in the camera's flash:
+
+```bash
+oakctl rvc2 application remove --device <MXID-or-IP>
+```
+
+This is useful for existing {% link href="article://software.depthai.standalone" %}legacy RVC2 standalone deployments{% /link %}. The command removes an existing application; application flashing is not provided by `oakctl rvc2`.
+
+### Boot into USB ROM
+
+Enter the USB ROM bootloader without erasing or flashing data:
+
+```bash
+oakctl rvc2 recovery usb-rom --device <MXID>
+```
+
+## Factory and User bootloader
 
 There are two types of bootloaders:
 
@@ -124,7 +180,7 @@ There are two types of bootloaders:
 
 USB devices don't support user bootloader. If device has User bootloader, it will be used by default. If user bootloader is not flashed, it will fallback to Factory bootloader.
 
-### Boot switches
+## Boot switches
 
 - **Boot from flash** - DIP switch: 0x03 (switches 5,6 ON) - used by OAK PoE and USB cameras when bootloader is installed.
 - **Recovery mode for USB** - DIP switch: 0x16 (switches 2,4,5 ON) - to boot directly into USB mode, so camera waits for the host to connect to it via USB.
@@ -138,7 +194,7 @@ happens).
 
 {% img src="software/depthai/boot_resistors.webp" preview=true /%}
 
-### API
+## API
 
 **DeviceBootloader** is a class used to communicate with the bootloader, flash a created {% link href="article://software-v3.depthai.depthai-components.pipeline" %}Pipeline{% /link %}, or update the bootloader itself. The DAP-related API remains documented only as a legacy reference; RVC2 standalone deployments are unsupported.
 
@@ -153,7 +209,7 @@ std::tuple<bool, std::string> flashBootloader(std::function<void(float)> progres
 progressCb parameter takes a callback function, which will be called each time an progress update occurs (rate limited to 1 second). This is mainly
 used to inform the user of the current flashing progress.
 
-#### DepthAI Application Package (.dap)
+### DepthAI Application Package (.dap)
 
 {% alert status="warning" title="Deprecated and unsupported" %}
 DepthAI Application Packages (`.dap`) and RVC2 standalone deployments are deprecated and no longer supported. Use peripheral mode for [RVC2-based](article://hardware.platform.rvc.rvc2) devices. For standalone deployments, use [RVC4-based](article://hardware.platform.rvc.rvc4) devices with {% link href="article://software-v3.oak-apps" %}OAK Apps{% /link %}.
@@ -172,7 +228,7 @@ DepthAI application package (**.dap**) consists of:
 - Assets structure (section "assets")
 - Asset storage (section "asset_storage")
 
-### MAC address
+## MAC address
 
 All OAK PoE cameras have a unique MAC address which is used to identify the device on the network. It is calculated from the
 MxID of the device, see [logic here](https://gist.github.com/Erol444/85d6ef7ae9c946f5688854b86c548dc7).

@@ -1,0 +1,104 @@
+---
+title = "Multi-Device Calibration"
+description = "Bring multiple OAK devices into one coordinate system to combine point clouds and stitch camera views. Learn how to prepare your scene, calibrate the devices and use the result."
+layout = "article"
+tags = ['rvc4']
+---
+
+# Multi-Device Calibration
+
+**Give your OAK devices a shared view of the world.** Multi-Device Calibration estimates where devices sit relative to one another, so their camera data can be expressed in one coordinate system.
+
+Factory-calibrated OAK4 cameras already store the relative positions and orientations of their camera modules (CCMs). An OAK FFC rig needs calibration between its CCMs after assembly. Combining data from several calibrated devices also requires knowing the positions and orientations **between devices**. Multi-Device Calibration estimates those relationships from images of a shared scene.
+
+{% alert title="Availability" %}
+Available for **RVC4 devices** with **DepthAI v3.11.0 or later**. Calibration runs on the host. The integration uses a {% link href="article://software-v3.depthai.examples.beta-features" %}Beta API{% /link %}, which may change between releases.
+{% /alert %}
+
+{% gap height=24 /%}
+
+## What you can build
+
+{% grid style="6-6" gap="small" %}
+{% large-card title="Combine point clouds" action={ text: "Explore PointCloud", href: "article://software-v3.depthai.depthai-components.host_nodes.pointcloud" } %}
+{% video src="hardware/depth/multi-device-calibration/combined-point-cloud.webm" inline=true alt="A combined point cloud viewed from different angles, showing a storage bin, tools and the surrounding floor" /%}
+
+Express points from multiple devices in one coordinate system. This demo shows the bin and tools in the setup photo below.
+{% /large-card %}
+{% large-card title="Stitch camera views" action={ text: "Explore Stitching", href: "article://software-v3.depthai.depthai-components.host_nodes.stitching" } %}
+{% video src="hardware/depth/multi-device-calibration/stitched-room.webm" inline=true alt="A stitched grayscale view of an office, panning across desks and windows" /%}
+
+{% img src="hardware/depth/multi-device-calibration/outdoor-panorama.webp" alt="A wide grayscale panorama of a plaza composed from multiple camera views" max-height="140" preview=true /%}
+
+Compose overlapping images into a wider view, indoors or outdoors. Click the plaza panorama to inspect it at full size.
+{% /large-card %}
+{% /grid %}
+
+{% gap height=24 /%}
+
+## From separate cameras to a shared coordinate system
+
+Calibration chooses one device as the reference and estimates the position and orientation of every other device relative to it. These relationships form a **calibration graph**.
+
+{% img src="hardware/depth/multi-device-calibration/device-graph.svg" alt="Calibration graph showing devices B and C transformed into reference device A's coordinate system" /%}
+
+Here, devices B and C are located relative to device A. Each arrow describes how to convert coordinates from that device into A's coordinate system. The diagram uses `CAM_A` as each device's local origin; the cameras used to collect calibration images can be different.
+
+Your application applies this graph to a DepthAI pipeline. Camera frames then carry the shared coordinate information for downstream processing, such as point cloud generation or stitching.
+
+{% gap height=24 /%}
+
+## Prepare your setup
+
+{% grid style="8-4" %}
+{% vertical %}
+
+- **Use at least two devices.** Register at least one camera from each device for calibration.
+- **Give the cameras overlapping views.** All registered cameras need to see a shared scene with enough detail to match features across images. A textured wall or cluttered room works better than a blank wall.
+- **Keep the scene and devices still.** Do not move the devices or objects in the shared view while collecting calibration images.
+- **Provide a known distance.** Images alone cannot determine real-world distances. Use a factory-calibrated stereo pair on at least one device, or supply a measured distance between the centers of two registered cameras on different devices.
+
+The integration example uses the stereo cameras on both devices, taking the known distance from their existing calibration. A setup with one camera per device needs a measured distance instead.
+
+{% /vertical %}
+{% vertical %}
+{% img src="hardware/depth/multi-device-calibration/two-device-setup.webp" alt="Two OAK devices mounted on tripods and aimed at a shared scene containing a storage bin and tools" max-height="320" preview=true /%}
+
+Two devices viewing the same scene from different positions. Keep their mounts fixed while collecting calibration images.
+{% /vertical %}
+{% /grid %}
+
+{% gap height=24 /%}
+
+## Calibrate, save and apply
+
+1. **Collect images.** Run a calibration pipeline with the cameras you want to use. The calibration node groups their images and collects a set of samples.
+2. **Estimate the device positions.** The node returns one result, including whether calibration succeeded, the calibration graph and quality metrics. If it fails, check the reported reason and adjust the setup before trying again.
+3. **Save the result.** Store the successful graph as a JSON file for use by your application.
+4. **Apply it to your application.** Load the graph into the pipeline that combines the camera data. Applying calibration is an explicit application step; collecting a result does not apply it automatically.
+
+{% large-card title="Integrate MultiDeviceCalibration" action={ text: "Open the code and API guide", href: "article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration" } %}
+Start with a complete Python example that calibrates two stereo devices and saves the result. Find camera registration options, measured-distance constraints, lifecycle commands and troubleshooting on the technical page.
+{% /large-card %}
+
+{% gap height=24 /%}
+
+## Which calibration do you need?
+
+{% table %}
+- Goal
+- Guide
+---
+- Recalibrate the camera relationships within an OAK device.
+- {% link href="article://hardware.platform.depth.dynamic-calibration" %}Dynamic Calibration{% /link %}
+---
+- Estimate the positions and orientations between multiple OAK devices.
+- Multi-Device Calibration, described on this page.
+---
+- Perform full stereo or ToF calibration with calibration tools and targets.
+- {% link href="article://hardware.platform.depth.manual-calibration" %}Manual Calibration{% /link %}
+{% /table %}
+
+Spatial calibration and frame synchronization solve different problems: calibration tells you **where** cameras are; synchronization aligns **when** they capture images. For shared pipelines and frame synchronization, see {% link href="article://software-v3.depthai.depthai-components.multi-device" %}Multi-Device Pipelines{% /link %}.
+
+{% partial file="software/footer-short" /%}

@@ -62,46 +62,63 @@ auto stereo = pipeline.create<dai::node::StereoDepth>();
 
 ## Usage
 
+Extended disparity and subpixel can be enabled together on both RVC2 and RVC4. Enabling one mode does not disable the other.
+On RVC2, the number of subpixel fractional bits comes from the preset (3 for `ROBOTICS`) unless you set it with `initialConfig.setSubpixelFractionalBits()`.
+On RVC4, subpixel is always enabled with 4 fractional bits, and `setSubpixel()` does not change this.
+
+On RVC2, the median filter supports a maximum disparity of 1024. With both modes enabled, the default 96-pixel disparity search, and 3 fractional bits, the maximum disparity is 1520 (190 × 8). If the median filter is on, DepthAI disables it and logs an error. Turn the median filter off yourself, as the example does.
+
+Set the preset first. A preset can change some of these settings, so apply your own settings after it.
+
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-pipeline = dai.Pipeline()
-stereo = pipeline.create(dai.node.StereoDepth)
+import depthai as dai
 
-# Set profile preset to ROBOTICS
-stereo.setDefaultProfilePreset(dai.node.StereoDepth.PresetMode.ROBOTICS)
-# Better handling for occlusions:
-stereo.setLeftRightCheck(True)
-# Closer-in minimum depth, disparity range is doubled:
-stereo.setExtendedDisparity(True)
-# Better accuracy for longer distance, fractional disparity 32-levels:
-stereo.setSubpixel(True)
+with dai.Pipeline() as pipeline:
+    # Creates the left and right cameras, links them, and applies the ROBOTICS preset
+    stereo = pipeline.create(dai.node.StereoDepth).build(True, dai.node.StereoDepth.PresetMode.ROBOTICS)
+    # Better handling for occlusions:
+    stereo.setLeftRightCheck(True)
+    # Closer-in minimum depth, disparity range is doubled:
+    stereo.setExtendedDisparity(True)
+    # Better accuracy for longer distance:
+    stereo.setSubpixel(True)
+    # RVC2: the median filter does not support extended disparity together with subpixel
+    stereo.initialConfig.setMedianFilter(dai.StereoDepthConfig.MedianFilter.MEDIAN_OFF)
 
-# Define and configure MonoCamera nodes beforehand
-left.out.link(stereo.left)
-right.out.link(stereo.right)
+    depthQueue = stereo.depth.createOutputQueue()
+    pipeline.start()
+    while pipeline.isRunning():
+        depthFrame = depthQueue.get()
 ```
 {% /pp-content %}
 
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
-dai::Pipeline pipeline;
-auto stereo = pipeline.create<dai::node::StereoDepth>();
+#include "depthai/depthai.hpp"
 
-// Set profile preset to ROBOTICS
-stereo->setDefaultProfilePreset(dai::node::StereoDepth::PresetMode::ROBOTICS);
-// Better handling for occlusions:
-stereo->setLeftRightCheck(true);
-// Closer-in minimum depth, disparity range is doubled:
-stereo->setExtendedDisparity(true);
-// Better accuracy for longer distance, fractional disparity 32-levels:
-stereo->setSubpixel(true);
+int main() {
+    dai::Pipeline pipeline;
+    // Creates the left and right cameras, links them, and applies the ROBOTICS preset
+    auto stereo = pipeline.create<dai::node::StereoDepth>()->build(true, dai::node::StereoDepth::PresetMode::ROBOTICS);
+    // Better handling for occlusions:
+    stereo->setLeftRightCheck(true);
+    // Closer-in minimum depth, disparity range is doubled:
+    stereo->setExtendedDisparity(true);
+    // Better accuracy for longer distance:
+    stereo->setSubpixel(true);
+    // RVC2: the median filter does not support extended disparity together with subpixel
+    stereo->initialConfig->setMedianFilter(dai::StereoDepthConfig::MedianFilter::MEDIAN_OFF);
 
-// Define and configure MonoCamera nodes beforehand
-left->out.link(stereo->left);
-right->out.link(stereo->right);
+    auto depthQueue = stereo->depth.createOutputQueue();
+    pipeline.start();
+    while(pipeline.isRunning()) {
+        auto depthFrame = depthQueue->get<dai::ImgFrame>();
+    }
+}
 ```
 {% /pp-content %}
 {% /pick-panel %}
@@ -217,6 +234,10 @@ Select your platform (RVC2 or RVC4) to view platform-specific documentation, pre
 
 
 ## Reference
+
+{% alert status="warning" %}
+The `setSubpixel` and `setExtendedDisparity` descriptions below say that the two modes are incompatible. This text is out of date: both modes can be enabled together, as the Usage section shows. The disparity ranges in these descriptions apply to RVC2.
+{% /alert %}
 
 {% library-context library="depthai-core" %}
 {% sdk-reference start-with="dai::node::StereoDepth" /%}

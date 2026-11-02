@@ -50,13 +50,13 @@ $ scp -r folder/ root@IP_ADDRESS:/data/
 ### Connecting with USB-C
 ADB is available only over USB. Connect the camera directly to a USB 3.0 port that can provide at least 15 W; otherwise, the camera may not power on. {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" scroll-to="OAK4 Getting Started-Power the camera"%}See alternative powering options{% /link %}.   
 
-{% img src="hardware/deploy/oak4-over-usb.drawio.png" preview=true /%}
+{% img src="hardware/deploy/oak4-camera-over-usb.drawio.png" preview=true /%}
 
 ### Communication:
-When connected to the computer via USB-C, OAK4 will be detected as a USB device and will be accessible via ADB ([Android Debug Bridge](https://developer.android.com/tools/adb)). This is useful for debugging and development purposes, but **does not allow running depthAI and oakctl scripts**.
+When connected to the computer via USB-C, OAK4 will be detected as a USB device and will be accessible via ADB ([Android Debug Bridge](https://developer.android.com/tools/adb)) for shell access and file transfers.
 
-{% alert status="info" title="Need USB networking instead of ADB-only access?" %}
-If you want the host computer to share its internet connection with an OAK4 over USB, see {% link href="article://software-v3.oak-apps.oakctl" scroll-to="USB Internet Sharing" %}`oakctl usbd`{% /link %}.
+{% alert status="info" title="Internet access for OAK Apps" %}
+Use {% link href="article://software-v3.oak-apps.oakctl" scroll-to="USB Internet Sharing" %}`oakctl usbd`{% /link %} to share your host computer's internet connection with the camera over USB. This is useful for downloading dependencies when building or running OAK Apps with `oakctl app build` or `oakctl app run`.
 {% /alert %}
 
 {% alert status="info" title="ADB connection tip" %}
@@ -162,6 +162,30 @@ PING google.com (142.250.203.142): 56 data bytes
 
 If `ping` by hostname fails but `ping` by IP succeeds, DNS is misconfigured. Adjust the DNS server or verify that outbound DNS is allowed on your network.
 
+## Enable DepthAI peripheral mode
+
+DepthAI peripheral mode lets DepthAI on other hosts find and connect to the camera. Enable it during setup with `--peripheral-mode`, or with **DepthAI Peripheral Mode** in the {% link href="article://cloud.hub.connect-oak" %}Luxonis Hub{% /link %} advanced options. If the camera was set up without it, DepthAI on the host cannot find the camera, also when you connect by IP:
+
+```text
+Cannot find any device with given deviceInfo
+```
+
+You can enable peripheral mode on a camera that is already set up, without a factory reset. Connect to the camera (either {% link href="scroll-to://Connect to the camera through SSH or ADB" %}ADB/SSH{% /link %}) and run:
+
+```bash
+# ADB/SSH into the device first, then on device run:
+sed -i 's/"discoveryHost": *"127.0.0.1"/"discoveryHost": "0.0.0.0"/' /etc/depthai-gate.json
+systemctl restart depthai_gate
+```
+
+The change takes effect immediately and keeps your apps and data. It stays after a reboot and after an OS update from Luxonis Hub or `oakctl`. A full OS reflash removes it.
+
+To check the result, run this on the host:
+
+```bash
+python3 -c "import depthai as dai; print(dai.Device.getAllAvailableDevices())"
+```
+
 
 ## Local Setup
 
@@ -200,6 +224,8 @@ This option is useful if you don't have internet access and/or want to setup you
 oakctl setup -p <INSERT_PASSWORD_HERE> --dont-check-internet
 ```
 And make sure you replace `<INSERT_PASSWORD_HERE>` in the command with your preferred password. To see other options execute `oakctl setup --help`.
+
+Add `--peripheral-mode` if you want to run DepthAI from a host computer. Without it, DepthAI on other hosts cannot find the camera. To enable it later, see {% link href="scroll-to://Enable DepthAI peripheral mode" %}Enable DepthAI peripheral mode{% /link %}.
 {% /procedure-step %}
 {% /procedure %}
 
