@@ -85,7 +85,9 @@ frame_type = (
     dai.ImgFrame.Type.BGR888i if platform == "RVC4" else dai.ImgFrame.Type.BGR888p
 )
 
-model_description = dai.NNModelDescription(args.model, platform=platform)
+model_description = dai.NNModelDescription(
+    "luxonis/yolov6-nano:r2-coco-512x288", platform=platform
+)
 ```
 
 For a practical reference on RVC2-to-RVC4 code changes, use the {% link href="https://github.com/luxonis/oak-examples" %}`oak-examples` repository{% /link %}. Most current examples support both RVC2 and RVC4 and show the required platform checks in context.
@@ -170,7 +172,7 @@ The other important shift is that RVC4 supports both **peripheral** and **standa
 
 1. **Standalone**: The App is run only on the camera. Apps are deployed via {% link href="article://software-v3.oak-apps.oakctl" %}**oakctl**{% /link %}.
 
-2. **Peripheral**: The App runs on the camera, but the host computer remains connected to it over a TCP socket.
+2. **Peripheral**: The App runs on the host computer, and the camera runs the App's pipeline. The host stays connected to the camera over USB or Ethernet.
 
 {% /large-card %}
 {% img src="software/standalone-vs-peripheral.excalidraw.svg" max-width="500" preview=true /%}
@@ -194,8 +196,8 @@ Peripheral mode has basically not changed since RVC2. You still run the applicat
 
 ```bash
 # Navigate to the project root folder and then
-python3 -m venv venv  # only for Linux / MacOS
-source venv/bin/activate
+python3 -m venv venv
+source venv/bin/activate  # only for Linux / MacOS
 pip install -r requirements.txt
 python3 main.py
 ```
@@ -228,7 +230,7 @@ oakctl app run .
 
 The deploy command is the same for Python and C++ standalone apps. What changes is the app filesystem contents and the build steps you define in `oakapp.toml`.
 
-For a deeper explanation, see the {% link href="article://software-v3.depthai.tutorials.standalone" %}Standalone mode tutorial{% /link %}.
+For a deeper explanation, see the {% link href="article://software-v3.oak-apps" %}OAK Apps overview{% /link %}.
 
 {% /procedure-step %}
 
@@ -249,7 +251,7 @@ oakctl app logs <app-id>
 What those commands do:
 
 - `oakctl list` finds available OAK4 devices on your network.
-- `oakctl connect` opens a session to the device when you want to target it directly.
+- `oakctl connect` sets the default device for later `oakctl` commands, so you do not need to pass `-d` each time.
 - `oakctl app run /path/to/app` builds, uploads, and starts an OAK App on the device.
 - `oakctl app list` shows installed apps and their state.
 - `oakctl app logs <app-id>` lets you inspect runtime output and debug issues.
