@@ -1,0 +1,105 @@
+---
+title = "Stereo with an RGB camera"
+description = "Build an OAK4 FFC stereo pair with a separate RGB camera, calibrate their relative poses and verify depth in OAK Viewer."
+tags=['rvc4']
+---
+
+# Stereo with an RGB camera
+
+Use a stereo pair for depth and a separate RGB camera for color on one {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC{% /link %}. Choose this layout to relate color images to depth, for example to locate an object detected in RGB in 3D. Calibrating all three cameras establishes their relative poses.
+
+{% alert status="info" title="RGB alignment" %}
+The third camera adds a color viewpoint. Select RGB-aligned depth in your application pipeline to use that viewpoint for depth output.
+{% /alert %}
+
+{% img src="software/depthai/multi-camera/three-camera-stereo-walkthrough.webp" alt="OAK Viewer walkthrough: connecting the OAK4 FFC, configuring extrinsics for three cameras, running Dynamic Calibration and opening Neural 3D" preview=true /%}
+
+{% collapse title="Required parts and tools" %}
+
+| Item | Quantity and role |
+|------|-------------------|
+| OAK4 FFC with cooling | 1 baseboard |
+| Compatible stereo camera modules | 2 modules with matching sensors and optics, for `CAM_B` and `CAM_C` |
+| Compatible RGB camera module | 1 color module for `CAM_A` |
+| Compatible FFC cables | 3, long enough to reach the holders without tension |
+| Rigid rail, module holders and fasteners | 1 rail and 3 holders matching the modules' mounting holes |
+| Power and host connection | Power and network connection as described in {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}Getting Started{% /link %} |
+| Computer with OAK Viewer; ruler or caliper | Configure the rig and measure camera positions |
+
+Use the {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="Supported camera modules" %}supported module list{% /link %} to select parts. Select holders against your modules' mounting-hole patterns.
+
+{% /collapse %}
+
+## Assemble and wire the rig
+
+{% img src="software/depthai/multi-camera/three-camera-rig.webp" alt="Two outer stereo camera modules and a central RGB camera mounted on an aluminium rail" preview=true /%}
+
+| Socket | Role | Placement |
+|--------|------|-----------|
+| `CAM_B` | Left stereo camera | Left when looking in the cameras' viewing direction |
+| `CAM_A` | RGB camera and calibration root | Between the stereo cameras, looking at the same scene |
+| `CAM_C` | Right stereo camera | Right when looking in the cameras' viewing direction |
+
+{% img src="hardware/deploy/ffc-example-setups/stereo-rgb-layout.svg" alt="Labelled camera layout and viewing directions, top view" /%}
+
+{% procedure %}
+{% procedure-step title="Secure the baseboard and modules" %}
+Disconnect power. Secure the cooled baseboard and holders, with all lenses upright and facing the same scene. Check module fit and overlapping views.
+{% /procedure-step %}
+{% procedure-step title="Set and measure the camera spacing" %}
+Choose the `CAM_B`–`CAM_C` baseline for your working range. Tighten the holders, then measure each camera center's X/Y/Z offset from `CAM_A`, including differences in lens depth.
+{% /procedure-step %}
+{% procedure-step title="Connect and label the cables" %}
+With power disconnected, connect the sockets listed above. Check contact orientation, label the cables and leave slack so they cannot pull on a module.
+{% /procedure-step %}
+{% procedure-step title="Check all three streams" %}
+Power the rig and connect it to the computer's network. Check all three streams in Viewer; cover each lens briefly to confirm its socket.
+{% /procedure-step %}
+{% /procedure %}
+
+## Configure extrinsics in OAK Viewer
+
+For an incomplete layout, Viewer opens **Extrinsics configuration required** on connection. Keep `CAM_A` as the root at zero.
+
+1. Click **Connect** on the device card. If the extrinsics dialog does not appear, open **Device → FFC Calibration → Reset Extrinsics** to enter the new layout. Back up the existing calibration before replacing it.
+1. Select `CAM_B`, keep **Relative to** set to `CAM_A`, and enter the measured translation. For parallel, upright cameras, keep the initial rotation at zero.
+1. Select `CAM_C`, set **Relative to** to the camera you measured it from, and enter the measured translation.
+1. Select `CAM_A` and check that the 3D view matches the physical layout of your rig.
+1. Click **Save and Start**. OAK Viewer saves the extrinsics and opens the Stereo pipeline.
+
+{% img src="software/depthai/multi-camera/three-camera-extrinsics.webp" alt="OAK Viewer extrinsics dialog with CAM_A, CAM_B and CAM_C placed in the 3D view" preview=true /%}
+
+Translations are in centimetres on {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}RDF axes{% /link %}: +X right, +Y down, +Z forward.
+
+{% alert status="warning" title="Translation accuracy matters" %}
+Enter measured camera-center positions. Incorrect spacing can cause calibration failure or incorrect depth scale.
+{% /alert %}
+
+## Run Dynamic Calibration
+
+Include `CAM_A` and the `CAM_B` + `CAM_C` stereo pair in calibration.
+
+In the Stereo view, click **Recalibrate**. Aim all three cameras at a textured, evenly lit scene and move the rig slowly until the green coverage cells fill the image. Wait for **Recalibration successful**. Viewer flashes the calibration to the device; **Calibration Details** shows the pairwise errors and rotation changes.
+
+For scene examples and troubleshooting, see {% link href="article://software-v3.depthai.tools.oak-viewer" scroll-to="Calibrate an FFC rig" %}FFC rig calibration{% /link %}.
+
+## Verify the result
+
+Open **Stereo** or **Neural 3D** to inspect depth and the point cloud.
+
+- Confirm **Calibration Details** includes all three cameras.
+- Compare a textured object's reported depth with a measured distance.
+- For RGB-aligned depth, check that color and depth object boundaries agree.
+- Reconnect to verify calibration persists. Recalibrate after moving a camera or changing optics.
+
+{% collapse title="Depth scale or alignment looks wrong" %}
+Recheck camera spacing if distances are consistently scaled incorrectly. For edge mismatches, check the selected stereo pair, scene texture and calibration errors in **Calibration Details**.
+{% /collapse %}
+
+{% img src="software/depthai/multi-camera/three-camera-result.webp" alt="OAK Viewer Stereo view with the depth stream, point cloud and left camera stream after recalibration" preview=true /%}
+
+## Next steps
+
+ - {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration{% /link %} - use 3-sensor calibration in your own DepthAI pipeline
+ - {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started.example-camera-setups" %}Compare example camera setups{% /link %}
+ - {% link href="article://software-v3.depthai.tutorials.multi-device-setup" %}Multi-Device Setup{% /link %} - for cameras on separate OAK devices

@@ -39,7 +39,7 @@ Please note that this URL is valid only for 15 minutes and is then regenerated. 
 You can choose from four predefined pipelines. Each pipeline uses its own DepthAI pipeline.
 - **Vision 3D**: Focused on output from the main camera and point clouds.
 - **Vision AI**: Focused on outputs from selected neural network (NN) model and their annotations.
-- **Dynamic Calibration**: You can {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}recalibrate{% /link %} your device in this pipeline. All OAK Series 2 full stereo lineup (excluding FFC) and OAK Series 4 full stereo lineup are supported. [Learn more.](https://discuss.luxonis.com/blog/6346-dynamic-calibration-keeping-stereo-depth-accurate)
+- **Dynamic Calibration**: You can {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}recalibrate{% /link %} your device in this pipeline. Factory-calibrated OAK Series 2 and OAK Series 4 stereo devices are supported. For custom OAK4 FFC rigs, see the FFC calibration workflow below. [Learn more.](https://discuss.luxonis.com/blog/6346-dynamic-calibration-keeping-stereo-depth-accurate)
 - **Advanced**: Allows in‑depth configuration of all features and access to calibration data.
 
 {% img src="software/depthai-viewer/viewer_pipeline_1.webp" preview=true /%}
@@ -76,6 +76,39 @@ Every stream panel has a unique name, resolution, and several performance metric
 Throughput is calculated as the sum of all the frames actually delivered to the client in the browser over the network from the Viewer backend. It doesn’t include traffic between DepthAI and the device. Other buttons provide options to control which annotations are visible, panel position, and fullscreen mode.
 
 {% img src="software/depthai-viewer/viewer_pipeline_5.webp" preview=true /%}
+
+## Calibrate an FFC rig
+
+Use this workflow after assembling an OAK4 FFC layout. Choose an {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started.example-camera-setups" %}example camera setup{% /link %} for the module roles, socket mapping and camera poses to enter.
+
+Use Viewer with **FFC Calibration**, **Reset Extrinsics** and multi-sensor controls. Update Viewer if these controls are missing.
+
+{% procedure %}
+{% procedure-step title="Prepare and save the initial layout" %}
+Verify a stream from every connected socket and back up the current calibration. Open **Device → FFC Calibration → Reset Extrinsics**, or use the extrinsics dialog shown when the stored layout is incomplete. Enter measured camera positions in centimeters and orientations on RDF axes: +X right, +Y down, +Z forward. Keep valid module intrinsic calibration; a new layout describes relative poses, not lens calibration.
+
+Use your setup's calibration root. Check camera top markers and viewing cones against the physical rig.
+{% /procedure-step %}
+{% procedure-step title="Start calibration and collect scene coverage" %}
+Save the extrinsics. In the initial layout dialog, **Save and Start** opens the Stereo pipeline; click **Recalibrate** there. From **FFC Calibration**, **Save and Start Calibration** starts calibration directly.
+
+Aim the active cameras at a textured, evenly lit scene and move the rig slowly until the green coverage cells fill the image. For multiple groups, repeat for each group. Cameras within an active group need shared scene features.
+{% /procedure-step %}
+{% procedure-step title="Inspect the calibration result" %}
+Wait for every camera group to succeed. Review each pair's before/after Sampson error and rotation changes in **Calibration Details**.
+
+Viewer flashes successful calibration to the device. Reconnect to verify it persists. Use **Quick Calibrations Actions** to restore a previous calibration.
+{% /procedure-step %}
+{% procedure-step title="Verify depth against the scene" %}
+Open the depth view for each stereo pair. Check object edges and compare depth with a known distance. Incorrect scale calls for checking measured camera spacing; holes or mismatched edges also call for checking left/right selection, scene texture and calibration quality. Recalibrate after moving a camera or changing optics.
+{% /procedure-step %}
+{% /procedure %}
+
+### Scenery guidelines
+
+{% partial file="software/depthai-v3/dcl-scenery-guidelines" /%}
+
+{% gap height=24 /%}
 
 ## Troubleshooting device discovery
 

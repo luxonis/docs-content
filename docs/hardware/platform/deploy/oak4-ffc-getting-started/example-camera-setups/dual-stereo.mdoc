@@ -1,0 +1,124 @@
+---
+title = "Front and rear stereo pairs"
+description = "Set up two stereo pairs on an OAK4 FFC, one facing forward and one facing backward: mount four camera modules, enter their extrinsics in OAK Viewer, run Dynamic Calibration and switch between front and rear depth."
+tags=['rvc4']
+---
+
+# Front and rear stereo pairs
+
+Build front and rear depth views on one {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC{% /link %}. Use this layout to evaluate opposite viewing directions on a robot. `CAM_B` + `CAM_C` face forward; `CAM_D` + `CAM_E` face backward. Each pair needs overlapping views.
+
+{% alert status="info" title="Viewer preview" %}
+Viewer shows one pair at a time. Simultaneous front and rear processing requires an application pipeline.
+{% /alert %}
+
+{% video src="software/depthai/multi-camera/dual-stereo-walkthrough.webm" autoplay=true loop=true muted=true playsinline=true /%}
+
+{% collapse title="Required parts and tools" %}
+
+| Item | Quantity and role |
+|------|-------------------|
+| OAK4 FFC with cooling | 1 baseboard |
+| Compatible stereo camera modules | 4 modules, matched in sensor and optics within each pair |
+| Compatible FFC cables | 4, long enough to reach both sides without tension |
+| Rigid rail, module holders and fasteners | 1 rigid fixture and 4 holders, allowing two opposite viewing directions |
+| Power and host connection | Power and network connection as described in {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}Getting Started{% /link %} |
+| Computer with OAK Viewer; ruler or caliper | Configure the rig and measure camera positions |
+
+Select modules from the {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="Supported camera modules" %}supported module list{% /link %}. Select holders against your modules' mounting-hole patterns.
+
+{% /collapse %}
+
+## Assemble and wire the rig
+
+{% img src="software/depthai/multi-camera/dual-stereo-rig.webp" alt="OAK4 FFC mounted behind an aluminium rail, with flex cables routed to two forward-facing and two backward-facing camera modules" preview=true /%}
+
+| Sockets | Role | Orientation |
+|---------|------|-------------|
+| `CAM_B` + `CAM_C` | Front stereo pair; `CAM_B` is the calibration root | Both upright, facing forward, with overlapping views |
+| `CAM_D` + `CAM_E` | Rear stereo pair | Both upright, facing backward, with overlapping views |
+
+Label left/right looking in each pair's viewing direction.
+
+{% img src="hardware/deploy/ffc-example-setups/dual-stereo-layout.svg" alt="Labelled camera layout and viewing directions, top view" /%}
+
+{% procedure %}
+{% procedure-step title="Mount the two opposing pairs" %}
+Disconnect power. Secure the cooled baseboard and holders. Keep each pair on one rigid part, with both modules upright; turn the rear pair backward.
+{% /procedure-step %}
+{% procedure-step title="Choose baselines and record the geometry" %}
+Choose each pair's baseline for its working distance. Tighten the holders, then measure each camera center's X/Y/Z offset from `CAM_B` in centimeters, including the separation between front and rear mounting planes.
+{% /procedure-step %}
+{% procedure-step title="Connect and label all four modules" %}
+With power disconnected, connect the sockets listed above. Check contact orientation, label the cables and secure them without pulling on the modules.
+{% /procedure-step %}
+{% procedure-step title="Verify the socket mapping" %}
+Power the rig and connect it to the computer's network. Inspect all four streams in Viewer; cover each lens briefly to confirm its socket and direction.
+{% /procedure-step %}
+{% /procedure %}
+
+## Configure extrinsics in OAK Viewer
+
+Keep `CAM_B` as the root at zero. Enter every other camera's position and orientation relative to it.
+
+1. Click **Connect** on the device card.
+1. Back up the existing calibration. In the sidebar, under **Device**, click **FFC Calibration**, then click **Reset Extrinsics**.
+1. Keep **Calibration root** set to your root camera.
+1. Select the second front camera, keep **Relative to** set to the root, and enter its measured translation. Leave the rotation at zero, because it faces the same way as the root.
+1. Select each rear camera and enter its measured translation. Then set its orientation to match the backward-facing, upright module. Use the 3D view to check both the viewing cone and the physical top marker before saving.
+1. Check that the 3D view matches the physical layout of your rig. The yellow tab on each camera marks its physical top, and the view cone shows the direction it faces.
+1. Click **Save and Start Calibration**. OAK Viewer saves the extrinsics and starts Dynamic Calibration.
+
+{% img src="software/depthai/multi-camera/dual-stereo-extrinsics.webp" alt="OAK Viewer Reset Extrinsics 3D view with two forward-facing and two backward-facing cameras" preview=true /%}
+
+Translations are in centimetres on {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}RDF axes{% /link %}: +X right, +Y down, +Z forward. A camera mounted behind the root has a negative Z translation.
+
+{% alert status="warning" title="Translation accuracy matters" %}
+Enter measured camera-center positions. Incorrect spacing can cause calibration failure or incorrect depth scale.
+{% /alert %}
+
+## Run Dynamic Calibration
+
+OAK Viewer processes the pairs one after another: group 1 is the front pair and group 2 is the rear pair. For each active group, point that pair at a textured scene and move the rig slowly to fill the coverage grid. Front and rear scenes can differ; overlap is required within each pair.
+
+Confirm **both groups** finish successfully. Viewer flashes the calibration to the device. Open **Calibration Details** to compare the pairwise errors and rotation changes before and after calibration. For scene examples and troubleshooting, see {% link href="article://software-v3.depthai.tools.oak-viewer" scroll-to="Calibrate an FFC rig" %}FFC rig calibration{% /link %}.
+
+## View depth from both pairs
+
+OAK Viewer shows depth from one stereo pair at a time. You choose the pair in the pipeline configuration.
+
+{% procedure %}
+{% procedure-step title="Open the front pair" %}
+In the sidebar, under **Pipelines**, open **Neural 3D**. The default stereo pair uses the front cameras, and the view shows their depth stream and point cloud.
+{% /procedure-step %}
+{% procedure-step title="Switch to the rear pair" %}
+Click **Configure** in the top bar and open the **Preview** tab. Under **Stereo Pair**, set **Left Sensor** and **Right Sensor** to the rear cameras. The **Alignment Sensor** follows your selection. Click **Save Stereo Pair**, and the pipeline restarts with the rear pair.
+
+{% img src="software/depthai/multi-camera/dual-stereo-stereo-pair.webp" alt="OAK Viewer Configuration panel, Preview tab, with the Stereo Pair set to the rear cameras" preview=true /%}
+{% /procedure-step %}
+{% /procedure %}
+
+{% alert status="info" title="Left and right swap for the rear pair" %}
+Select **Left Sensor** and **Right Sensor** looking in the rear cameras' viewing direction.
+{% /alert %}
+
+## Verify the result
+
+- Confirm **Calibration Details** reports successful calibration for both groups.
+- Compare a textured object's depth with a measured distance, first in front and then behind the rig.
+- Reconnect to verify calibration persists. Recalibrate after moving a camera or changing optics.
+
+{% collapse title="Rear depth fails or distances look wrong" %}
+Check the selected rear sockets and their left/right order. Recheck measured camera spacing if distances are consistently scaled incorrectly. Combining both clouds later also requires verifying the relative poses between the front and rear pairs.
+{% /collapse %}
+
+{% horizontal %}
+{% img src="software/depthai/multi-camera/dual-stereo-front-result.webp" alt="Depth stream and point cloud from the front stereo pair" preview=true /%}
+{% img src="software/depthai/multi-camera/dual-stereo-rear-result.webp" alt="Depth stream and point cloud from the rear stereo pair, showing a person behind the rig" preview=true /%}
+{% /horizontal %}
+
+## Next steps
+
+ - {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started.example-camera-setups.three-camera-stereo" %}Stereo with an RGB camera{% /link %} - color and stereo depth looking at the same scene
+ - {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration{% /link %} - use Dynamic Calibration in your own DepthAI pipeline
+ - {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started.example-camera-setups" %}Compare example camera setups{% /link %}
