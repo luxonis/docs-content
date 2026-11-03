@@ -13,6 +13,8 @@ The node is specified separately for two setups:
 | **Outside-in (OI)** | Devices are spread around a shared area and look into it from different sides, 0.25–4.5 m apart. | Work cells, rooms seen from several corners, volumetric capture |
 | **Inside-out (IO)** | Devices sit on one mount and face different directions. Neighbors share only the edges of their views; 0.08–1 m apart. | 360° rigs on robots, poles, ceiling brackets |
 
+{% img src="software/depthai/nodes/multi-device-calibration/setups.svg" alt="Outside-in: four devices around a room aimed at a common target. Inside-out: four devices on one rig, each looking a different way." /%}
+
 ## Operating envelope
 
 The accuracy figures hold only when **every calibrated device pair** meets all of these conditions:
@@ -41,9 +43,24 @@ A result stays valid only while the devices stay rigidly in place. Recalibrate a
 - Tilt the rig so each view contains furniture, clutter or a textured floor, not just ceiling or bare wall.
 - Calibrate each neighboring pair on its own, then chain the results. The joint all-device solve rescues 36 % of pairs that fail alone, but breaks 22 % of pairs that were good alone.
 
+## Quality indicators and acceptance
+
+`passed = True` alone does not mean the result is correct. Accept a result only when both indicators pass:
+
+| Indicator | Accept | Reject |
+|---|---|---|
+| `sampsonError` | ≤ 5 × 10⁻⁴ | > 5 × 10⁻⁴ |
+| `dataConfidence` | ≥ 0.85 | < 0.85 |
+
+```python
+accepted = result.passed and result.sampsonError <= 5e-4 and result.dataConfidence >= 0.85
+```
+
+If a result is rejected, improve placement, texture or lighting, then capture again.
+
 ## Accuracy
 
-Figures are per device pair, for two stereo devices inside the operating envelope, with 10 synchronized groups and exact factory calibration. Unless stated otherwise, they do not apply the acceptance rule.
+Figures are per device pair, for two stereo devices inside the operating envelope, with 10 synchronized groups and exact factory calibration. The upper rows do not apply the acceptance rule; the lower rows do.
 
 | Metric | Outside-in | Inside-out |
 |---|---|---|
@@ -62,41 +79,12 @@ Figures are per device pair, for two stereo devices inside the operating envelop
 
 In centimeters, inside-out is as accurate as outside-in. Relative to device distance it is worse, because inside-out devices are often only 15–30 cm apart, where 5 % is about 1 cm.
 
-## Quality indicators and acceptance
-
-`passed = True` alone does not mean the result is correct. Accept a result only when both indicators pass:
-
-| Indicator | Accept | Reject |
-|---|---|---|
-| `sampsonError` | ≤ 5 × 10⁻⁴ | > 5 × 10⁻⁴ |
-| `dataConfidence` | ≥ 0.85 | < 0.85 |
-
-```python
-accepted = result.passed and result.sampsonError <= 5e-4 and result.dataConfidence >= 0.85
-```
-
-If a result is rejected, improve placement, texture or lighting, then capture again.
-
 ## Performance outside the envelope
 
-These tables give the good-result rate for two stereo devices by the angle between optical axes and the overlap. A dash means no samples. Bold cells are inside the envelope. The 20–40 % row straddles the 30 % threshold, so it is not marked.
+These heat maps give the good-result rate for two stereo devices by the angle between optical axes and the overlap. Gray cells have no samples. The outlined cells are inside the envelope; the 20–40 % row straddles the 30 % threshold, so it is not outlined.
 
-**Outside-in**
+{% img src="software/depthai/nodes/multi-device-calibration/heatmap_outside-in.svg" alt="Outside-in good-result rate by overlap (rows 0–20, 20–40, 40–60, 60–80 %) and angle (0–15 to over 90°). 0–20 %: 92, 73, 42, 33, 5, 0, 0. 20–40 %: 98, 92, 82, 65, 38, 17, 8. 40–60 %: 99, 96, 92, 74, 57, 40, 20. 60–80 %: 100, 97, 100, 100, then no samples." /%}
 
-| Overlap \ angle | 0–15° | 15–30° | 30–45° | 45–60° | 60–75° | 75–90° | > 90° |
-|---|---|---|---|---|---|---|---|
-| 0–20 % | 92 % | 73 % | 42 % | 33 % | 5 % | 0 % | 0 % |
-| 20–40 % | 98 % | 92 % | 82 % | 65 % | 38 % | 17 % | 8 % |
-| 40–60 % | **99 %** | **96 %** | **92 %** | 74 % | 57 % | 40 % | 20 % |
-| 60–80 % | **100 %** | **97 %** | **100 %** | 100 % | — | — | — |
-
-**Inside-out**
-
-| Overlap \ angle | 0–15° | 15–30° | 30–45° | 45–60° | 60–75° | 75–90° | > 90° |
-|---|---|---|---|---|---|---|---|
-| 0–20 % | — | — | 55 % | 50 % | 5 % | 0 % | 0 % |
-| 20–40 % | — | 67 % | 81 % | 67 % | — | — | — |
-| 40–60 % | **100 %** | **93 %** | **85 %** | — | — | — | — |
-| 60–80 % | **89 %** | **93 %** | — | — | — | — | — |
+{% img src="software/depthai/nodes/multi-device-calibration/heatmap_inside-out.svg" alt="Inside-out good-result rate by overlap (rows 0–20, 20–40, 40–60, 60–80 %) and angle (0–15 to over 90°). 0–20 %: no samples, no samples, 55, 50, 5, 0, 0. 20–40 %: no samples, 67, 81, 67, then no samples. 40–60 %: 100, 93, 85, then no samples. 60–80 %: 89, 93, then no samples." /%}
 
 {% partial file="software/footer-short" /%}
