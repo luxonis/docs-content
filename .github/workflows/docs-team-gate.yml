@@ -1,0 +1,85 @@
+# Required check for merging into main:
+# passes if the PR author is in the team, OR at least one current
+# approval comes from a team member.
+# The "at least 1 approval" rule itself is enforced by the branch ruleset.
+name: docs-team-gate
+
+on:
+  # pull_request_target runs the workflow as defined on main,
+  # so a PR cannot edit this file to make itself pass.
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: docs-team-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  docs-team-gate:
+    # Review events fire for PRs into any branch; only gate PRs into main.
+    if: github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check author or approver is in team
+        uses: actions/github-script@v7
+        env:
+          TEAM_SLUG: docs-technical-marketing
+          # PR reviews are read with the workflow's built-in token.
+          REPO_TOKEN: ${{ github.token }}
+        with:
+          # Personal token with read access to org members (temporary, for testing).
+          github-token: ${{ secrets.TEAM_READ_TOKEN }}
+          script: |
+            const org = context.repo.owner;
+            const team = process.env.TEAM_SLUG;
+            const pr = context.payload.pull_request;
+
+            async function isMember(username) {
+              try {
+                const { data } = await github.rest.teams.getMembershipForUserInOrg({
+                  org, team_slug: team, username,
+                });
+                return data.state === 'active';
+              } catch (e) {
+                if (e.status === 404) return false;
+                throw e; // bad token / permissions -> fail loudly
+              }
+            }
+
+            const author = pr.user.login;
+            if (await isMember(author)) {
+              core.info(`Author @${author} is in ${org}/${team}. Gate passed.`);
+              return;
+            }
+
+            // Latest review state per reviewer (an APPROVED later followed by
+            // CHANGES_REQUESTED or DISMISSED no longer counts).
+            const repoApi = getOctokit(process.env.REPO_TOKEN);
+            const reviews = await repoApi.paginate(repoApi.rest.pulls.listReviews, {
+              owner: org, repo: context.repo.repo, pull_number: pr.number, per_page: 100,
+            });
+            const latest = new Map();
+            for (const r of reviews) {
+              if (!r.user || r.state === 'COMMENTED' || r.state === 'PENDING') continue;
+              latest.set(r.user.login, r.state);
+            }
+            const approvers = [...latest].filter(([, s]) => s === 'APPROVED').map(([u]) => u);
+
+            for (const u of approvers) {
+              if (await isMember(u)) {
+                core.info(`Approved by team member @${u}. Gate passed.`);
+                return;
+              }
+            }
+
+            core.setFailed(
+              `PR author @${author} is not in ${org}/${team}, and no current approval ` +
+              `comes from a team member (approvers: ${approvers.join(', ') || 'none'}).`
+            );
