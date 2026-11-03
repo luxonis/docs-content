@@ -37,7 +37,11 @@ Please note that this URL is valid only for 15 minutes and is then regenerated. 
 ### Pipelines
 
 The pipelines available depend on the Viewer version and connected hardware. Viewer **4.2.8** includes the following workflows; a camera without the required sensors will not expose every option.
-- **Vision 3D**: Focused on output from the main camera and point clouds.
+
+- **Stereo 3D** (called **Vision 3D** in earlier versions): Uses classical stereo matching to produce a depth map and point cloud.
+- **Vision ToF**: Uses a Time-of-Flight sensor to produce a depth map and point cloud on supported hardware.
+- **Neural 3D**: Uses {% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" %}Neural Depth (LENS){% /link %} to produce a depth map and point cloud on RVC4 devices.
+- **Neural Assisted 3D**: Uses {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo (NAS){% /link %} to combine neural depth with classical stereo matching on RVC4 devices.
 - **Vision AI**: Focused on outputs from selected neural network (NN) model and their annotations.
 - **Dynamic Calibration**: You can {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}recalibrate{% /link %} your device in this pipeline. All OAK Series 2 full stereo lineup (excluding FFC) and OAK Series 4 full stereo lineup are supported. OAK4 FFC is supported through the **FFC Calibration** workflow below. [Learn more.](https://discuss.luxonis.com/blog/6346-dynamic-calibration-keeping-stereo-depth-accurate)
 - **Advanced**: Allows camera and depth configuration and access to calibration data.
@@ -46,6 +50,42 @@ The pipelines available depend on the Viewer version and connected hardware. Vie
 - **High Resolution**: Inspect high-resolution camera output on supported hardware.
 
 {% img src="software/depthai-viewer/viewer_pipeline_1.webp" preview=true /%}
+
+### Choosing a stereo depth pipeline
+
+Select your camera, then choose a pipeline under **Pipelines** in the left sidebar. Each of the following pipelines provides a depth map and point cloud, using a different method to estimate depth from the stereo pair.
+
+| Pipeline | Depth method | When to use it |
+| --- | --- | --- |
+| **Stereo 3D** | Classical stereo matching | Start here for well-textured scenes, fine detail, and low AI compute usage. |
+| **Neural 3D** | A neural network estimates disparity from the stereo images | Try it on low-texture surfaces, repetitive patterns, or difficult lighting. Larger models can improve detail at the cost of speed. |
+| **Neural Assisted 3D** | Neural predictions guide classical stereo matching | Try it when you need neural robustness while retaining more of the full-resolution stereo detail, such as for bin picking or object dimensioning. |
+
+**Neural 3D** and **Neural Assisted 3D** require an {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} device with a calibrated stereo pair. Viewer 4.2.8 requires **Luxonis OS 1.45.0 or later** on RVC4. Available pipelines also depend on the connection bandwidth; a disabled pipeline's tooltip explains the bandwidth requirement.
+
+For algorithm strengths, limitations, and benchmarks, see the {% link href="article://overview.toplevel-features.depth" %}Depth overview{% /link %}.
+
+#### Neural 3D
+
+Choose **Neural 3D** in the sidebar to evaluate {% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" %}Neural Depth{% /link %}. It runs the LENS neural stereo model on the device and uses the predicted depth to build the point cloud.
+
+Open **Configure** (the gear icon), then the **Models** tab:
+
+- **Neural Depth Model**: Choose **Nano**, **Small**, **Medium**, or **Large**. Smaller models run faster; larger models use higher input resolutions and more AI compute. Start with the default **Large** model, then try a smaller model if you need a higher frame rate.
+- **Confidence Threshold**: Increase the threshold to reject more uncertain depth estimates. This can remove incorrect points but also leave more holes in the depth map.
+- **Edge Threshold**: Adjust filtering based on the model's predicted edges. Check object boundaries and missing depth as you tune it.
+
+The confidence and edge sliders are under **Neural Depth Configuration** and display values from **0 to 1**. Threshold changes apply to the running pipeline. Changing the model rebuilds the pipeline, so allow the streams to restart before comparing results.
+
+Neural depth can still produce incorrect geometry, including filling regions that should have no valid depth. Inspect both the depth map and point cloud in your target scene, especially around small objects and distant backgrounds.
+
+#### Neural Assisted 3D (NAS)
+
+Choose **Neural Assisted 3D** in the sidebar to evaluate {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo{% /link %}. NAS uses a neural depth prediction to add virtual texture to the stereo images, then applies classical stereo matching to produce the final depth map. This helps on difficult surfaces while preserving detail from the stereo images.
+
+In Viewer **4.2.8**, this preset uses the **Nano** neural model with a target camera rate of **30 FPS**. Its neural model and confidence/edge settings are fixed in this preset; the **Models** controls described above are available in **Neural 3D**. Actual throughput depends on the device, scene configuration, and connection.
+
+Compare **Stereo 3D**, **Neural 3D**, and **Neural Assisted 3D** on the same scene. Look at thin objects, object boundaries, and low-texture areas in both the depth map and point cloud, and compare their frame rates. NAS can retain more small-object detail than a low-resolution neural model, but its neural predictions can also introduce incorrect depth.
 
 ### FFC calibration
 
