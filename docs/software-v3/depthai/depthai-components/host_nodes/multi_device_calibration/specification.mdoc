@@ -1,0 +1,102 @@
+---
+title = "MultiDeviceCalibration Specification"
+description = "Operating envelope, placement guidelines, accuracy and acceptance rule of the MultiDeviceCalibration node for outside-in and inside-out multi-device setups."
+tags = ['rvc4']
+---
+
+# MultiDeviceCalibration Specification
+
+The node is specified separately for two setups:
+
+| Setup | Description | Typical use |
+|---|---|---|
+| **Outside-in (OI)** | Devices are spread around a shared area and look into it from different sides, 0.25–4.5 m apart. | Work cells, rooms seen from several corners, volumetric capture |
+| **Inside-out (IO)** | Devices sit on one mount and face different directions. Neighbors share only the edges of their views; 0.08–1 m apart. | 360° rigs on robots, poles, ceiling brackets |
+
+## Operating envelope
+
+The accuracy figures hold only when **every calibrated device pair** meets all of these conditions:
+
+| Condition | Outside-in | Inside-out |
+|---|---|---|
+| Angle between optical axes | < 45° | < 45° |
+| Shared view (overlap)* | ≥ 30 % | ≥ 30 % |
+| Distance between devices | 0.25–4.5 m (tested) | 0.08–1 m (tested) |
+| Devices | Rigidly mounted, still during capture | Rigidly mounted, still during capture |
+
+\* Overlap is the smaller of two shares: the share of A's pixels visible in B and the share of B's pixels visible in A, accounting for occlusion.
+
+A result stays valid only while the devices stay rigidly in place. Recalibrate after any device is moved, re-mounted or knocked. To verify a stored result, re-run calibration periodically and compare. Repeat runs agree to about 0.02° and 0.1–0.6 %, so a larger change indicates that a device has moved.
+
+## Placement guidelines
+
+**Outside-in**
+
+- Aim the devices at a common, textured region, such as furniture, objects or equipment, not an empty floor.
+- Below 30 % overlap or above 45°, calibration often still succeeds when both views are full of texture, but this is not guaranteed. See {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration.specification" scroll-to="Performance outside the envelope" %}Performance outside the envelope{% /link %}.
+
+**Inside-out**
+
+- Choose the yaw spacing between neighbors so that adjacent views overlap by at least 30 %. With a horizontal FOV of about 75°, this means about 40° or less between neighbors.
+- Tilt the rig so each view contains furniture, clutter or a textured floor, not just ceiling or bare wall.
+- Calibrate each neighboring pair on its own, then chain the results. The joint all-device solve rescues 36 % of pairs that fail alone, but breaks 22 % of pairs that were good alone.
+
+## Accuracy
+
+Figures are per device pair, for two stereo devices inside the operating envelope, with 10 synchronized groups and exact factory calibration. Unless stated otherwise, they do not apply the acceptance rule.
+
+| Metric | Outside-in | Inside-out |
+|---|---|---|
+| Calibration passed | 98.2 % | 98.1 % |
+| Good result** | 95.5 % | 88.1 % |
+| Rotation error, 50 % / 90 % / 95 % of cases | < 0.03° / < 0.17° / < 0.29° | < 0.04° / < 0.17° / < 0.26° |
+| Translation error, 50 % / 90 % of cases | < 0.2 cm / < 1.2 cm | < 0.3 cm / < 1.2 cm |
+| Translation error as % of device distance, 50 % / 90 % | < 0.2 % / < 1.0 % | < 1.3 % / < 5.1 % |
+| **With the acceptance rule applied** | | |
+| Results accepted | 86 % | 80 % |
+| Good among accepted | 99.8 % | 92.6 % |
+| Rotation error, 90 % of accepted | < 0.11° | < 0.15° |
+| Translation error, 90 % of accepted | < 0.9 cm | < 1.1 cm |
+
+\*\* *Good* means a rotation error of at most 1° and a translation error of at most 5 % of the device distance.
+
+In centimeters, inside-out is as accurate as outside-in. Relative to device distance it is worse, because inside-out devices are often only 15–30 cm apart, where 5 % is about 1 cm.
+
+## Quality indicators and acceptance
+
+`passed = True` alone does not mean the result is correct. Accept a result only when both indicators pass:
+
+| Indicator | Accept | Reject |
+|---|---|---|
+| `sampsonError` | ≤ 5 × 10⁻⁴ | > 5 × 10⁻⁴ |
+| `dataConfidence` | ≥ 0.85 | < 0.85 |
+
+```python
+accepted = result.passed and result.sampsonError <= 5e-4 and result.dataConfidence >= 0.85
+```
+
+If a result is rejected, improve placement, texture or lighting, then capture again.
+
+## Performance outside the envelope
+
+These tables give the good-result rate for two stereo devices by the angle between optical axes and the overlap. A dash means no samples. Bold cells are inside the envelope. The 20–40 % row straddles the 30 % threshold, so it is not marked.
+
+**Outside-in**
+
+| Overlap \ angle | 0–15° | 15–30° | 30–45° | 45–60° | 60–75° | 75–90° | > 90° |
+|---|---|---|---|---|---|---|---|
+| 0–20 % | 92 % | 73 % | 42 % | 33 % | 5 % | 0 % | 0 % |
+| 20–40 % | 98 % | 92 % | 82 % | 65 % | 38 % | 17 % | 8 % |
+| 40–60 % | **99 %** | **96 %** | **92 %** | 74 % | 57 % | 40 % | 20 % |
+| 60–80 % | **100 %** | **97 %** | **100 %** | 100 % | — | — | — |
+
+**Inside-out**
+
+| Overlap \ angle | 0–15° | 15–30° | 30–45° | 45–60° | 60–75° | 75–90° | > 90° |
+|---|---|---|---|---|---|---|---|
+| 0–20 % | — | — | 55 % | 50 % | 5 % | 0 % | 0 % |
+| 20–40 % | — | 67 % | 81 % | 67 % | — | — | — |
+| 40–60 % | **100 %** | **93 %** | **85 %** | — | — | — | — |
+| 60–80 % | **89 %** | **93 %** | — | — | — | — | — |
+
+{% partial file="software/footer-short" /%}
