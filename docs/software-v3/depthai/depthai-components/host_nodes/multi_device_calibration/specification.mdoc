@@ -43,19 +43,29 @@ The accuracy figures below apply when **each pair of devices you calibrate** mee
 - For outside-in setups, aim the devices at a shared area containing furniture, objects or equipment. An empty floor or blank wall offers few details to match between images.
 - For inside-out setups, tilt the mount so each view contains furniture, objects or a floor with visible detail.
 - For inside-out cameras that see about 75° across horizontally, about 40° or less between neighboring pointing directions is a useful starting point. Check that the actual shared view meets the table's requirement.
-- Calibrate each neighboring inside-out pair separately, then combine the relationships into one calibration. In tests, calibrating all devices together recovered 36 % of pairs that failed on their own, but caused 22 % of pairs that previously met the accuracy target to miss it.
+- Calibrate each neighboring inside-out pair separately, then combine the relationships into one calibration. See {% link href="scroll-to://Calibrating more than two devices" %}Calibrating more than two devices{% /link %} for the comparison with calibrating all devices together.
 
-If your setup falls outside the table's limits, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration.specification" scroll-to="Results beyond the tested setup limits" %}Results beyond the tested setup limits{% /link %} before relying on the accuracy figures.
+If your setup falls outside the table's limits, see {% link href="scroll-to://Results beyond the tested setup limits" %}Results beyond the tested setup limits{% /link %} before relying on the accuracy figures.
 
-### When to recalibrate
+## Test methodology
 
-Keep the devices fixed relative to one another after calibration. Recalibrate if a device moves on its mount, is re-mounted or receives a knock that could change its position.
+### Test configuration
 
-To check a saved calibration, run calibration again and compare the estimated position and orientation of each device with the saved values. Use the same reference device and camera origins for both results. Orientation describes which way a device faces; position describes where it sits relative to the reference device.
+The tests use two devices, each with a stereo camera pair, within the setup limits above. Each run uses 10 synchronized image groups: one image from every registered camera in each group. The tests assume exact factory calibration within each device; errors in that calibration can affect your results.
 
-Repeated runs in the tests differed by about **0.02° in orientation** and **0.1–0.6 % of the distance between devices in position**. For devices 1 m apart, that position difference is about 1–6 mm. These figures describe how much repeated estimates vary, rather than their error against the true positions. A larger change is a reason to check the mounts, scene and calibration quality; it does not by itself prove that a device moved.
+The figures describe calibration between devices, rather than the accuracy of depth measurements from an individual camera. Results are reported for each device pair, rather than the combined error across a larger mount.
 
-## Quality indicators and acceptance
+### What the errors measure
+
+The errors compare the estimated relationship between devices with the reference relationship used in the tests:
+
+- **Rotation error** is the difference between the estimated and reference device orientations, in degrees. Orientation includes which way a device faces and how it is tilted.
+- **Translation error** is how far the estimated position is from the reference, in centimeters.
+- **Translation error as a percentage** divides that position error by the distance between devices. For example, a 1 cm error between devices 1 m apart is 1 %.
+
+An entry such as "< 0.17° for 90 % of cases" means nine out of ten test cases had a smaller rotation error. It is not a maximum error for every run.
+
+### How results are filtered
 
 `passed = True` means calibration completed and returned a position and orientation for every device. It does not guarantee those estimates are accurate. Before using or saving a result, also check these two scores:
 
@@ -73,17 +83,9 @@ accepted = result.passed and result.sampsonError <= 5e-4 and result.dataConfiden
 
 Use a result only if calibration completed and both scores meet the thresholds. This acceptance rule filters out many poor results, but it cannot guarantee accuracy. If a result is rejected, improve the camera placement, visible scene detail or lighting, then capture again.
 
-## Accuracy
+## Results
 
-The tests use two devices, each with a stereo camera pair, within the setup limits above. Each run uses 10 synchronized image groups: one image from every registered camera in each group. The tests assume exact factory calibration within each device; errors in that calibration can affect your results.
-
-The errors compare the estimated relationship between devices with the reference relationship used in the tests:
-
-- **Rotation error** is the difference between the estimated and reference device orientations, in degrees. Orientation includes which way a device faces and how it is tilted.
-- **Translation error** is how far the estimated position is from the reference, in centimeters.
-- **Translation error as a percentage** divides that position error by the distance between devices. For example, a 1 cm error between devices 1 m apart is 1 %.
-
-An entry such as "< 0.17° for 90 % of cases" means nine out of ten test cases had a smaller rotation error. It is not a maximum error for every run.
+### Accuracy within the setup limits
 
 The upper rows do not apply the acceptance rule; the lower rows do.
 
@@ -104,7 +106,7 @@ The upper rows do not apply the acceptance rule; the lower rows do.
 
 The two setups have similar position errors in centimeters. Inside-out devices are often only 15–30 cm apart, so the same error is a larger percentage of their separation. For example, a 1 cm error is 5 % at 20 cm separation, but only 1 % at 1 m separation.
 
-## Results beyond the tested setup limits
+### Results beyond the tested setup limits
 
 These charts show how often two stereo devices produced a good result as the pointing angle and shared view changed. Each cell is the percentage of good results at that combination of angle and overlap. Gray cells mean no test samples were available, rather than a 0 % success rate.
 
@@ -113,5 +115,22 @@ Outlined cells meet the setup limits. The 20–40 % overlap row includes values 
 {% img src="software/depthai/nodes/multi-device-calibration/heatmap_outside-in.svg" alt="Outside-in good-result rate by overlap (rows 0–20, 20–40, 40–60, 60–80 %) and angle (0–15 to over 90°). 0–20 %: 92, 73, 42, 33, 5, 0, 0. 20–40 %: 98, 92, 82, 65, 38, 17, 8. 40–60 %: 99, 96, 92, 74, 57, 40, 20. 60–80 %: 100, 97, 100, 100, then no samples." /%}
 
 {% img src="software/depthai/nodes/multi-device-calibration/heatmap_inside-out.svg" alt="Inside-out good-result rate by overlap (rows 0–20, 20–40, 40–60, 60–80 %) and angle (0–15 to over 90°). 0–20 %: no samples, no samples, 55, 50, 5, 0, 0. 20–40 %: no samples, 67, 81, 67, then no samples. 40–60 %: 100, 93, 85, then no samples. 60–80 %: 89, 93, then no samples." /%}
+
+### Calibrating more than two devices
+
+The two-device accuracy table does not establish accuracy for a larger group of devices. A separate comparison of pair-by-pair calibration with calibrating all devices together found that:
+
+- Calibrating all devices together recovered 36 % of pairs that had failed when calibrated separately.
+- Of the pairs that met the accuracy target when calibrated separately, 22 % missed it when all devices were calibrated together.
+
+For an inside-out setup, calibrate neighboring pairs separately and combine their relationships. Check the combined result in your application as well.
+
+## When to recalibrate
+
+Keep the devices fixed relative to one another after calibration. Recalibrate if a device moves on its mount, is re-mounted or receives a knock that could change its position.
+
+To check a saved calibration, run calibration again and compare the estimated position and orientation of each device with the saved values. Use the same reference device and camera origins for both results. Orientation describes which way a device faces; position describes where it sits relative to the reference device.
+
+Repeated runs in the tests differed by about **0.02° in orientation** and **0.1–0.6 % of the distance between devices in position**. For devices 1 m apart, that position difference is about 1–6 mm. These figures describe how much repeated estimates vary, rather than their error against the true positions. A larger change is a reason to check the mounts, scene and calibration quality; it does not by itself prove that a device moved.
 
 {% partial file="software/footer-short" /%}
