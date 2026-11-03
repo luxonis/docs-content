@@ -1,10 +1,12 @@
 ---
-title = "MultiDeviceCalibration Specification"
-description = "Operating envelope, placement guidelines, accuracy and acceptance rule of the MultiDeviceCalibration node for outside-in and inside-out multi-device setups."
+title = "Multi-Device Calibration Specification"
+description = "How to place your OAK devices, check a calibration result and understand the tested accuracy of MultiDeviceCalibration."
 tags = ['rvc4']
 ---
 
-# MultiDeviceCalibration Specification
+# Multi-Device Calibration Specification
+
+`MultiDeviceCalibration` estimates where your OAK devices are and which way they face relative to one another. This page explains how to arrange the devices, check a result and read the accuracy figures.
 
 The specification covers two ways to arrange your devices:
 
@@ -23,37 +25,46 @@ Place devices on one mount and point them in different directions, with overlapp
 
 {% gap height=24 /%}
 
-## Operating envelope
+## Tested setup limits
 
-The accuracy figures hold only when **every calibrated device pair** meets all of these conditions:
+The accuracy figures below apply when **each pair of devices you calibrate** meets these conditions. An optical axis is the direction a camera points; the angle below measures how differently the two cameras are aimed.
 
 | Condition | Outside-in | Inside-out |
 |---|---|---|
-| Angle between optical axes | < 45° | < 45° |
+| Difference in camera pointing directions | < 45° | < 45° |
 | Shared view (overlap)* | ≥ 30 % | ≥ 30 % |
 | Distance between devices | 0.25–4.5 m (tested) | 0.08–1 m (tested) |
-| Devices | Rigidly mounted, still during capture | Rigidly mounted, still during capture |
+| Mounting | Secure mounts; devices stay still during capture | Secure mounts; devices stay still during capture |
 
 \* Overlap is the smaller of two shares: the share of A's pixels visible in B and the share of B's pixels visible in A, accounting for occlusion.
 
-A result stays valid only while the devices stay rigidly in place. Recalibrate after any device is moved, re-mounted or knocked. To verify a stored result, re-run calibration periodically and compare. Repeat runs agree to about 0.02° and 0.1–0.6 %, so a larger change indicates that a device has moved.
+### When to recalibrate
+
+Keep the devices fixed relative to one another after calibration. Recalibrate if a device moves on its mount, is re-mounted or receives a knock that could change its position.
+
+To check a saved calibration, run calibration again and compare the estimated position and orientation of each device with the saved values. Use the same reference device and camera origins for both results. Orientation describes which way a device faces; position describes where it sits relative to the reference device.
+
+Repeated runs in the tests differed by about **0.02° in orientation** and **0.1–0.6 % of the distance between devices in position**. For devices 1 m apart, that position difference is about 1–6 mm. These figures describe how much repeated estimates vary, rather than their error against the true positions. A larger change is a reason to check the mounts, scene and calibration quality; it does not by itself prove that a device moved.
 
 ## Placement guidelines
 
 **Outside-in**
 
 - Aim the devices at a common, textured region, such as furniture, objects or equipment, not an empty floor.
-- Below 30 % overlap or above 45°, calibration often still succeeds when both views are full of texture, but this is not guaranteed. See {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration.specification" scroll-to="Performance outside the envelope" %}Performance outside the envelope{% /link %}.
+- Below 30 % overlap or above 45°, calibration can still work when both views contain plenty of visible detail, but results are less reliable. See {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration.specification" scroll-to="Results beyond the tested setup limits" %}Results beyond the tested setup limits{% /link %}.
 
 **Inside-out**
 
-- Choose the yaw spacing between neighbors so that adjacent views overlap by at least 30 %. With a horizontal FOV of about 75°, this means about 40° or less between neighbors.
-- Tilt the rig so each view contains furniture, clutter or a textured floor, not just ceiling or bare wall.
-- Calibrate each neighboring pair on its own, then chain the results. The joint all-device solve rescues 36 % of pairs that fail alone, but breaks 22 % of pairs that were good alone.
+- Turn neighboring devices far enough toward one another to share at least 30 % of their views. For cameras that see about 75° across horizontally, a useful starting point is about 40° or less between their pointing directions. Check the actual shared view as well.
+- Tilt the mount so each view contains furniture, objects or a floor with visible detail.
+- Calibrate each neighboring pair separately, then combine the relationships into one calibration. In tests, calibrating all devices together recovered 36 % of pairs that failed on their own, but caused 22 % of pairs that previously met the accuracy target to miss it.
 
 ## Quality indicators and acceptance
 
-`passed = True` alone does not mean the result is correct. Accept a result only when both indicators pass:
+`passed = True` means calibration completed and returned a position and orientation for every device. It does not guarantee those estimates are accurate. Before using or saving a result, also check these two scores:
+
+- **`sampsonError`** measures how well the estimated calibration agrees with the image matches. Lower is better. This score is not an angle or a distance error.
+- **`dataConfidence`** rates the quality of the collected images on a scale from 0 to 1. Higher is better; a score of 0.85 does not mean the result has an 85 % chance of being correct.
 
 | Indicator | Accept | Reject |
 |---|---|---|
@@ -64,11 +75,21 @@ A result stays valid only while the devices stay rigidly in place. Recalibrate a
 accepted = result.passed and result.sampsonError <= 5e-4 and result.dataConfidence >= 0.85
 ```
 
-If a result is rejected, improve placement, texture or lighting, then capture again.
+Use a result only if calibration completed and both scores meet the thresholds. This acceptance rule filters out many poor results, but it cannot guarantee accuracy. If a result is rejected, improve the camera placement, visible scene detail or lighting, then capture again.
 
 ## Accuracy
 
-Figures are per device pair, for two stereo devices inside the operating envelope, with 10 synchronized groups and exact factory calibration. The upper rows do not apply the acceptance rule; the lower rows do.
+The tests use two devices, each with a stereo camera pair, within the setup limits above. Each run uses 10 synchronized image groups: one image from every registered camera in each group. The tests assume exact factory calibration within each device; errors in that calibration can affect your results.
+
+The errors compare the estimated relationship between devices with the reference relationship used in the tests:
+
+- **Rotation error** is the difference between the estimated and reference device orientations, in degrees. Orientation includes which way a device faces and how it is tilted.
+- **Translation error** is how far the estimated position is from the reference, in centimeters.
+- **Translation error as a percentage** divides that position error by the distance between devices. For example, a 1 cm error between devices 1 m apart is 1 %.
+
+An entry such as "< 0.17° for 90 % of cases" means nine out of ten test cases had a smaller rotation error. It is not a maximum error for every run.
+
+The upper rows do not apply the acceptance rule; the lower rows do.
 
 | Metric | Outside-in | Inside-out |
 |---|---|---|
@@ -85,11 +106,13 @@ Figures are per device pair, for two stereo devices inside the operating envelop
 
 \*\* *Good* means a rotation error of at most 1° and a translation error of at most 5 % of the device distance.
 
-In centimeters, inside-out is as accurate as outside-in. Relative to device distance it is worse, because inside-out devices are often only 15–30 cm apart, where 5 % is about 1 cm.
+The two setups have similar position errors in centimeters. Inside-out devices are often only 15–30 cm apart, so the same error is a larger percentage of their separation. For example, a 1 cm error is 5 % at 20 cm separation, but only 1 % at 1 m separation.
 
-## Performance outside the envelope
+## Results beyond the tested setup limits
 
-These heat maps give the good-result rate for two stereo devices by the angle between optical axes and the overlap. Gray cells have no samples. The outlined cells are inside the envelope; the 20–40 % row straddles the 30 % threshold, so it is not outlined.
+These charts show how often two stereo devices produced a good result as the pointing angle and shared view changed. Each cell is the percentage of good results at that combination of angle and overlap. Gray cells mean no test samples were available, rather than a 0 % success rate.
+
+Outlined cells meet the setup limits. The 20–40 % overlap row includes values both below and above the 30 % minimum, so it is not outlined. Results beyond these limits vary with the scene and are not guaranteed.
 
 {% img src="software/depthai/nodes/multi-device-calibration/heatmap_outside-in.svg" alt="Outside-in good-result rate by overlap (rows 0–20, 20–40, 40–60, 60–80 %) and angle (0–15 to over 90°). 0–20 %: 92, 73, 42, 33, 5, 0, 0. 20–40 %: 98, 92, 82, 65, 38, 17, 8. 40–60 %: 99, 96, 92, 74, 57, 40, 20. 60–80 %: 100, 97, 100, 100, then no samples." /%}
 
