@@ -29,13 +29,16 @@ The **Pipelines** section of the sidebar is the main way to use OAK Viewer. Each
 
 | Pipeline | What it's for | Devices |
 | --- | --- | --- |
-| **Stereo 3D** | Depth from classical stereo matching, plus a colored point cloud | Stereo devices |
+| **Stereo 3D** (called **Vision 3D** in earlier versions) | Depth from classical stereo matching, plus a colored point cloud | Stereo devices |
 | **Neural 3D** | Depth from the on-device neural stereo model (LENS), plus a point cloud | Stereo RVC4 devices |
 | **Neural Assisted 3D** | Neural depth fused with classical stereo into one dense depth map | Stereo RVC4 devices |
 | **Vision ToF** | Depth and point cloud from the Time-of-Flight sensor | ToF devices |
 | **Vision AI** | A neural network running on the color camera, with annotations on the video | All devices |
 | **Dynamic Calibration** | Check calibration quality and recalibrate the stereo pair | Stereo devices |
 | **Advanced** | Every stream, configurable stereo depth, a selectable model, and device sensors | Devices with a color camera |
+| **FFC Calibration** | Initialize and refine extrinsics for overlapping camera groups | OAK4 FFC |
+| **Panorama** | Compose overlapping camera views, with stitching controls | Devices with overlapping cameras |
+| **High Resolution** | Inspect high-resolution camera output | Supported devices |
 
 ### Depth pipelines
 
@@ -48,8 +51,8 @@ OAK Viewer lets you compare all depth methods side by side on your own scene. Sw
   - **Small**: 480x300
   - **Nano**: 384x240
 
-  You can also adjust the **Confidence Threshold** and **Edge Threshold** to filter out uncertain pixels.
-- **Neural Assisted 3D** uses {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo{% /link %}: a small neural depth model guides the classical stereo block. You get the robustness of neural depth with the full-resolution detail and accuracy of stereo, which makes it a good general-purpose choice.
+  Under **Neural Depth Configuration** you can also adjust the **Confidence Threshold** and **Edge Threshold** (both from 0 to 1) to filter out uncertain pixels. A higher confidence threshold removes more incorrect points but leaves more holes. Threshold changes apply to the running pipeline, while changing the model rebuilds it, so let the streams restart before comparing results. Neural depth can still produce incorrect geometry, such as filling regions that should have no valid depth, so check both the depth map and point cloud around small objects and distant backgrounds.
+- **Neural Assisted 3D** uses {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo{% /link %}: a small neural depth model guides the classical stereo block. You get the robustness of neural depth with the full-resolution detail and accuracy of stereo, which makes it a good general-purpose choice, for example for bin picking or object dimensioning. The preset uses the **Nano** neural model at a target of **30 FPS**, and its model and thresholds are fixed. To change them, use **Neural 3D**.
 - **Vision ToF** uses the Time-of-Flight sensor on ToF-equipped devices. In **Configure → ToF** you can choose the **Low Range**, **Mid Range**, or **High Range** preset.
 
 {% grid style="4-4-4" gap="small" %}
@@ -59,7 +62,7 @@ OAK Viewer lets you compare all depth methods side by side on your own scene. Sw
 {% /grid %}
 
 {% alert status="note" title="Neural depth requires OAK4" %}
-**Neural 3D** and **Neural Assisted 3D** run only on RVC4 (OAK4) stereo devices. They don't appear in the sidebar for RVC2 devices. To compare the depth methods in more detail, see the {% link href="article://overview.toplevel-features.depth" %}Depth overview{% /link %}.
+**Neural 3D** and **Neural Assisted 3D** run only on RVC4 (OAK4) devices with a calibrated stereo pair, running **Luxonis OS 1.45.0 or later**. They don't appear in the sidebar for RVC2 devices. To compare the depth methods in more detail, see the {% link href="article://overview.toplevel-features.depth" %}Depth overview{% /link %}.
 {% /alert %}
 
 All depth pipelines show a **Point Cloud** panel, computed in the Viewer from the depth and color streams. Use the **Maximum Distance** slider in the depth panel to cut off the background.
@@ -82,9 +85,13 @@ Stereo depth relies on an accurate calibration between the left and right camera
 1. If needed, click **Recalibrate**. Slowly sweep the camera across a scene with texture across the whole field of view and even lighting, until the coverage grid is filled.
 1. The new calibration is flashed to the device automatically. You can switch back to the **Factory** or **Previous** calibration at any time.
 
-All OAK Series 2 stereo devices (excluding FFC) and OAK Series 4 stereo devices are supported. [Learn more about Dynamic Calibration.](https://discuss.luxonis.com/blog/6346-dynamic-calibration-keeping-stereo-depth-accurate)
+All OAK Series 2 stereo devices (excluding FFC) and OAK Series 4 stereo devices are supported. OAK4 FFC is supported through the {% link href="scroll-to://FFC Calibration" %}FFC Calibration{% /link %} pipeline. [Learn more about Dynamic Calibration.](https://discuss.luxonis.com/blog/6346-dynamic-calibration-keeping-stereo-depth-accurate)
 
 {% img src="software/depthai-viewer/viewer_pipeline_3.webp" preview=true /%}
+
+### FFC Calibration
+
+On OAK4 FFC devices, the FFC Calibration pipeline lets you initialize and refine the extrinsics of overlapping camera groups. For assembly and calibration steps, see {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC Getting Started{% /link %}.
 
 ### Advanced
 
