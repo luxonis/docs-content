@@ -30,9 +30,13 @@ const release = await findReleaseForCommit(diffBaseCommit).catch((error) => {
   return null;
 });
 
+// Lets the runtime link each change to its line in the PR's "Files changed" tab.
+const pullRequestUrl = process.env.PULL_REQUEST_URL;
+
 const diffBase = {
   ...(release ? { prefix: release.prefix, sha: release.sha } : {}),
   requestedSha: diffBaseCommit,
+  ...(pullRequestUrl ? { pullRequest: { url: pullRequestUrl } } : {}),
   changedPages,
 };
 await writeFile(path.join(bundleDir, "diff-base.json"), `${JSON.stringify(diffBase, null, 2)}\n`);

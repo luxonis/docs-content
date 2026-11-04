@@ -90,6 +90,8 @@ Pressing `Ctrl+C` stops and removes the Docker container so the port is released
 
 Every PR preview comment lists the changed pages with **Diff**, **After**, and **Before** links. **Diff** (`?diff`) renders the page with added content in green and removed content in red, compared with the `main` commit the preview is based on. Pages that change only through a partial are listed too.
 
+Click a change in the **Diff** view to open its line in the PR's **Files changed** tab, including lines in partials. GitHub has no link that opens the comment box, so click the line's **+** there to comment.
+
 To get the same view locally, build a content bundle from `main` (for example in a separate worktree) and point the dev server at it. This works on Windows and with `DOCS_DEV_NO_DOCKER=1`:
 
 ```bash
