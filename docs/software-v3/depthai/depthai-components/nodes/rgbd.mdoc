@@ -6,7 +6,7 @@ tags=['rvc2','rvc4']
 
 # RGBD
 
-The RGBD node combines synchronized depth and color frames into a single point cloud and RGB-D data stream. It internally uses a Sync subnode to align depth (from a StereoDepth node) and color images for processing on the host.
+The RGBD node combines synchronized depth and color frames into a single point cloud and RGB-D data stream. It internally uses a Sync subnode to align depth (from a Depth, StereoDepth, NeuralDepth or ToF node) and color images for processing on the host.
 
 
 ## How to place it
@@ -19,15 +19,17 @@ The RGBD node combines synchronized depth and color frames into a single point c
 import depthai as dai
 
 with dai.Pipeline() as pipeline:
-  rgbd = pipeline.create(dai.node.RGBD)
-  # Link color and depth outputs to RGBD inputs
-  color.out.link(rgbd.inColor)
-  depth.out.link(rgbd.inDepth)
+  color = pipeline.create(dai.node.Camera).build()
+  depth = pipeline.create(dai.node.StereoDepth).build(autoCreateCameras=True)
+  # Build from a Camera node and a depth node
+  rgbd = pipeline.create(dai.node.RGBD).build(color, depth)
+  pipeline.start()
 
-  # Or use autocreate
+# Or use autocreate
+with dai.Pipeline() as pipeline:
   rgbd = pipeline.create(dai.node.RGBD).build(
       autocreate=True,
-      presetMode=dai.StereoDepth.PresetMode.DEFAULT,
+      mode=dai.node.StereoDepth.PresetMode.DEFAULT,
       size=(640, 400)
   )
   pipeline.start()
@@ -41,18 +43,23 @@ with dai.Pipeline() as pipeline:
 
 using namespace dai;
 
-Pipeline pipeline;
-auto rgbd = pipeline.create<node::RGBD>();
-// Link color and depth outputs to RGBD inputs
-color->out.link(rgbd->inColor);
-depth->out.link(rgbd->inDepth);
+{
+    Pipeline pipeline;
+    auto color = pipeline.create<node::Camera>()->build();
+    auto depth = pipeline.create<node::StereoDepth>()->build(true);
+    // Build from a Camera node and a depth node
+    auto rgbd = pipeline.create<node::RGBD>()->build(color, depth);
+}
 
 // Or use autocreate
-rgbd = pipeline.create<node::RGBD>().build(
-    autocreate=true,
-    presetMode=StereoDepth::PresetMode::DEFAULT,
-    std::pair<int, int> size = {640, 400}
-);
+{
+    Pipeline pipeline;
+    auto rgbd = pipeline.create<node::RGBD>()->build(
+        true,
+        node::StereoDepth::PresetMode::DEFAULT,
+        std::make_pair(640, 400)
+    );
+}
 ```
 
 {% /pp-content %}
@@ -62,11 +69,11 @@ rgbd = pipeline.create<node::RGBD>().build(
 ## Inputs and Outputs
 
 {% depthai-node titles=["RGBD"] inputs=[
-  { "title": "inColorSync (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" },
-  { "title": "inDepthSync (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" }
+  { "title": "inColor (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "inDepth (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" }
 ] outputs=[
   { "title": "pcl (PointCloudData)", "url": "article://software-v3.depthai.depthai-components.messages.pointcloud_data" },
-  { "title": "rgbd (RGBDData)" }
+  { "title": "rgbd (RGBDData)", "url": "article://software-v3.depthai.depthai-components.messages.rgbd_data" }
 ] /%}
 
 
@@ -74,28 +81,31 @@ The Sync subnode aligns color and depth frames into a MessageGroup before proces
 
 ## Configuration
 
-- **`build()` / `build(autocreate, presetMode, size)`** - Create the node, optionally autocreating color/depth nodes, selecting a `StereoDepth::PresetMode`, and specifying frame size as `(width, height)`.
+- **`build()` / `build(autocreate, mode, size, fps)`** - Create the node, optionally autocreating color/depth nodes, selecting a `StereoDepth::PresetMode`, and specifying frame size as `(width, height)`.
 
-- **`setDepthUnit(depthUnit)`** - Choose the depth unit for conversion (e.g., millimeters or meters) via `StereoDepthConfig::AlgorithmControl::DepthUnit`.
+- **`build(camera, depthSource, size, fps)`** - Create the node from a Camera node and a depth node (`Depth`, `StereoDepth`, `NeuralDepth` or `ToF`). The node requests the color output from the camera and aligns the depth to it. `NeuralDepth` works only on RVC4.
+
+- **`setDepthUnit(depthUnit)`** - Set the unit of the input depth frames via `StereoDepthConfig::AlgorithmControl::DepthUnit`. The node converts the points from this unit to meters, for example `MILLIMETER` with millimeter depth frames gives points in meters. By default, the points have the unit of the depth frames, which is millimeters for StereoDepth.
 
 - **`useCPU()`** - Force single-threaded CPU processing (default).
 
 - **`useCPUMT(numThreads)`** - Enable multi-threaded CPU processing, specifying `numThreads` (default: `2`).
 
-- **`useGPU(device)`** - Offload processing to GPU (requires Kompute support), optionally specifying a GPU device index.
+- **`useGPU(device)`** - Offload processing to GPU, optionally specifying a GPU device index. This needs a DepthAI build with Kompute (`DEPTHAI_ENABLE_KOMPUTE`). The `depthai` package from PyPI does not have it and raises `Kompute not enabled in this build`.
 
-- **`printDevices()`** - Print available GPU devices and capabilities.
+- **`printDevices()`** - Print the names of available GPU devices. In a build without Kompute, it prints nothing.
 
 
 ## Usage
 
 Once placed and linked, start the pipeline and fetch outputs:
 ```python
-with dai.Pipeline() as p:
+with dai.Pipeline() as pipeline:
+    rgbd = pipeline.create(dai.node.RGBD).build(autocreate=True)
     qPcl = rgbd.pcl.createOutputQueue()
     qRgbd = rgbd.rgbd.createOutputQueue()
     pipeline.start()
-    pipeline.start()
+    while pipeline.isRunning():
         pclData = qPcl.get()   # type: dai.PointCloudData
         rgbdData = qRgbd.get() # type: dai.RGBDData
 ```
