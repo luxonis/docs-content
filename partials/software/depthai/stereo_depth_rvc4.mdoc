@@ -18,7 +18,7 @@ On RVC4, `setAlphaScaling()` controls the rectification and undistortion scaling
 
 - `alphaScaling = 0` keeps only valid pixels in the rectified image, which crops more aggressively.
 - `alphaScaling = 1` retains all source image pixels, preserving more of the original field of view.
-- On some high-distortion lenses, or when rectification rotates the image, values below `0` can help remove remaining invalid edge regions.
+- Values below `0` currently have the same result as not setting alpha.
 
 #### Usage:
 ```python
@@ -53,6 +53,7 @@ Left-Right Check or LR-Check is used to remove incorrectly calculated disparity 
 
 On RVC4, LR Check runs purely in software on CPU.
 
+<!-- TODO(docs-check, team: DepthAI, Q-3): On RVC4, is algorithmControl.leftRightCheckThreshold a disparity difference or a confidence difference, and in which units? -->
 **Left Right Check Threshold**: Maximum allowed disparity difference between pixels. Smaller values lead to sparser depth (more pixels invalidated).
 
 #### Usage:
@@ -66,7 +67,7 @@ stereo.initialConfig.algorithmControl.leftRightCheckThreshold = 10  # Set thresh
 
 ### Software Confidence
 Software Confidence filter takes disparity and confidence map (per-pixel 8‑bit confidence from the stereo hardware block) and applies a threshold value to filter out low-confidence pixels.
-This filtration is done on CPU and is applied after the hardware block generates the disparity. This filtering is performed on the CPU and is applied after the hardware block generates the disparity. 
+This filtering is performed on the CPU and is applied after the hardware block generates the disparity. 
 When left–right (LR) check is enabled, both L→R and R→L disparities (with their corresponding confidence maps) are invalidated using the same threshold.
 
 **Values**:
@@ -197,7 +198,6 @@ It also helps with rectification "artifacts", especially when you have Wide FOV 
 
 #### Usage:
 ```python
-stereo.initialConfig.postProcessing.brightnessFilter.enable = True
 stereo.initialConfig.postProcessing.brightnessFilter.minBrightness = 0  # Minimum brightness threshold
 stereo.initialConfig.postProcessing.brightnessFilter.maxBrightness = 255  # Maximum brightness threshold
 ```
@@ -207,8 +207,8 @@ Threshold filter will filter out all depth pixels outside the configured min/max
 
 #### Usage:
 ```python
-stereo.initialConfig.postProcessing.thresholdFilter.minRange = 0  # Minimum depth in cm
-stereo.initialConfig.postProcessing.thresholdFilter.maxRange = 200  # Maximum depth in cm
+stereo.initialConfig.postProcessing.thresholdFilter.minRange = 0  # Minimum depth in mm
+stereo.initialConfig.postProcessing.thresholdFilter.maxRange = 2000  # Maximum depth in mm
 ```
 
 ### Decimation Filter
@@ -224,14 +224,13 @@ The order of the filters is important, as the output of one filter is the input 
 
 #### Usage:
 ```python
-config.postProcessing.filteringOrder = [
-    dai.RawStereoDepthConfig.PostProcessing.Filter.TEMPORAL,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.SPECKLE,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.SPATIAL,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.MEDIAN,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.DECIMATION
+stereo.initialConfig.postProcessing.filteringOrder = [
+    dai.StereoDepthConfig.PostProcessing.Filter.TEMPORAL,
+    dai.StereoDepthConfig.PostProcessing.Filter.SPECKLE,
+    dai.StereoDepthConfig.PostProcessing.Filter.SPATIAL,
+    dai.StereoDepthConfig.PostProcessing.Filter.MEDIAN,
+    dai.StereoDepthConfig.PostProcessing.Filter.DECIMATION
 ]
-stereo.initialConfig.set(config)
 ```
 
 ## Limitations
@@ -239,4 +238,5 @@ stereo.initialConfig.set(config)
 - **Median filter**: On RVC4, median filter is implemented in software (CPU) and only supports **3x3** or **5x5** kernel sizes. If 7x7 is requested, it is automatically downgraded to 5x5.
 - **Subpixel**: Fixed to 4 bits on RVC4 (cannot be changed to 3 or 5 bits).
 - **LR Check**: Runs purely in software on CPU (not hardware-accelerated like on RVC2).
+- **Input size**: 1280x800 inputs work. 1920x1080 inputs stop the node.
 

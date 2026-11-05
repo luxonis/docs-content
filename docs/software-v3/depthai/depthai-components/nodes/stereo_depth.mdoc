@@ -147,10 +147,12 @@ stereo.setDepthAlign(dai.StereoDepthConfig.AlgorithmControl.DepthAlign.RECTIFIED
 Or you can use the {% link href="article://software-v3.depthai.depthai-components.nodes.image_align" %}ImageAlign{% /link %} node:
 
 ```python
+camRgb = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+rgbOut = camRgb.requestOutput((1280, 960), enableUndistortion=True)
 align = pipeline.create(dai.node.ImageAlign)
 stereo.depth.link(align.input)
 rgbOut.link(align.inputAlignTo)  # Align depth to RGB
-align.outputAligned.link(sync.inputs["depth_aligned"])
+alignedQueue = align.outputAligned.createOutputQueue()
 ```
 
 ## Rectification Alpha Scaling
@@ -159,7 +161,7 @@ align.outputAligned.link(sync.inputs["depth_aligned"])
 
 - `alphaScaling = 0` keeps only valid pixels in the rectified image, which crops more aggressively.
 - `alphaScaling = 1` retains all source image pixels, preserving more of the original field of view.
-- On some high-distortion lenses, or when rectification rotates the image, values below `1` can help remove remaining invalid edge regions.
+- On RVC2, with some high-distortion lenses, or when rectification rotates the image, values below `0` can help remove remaining invalid edge regions. On RVC4, values below `0` currently have the same result as not setting alpha.
 
 ## Configure Camera for High FPS
 
@@ -167,7 +169,7 @@ The performance of the Stereo node is directly constrained by the MonoCamera con
 To achieve high frame rates (e.g., 60 FPS) with StereoDepth, the MonoCameras must be configured to deliver frames at the required rate.
 
 ```python
-with dai.Pipeline(device) as pipeline:
+with dai.Pipeline() as pipeline:
   stereo = pipeline.create(dai.node.StereoDepth)
   mono_left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
   mono_right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
@@ -176,11 +178,13 @@ with dai.Pipeline(device) as pipeline:
     cap = dai.ImgFrameCapability()
     cap.size.fixed((size_x, size_y))
     cap.fps.fixed(fps)
-  return cam.requestOutput(cap, True)
+    return cam.requestOutput(cap, True)
 
   # Configure MonoCameras for 60 FPS at 640x400
   mono_left_out = configure_cam(mono_left, 640, 400, 60)
   mono_right_out = configure_cam(mono_right, 640, 400, 60)
+  mono_left_out.link(stereo.left)
+  mono_right_out.link(stereo.right)
 ```
 
 From a processing standpoint, and in the absence of MonoCamera input constraints, the Stereo node itself is capable of processing image pairs at rates of up to 400 FPS when operating on 256×256 pixel inputs. 
