@@ -70,10 +70,13 @@ The usual IMU node flow is:
 
 
 - On RVC2 devices with BNO08X, gyroscope frequencies above 400 Hz can produce occasional jitter due to sensor hardware limitations.
+- When `ACCELEROMETER_RAW` and `GYROSCOPE_RAW` are enabled at different rates, both reports currently arrive at about the lower rate. For example, accelerometer at 400 Hz and gyroscope at 100 Hz give about 100 Hz for both reports on RVC2 and about 90 Hz on RVC4. On RVC2 with BNO08X, accelerometer at 100 Hz and gyroscope at 400 Hz give about 127 Hz for both reports, because the BNO08X rounds the 100 Hz accelerometer rate up.
 
 ## Requested report rate
 
 `imu.enableIMUSensor(..., reportRate)` accepts a requested report rate in Hz.
+
+Calling `enableIMUSensor()` with one `IMUSensor` adds that report. Calling it with a list of sensors replaces all reports that were enabled before.
 
 Actual runtime behavior depends on the IMU and platform:
 
@@ -83,12 +86,12 @@ Actual runtime behavior depends on the IMU and platform:
 
 For detailed per-sensor runtime behavior and hardware characteristics, see the {% link href="article://hardware.platform.sensors.imu" %}IMU hardware reference{% /link %}.
 
-### High-rate raw streaming used in examples
+### High-rate streaming used in examples
 
-The current `depthai-core` IMU examples and tests use the following raw-stream rates for high-rate capture:
+The current `depthai-core` IMU examples use the following rates for high-rate capture:
 
-- `ACCELEROMETER_RAW` at `480 Hz`
-- `GYROSCOPE_RAW` at `400 Hz`
+- `ACCELEROMETER_UNCALIBRATED` at `480 Hz`
+- `GYROSCOPE_UNCALIBRATED` at `400 Hz`
 
 ## Batching
 
@@ -172,14 +175,16 @@ Report family | `IMUSensor` values | BNO08X | BMI270 | LSM6DSV | AK09919 | Notes
 ---|---|---|---|---|---|---
 Raw acceleration | `ACCELEROMETER_RAW` | Yes | Yes | Yes | No | Raw accelerometer stream
 Accelerometer in Luxonis frame, without IMU calibration parameters | `ACCELEROMETER_UNCALIBRATED` | Yes | Yes | Yes | No | `RAW -> UNCALIBRATED` applies `imuExtrinsics`. This is the unified IMU-frame accelerometer path.
-Accelerometer in Luxonis frame, with IMU calibration parameters | `ACCELEROMETER_CALIBRATED` | Yes | Yes | Yes | No | Requires IMU calibration parameters to be present in the runtime calibration payload.
+Accelerometer in Luxonis frame, with IMU calibration parameters | `ACCELEROMETER_CALIBRATED` | Yes | Yes | Yes | No | Applies the IMU calibration parameters from the runtime calibration payload. The default is identity with zero bias, so without stored parameters the output equals `ACCELEROMETER_UNCALIBRATED`.
 Raw angular velocity | `GYROSCOPE_RAW` | Yes | Yes | Yes | No | Raw gyroscope stream
 Gyroscope in Luxonis frame, without IMU calibration parameters | `GYROSCOPE_UNCALIBRATED` | Yes | Yes | Yes | No | `RAW -> UNCALIBRATED` applies `imuExtrinsics`. On older devices this is expected to work out of the box.
-Gyroscope in Luxonis frame, with IMU calibration parameters | `GYROSCOPE_CALIBRATED` | Yes | Yes | Yes | No | Requires IMU calibration parameters to be present in the runtime calibration payload.
+Gyroscope in Luxonis frame, with IMU calibration parameters | `GYROSCOPE_CALIBRATED` | Yes | Yes | Yes | No | Applies the IMU calibration parameters from the runtime calibration payload. The default is identity with zero bias, so without stored parameters the output equals `GYROSCOPE_UNCALIBRATED`.
 Raw magnetic field | `MAGNETOMETER_RAW` | Yes | No | No | Yes | On RVC4, raw magnetometer data comes from the AK09919 companion sensor.
-Processed magnetic field | `MAGNETOMETER_CALIBRATED`, `MAGNETOMETER_UNCALIBRATED` | Yes | No | No | Validate on target hardware | Public enum/docstrings are still BNO08X-shaped for processed magnetometer outputs.
-Derived acceleration outputs | `LINEAR_ACCELERATION`, `GRAVITY` | Yes | No | Validate on target hardware | No | BNO08X exposes these directly. For non-BNO paths, validate availability on the target device and branch.
-Fused orientation outputs | `ROTATION_VECTOR`, `GAME_ROTATION_VECTOR`, `GEOMAGNETIC_ROTATION_VECTOR`, `ARVR_STABILIZED_ROTATION_VECTOR`, `ARVR_STABILIZED_GAME_ROTATION_VECTOR` | Yes | No | Validate on target hardware | No standalone | These are sensor-fusion outputs, not host-side fusion done by the IMU node.
+Processed magnetic field | `MAGNETOMETER_CALIBRATED`, `MAGNETOMETER_UNCALIBRATED` | Yes | No | No | Yes | Public enum/docstrings are still BNO08X-shaped for processed magnetometer outputs.
+Derived acceleration outputs | `LINEAR_ACCELERATION`, `GRAVITY` | Yes | No | No | No | BNO08X exposes these directly. They use the `acceleroMeter` field, so they cannot be enabled together with an accelerometer report. Both are deprecated: use `ACCELEROMETER_CALIBRATED` and remove or estimate gravity on the host.
+Fused orientation outputs | `ROTATION_VECTOR`, `GAME_ROTATION_VECTOR`, `GEOMAGNETIC_ROTATION_VECTOR`, `ARVR_STABILIZED_ROTATION_VECTOR`, `ARVR_STABILIZED_GAME_ROTATION_VECTOR` | Yes | No | `ROTATION_VECTOR`, `GAME_ROTATION_VECTOR` | No standalone | These are sensor-fusion outputs, not host-side fusion done by the IMU node.
+
+On RVC4, the processed magnetic field, derived acceleration and fused orientation results were measured on OAK4-D with Luxonis OS 1.47.0. Other OAK4 models can differ.
 
 <!-- Here are **descriptions of all sensors**:
 TODO: fix
@@ -318,8 +323,7 @@ int main() {
 ## Examples of functionality
 
 - [IMU Accelerometer & Gyroscope](article://software-v3.depthai.examples.imu.imu_accelerometer_gyroscope)
-- [IMU Rotation Vector](article://software-v3.depthai.examples.imu_rotation_vector)
-- [IMU and Video Sync](article://software-v3.depthai.examples.imu_video_sync)
+- [IMU Rotation Vector](https://github.com/luxonis/depthai-core/blob/main/examples/python/IMU/imu_rotation_vector.py)
 
 ## Reference
 
