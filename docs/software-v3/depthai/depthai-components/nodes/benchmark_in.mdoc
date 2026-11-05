@@ -80,12 +80,14 @@ benchmarkIn.sendReportEveryNMessages(100)
 benchmarkIn.logReportsAsWarnings(False)
 
 # Example: connecting BenchmarkIn to a NeuralNetwork node
-neuralNetwork = pipeline.create(dai.node.NeuralNetwork)
+camera = pipeline.create(dai.node.Camera).build()
+neuralNetwork = pipeline.create(dai.node.NeuralNetwork).build(camera, dai.NNModelDescription("yolov6-nano"))
 neuralNetwork.out.link(benchmarkIn.input)
 
 # Create an output queue for receiving benchmark reports
 outputQueue = benchmarkIn.report.createOutputQueue()
 
+pipeline.start()
 while pipeline.isRunning():
     benchmarkReport = outputQueue.get()
     print(f"FPS is {benchmarkReport.fps}")
@@ -102,13 +104,15 @@ auto benchmarkIn = pipeline.create<dai::node::BenchmarkIn>();
 benchmarkIn->sendReportEveryNMessages(100);
 benchmarkIn->logReportsAsWarnings(false);
 
-auto neuralNetwork = pipeline.create<dai::node::NeuralNetwork>();
+auto camera = pipeline.create<dai::node::Camera>()->build();
+auto neuralNetwork = pipeline.create<dai::node::NeuralNetwork>()->build(camera, dai::NNModelDescription{"yolov6-nano"});
 neuralNetwork->out.link(benchmarkIn->input);
 
 auto outputQueue = benchmarkIn->report.createOutputQueue();
+pipeline.start();
 while(pipeline.isRunning()) {
     auto benchmarkReport = outputQueue->get<dai::BenchmarkReport>();
-    std::cout << "FPS is " << benchmarkReport.fps << std::endl;
+    std::cout << "FPS is " << benchmarkReport->fps << std::endl;
 }
 ```
 
