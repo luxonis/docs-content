@@ -74,9 +74,9 @@ The select lines that route each M8 pin differ between OAK4 boards and revisions
 
 {% /table-root %}
 
-After activating I²C, you can use the standard Linux I²C subsystem to communicate with connected devices. Bus number is 0, and you can use tools like `i2cdetect` to scan for devices:
+After activating I²C, you can use the standard Linux I²C subsystem to communicate with connected devices. The M8 I²C bus is `988000.i2c`, and its bus number differs between boards. This command looks up the bus number and scans the bus with `i2cdetect`:
 ```bash
-i2cdetect -y 0
+i2cdetect -y -r $(basename $(ls -d /sys/bus/platform/devices/988000.i2c/i2c-*) | cut -d- -f2)
 ```
 More in-depth info is available in the {% link href="article://hardware.platform.deploy.oak4-som-development-guide" %}OAK4 SOM Development Guide{% /link %}.
 
@@ -139,12 +139,13 @@ After bootup is complete, you can login and use it as a regular serial console.
 {% /collapse %}
 {% collapse title="GPIO" %}
 
-GPIO pins share the M8 connector with the I2C and UART interfaces. By default, M8 pins 1 and 6 are routed to UART. To use GPIO20 and GPIO21 on these pins, set both M8 selector GPIOs to LOW and keep them LOW while using the GPIOs:
+GPIO pins share the M8 connector with the I2C and UART interfaces. By default, M8 pins 1 and 6 are routed to UART. On OAK4-S, to use GPIO20 and GPIO21 on these pins, set both M8 selector GPIOs (GPIO124 `I2C_SEL_0` and GPIO79 `I2C_SEL_1`) to LOW and keep them LOW while using the GPIOs. When the selector GPIOs are released or set HIGH, pins 1 and 6 return to the UART path.
 
-- OAK4-D: GPIO162 (`I2C_SEL_0`) and GPIO163 (`I2C_SEL_1`)
-- OAK4-S: GPIO124 (`I2C_SEL_0`) and GPIO79 (`I2C_SEL_1`)
+{% alert status="warning" title="No GPIO mode on OAK4-D" %}
+OAK4-D does not support GPIO mode on M8 pins 1 and 6. These pins share a bus with on-board I²C devices, such as the USB PD controller, and switching them to GPIO would break those devices. On OAK4-D, use pins 1 and 6 only for UART or I²C.
+{% /alert %}
 
-When the selector GPIOs are released or set HIGH, pins 1 and 6 return to the UART path.
+For GPIO on other OAK4 boards, such as OAK4 Lite and OAK4 FFC, see {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-manual-control" %}OAK4 M8 Manual Control{% /link %}.
 
 {% alert status="warning" title="M8 interface selection" %}
 This configuration is specific to OAK4 and selects GPIO for M8 pins 1 and 6; do not use these pins for UART or I2C at the same time. If you update the device OS, verify the selector GPIO mapping in the documentation for that release before deploying an application that configures the mux directly.
@@ -177,8 +178,8 @@ import time
 import GPIO
 
 GPIO_LINES = [20, 21]
-# OAK4-D. On OAK4-S, use [124, 79].
-MUX_LINES = [162, 163]
+# OAK4-S selector GPIOs
+MUX_LINES = [124, 79]
 
 for line in MUX_LINES:
     GPIO.setup(line, GPIO.OUT, GPIO.PULL_DOWN)
@@ -219,6 +220,8 @@ while True:
 {% table-cell %}
 
 - Outputs fsync or strobe pulses from attached cameras.
+- Pin 2 carries FSYNC, or FSYNC and strobe combined: the rising edge marks FSYNC (end of exposure), and the low level marks the strobe duration (strobe is active low).
+- On boards that support it, such as OAK4 Lite R1 and OAK4 FFC R2, pin 6 is a separate strobe-only output that supports both polarities.
 {% /table-cell %}
 {% /table-row %}
 
@@ -226,7 +229,8 @@ while True:
 {% table-cell %}Pin (M8 connector){% /table-cell %}
 {% table-cell %}
 
-- 2
+- 2 (FSYNC, or combined FSYNC and strobe)
+- 6 (separate strobe, on supported boards)
 {% /table-cell %}
 {% /table-row %}
 
@@ -265,9 +269,11 @@ Check the {% link href="hw-catalog://FSYNC Y-Adapter" %}FSYNC Y-Adapter page{% /
 {% table-cell %}Mux Select GPIO{% /table-cell %}
 {% table-cell %}
 
-- GPIO 12 (USB_MUX_SEL)  
+- OAK4-D: GPIO 12 (USB_MUX_SEL)  
 - 1 → Route USB lines to M8 connector  
 - 0 → Route USB lines to onboard USB port  
+
+The select line and its polarity differ between boards and hardware revisions. For other boards, see the USB2 route tables in {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-manual-control" %}OAK4 M8 Manual Control{% /link %}.
 {% /table-cell %}
 {% /table-row %}
 
@@ -307,17 +313,7 @@ The AUX 5V pin can source up to **5W** total. If the connected peripheral, cable
 - Pull **DET_PIN** low through a **33R resistor** to **GND** for automatic USB host switching.
 - Keep the accessory within the AUX **5V / 5W** power budget.
 
-If you already have SSH or ADB access to the camera, you can also force AUX USB host mode manually for testing. These commands are intended for bring-up only and may change across OS or hardware revisions.
-
-```bash
-# OAK4-D
-gpioset 0 12=1 && echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role
-
-# OAK4-S
-gpioset 0 32=0 # mux usb to m8 && echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role
-```
-
-***This information may change as we continue to refine the process, particularly the manual terminal commands.**
+If you already have SSH or ADB access to the camera, you can also route USB2 to the M8 connector manually for testing. The select line and its polarity differ between boards and hardware revisions (for example, OAK4-S R0–R2 and OAK4-S R5 or later use opposite levels), so follow the per-board steps in {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-manual-control" %}OAK4 M8 Manual Control{% /link %}.
 
 
 {% /collapse %}
