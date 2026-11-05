@@ -6,11 +6,12 @@ tags=['rvc2','rvc4']
 
 # VideoEncoder
 
-VideoEncoder node is used to encode [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame) into either H264, H265, or MJPEG streams. Only NV12 or GRAY8 (which gets converted to NV12) format is
-supported as an input. All codecs are lossy (except lossless MJPEG), for more information please see [encoding quality docs](https://github.com/luxonis/oak-examples/tree/master/gen2-record-replay/encoding_quality).
+VideoEncoder node is used to encode [ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame) into either H264, H265, or MJPEG streams. Use NV12 frames as input: NV12 works with all codecs on RVC2 and RVC4. The default output type of a
+mono camera also works. GRAY8 frames are not supported on RVC2. On RVC4, only MJPEG accepts GRAY8 frames: GRAY8 into H.264 or H.265 is not supported, and the device crashes.
+All codecs are lossy (except lossless MJPEG on RVC2), for more information please see [encoding quality docs](https://github.com/luxonis/oak-examples/tree/master/gen2-record-replay/encoding_quality).
 
 Encoded bitstream (either MJPEG, H264, or H265) from the device can also be **saved directly into .mp4 container**
-with no computational overhead on the host computer. See [demo here](https://github.com/luxonis/oak-examples/tree/master/gen2-container-encoding).
+with no computational overhead on the host computer. See [demo here](https://github.com/luxonis/oak-examples/tree/main/streaming/on-device-encoding)
 for more information.
 
 **Matroska**
@@ -66,20 +67,23 @@ Output message types `bitstream` and `out` are mutually exclusive.
 
 pipeline = dai.Pipeline()
 
-# Create ColorCamera beforehand
-# Set H265 encoding for the ColorCamera video output
+# Create Camera with an NV12 output
+cam = pipeline.create(dai.node.Camera).build()
+video = cam.requestOutput((1920, 1080), type=dai.ImgFrame.Type.NV12, fps=30)
+
+# Set H265 encoding for the Camera video output
 videoEncoder = pipeline.create(dai.node.VideoEncoder)
-videoEncoder.setDefaultProfilePreset(cam.getFps(), dai.VideoEncoderProperties.Profile.H265_MAIN)
+videoEncoder.setDefaultProfilePreset(30, dai.VideoEncoderProperties.Profile.H265_MAIN)
 videoEncoder.setBitrateKbps(500) # 0.5 Mbps
 
-# Create MJPEG encoding for still images
+# Create MJPEG encoding for the same Camera video output
 stillEncoder = pipeline.create(dai.node.VideoEncoder)
 stillEncoder.setDefaultProfilePreset(1, dai.VideoEncoderProperties.Profile.MJPEG)
 # stillEncoder.setLossless(True) # Lossless only for MJPEG
 stillEncoder.setQuality(90) # 0-100, 100 being the best quality (not lossless though)
 
-cam.still.link(stillEncoder.input)
-cam.video.link(videoEncoder.input)
+video.link(stillEncoder.input)
+video.link(videoEncoder.input)
 
 ```
 {% /pp-content %}
@@ -90,20 +94,23 @@ cam.video.link(videoEncoder.input)
 
 dai::Pipeline pipeline;
 
-// Create ColorCamera beforehand
-// Set H265 encoding for the ColorCamera video output
+// Create Camera with an NV12 output
+auto cam = pipeline.create<dai::node::Camera>()->build();
+auto video = cam->requestOutput({1920, 1080}, dai::ImgFrame::Type::NV12, dai::ImgResizeMode::CROP, 30);
+
+// Set H265 encoding for the Camera video output
 auto videoEncoder = pipeline.create<dai::node::VideoEncoder>();
-videoEncoder->setDefaultProfilePreset(cam->getFps(), dai::VideoEncoderProperties::Profile::H265_MAIN);
+videoEncoder->setDefaultProfilePreset(30, dai::VideoEncoderProperties::Profile::H265_MAIN);
 videoEncoder->setBitrateKbps(500); // 0.5 Mbps
 
-// Create MJPEG encoding for still images
-stillEncoder = pipeline.create(dai.node.VideoEncoder);
+// Create MJPEG encoding for the same Camera video output
+auto stillEncoder = pipeline.create<dai::node::VideoEncoder>();
 stillEncoder->setDefaultProfilePreset(1, dai::VideoEncoderProperties::Profile::MJPEG);
 // stillEncoder->setLossless(true); // Lossless only for MJPEG
 stillEncoder->setQuality(90); // 0-100, 100 being the best quality (not lossless though)
 
-cam->still.link(stillEncoder->input);
-cam->video.link(videoEncoder->input);
+video->link(stillEncoder->input);
+video->link(videoEncoder->input);
 
 
 ```
@@ -113,20 +120,23 @@ cam->video.link(videoEncoder->input);
 ## Limitations
 
 
-For **H.264 / H.265 encoding**, we have the following limits:
+On **RVC2**, for **H.264 / H.265 encoding**, we have the following limits:
 -  **248 million pixels/second** (4K@30) limit for the encoder. The resolution and frame rate can be divided into multiple streams - but the sum of all the pixels/second needs to be below 248 million.
-- Due to a HW constraint, video encoding can be done only on frames whose width values are multiples of 32.
-- 4096 pixel max width for a frame.
+- Due to a HW constraint, video encoding can be done only on frames whose width values are multiples of 32 and height values are multiples of 8.
+- 4096 pixel max width and height for a frame.
 
-The **MJPEG encoder** is capable of 16384x8192 resolution at 450 MPix/sec. From our testing, we were able to encode 4K at 30FPS and 2x 800P at 55FPS.
+The RVC2 **MJPEG encoder** is capable of 16384x8192 resolution at 450 MPix/sec, and frame width must be a multiple of 32. From our testing, we were able to encode 4K at 30FPS and 2x 800P at 55FPS.
 
 Note the processing resources of the encoder **are shared** between H.26x and JPEG.
+
+On **RVC4**, H.264, H.265 and MJPEG encode 4K at 30 FPS, and frame width does not need to be a multiple of 32.
+The RVC4 MJPEG encoder ignores `setQuality()` and `setLossless()`.
 
 ## Examples of functionality
 
 
-- [Video Encode](article://software-v3.depthai.examples.video_encoder.video_encode) - Encode video stream from ColorCamera to H264/H265/MJPEG
-- [RGB Encoding & YOLO](article://software-v3.depthai.examples.detection_network.detection_network) - Run a YOLOv6n object detection model and display results (bounding boxes) on a video stream, while simultaneously encoding the video stream to H264.
+- [Video Encode](article://software-v3.depthai.examples.video_encoder.video_encode) - Encode video stream from Camera to H264/H265/MJPEG
+- [Visualizer Encoded](article://software-v3.depthai.examples.visualizer.visualizer_encoded) - Run a YOLOv6n object detection model and display results (bounding boxes) on a video stream, while simultaneously encoding the video stream to MJPEG.
 
 ## Reference
 
