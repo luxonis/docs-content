@@ -47,7 +47,8 @@ auto objectTracker = pipeline.create<dai::node::ObjectTracker>();
 inputs=[
   { "title": "inputTrackerFrame (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
   { "title": "inputDetectionFrame (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" },
-  { "title": "inputDetections (ImgDetections)", "url":"article://software-v3.depthai.depthai-components.messages.img_detections" }
+  { "title": "inputDetections (ImgDetections)", "url":"article://software-v3.depthai.depthai-components.messages.img_detections" },
+  { "title": "inputConfig (ObjectTrackerConfig)", "url":"article://software-v3.depthai.depthai-components.messages.object_tracker_config" }
 ]
 outputs=[
   { "title": "out (Tracklets)", "url":"article://software-v3.depthai.depthai-components.messages.tracklets" },
@@ -66,14 +67,15 @@ Associates current-frame detections to existing tracks (no temporal prediction).
 ## Short term tracking
 
 
-Propagates tracks between detector frames by extrapolating motion, which helps when the detector isn’t running every frame.
+Predicts the motion of each track between detections. ObjectTracker outputs one `Tracklets` message for each `inputDetections` message, so run the detector on every frame that needs tracklets.
 
 
 ## Spatial data and association
 
+<!-- TODO(docs-check, team: DepthAI, Q-1): Does the RVC2 ObjectTracker use setSpatialAssociation() and the other spatial association setters, or are they RVC4 only? -->
 Spatial data has two separate uses:
 
-- **Tracklet output:** when `inputDetections` comes from a `SpatialDetectionNetwork`, each `Tracklet` receives `spatialCoordinates`. If the tracker has a valid spatial state, it also outputs optional `velocity` and `speed` in m/s. RGB-only pipelines leave these optional fields empty, so check for `None` in Python or `std::nullopt` in C++.
+- **Tracklet output:** when `inputDetections` comes from a `SpatialDetectionNetwork`, each `Tracklet` receives `spatialCoordinates`. On RVC4, if the tracker has a valid spatial state, it also outputs optional `velocity` and `speed` in m/s. RVC2 and RGB-only pipelines leave these optional fields empty, so check for `None` in Python or `std::nullopt` in C++.
 - **Track association:** call `setSpatialAssociation(true)` to use valid XYZ coordinates while matching detections to existing tracks. The spatial gate is applied alongside the 2D IoU gate, and spatial similarity is blended with the 2D association score.
 
 Use spatial association when nearby objects overlap in image space but are separated in depth. Keep it disabled for RGB-only tracking, or scenes where depth is too noisy to be a useful identity signal.
@@ -112,11 +114,11 @@ objectTracker->setSpatialDepthAwareScale(0.35f);
 
 - `SHORT_TERM_IMAGELESS` – tracks objects across frames using only bounding box position and size (no color data). Lightweight and fast, suitable for real-time use.
 
-Select with `setTrackerType(...)`.
+Select with `setTrackerType(...)`. On RVC4, other `TrackerType` values log a warning and fall back to `SHORT_TERM_IMAGELESS`.
 The ID policy is set with `setTrackerIdAssignmentPolicy(...)` and can be `SMALLEST_ID` or `UNIQUE_ID`.
 
 {% alert status="warning"%}
-**Limit:** Up to **1000** tracked objects (cap via `setMaxObjectsToTrack(...)`)
+**Limit:** Up to **1000** tracked objects. The default is **60**; change it with `setMaxObjectsToTrack(...)`.
 {% /alert %}
 
 
