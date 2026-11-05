@@ -5,11 +5,11 @@ description = "Optimize FPS and latency on OAK devices with DepthAI. This guide 
 
 # Optimizing FPS & Latency
 
-These tables show what performance you can expect from **USB 3.2** Gen 1 (5 Gbps) connection with an OAK camera. XLink chunking was
-disabled for these tests (`pipeline.setXLinkChunkSize(0)`). For an example code, see {% link href="article://software-v3.depthai.examples.latency_measurement" %}Latency measurement{% /link %}.
+These tables show what performance you can expect from **USB 3.2** Gen 1 (5 Gbps) connection with an RVC2 OAK camera. XLink chunking was
+disabled for these tests (`pipeline.setXLinkChunkSize(0)`). For an example code, see {% link href="article://software-v3.depthai.examples.benchmark.benchmark_camera" %}Benchmark Camera{% /link %}.
 
 {% alert %}
-To enable 10Gbps USB3 mode (when using a **USB 3.2 Gen 2** compliant cable), set it on the pipeline's default {% link href="article://software-v3.depthai.depthai-components.device" %}Device{% /link %} before starting the pipeline:
+To enable 10Gbps USB3 mode (when using a **USB 3.2 Gen 2** compliant cable), create the {% link href="article://software-v3.depthai.depthai-components.device" %}Device{% /link %} with `maxUsbSpeed` and pass it to the pipeline:
 ```python
 with dai.Device(maxUsbSpeed=dai.UsbSpeed.SUPER_PLUS) as device:
     with dai.Pipeline(device) as pipeline:
@@ -20,10 +20,10 @@ with dai.Device(maxUsbSpeed=dai.UsbSpeed.SUPER_PLUS) as device:
 
 What | Resolution | FPS | FPS set | Latency [ms] | Bandwidth | Histogram
 ---|---|---|---|---|---|---
-Color (isp) | 1080P | 60 | 60 | 33 | 1.5 Gbps | [link](https://user-images.githubusercontent.com/18037362/162675407-77882498-5bf1-4af8-b779-9b9e8321af57.png)
-Color (isp) | 4K | 28.5 | 30 | 150 | 2.8 Gbps | [link](https://user-images.githubusercontent.com/18037362/162675403-f3c5a4c3-1f7d-4acc-a5d5-f5aecff5a66a.png)
-Color (isp) | 4K | 26 | 26 | 83 (Std: 3.6) | 2.6 Gbps | /
-Mono | 720P/800P | 120 | 120 | 24.5 | 442/482 Mbps | [link](https://user-images.githubusercontent.com/18037362/162675400-b19f1e2c-bee0-4482-a861-39481bf2e35e.png)
+Color (NV12) | 1080P | 60 | 60 | 33 | 1.5 Gbps | [link](https://user-images.githubusercontent.com/18037362/162675407-77882498-5bf1-4af8-b779-9b9e8321af57.png)
+Color (NV12) | 4K | 28.5 | 30 | 150 | 2.8 Gbps | [link](https://user-images.githubusercontent.com/18037362/162675403-f3c5a4c3-1f7d-4acc-a5d5-f5aecff5a66a.png)
+Color (NV12) | 4K | 26 | 26 | 83 (Std: 3.6) | 2.6 Gbps | /
+Mono | 720P/800P | 120 | 120 | 24.5 | 885/983 Mbps | [link](https://user-images.githubusercontent.com/18037362/162675400-b19f1e2c-bee0-4482-a861-39481bf2e35e.png)
 Mono | 400P | 120 | 120 | 7.5 | 246 Mbps | [link](https://user-images.githubusercontent.com/18037362/162675393-e3fb08fb-0f17-49d0-85d0-31ae7b5af0f9.png)
 
 Below are the same tests, but also with **OAK PoE** camera, which uses Gigabit ethernet link. The camera was connected directly to the computer,
@@ -32,11 +32,13 @@ without any switches or routers in between. Power was supplied via M8 connector.
 - [oak_bandwidth_test.py](https://github.com/luxonis/oak-examples/tree/master/random-scripts#oak-bandwidth-test) results: 797 mbps downlink, 264 mbps uplink.
 - [oak_latency_test.py](https://github.com/luxonis/oak-examples/tree/master/random-scripts#oak-latency-test) results: Average: 5.2 ms, Std: 6.2.
 
+These two scripts use the DepthAI v2 API, so they do not run with DepthAI v3.
+
 What | Resolution | FPS | FPS set | PoE Latency [ms] | USB Latency [ms] | Bandwidth
 ---|---|---|---|---|---|---
-Color (isp) | 1080P | 25 | 25 | 51 | 33 Std: 0.8 | 622 Mbps
-Color (isp) | 4K | 8 | 8 | 148 | 80 Std: 1.2 | 530 Mbps
-Color (isp) | 4K | 8.5 | 10 | 530 | 80 Std: 1.3 | 663 Mbps
+Color (NV12) | 1080P | 25 | 25 | 51 | 33 Std: 0.8 | 622 Mbps
+Color (NV12) | 4K | 8 | 8 | 148 | 80 Std: 1.2 | 796 Mbps
+Color (NV12) | 4K | 8.5 | 10 | 530 | 80 Std: 1.3 | 995 Mbps
 Mono | 400P | 90 | 90 | 12 Std: 5.0 | 8 Std: 0.47 | 184 Mbps
 Mono | 400P | 110 | 110 | 16 Std: 9.4 | 8 Std: 0.45 | 225 Mbps
 
@@ -60,11 +62,6 @@ Mono MJPEG | 800P | 60 | 60 | 22.5 | [link](https://user-images.githubuserconten
 Mono H.265 | 400P | 120 | 120 | 7.5 | [link](https://user-images.githubusercontent.com/18037362/162675345-dfb4d04a-5d3a-4f84-81e9-dfc091bc00b5.png)
 Mono MJPEG | 400P | 120 | 120 | 7.5 | [link](https://user-images.githubusercontent.com/18037362/162675335-2e5a9581-972a-448c-b650-6b6d076a04b8.png)
 
-You can also reduce frame latency by using [Zero-Copy](https://github.com/luxonis/depthai-core/tree/message_zero_copy)
-branch of the DepthAI. This will pass pointers (at XLink level) to cv2.Mat instead of doing memcopy (as it currently does),
-so performance improvement would depend on the image sizes you are using.
-(Note: API differs and not all functionality is available as is on the `message_zero_copy` branch)
-
 ## PoE latency
 
 On PoE, the latency can vary quite a bit due to a number of factors:
@@ -73,10 +70,10 @@ On PoE, the latency can vary quite a bit due to a number of factors:
 * There's a **bottleneck** in **bandwidth**:
 
   * Perhaps some network link is 10mbps/100mbps instead of full 1gbps (due to switch/network card..). You can test this with [PoE Test script](https://github.com/luxonis/oak-examples/tree/master/random-scripts#poe-test-script) (``speed`` should be 1000).
-  * Network/computer is saturated with other traffic. You can test the actual bandwidth with [OAK bandwidth test](https://github.com/luxonis/oak-examples/tree/master/random-scripts#oak-bandwidth-test) script. With direct link I got ~800mbps downlink and ~210mbps uplink.
+  * Network/computer is saturated with other traffic. You can test the actual bandwidth with [OAK bandwidth test](https://github.com/luxonis/oak-examples/tree/master/random-scripts#oak-bandwidth-test) script (DepthAI v2). With direct link I got ~800mbps downlink and ~210mbps uplink.
 
 * Computer's **Network Interface Card settings**, [documentation here](article://hardware.platform.deploy.poe-deployment-guide)
-* 100% OAK Leon CSS (CPU) usage. The Leon CSS core handles the POE communication ({% link href="article://hardware.platform.rvc.rvc2" scroll-to="Robotics Vision Core 2 (RVC2)-Hardware blocks and accelerators" %}see docs here{% /link %}), and if the CPU is 100% used, it will not be able to handle the communication as fast as it should. **Workaround:** See {% link href="article://software-v3.depthai.tutorials.debugging" %}CPU usage{% /link %} docs.
+* 100% OAK Leon CSS (CPU) usage. The Leon CSS core handles the POE communication ({% link href="article://hardware.platform.rvc.rvc2" scroll-to="Robotics Vision Core 2 (RVC2)-Hardware blocks and accelerators" %}see docs here{% /link %}), and if the CPU is 100% used, it will not be able to handle the communication as fast as it should. **Workaround:** See {% link href="article://software-v3.depthai.depthai-components.messages.system_information" %}CPU usage{% /link %} docs.
 * Another potential way to improve PoE latency would be to fine-tune network settings, like MTU, TCP window size, etc. (see {% link href="article://hardware.platform.deploy.poe-deployment-guide" scroll-to="OAK PoE deployment guide-Advanced (optional)" %}here{% /link %} for more info)
 
 ## Bandwidth
@@ -98,7 +95,7 @@ With large, unencoded frames, one can quickly saturate the bandwidth even at 30F
 ```
 
 The third value in the formula is byte/pixel, which is 1.5 for NV12/YUV420, 3 for RGB, and 2 for depth frames, and 1
-for mono (grayscale) frames. It's either 1 (normal) or 2 (subpixel mode) for disparity frames.
+for mono (grayscale) frames. For disparity frames, it's either 1 (normal) or 2 (subpixel mode) on RVC2, and 2 on RVC4.
 
 A few options to reduce bandwidth:
 
@@ -107,22 +104,21 @@ A few options to reduce bandwidth:
 
 ## Measuring operation times
 
-If user sets depthai level to `trace` (see {% link href="article://software-v3.depthai.tutorials.debugging" %}DepthAI debugging level{% /link %}), depthai will log operation times for each node/process, as shown below.
+If user sets depthai level to `trace` (see {% link href="article://software-v3.depthai.depthai-components.device" scroll-to="Device-Environment Variables" %}DepthAI debugging level{% /link %}), depthai will log operation times for each node/process, as shown below.
 
 ```bash
-[SpatialDetectionNetwork(1)] [trace] SpatialDetectionNetwork syncing took '70.39142' ms.
-[StereoDepth(4)] [trace] Warp node took '2.2945' ms.
-[system] [trace] EV:0,S:0,IDS:27,IDD:10,TSS:2,TSN:601935518
-[system] [trace] EV:0,S:1,IDS:27,IDD:10,TSS:2,TSN:602001382
-[StereoDepth(4)] [trace] Stereo took '12.27392' ms.
-[StereoDepth(4)] [trace] 'Median+Disparity to depth' pipeline took '0.86295' ms.
-[StereoDepth(4)] [trace] Stereo post processing (total) took '0.931422' ms.
-[SpatialDetectionNetwork(1)] [trace] NeuralNetwork inference took '62.274784' ms.
-[StereoDepth(4)] [trace] Stereo rectification took '2.686294' ms.
-[MonoCamera(3)] [trace] Mono ISP took '1.726888' ms.
-[system] [trace] EV:0,S:0,IDS:20,IDD:25,TSS:2,TSN:616446812
-[system] [trace] EV:0,S:1,IDS:20,IDD:25,TSS:2,TSN:616489715
-[SpatialDetectionNetwork(1)] [trace] DetectionParser took '3.464118' ms.
+[NeuralNetwork(5)] [trace] NeuralNetwork inference took '90.23677' ms.
+[StereoDepth(3)] [trace] Warp node took '1.094078' ms.
+[system] [trace] EV:0,S:0,IDS:22,IDD:46,TSS:3,TSN:728092267
+[system] [trace] EV:0,S:1,IDS:22,IDD:46,TSS:3,TSN:728145970
+[DetectionParser(6)] [trace] DetectionParser took 91ms, getting input 86ms, processing 4ms,  sending output 0ms
+[SpatialLocationCalculator(7)] [trace] SpatialLocationCalculator took 20ms, getting input 15ms, processing 4ms,  sending output 0ms
+[StereoDepth(3)] [trace] Stereo took '13.878461' ms.
+[StereoDepth(3)] [trace] 'Disparity to depth' pipeline took '1.274076' ms.
+[StereoDepth(3)] [trace] Stereo post processing (total) took '1.344238' ms.
+[StereoDepth(3)] [trace] Stereo rectification took '2.866409' ms.
+[Camera(0)] [trace] Color ISP took '3.735966' ms.
+[Camera(1)] [trace] Mono ISP took '1.383502' ms.
 ```
 
 ## Reducing latency when running NN
@@ -133,17 +129,17 @@ on how to reduce latency when also running NN model on the OAK.
 ### Increasing NN resources
 
 One option to reduce latency is to increase the NN resources. This can be done by changing the number of allocated NCEs and SHAVES (see HW accelerator {% link href="article://hardware.platform.rvc.rvc2" scroll-to="Robotics Vision Core 2 (RVC2)-Hardware blocks and accelerators" %}docs here{% /link %}).
-{% link href="article://software.ai-inference.conversion" scroll-to="Conversion-Obtaining Blob-Local Conversion-Compile Tool" %}Compile Tool{% /link %} can compile a model for more SHAVE cores. To allocate more NCEs, you can use API below:
+NCEs and SHAVEs are RVC2 hardware blocks, so this section applies to RVC2 devices.
+{% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.openvino" scroll-to="Manual Conversion with OpenVino (RVC2 & RVC3)-Advanced-Compile Tool-Shaves" %}Compile Tool{% /link %} can compile a model for more SHAVE cores. To allocate more NCEs, you can use API below:
 
 ```python
 import depthai as dai
 
 pipeline = dai.Pipeline()
 # nn = pipeline.create(dai.node.NeuralNetwork)
-# nn = pipeline.create(dai.node.MobileNetDetectionNetwork)
-nn = pipeline.create(dai.node.YoloDetectionNetwork)
-nn.setNumInferenceThreads(1) # By default 2 threads are used
-nn.setNumNCEPerInferenceThread(2) # By default, 1 NCE is used per thread
+nn = pipeline.create(dai.node.DetectionNetwork)
+nn.setNumInferenceThreads(1) # By default, 2 threads if the model uses at most half of the free SHAVEs, else 1
+nn.setNumNCEPerInferenceThread(2) # By default, 1 NCE per thread with 2 threads, 2 NCEs with 1 thread
 ```
 
 Models usually run at **max FPS** when using 2 threads (1 NCE/Thread), and compiling model for ``AVAILABLE_SHAVES / 2``.
@@ -172,7 +168,7 @@ This time includes the following:
 
 - MIPI readout
 - ISP processing
-- Preview post-processing
+- Resizing the frame to the NN input size
 - NN processing
 - Streaming to host
 - And finally, eventual extra latency until it reaches the app
@@ -186,7 +182,7 @@ is related to firmware. We are actively looking for improvements for lower laten
 If the app has ``detNetwork.input.setBlocking(False)``, but the queue size doesn't change, the following adjustment
 may help improve latency performance:
 
-By adding ``detNetwork.input.setQueueSize(1)``, while setting back the camera FPS to 40, we get about 80.. 105ms latency.
+By adding ``detNetwork.input.setMaxSize(1)``, while setting back the camera FPS to 40, we get about 80.. 105ms latency.
 One of the causes of being non-deterministic is that the camera is producing at a different rate (25ms frame-time),
 vs. when NN has finished and can accept a new frame to process.
 
