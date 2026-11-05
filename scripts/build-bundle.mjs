@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import * as TOML from "@ltd/j-toml";
 import { buildLastUpdatedMap } from "./last-updated.mjs";
 
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
@@ -19,6 +20,24 @@ const NAV_TITLES_FILE = path.join(process.env.TRANSLATION_CACHE_DIR ?? ".cache/t
 // otherwise be dated to this repo's initial commit. See
 // scripts/generate-legacy-last-updated.mjs.
 const LEGACY_LAST_UPDATED_FILE = "scripts/legacy-last-updated.json";
+
+// The worker reads redirects.json from the bundle; without it, it falls back to
+// a hard-coded list in docs-runtime and changes to config/redirects.toml never ship.
+const REDIRECTS_FILE = "config/redirects.toml";
+
+async function buildRedirects() {
+  if (!existsSync(REDIRECTS_FILE)) return [];
+  const config = TOML.parse(await readFile(REDIRECTS_FILE, "utf8"), 1.0, "\n");
+  const rules = config.manual_redirects ?? [];
+  if (!Array.isArray(rules)) throw new Error(`${REDIRECTS_FILE}: manual_redirects must be an array`);
+  return rules.map((rule, index) => {
+    const { from, to, type } = rule;
+    if (typeof from !== "string" || !from.startsWith("/")) throw new Error(`${REDIRECTS_FILE}: entry ${index} has an invalid "from": ${JSON.stringify(from)}`);
+    if (typeof to !== "string" || !to) throw new Error(`${REDIRECTS_FILE}: entry ${index} (${from}) has an invalid "to": ${JSON.stringify(to)}`);
+    if (type !== "permanent" && type !== "temporary") throw new Error(`${REDIRECTS_FILE}: entry ${index} (${from}) has an invalid "type": ${JSON.stringify(type)}`);
+    return { from, to, type, status: type === "permanent" ? 301 : 302 };
+  });
+}
 
 async function loadLegacyLastUpdated() {
   if (!existsSync(LEGACY_LAST_UPDATED_FILE)) return {};
@@ -638,8 +657,10 @@ await writeFile(path.join(outputDir, "frontmatter.zh.json"), `${JSON.stringify(z
 await writeFile(path.join(outputDir, "routing.zh.json"), `${JSON.stringify(zhSiteStructure.routes, null, 2)}\n`);
 await writeFile(path.join(outputDir, "product-catalog.json"), `${JSON.stringify(productCatalog, null, 2)}\n`);
 await writeFile(path.join(outputDir, "llms.txt"), generateLlmsTxt(siteStructure.navigation, productCatalog));
+const redirects = await buildRedirects();
+await writeFile(path.join(outputDir, "redirects.json"), `${JSON.stringify({ redirects }, null, 2)}\n`);
 
-for (const generated of ["navigation.json", "frontmatter.json", "routing.json", "navigation.zh.json", "frontmatter.zh.json", "routing.zh.json", "product-catalog.json", "llms.txt"]) {
+for (const generated of ["navigation.json", "frontmatter.json", "routing.json", "navigation.zh.json", "frontmatter.zh.json", "routing.zh.json", "product-catalog.json", "llms.txt", "redirects.json"]) {
   const file = path.join(outputDir, generated);
   inventory[generated] = { sha256: await hashFile(file), bytes: (await stat(file)).size };
 }
@@ -653,13 +674,14 @@ const manifest = {
   runtimeContract: 1,
   languages: { source: "en", localized: ["zh"] },
   roots: copiedRoots.filter((root) => existsSync(root)),
-  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", navigationZh: "navigation.zh.json", frontmatterZh: "frontmatter.zh.json", routingZh: "routing.zh.json", productCatalog: "product-catalog.json", llms: "llms.txt", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json` },
+  generated: { navigation: "navigation.json", frontmatter: "frontmatter.json", routing: "routing.json", navigationZh: "navigation.zh.json", frontmatterZh: "frontmatter.zh.json", routingZh: "routing.zh.json", productCatalog: "product-catalog.json", llms: "llms.txt", redirects: "redirects.json", sourceFileCache: `${sourceFileCacheRoot}/index.json`, libraryCache: `${libraryCacheRoot}/config.json` },
   inventory,
 };
 
 await writeFile(path.join(outputDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`Built content bundle at ${outputDir}`);
 console.log(`Files: ${Object.keys(inventory).length}`);
+console.log(`Wrote ${redirects.length} redirects to redirects.json`);
 console.log(`Generated navigation/routes/frontmatter for ${Object.keys(siteStructure.routes).length} en pages and ${Object.keys(zhSiteStructure.routes).length} zh pages`);
 console.log(`Cached ${Object.keys(sourceFileCache).length} source files`);
 console.log(`Cached library data for ${libraryCache.libraries?.length ?? 0} libraries used by ${libraryCache.usages ?? 0} library-context tags`);
