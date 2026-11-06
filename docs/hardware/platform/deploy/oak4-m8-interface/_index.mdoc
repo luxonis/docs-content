@@ -32,31 +32,20 @@ The select lines that route each M8 pin differ between OAK4 boards and revisions
 {% table-cell %}Pins (M8 connector){% /table-cell %}
 {% table-cell %}
 
-- SDA → GPIO20  
-- SCL → GPIO21  
+- SDA → Pin 1
+- SCL → Pin 6
 {% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
-{% table-cell %}Selector GPIOs{% /table-cell %}
+{% table-cell %}Select lines (pin 1, pin 6){% /table-cell %}
 {% table-cell %}
 
-- OAK4-D: GPIO 162 (I2C_SEL_0)  
-- OAK4-D: GPIO 163 (I2C_SEL_1)  
-- OAK4-S: GPIO 124 (I2C_SEL_0)  
-- OAK4-S: GPIO 79 (I2C_SEL_1)  
-{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-{% table-cell %}Default State{% /table-cell %}
-{% table-cell %}
-
-- OAK4-D: GPIO 162 = HIGH  
-- OAK4-D: GPIO 163 = HIGH  
-- OAK4-S: GPIO 124 = HIGH  
-- OAK4-S: GPIO 79 = HIGH  
-- UART active (I²C disabled)  
+- OAK4-S: GPIO 79, GPIO 124
+- OAK4-D: GPIO 163, GPIO 162
+- DEV-KIT: `SWITCH2`, `SWITCH1`
+- OAK4 Lite R0: GPIO 81, GPIO 106
+- OAK4 FFC R1: GPIO 55, GPIO 54
 {% /table-cell %}
 {% /table-row %}
 
@@ -64,15 +53,23 @@ The select lines that route each M8 pin differ between OAK4 boards and revisions
 {% table-cell %}Activating I²C{% /table-cell %}
 {% table-cell %}
 
-- OAK4-D: Set GPIO 162 = LOW  
-- OAK4-D: Set GPIO 163 = LOW  
-- OAK4-S: Set GPIO 124 = LOW  
-- OAK4-S: Set GPIO 79 = LOW  
-- MUX routes pins 20/21 to I²C SDA/SCL  
+- OAK4-S, OAK4-D, DEV-KIT: set both select lines to 0
+- OAK4 Lite R0, OAK4 FFC R1: set both select lines to 1
+- Pins 1 and 6 switch between UART and I²C together
+{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+{% table-cell %}Not available{% /table-cell %}
+{% table-cell %}
+
+- OAK4 Lite R1, OAK4 FFC R0, OAK4 FFC R2: no I²C on the M8 connector
 {% /table-cell %}
 {% /table-row %}
 
 {% /table-root %}
+
+To find your board and the `gpioset` commands, see {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-manual-control" %}OAK4 M8 Manual Control{% /link %}.
 
 After activating I²C, you can use the standard Linux I²C subsystem to communicate with connected devices. The M8 I²C bus is `988000.i2c`, and its bus number differs between boards. This command looks up the bus number and scans the bus with `i2cdetect`:
 ```bash
@@ -96,20 +93,22 @@ More in-depth info is available in the {% link href="article://hardware.platform
 {% table-cell %}Pins (M8 connector){% /table-cell %}
 {% table-cell %}
 
-- TX → Pin 6 (GPIO 26)  
-- RX → Pin 1 (GPIO 27)  
+- TX → Pin 6
+- RX → Pin 1
 {% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
-{% table-cell %}Default State{% /table-cell %}
+{% table-cell %}Activating UART{% /table-cell %}
 {% table-cell %}
 
-- OAK4-D: GPIO 162 = HIGH  
-- OAK4-D: GPIO 163 = HIGH  
-- OAK4-S: GPIO 124 = HIGH  
-- OAK4-S: GPIO 79 = HIGH  
-- UART active on pins 1/6
+- OAK4-S: GPIO 79 = 1, GPIO 124 = 1
+- OAK4-D: GPIO 163 = 1, GPIO 162 = 1
+- DEV-KIT: `SWITCH2` = 1, `SWITCH1` = 1
+- OAK4 Lite R0: GPIO 81 = 0, GPIO 106 = 0
+- OAK4 FFC R0: fixed to UART, no select lines
+- OAK4 FFC R1: GPIO 55 = 0, GPIO 54 = 0
+- OAK4 Lite R1 and OAK4 FFC R2: pins 1 and 6 have separate select lines and direction lines
 {% /table-cell %}
 {% /table-row %}
 
@@ -124,6 +123,8 @@ More in-depth info is available in the {% link href="article://hardware.platform
 {% /table-row %}
 
 {% /table-root %}
+
+To find your board and the full per-board steps, including OAK4 Lite R1 and OAK4 FFC R2, see {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-manual-control" %}OAK4 M8 Manual Control{% /link %}.
 
 
 There are two ways to use UART: 
