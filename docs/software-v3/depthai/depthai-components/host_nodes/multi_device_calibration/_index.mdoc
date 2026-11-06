@@ -18,6 +18,8 @@ For camera placement and a visual overview, see {% link href="article://hardware
 
 Use two devices with factory-calibrated stereo cameras on `CAM_B` and `CAM_C`. Keep both devices still and point their cameras at a shared, static, textured scene. The stereo calibration supplies the known distance needed to estimate real-world positions.
 
+Keep the difference in camera pointing directions below 45° and shared view at or above 30 %. For tested device spacing and accuracy, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration.specification" %}Setup requirements and tested accuracy{% /link %}.
+
 Replace the IP addresses below. The example collects 10 image groups and saves the result to `multi_device_calibration.json`. Its five-second synchronization tolerance is only suitable for a static scene; it does not synchronize exposures.
 
 {% pick-panel default="Python" %}
@@ -101,7 +103,7 @@ Configure the node before starting. After a result, send `reset()` before changi
 
 ## Using the result
 
-Calibration does not apply itself or flash the devices. Load the saved graph into your application pipeline:
+Before saving or applying a result, use the {% link href="scroll-to://Check the result" %}result checks{% /link %} below. Calibration does not apply itself or flash the devices. Load the saved graph into your application pipeline:
 
 ```python
 handler = dai.beta.MultiDeviceCalibrationHandler("multi_device_calibration.json")
@@ -110,6 +112,24 @@ pipeline.setMultiDeviceCalibration(handler.getGraph())
 ```
 
 Add your devices and processing nodes to this pipeline. Their camera frames now carry a shared coordinate system for {% link href="article://software-v3.depthai.depthai-components.host_nodes.pointcloud" %}PointCloud{% /link %} or {% link href="article://software-v3.depthai.depthai-components.host_nodes.stitching" %}Stitching{% /link %}. See {% link href="article://software-v3.depthai.depthai-components.multi-device" scroll-to="Common coordinate system" %}Multi-Device Pipelines{% /link %} for applying or clearing calibration at runtime.
+
+### Check the result
+
+`passed = True` means calibration completed and returned a position and orientation for every device. It does not guarantee those estimates are accurate. Before using or saving a result, also check these two scores:
+
+- **`sampsonError`** measures how well the estimated calibration agrees with the image matches. Lower is better. This score is not an angle or a distance error.
+- **`dataConfidence`** rates the quality of the collected images on a scale from 0 to 1. Higher is better; a score of 0.85 does not mean the result has an 85 % chance of being correct.
+
+| Indicator | Accept | Reject |
+|---|---|---|
+| `sampsonError` | ≤ 5 × 10⁻⁴ | > 5 × 10⁻⁴ |
+| `dataConfidence` | ≥ 0.85 | < 0.85 |
+
+```python
+accepted = result.passed and result.sampsonError <= 5e-4 and result.dataConfidence >= 0.85
+```
+
+Use a result only if calibration completed and both scores meet the thresholds. This acceptance rule filters out many poor results, but it cannot guarantee accuracy. If a result is rejected, improve the camera placement, visible scene detail or lighting, then capture again.
 
 ## Configuration
 

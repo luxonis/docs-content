@@ -167,17 +167,16 @@ reboot
 
 ### Enabling SSH
 
-In some newer OS versions SSH is disabled by default (OS versions 1.18 and later). To enable it, you first need to connect to the device via {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}ADB{% /link %} and enable the SSH.
+{% partial file="software/enable-ssh" /%}
 
-- Download the [sshd_config file](https://gist.githubusercontent.com/Erol444/ad1f7ad04a0499b5c85801682321f989/raw/3b6d806b518faffcf3dea059c56e416785568aa3/sshd_config) - right-click and save as `sshd_config`.
-- Open terminal and push the downloaded file to the device by running
+### Shutting down
+
+Run `safe-halt` command on the device to shut down without a watchdog-triggered restart (OS 1.44.0 and later).
 
 ```bash
-oakctl adb root && oakctl adb push sshd_config /etc/ssh/sshd_config
+# ADB/SSH into the device first, then on device run:
+safe-halt
 ```
-
-- Reboot the device
-- [Optional] Now you can connect to the device via SSH (default password `oelinux123`). If you wish to disable password, run `passwd -d root` when connected to the device (either via ADB or SSH).
 
 ### pip
 
@@ -193,6 +192,31 @@ Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}*
 
 
 ## Changelog
+### 1.47.0
+(4 November 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.47.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.47.0.tar.xz)
+
+* **Add LENS `v1.3.2410` models; the existing `v1.2.2410` models are kept**
+* **Add M8 connector strobe output on OAK4-FFC R2 devices**
+* **Derive the Ethernet MAC address from the chip serial on new devices without a factory-programmed MAC**
+* **Fix OAK4-D linking at USB 2.0 when a reversed USB-C cable is connected during boot or plugged in for the first time**
+* **Fix USB signal drive settings being lost when the USB PHY resumes from suspend**
+* **Fix brief full-current IR LED flash on OAK4-D Pro when a pipeline stops and at some stream starts**
+* **Fix OAK4-D crashing from lack of power in the `15w_sustained` power mode:**
+  * The IR dot projector and flood light are now turned off in this mode
+* **Fix IMU interrupt pin configuration**
+* **Fix `adb shell` losing output and exit status after a failed write**
+* **Bump `depthai-gate` to `v0.0.30`:**
+  * No more stalled USB transfers
+  * More reliable session restarts
+  * Current crash dumps are kept
+* **Start `adbd` as root by default**
+* **Bump `oak-agent` to `v0.28.0` and `oakctl` to `v0.31.1`**
+* **Bump `agentconfd` daemon to `v1.17.0`**
+
+{% alert status="warning" title="Ethernet MAC address change" %}
+Devices with a factory-programmed Ethernet MAC keep it. Devices that used the random fallback MAC (`/persist/luxonisMac.txt`) get a new MAC derived from the chip serial after the update, so their DHCP reservations need a one-time update.
+{% /alert %}
+
 ### 1.45.0
 (15 October 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.45.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.45.0.tar.xz)
 * **Support up to 120 fps at 1280x800 on OV9282 and OV9782 sensors**  

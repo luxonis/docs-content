@@ -261,7 +261,7 @@ The current multi-sensor work extends DynamicCalibration beyond pairwise stereo 
 A freshly assembled {% link href="article://hardware.platform.deploy.ffc" %}OAK FFC{% /link %} rig needs calibration between its camera modules before you use calibrated panorama stitching or planar projection.
 
 - Mount the modules rigidly and give neighbouring cameras overlapping views. Calibration uses features shared between images; a module with no overlap with any other module cannot be calibrated this way.
-- Open the device in {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %} (version 4.2.0 or newer). Under **Camera Extrinsics**, enter the approximate positions and rotations of the modules, then run the **FFC Calibration** pipeline. It refines the extrinsics from live images using Dynamic Calibration and stores the result in the device calibration.
+- Open the device in {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %} (the documented workflow uses version 4.2.8). Under **Camera Extrinsics**, enter the approximate positions and rotations of the modules, then run the **FFC Calibration** pipeline. It refines extrinsics from live images. Follow the {% link href="article://software-v3.depthai.tools.oak-viewer" scroll-to="FFC calibration" %}Viewer FFC guidance{% /link %} for requirements and setup instructions.
 
 After calibration, camera outputs carry their extrinsics relative to the device's origin camera. Continue with the {% link href="article://software-v3.depthai.depthai-components.host_nodes.stitching" scroll-to="Single device with several camera modules" %}single-device Stitching example{% /link %} to compose their views.
 
@@ -338,51 +338,48 @@ Example from our {% link href="https://github.com/luxonis/depthai-core/blob/main
 
 {% pp-content for="Dynamic Calibration (3 sensors)" %}
 
-The feature branch adds a 3-sensor example that connects `CAM_A`, `CAM_B`, and `CAM_C` to the DynamicCalibration node and reads socket-keyed outputs.
+This DepthAI **3.11.0** example collects a candidate from `CAM_A`, `CAM_B` and `CAM_C`. It requires valid starting calibration and an RGB focus position recorded in that calibration. It does not apply or persist the candidate. Keep a textured, overlapping scene still during collection.
 
 ```python
+import time
 import depthai as dai
 
 with dai.Pipeline() as pipeline:
+    device = pipeline.getDefaultDevice()
+    calibration = device.readCalibration()
     rgb = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
-    monoLeft = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
-    monoRight = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+    left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+    right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+    rgb.initialControl.setManualFocus(calibration.getLensPosition(dai.CameraBoardSocket.CAM_A))
 
-    rgbOut = rgb.requestOutput((1280, 800), fps=30)
-    monoLeftOut = monoLeft.requestFullResolutionOutput()
-    monoRightOut = monoRight.requestFullResolutionOutput()
+    worker = pipeline.create(dai.node.DynamicCalibration)
+    rgb.requestOutput((1280, 800), fps=30).link(worker.rgb)
+    left.requestFullResolutionOutput().link(worker.left)
+    right.requestFullResolutionOutput().link(worker.right)
+    coverage_queue = worker.coverageOutput.createOutputQueue()
+    result_queue = worker.calibrationOutput.createOutputQueue()
+    commands = worker.inputControl.createInputQueue()
 
-    dynCalib = pipeline.create(dai.node.DynamicCalibration)
-    rgbOut.link(dynCalib.rgb)
-    monoLeftOut.link(dynCalib.left)
-    monoRightOut.link(dynCalib.right)
-
-    coverageQueue = dynCalib.coverageOutput.createOutputQueue()
-    calibrationQueue = dynCalib.calibrationOutput.createOutputQueue()
-    inputControl = dynCalib.inputControl.createInputQueue()
-
-    inputControl.send(
-        dai.DynamicCalibrationControl.setPerformanceMode(
-            dai.DynamicCalibrationControl.PerformanceMode.OPTIMIZE_PERFORMANCE
-        )
-    )
-    inputControl.send(
-        dai.DynamicCalibrationControl.startCalibration(
-            loadImagePeriod=0.5,
-            calibrationPeriod=5.0,
-            keepCameraCenters=True,
-        )
-    )
-
-    coverage = coverageQueue.get()
-    print(coverage.coveragePerCell.keys())
-
-    result = calibrationQueue.get()
-    if result.calibrationData is not None:
-        print(result.calibrationData.calibrationDifference.pairwiseRotationDifference)
+    pipeline.start()
+    commands.send(dai.DynamicCalibrationControl.startCalibration())
+    deadline = time.monotonic() + 60
+    while pipeline.isRunning() and time.monotonic() < deadline:
+        coverage = coverage_queue.tryGet()
+        if coverage is not None:
+            print("Coverage sockets:", coverage.coveragePerCell.keys())
+        result = result_queue.tryGet()
+        if result is not None:
+            print("Calibration status:", result.info)
+            if result.calibrationData is not None:
+                print(result.calibrationData.calibrationDifference.pairwiseRotationDifference)
+                print("Candidate received; review before applying or saving.")
+                break
+        time.sleep(0.01)
+    else:
+        print("No calibration candidate within 60 seconds; check streams, overlap and scene coverage.")
 ```
 
-This workflow is especially relevant for FFC devices where calibration needs to remain consistent across more than one camera pair.
+The timeout is an application-level collection limit, not a calibration accuracy criterion. Review the result and task-specific depth checks before sending an apply command.
 
 {% /pp-content %}
 <!-- ===================================================================================================================================== -->
@@ -426,6 +423,7 @@ By combining appropriate scenery with the correct PerformanceMode, users can sig
 * **Supported devices** — Dynamic Calibration is available for:
     - All stereo OAK Series 2 cameras (excluding FFC)
     - All stereo OAK Series 4 cameras
+    - OAK4 FFC cameras via **FFC Calibration** in {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}.
 * **DepthAI version** — requires **DepthAI 3.0** or later.
 * **Re-calibrated parameters** — updates **extrinsics only;** intrinsics remain unchanged.
 * **OS support** — Available on Linux, MacOS and Windows.
