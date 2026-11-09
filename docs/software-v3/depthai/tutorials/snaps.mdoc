@@ -35,7 +35,7 @@ Field | Rule
 ---|---
 `Name` | 1–56 characters (required)
 `Files` | Max 20 files per snap (Min 1 required)
-`Tags` | Max 20 tags; each 1–56 characters
+`Tags` | Max 20 tags, including the `snap` tag that DepthAI adds to each snap (so max 19 of your own); each 1–56 characters
 `Extras` | Max 25 entries; extras.key 1–40 characters; extras.value 0–100 characters
 
 Additionally, file uploads may be rejected if they exceed team quota limits enforced by the Luxonis Hub (which can be found on your Hub billing page):
@@ -47,6 +47,9 @@ Additionally, file uploads may be rejected if they exceed team quota limits enfo
 >**Note:** Calling `sendSnap()` only validates basic parameters and queues the snap for upload. It does not guarantee that the snap has been sent to the Hub. 
 >`sendSnap()` returns a local snap ID (string) when the snap is queued successfully, and `None`/`nullopt` when it is not. A successfully queued snap does not confirm delivery or file uploads.
 >To be notified when the upload attempt finishes, pass `successCallback` and `failureCallback` arguments to `sendSnap()`.
+>
+>When you create the `EventsManager`, it gets your team's limits from the Hub in the background. Until it has them, `sendSnap()` does not queue the snap: it logs `The configuration and limits have not been successfully fetched, snap not sent` and returns `None`/`nullopt`.
+>This also occurs when no API key is set (see Authentication) or the Hub cannot be reached when the app starts. Create the `EventsManager` when your app starts, not immediately before the first `sendSnap()` call.
 
 ### Authentication
 If you are using `oakctl` to run your application, the authentication is handled on your behalf. **You do not provide an API key yourself.**
@@ -70,8 +73,10 @@ This section demonstrates creating an {% link href="article://software-v3.deptha
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-# Create the EventsManager instance
+# Create the EventsManager instance once, when the app starts
 eventMan = dai.EventsManager()
+
+# ... build and start the pipeline, get inImgFrame and inImgDetections from its output queues ...
 
 # Send snap with ImgFrame and ImgDetections
 localSnapID = eventMan.sendSnap(
@@ -90,8 +95,10 @@ localSnapID = eventMan.sendSnap(
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
-// Create the EventsManager instance
+// Create the EventsManager instance once, when the app starts
 auto eventsManager = std::make_shared<dai::utility::EventsManager>();
+
+// ... build and start the pipeline, get inImgFrame and inImgDetections from its output queues ...
 
 // Send snap with ImgFrame and ImgDetections
 auto localSnapID = eventsManager->sendSnap(
@@ -115,8 +122,10 @@ Some parameters in {% link href="article://software-v3.depthai.api.python" scrol
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-# Create the EventsManager instance
+# Create the EventsManager instance once, when the app starts
 eventMan = dai.EventsManager()
+
+# ... build and start the pipeline, get inImgFrame and inImgDetections from its output queues ...
 
 # Send snap with ImgFrame
 localSnapID = eventMan.sendSnap(
@@ -133,8 +142,10 @@ localSnapID = eventMan.sendSnap(
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
-// Create the EventsManager instance
+// Create the EventsManager instance once, when the app starts
 auto eventsManager = std::make_shared<dai::utility::EventsManager>();
+
+// ... build and start the pipeline, get inImgFrame and inImgDetections from its output queues ...
 
 // Send snap with ImgFrame
 auto localSnapID = eventsManager->sendSnap(
@@ -155,6 +166,8 @@ The `timeoutMs` parameter is optional and defaults to `0`. A value of `0` means 
 
 `waitForPendingUploads(timeoutMs)` returns `true` when all pending uploads finish. It returns `false` if the chosen timeout is reached, the connection drops, or the manager is stopped.
 
+`waitForPendingUploads()` also returns `false` at once, with the warning "exited because connection was lost", when you call it right after you create the `EventsManager`, before its first connection to the Hub. The pending snaps are then not uploaded. Create the `EventsManager` when your app starts, not just before you send a snap and exit.
+
 > **Note:** This wait can take a long time when many snaps are pending (queued or cached).
 
 ### Upload Callback Arguments (Optional)
@@ -172,8 +185,10 @@ def uploadSuccessCallback(sendSnapResult):
 def uploadFailureCallback(sendSnapResult):
     print(f"Upload of Snap: {sendSnapResult.snapName} to the hub has failed.")
 
-# Create the EventsManager instance
+# Create the EventsManager instance once, when the app starts
 eventMan = dai.EventsManager()
+
+# ... build and start the pipeline, get inImgFrame and inImgDetections from its output queues ...
 
 # Send snap with ImgFrame and ImgDetections
 localSnapID = eventMan.sendSnap(
@@ -202,8 +217,10 @@ void uploadFailureCallback(const dai::utility::SendSnapCallbackResult sendSnapRe
     " to the hub has failed." << std::endl;
 }
 
-// Create the EventsManager instance
+// Create the EventsManager instance once, when the app starts
 auto eventsManager = std::make_shared<dai::utility::EventsManager>();
+
+// ... build and start the pipeline, get inImgFrame and inImgDetections from its output queues ...
 
 // Send snap with ImgFrame and ImgDetections
 auto localSnapID = eventsManager->sendSnap(
@@ -249,8 +266,10 @@ More information can be found in the `FileGroup` class documentation.
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-# Create the EventsManager instance
+# Create the EventsManager instance once, when the app starts
 eventMan = dai.EventsManager()
+
+# ... build and start the pipeline, get inImgFrame and inImgDetections from its output queues ...
 
 # Create the FileGroup instance
 fileGroup = dai.FileGroup()
@@ -270,8 +289,10 @@ localSnapID = eventMan.sendSnap(
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
-// Create the EventsManager instance
+// Create the EventsManager instance once, when the app starts
 auto eventsManager = std::make_shared<dai::utility::EventsManager>();
+
+// ... build and start the pipeline, get inImgFrame and inImgDetections from its output queues ...
 
 // Create the FileGroup instance
 auto fileGroup = std::make_shared<dai::utility::FileGroup>();
@@ -349,7 +370,8 @@ eventsManager->setCacheIfCannotSend(true);
 
 ### Configuring the Cache Directory
 
-By default, cached snaps are stored in a default directory. To specify a custom location for the cache, use the `setCacheDir()` method:
+By default, cached snaps are stored in `/internal/private`. To specify a custom location for the cache, use the `setCacheDir()` method.
+If your app runs on a host computer, where `/internal/private` usually does not exist, set a directory that the app can write to. Otherwise, the app stops with a `filesystem error: cannot create directories` the first time it caches a snap:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -403,9 +425,11 @@ auto eventsManager = std::make_shared<dai::utility::EventsManager>("", true);
 {% /pick-panel %}
 
 The `uploadCachedOnStart` flag determines whether cached snaps persist across application restarts. If `uploadCachedOnStart` is not enabled 
-(`false` or not set) and cached data exists in local storage, it will be automatically cleared when the `EventsManager` is initialized. To 
+(`false` or not set) and cached data exists in the default cache directory (`/internal/private`), it will be automatically cleared when the `EventsManager` is initialized. To 
 preserve cached snaps across application restarts and have them uploaded to the Hub during the next run, you must explicitly set `uploadCachedOnStart` to `true`. 
 Otherwise, cached data will be deleted.
+
+The `EventsManager` clears the cache when it is created, before you can call `setCacheDir()`. A directory that you set with `setCacheDir()` is not cleared: snaps cached there in an earlier run are uploaded when the Hub can be reached, also when `uploadCachedOnStart` is `false`.
 
 ### Upload Rate Management and Upload Priority
 

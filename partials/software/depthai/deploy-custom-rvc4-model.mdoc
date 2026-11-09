@@ -1,18 +1,20 @@
 If you're using `.dlc`, you can deploy it to OAK4 by editing [NeuralNetwork example](article://software-v3.depthai.examples.neural_network.neural_network) with the following snippet:
 ```python
-nn = pipeline.create(dai.node.NeuralNetwork)
-nn.setModelPath('my_model.dlc')
-nn.setBackend("snpe") # Specify SNPE NN backend. This usually gets set under the hood
+neuralNetwork = pipeline.create(dai.node.NeuralNetwork)
+neuralNetwork.setModelPath('my_model.dlc')
+neuralNetwork.setBackend("snpe") # Specify SNPE NN backend. This usually gets set under the hood
 # Specify SNPE (RVC4) specific settings, like DSP runtime and NN performance profile
-nn.setBackendProperties({"runtime": "dsp", "performance_profile": "default"})
+neuralNetwork.setBackendProperties({"runtime": "dsp", "performance_profile": "default"})
+# Link a camera output with the input size and type of your model (OAK4 uses interleaved BGR888i)
+cameraNode.requestOutput((640, 640), dai.ImgFrame.Type.BGR888i).link(neuralNetwork.input)
 ```
 
 Or, if you're using `archive.tar.xz`, you can edit that example with this snippet:
 ```python
-cam = pipeline.create(dai.node.Camera).build(socket)
-# If your nn model requires 640x640 input size (BGR):
-cam_out = cam.requestOutput((640, 640), dai.ImgFrame.Type.BGR888p)
+cam = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+# If your NN model requires 640x640 input size (BGR). OAK4 uses interleaved BGR888i, RVC2 uses planar BGR888p:
+cam_out = cam.requestOutput((640, 640), dai.ImgFrame.Type.BGR888i)
 
 nn_archive = dai.NNArchive('./my_nn_archive.tar.xz')
-nn = pipeline.create(dai.node.NeuralNetwork).build(cam_out, nn_archive)
+neuralNetwork = pipeline.create(dai.node.NeuralNetwork).build(cam_out, nn_archive)
 ```
