@@ -1,39 +1,12 @@
 ---
 title = "World Constraints Specification"
-description = "Requirements, expected accuracy and measured results of the marker size constraint for DynamicCalibration."
+description = "Expected accuracy and measured results of the marker size constraint for DynamicCalibration."
 tags=['rvc2', 'rvc4']
 ---
 
 # World Constraints Specification
 
-This page covers the marker size constraint of {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}world constraints{% /link %}: what it changes, what it needs, how accurate the result is and what was measured on an OAK-4-D-W. For setup steps and code examples, see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}World Constraints guide{% /link %}.
-
-## What a marker size constraint does
-
-Dynamic calibration first estimates the camera orientations from image features. That estimate is weakest in the vergence, the small rotation of one camera toward or away from the other. A vergence error produces a depth error that grows with distance.
-
-A marker of known printed size gives the distance to that marker. The calibration turns the cameras so that stereo depth at the marker matches the distance implied by its size. The vergence then follows the markers, and image features keep setting the other rotations.
-
-A marker size constraint does not change:
-
-- Camera positions and baseline lengths.
-- Intrinsics, such as focal length, principal point and distortion.
-- Vertical alignment (rectification row error).
-
-## Requirements
-
-- The marker is seen by at least two calibrated cameras in the same synchronized frame set.
-- The marker is at least 25 px across in every image: the shortest side of an ArUco square, or the smallest diameter of a Luxonis Marker ring.
-- One constraint set holds markers of one type.
-- A marker id detected more than once in the same image is ignored in that image.
-- Up to `maxObservationSets` frame sets are kept (default 50).
-
-The size of a marker is defined as follows:
-
-| Marker | Size |
-| --- | --- |
-| ArUco | Side length of the black square. |
-| Luxonis Marker | Outer diameter of the lens ring. |
+This page covers the marker size constraint of {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}world constraints{% /link %}: how accurate the result is and what was measured on an OAK-4-D-W. For setup steps and code examples, see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}World Constraints guide{% /link %}.
 
 ## Expected accuracy
 
@@ -76,23 +49,7 @@ A disparity error `e` gives this relative depth error at distance `D`:
 
 On OAK-4-D-W (`f·B ≈ 43 px·m`), 0.1 px is about 0.9 % at 4 m.
 
-### Combined effect
-
-The calibration ends up with roughly the larger of the two errors.
-
-{% alert status="warning" %}
-If image features alone already give a smaller error, the constraint makes depth worse.
-{% /alert %}
-
 ## Measured results
-
-These results come from real captures with one OAK-4-D-W.
-
-### Test setup
-
-- 34 calibration captures in office scenes, scored on depth tests at 1–8 m.
-- Each calibration used the size constraint of one marker only, with the sizes as written down when capturing.
-- The score is the mean absolute depth error over 1–8 m. Without markers, dynamic calibration gave 3.51 % (median).
 
 ### One marker per calibration
 
@@ -105,25 +62,11 @@ These results come from real captures with one OAK-4-D-W.
 | ArUco, 45–70 px | 0.8–2.0 m | 3.84 % | 4.08 % | 4 of 10 |
 | ArUco, > 70 px | 0.8–1.3 m | 4.12 % | 8.94 % | 1 of 9 |
 
-### All markers of one type together
-
-Using all markers of one type in a capture together, with the 25 px minimum:
-
-| Markers | Median error without | Median error with markers | Captures that got worse |
-| --- | --- | --- | --- |
-| Luxonis Marker | 4.25 % | 1.59 % | 1 of 14 |
-| ArUco | 4.25 % | 4.21 % | 9 of 14 |
-
-### Effect of size accuracy
-
-The written-down sizes were off by about 0.2–1.9 %. With sizes corrected to their true value, every row of the table in {% link href="scroll-to://One marker per calibration" %}One marker per calibration{% /link %} improved, to 0.8–1.2 % for Luxonis Markers and 0.9–3.2 % for ArUco. The true sizes were estimated from triangulation, so this is a best case. Most of the gap between the two sets of results comes from size accuracy, not from the markers.
-
 ## Recommendations
 
 - **Measure the printed size with a ruler to 0.5 mm or better.** This matters more than any other choice. Printer scaling alone can be off by 1–2 %.
 - **Prefer Luxonis Markers.** At the same pixel size, their noise is 2–4 times lower than that of ArUco markers.
-- **Place each marker so it is 25–70 px across.** The table below gives the distance range on OAK-4-D-W at 1280×800 (`f ≈ 572 px`).
-- **Avoid ArUco markers larger than 70 px.**
+- **Place each marker so it is 25–70 px across.**
 - **With an uncertain size, place the marker farther away.** The effect of the size error falls as `1/Z`.
 - **Use several markers at different positions to average out detection noise.** They do not average out a shared size error, for example from the same printer.
 
@@ -132,11 +75,5 @@ The written-down sizes were off by about 0.2–1.9 %. With sizes corrected to th
 | 10 cm | 0.8–2.3 m |
 | 15 cm | 1.2–3.4 m |
 | 20 cm | 1.6–4.6 m |
-
-## Limitations
-
-- **No check on the given size.** A wrong size produces a wrong calibration and nothing reports it.
-- **One measured device.** The numbers come from one OAK-4-D-W, one set of printed markers and office scenes. The relations in {% link href="scroll-to://Expected accuracy" %}Expected accuracy{% /link %} apply to any device; the measured tables do not.
-- **False Luxonis Marker detections next to ArUco markers.** When both types share a board, the Luxonis Marker detector can report a marker inside an ArUco square (4.7 % of detections in the tested captures). The duplicate-id rule removes it only while the real marker is also detected in the same image.
 
 {% partial file="software/footer-short" /%}
