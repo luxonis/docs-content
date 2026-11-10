@@ -1,79 +1,104 @@
 ---
-title = "World Constraints Specification"
-description = "Expected accuracy and measured results of the marker size constraint for DynamicCalibration."
-tags=['rvc2', 'rvc4']
+title = "Marker calibration accuracy"
+description = "Error estimates, detection limits, and reported results for the DynamicCalibration marker size constraint."
+tags = ['rvc2', 'rvc4']
 ---
 
-# World Constraints Specification
+# Marker calibration accuracy
 
-This page covers the marker size constraint of {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}world constraints{% /link %}: how accurate the result is and what was measured on an OAK-4-D-W. For setup steps and code examples, see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}World Constraints guide{% /link %}.
+Marker measurements can improve depth accuracy, but they do not guarantee a fixed error percentage. The result depends on measurement precision, marker detection, and the camera geometry.
 
-## Expected accuracy
+This page covers the **known marker size constraint**. The numerical results below do not establish accuracy for marker-to-marker or marker-to-camera distance constraints. For marker preparation, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}Calibration markers{% /link %}. For API configuration, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}Use markers with DynamicCalibration{% /link %}.
 
-Two error sources set the result: an error in the size you give, and detection noise. The relations in this section apply to any device and use this notation:
+## Operating limits
 
-- `B`: baseline (m)
-- `f`: focal length (px)
-- `S`: printed marker size (m)
-- `Z`: distance of the marker from the camera (m)
-- `D`: distance at which depth is measured (m)
+| Requirement or limit | Behavior |
+| --- | --- |
+| DepthAI version | Requires a build newer than `3.12.0` with world constraints support. |
+| Image size | A marker must be at least **25 px** across in every participating image. Smaller detections are ignored. |
+| Camera visibility | A marker must be observed in at least two calibration cameras in the same synchronized image set. |
+| Duplicate IDs | If an ID occurs twice in an image, both detections are ignored. |
+| Marker types | One type per configuration; one dictionary for ArUco/AprilTag. |
+| Observation history | The node retains the 50 most recent image sets with marker detections. |
+| Parameters changed by marker refinement | Camera orientations. Camera centers and baseline lengths remain fixed. |
 
-The size of the marker in the image is:
+These are acceptance rules, not accuracy guarantees. Good detections still require sharp, well-lit images and correctly measured prints.
 
-{% formula latex="p = \\frac{f \\cdot S}{Z}" /%}
+## Estimate the error
 
-### Error in the given size
+There are two main contributions: an error in the size entered into DepthAI, and noise in the detected marker geometry. The equations below are **small-error approximations** for the marker-related depth error. They do not include every source of stereo depth error.
 
-If the given size is off by a relative error `ε`, the relative depth error at distance `D` is:
+| Symbol | Meaning | Unit |
+| --- | --- | --- |
+| `B` | Stereo baseline length. | m |
+| `f` | Focal length at the calibration image resolution. | px |
+| `S` | Actual printed marker size. | m |
+| `Z` | Marker distance along the camera's optical axis. | m |
+| `D` | Distance at which you want to measure depth. | m |
+| `ε` | Relative size error: `(entered size − actual size) / actual size`. | Fraction |
+| `e` | Equivalent disparity error from marker detection. | px |
 
-{% formula latex="\\text{relative depth error} = \\varepsilon \\cdot \\frac{D}{Z}" /%}
+A marker facing the camera occupies approximately `p = f × S / Z` pixels. Its physical size alone does not determine accuracy: the same print produces fewer pixels when it is farther away.
 
-- At the marker's own distance, the depth is off by exactly `ε`. At twice that distance, it is off by `2ε`.
-- This error does not depend on the marker's size, only on where the marker stands. In vergence terms the error is `B·ε/Z`, which was confirmed to within 1 % in tests: median measured/predicted ratio 0.99, 10–90 % range 0.90–1.03.
-- To keep this error below `e_max` at distance `D`, the size must be known to `ε ≤ e_max · Z / D`. For example, with a marker at 2 m and at most 1 % error at 8 m, `ε ≤ 0.25 %`: 0.25 mm on a 10 cm marker, 0.4 mm on a 15 cm one.
-- A size error measured in millimeters matters less on a larger marker (`ε = δ/S`).
+### Error in the entered size
 
-### Detection noise
+The magnitude of the relative depth error from a size error is approximately:
 
-Detection noise depends on the marker's size in pixels. The table gives the median vergence error from a single marker observed in about 20–25 frames, with the exact size given. It was measured on simulated captures that reproduce an OAK-4-D-W and is expressed as an equivalent disparity error.
+{% formula latex="\\left|\\frac{\\Delta D}{D}\\right| \\approx |\\varepsilon| \\frac{D}{Z}" /%}
 
-| Pixel size | Luxonis Marker | ArUco |
+At the marker's distance, a 1% size error contributes about 1% depth error. At twice that distance, it contributes about 2%. Several markers printed with the same scaling error do not remove this bias.
+
+To keep this contribution below a fractional error budget `r`, the size must be known to:
+
+{% formula latex="|\\varepsilon| \\leq r \\frac{Z}{D}" /%}
+
+**Example:** a marker at `Z = 2 m`, with at most `r = 0.01` (1%) depth error at `D = 8 m`, needs a size known to `0.0025` (0.25%). That is **0.25 mm on a 100 mm marker**, or **0.375 mm on a 150 mm marker**. Detection noise still consumes additional error budget.
+
+For a fixed absolute measurement uncertainty `δ`, the relative size uncertainty is `|ε| = δ / S`. A larger print therefore makes that measurement uncertainty less significant. Placing a marker farther away reduces the effect of size bias, but also reduces its pixel size. Use the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" scroll-to="Place the markers" %}placement guidance{% /link %} to check that tradeoff.
+
+The corresponding small-angle vergence error is approximately `B × ε / Z` radians. The previous size-error test summary reported a median measured/predicted ratio of **0.99**, with a 10th–90th percentile range of **0.90–1.03**.
+
+### Noise in marker detection
+
+The following results come from **simulated captures reproducing OAK-4-D-W geometry**. They report median vergence error, expressed as an equivalent disparity error, for one marker observed across about **20–25 frames**, with its exact size supplied.
+
+| Marker size in image | Luxonis Marker | ArUco |
 | --- | --- | --- |
 | < 30 px | 0.08–0.11 px | 0.18–0.23 px |
 | 30–70 px | 0.05 px | 0.08 px |
 | > 70 px | 0.025 px | 0.22 px |
 
-A disparity error `e` gives this relative depth error at distance `D`:
+The `< 30 px` label is the reported test bucket. It does not change the runtime rule: detections below 25 px are ignored. These are multi-frame simulation results, not per-frame detection tolerances or device-wide guarantees. No AprilTag-specific results are provided.
 
-{% formula latex="\\text{relative depth error} = \\frac{e \\cdot D}{f \\cdot B}" /%}
+An equivalent disparity error `e` contributes approximately:
 
-On OAK-4-D-W (`f·B ≈ 43 px·m`), 0.1 px is about 0.9 % at 4 m.
+{% formula latex="\\left|\\frac{\\Delta D}{D}\\right| \\approx \\frac{|e| \\cdot D}{f \\cdot B}" /%}
 
-## Measured results
+For the OAK-4-D-W setup in the test summary, `f × B ≈ 43 px·m`. An error of **0.1 px** therefore contributes about **0.93% at 4 m**. Recalculate with your own focal length and baseline; the example does not apply unchanged to other models or resolutions.
 
-### One marker per calibration
+{% gap height=24 /%}
 
-| Marker in image | Distance | Without | With marker | Improved |
-| --- | --- | --- | --- | --- |
-| Luxonis Marker, 25–45 px | 1.3–3.2 m | 4.68 % | 1.49 % | 21 of 21 |
-| Luxonis Marker, 45–70 px | 0.8–1.8 m | 3.84 % | 2.98 % | 6 of 8 |
-| Luxonis Marker, > 70 px | 0.8–1.1 m | 4.30 % | 2.01 % | 7 of 8 |
-| ArUco, 25–45 px | 1.3–3.2 m | 4.72 % | 3.45 % | 14 of 18 |
-| ArUco, 45–70 px | 0.8–2.0 m | 3.84 % | 4.08 % | 4 of 10 |
-| ArUco, > 70 px | 0.8–1.3 m | 4.12 % | 8.94 % | 1 of 9 |
+## Reported calibration results
 
-## Recommendations
+The existing OAK-4-D-W test summary reports the following comparison using **one marker per calibration**. The distance column is the marker placement range. “Improved” counts calibrations with lower reported depth error after using the marker.
 
-- **Measure the printed size with a ruler to 0.5 mm or better.** This matters more than any other choice. Printer scaling alone can be off by 1–2 %.
-- **Prefer Luxonis Markers.** At the same pixel size, their noise is 2–4 times lower than that of ArUco markers.
-- **Place each marker so it is 25–70 px across.**
-- **With an uncertain size, place the marker farther away.** The effect of the size error falls as `1/Z`.
-- **Use several markers at different positions to average out detection noise.** They do not average out a shared size error, for example from the same printer.
+| Marker | Size in image | Marker distance | Depth error without marker | Depth error with marker | Improved |
+| --- | --- | --- | --- | --- | --- |
+| Luxonis Marker | 25–45 px | 1.3–3.2 m | 4.68% | 1.49% | 21 / 21 |
+| Luxonis Marker | 45–70 px | 0.8–1.8 m | 3.84% | 2.98% | 6 / 8 |
+| Luxonis Marker | > 70 px | 0.8–1.1 m | 4.30% | 2.01% | 7 / 8 |
+| ArUco | 25–45 px | 1.3–3.2 m | 4.72% | 3.45% | 14 / 18 |
+| ArUco | 45–70 px | 0.8–2.0 m | 3.84% | 4.08% | 4 / 10 |
+| ArUco | > 70 px | 0.8–1.3 m | 4.12% | 8.94% | 1 / 9 |
 
-| Marker size | Distance range |
-| --- | --- |
-| 10 cm | 0.8–2.3 m |
-| 15 cm | 1.2–3.4 m |
-| 20 cm | 1.6–4.6 m |
+**Limits of this comparison:** the available summary does not specify the depth evaluation distance, error aggregation method, or dataset revision. These values illustrate the observed behavior; they do not define a guaranteed accuracy specification. The marker distances in this table are not depth evaluation distances.
+
+Luxonis Markers improved more of the reported calibrations. ArUco sometimes made the result worse, especially above 70 px. The comparison supports preferring Luxonis Markers and starting within the **25–70 px** range; it does not establish that increasing print size always improves depth.
+
+## Validate your setup
+
+Use an independent physical reference at the distances your application needs to measure. Compare depth before and after calibration under the same scene and pipeline settings. A distance inferred from the same marker used for calibration is not an independent accuracy check.
+
+Repeat the check across the working field of view and distance range. Accept the calibration against your application's error limit. Marker observations, a successful optimization, and a small reported rotation change each describe part of the process; none alone proves the resulting depth accuracy.
 
 {% partial file="software/footer-short" /%}
