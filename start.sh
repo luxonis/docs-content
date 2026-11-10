@@ -63,6 +63,11 @@ run_local() {
     echo "Installing runtime dependencies..." >&2
     npm ci --prefix "$RUNTIME_DIR"
   fi
+  # The content bundle build (scripts/build-bundle.mjs) imports content dependencies.
+  if [ ! -f "$CONTENT_DIR/node_modules/.package-lock.json" ]; then
+    echo "Installing content dependencies..." >&2
+    npm ci --prefix "$CONTENT_DIR"
+  fi
 
   cd "$RUNTIME_DIR"
   exec env DOCS_CONTENT_DIR="$CONTENT_DIR" PORT="$PORT" node tools/dev-worker-local-files.mjs
@@ -113,7 +118,7 @@ docker run \
   -v "$CONTENT_NODE_MODULES_VOLUME:/content/node_modules" \
   -v "$NPM_CACHE_VOLUME:/npm-cache" \
   "$IMAGE" \
-  sh -lc 'if [ ! -d node_modules/@shadow-panda/preset ]; then npm ci; fi; node tools/dev-worker-local-files.mjs'
+  sh -lc 'if [ ! -d node_modules/@shadow-panda/preset ]; then npm ci; fi; if [ ! -f /content/node_modules/.package-lock.json ]; then echo "Installing content dependencies..." >&2; npm ci --omit=dev --prefix /content; fi; node tools/dev-worker-local-files.mjs'
 
 STATUS="$?"
 trap - INT TERM EXIT

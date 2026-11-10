@@ -89,6 +89,12 @@ if (-not (Test-Path (Join-Path $runtimeDir "node_modules\@shadow-panda\preset"))
   npm.cmd ci --prefix $runtimeDir
 }
 
+# The content bundle build (scripts/build-bundle.mjs) imports content dependencies.
+if (-not (Test-Path (Join-Path $contentDir "node_modules\.package-lock.json"))) {
+  Write-Host "Installing content dependencies..."
+  npm.cmd ci --prefix $contentDir
+}
+
 $env:DOCS_CONTENT_DIR = $contentDir
 $env:PORT = $port
 if ([string]::IsNullOrWhiteSpace($env:CONTENT_RELEASE_ID)) {
