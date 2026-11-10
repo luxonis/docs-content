@@ -14,20 +14,22 @@ Viewer shows one pair at a time. Simultaneous front and rear processing requires
 
 {% video src="software/depthai/multi-camera/dual-stereo-walkthrough.webm" autoplay=true loop=true muted=true playsinline=true /%}
 
-{% collapse title="Required parts and tools" %}
+## What you need
 
-| Item | Quantity and role |
-|------|-------------------|
-| OAK4 FFC with cooling | 1 baseboard |
-| Compatible stereo camera modules | 4 modules, matched in sensor and optics within each pair |
-| Compatible FFC cables | 4, long enough to reach both sides without tension |
-| Rigid rail, module holders and fasteners | 1 rigid fixture and 4 holders, allowing two opposite viewing directions |
-| Power and host connection | Power and network connection as described in {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}Getting Started{% /link %} |
-| Computer with OAK Viewer; ruler or caliper | Configure the rig and measure camera positions |
+**Hardware**
 
-Select modules from the {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="OAK4 FFC Getting Started-Supported camera modules" %}supported module list{% /link %}. Select holders against your modules' mounting-hole patterns.
+- 1× [OAK4 FFC](https://shop.luxonis.com/products/oak-4-ffc) baseboard
+- 4× stereo camera modules, matched in sensor and optics within each pair, for example [OAK-FFC-V2-OV9282](https://shop.luxonis.com/products/oak-ffc-v2-ov9282?Configuration=Standard+%C2%B7+Mono+%C2%B7+Fixed+focus) or [OAK-FFC-V2-OG05-M](https://shop.luxonis.com/products/oak-ffc-v2-og05?Configuration=Standard+%C2%B7+Mono+%C2%B7+Fixed+focus). See all {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="OAK4 FFC Getting Started-Supported camera modules" %}supported camera modules{% /link %}.
+- 4× FFC cables, which come with the camera modules
+- 1× [OAK-FFC Kit](https://shop.luxonis.com/products/oak-ffc-kit) or another rigid rail with 4 module holders
+- Power supply and network connection, as described in {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}Getting Started{% /link %}
 
-{% /collapse %}
+**Tools**
+
+- Computer with OAK Viewer
+- Ruler or caliper
+
+You can configure the OAK4 FFC together with its camera modules in the [Luxonis shop](https://shop.luxonis.com/products/oak-4-ffc).
 
 ## Assemble and wire the rig
 
@@ -35,7 +37,7 @@ Select modules from the {% link href="article://hardware.platform.deploy.oak4-ff
 
 | Sockets | Role | Orientation |
 |---------|------|-------------|
-| `CAM_B` + `CAM_C` | Front stereo pair; `CAM_B` is the calibration root | Both upright, facing forward, with overlapping views |
+| `CAM_B` + `CAM_C` | Front stereo pair | Both upright, facing forward, with overlapping views |
 | `CAM_D` + `CAM_E` | Rear stereo pair | Both upright, facing backward, with overlapping views |
 
 Label left/right looking in each pair's viewing direction.
@@ -44,7 +46,7 @@ Label left/right looking in each pair's viewing direction.
 
 {% procedure %}
 {% procedure-step title="Mount the two opposing pairs" %}
-Disconnect power. Secure the cooled baseboard and holders. Keep each pair on one rigid part, with both modules upright; turn the rear pair backward.
+Disconnect power. Secure the baseboard and holders. Keep each pair on one rigid part, with both modules upright; turn the rear pair backward.
 {% /procedure-step %}
 {% procedure-step title="Choose baselines and record the geometry" %}
 Choose each pair's baseline for its working distance. Tighten the holders, then measure each camera center's X/Y/Z offset from `CAM_B` in centimeters, including the separation between front and rear mounting planes.
@@ -59,29 +61,18 @@ Power the rig and connect it to the computer's network. Inspect all four streams
 
 ## Configure extrinsics in OAK Viewer
 
-Keep `CAM_B` as the root at zero. Enter every other camera's position and orientation relative to it.
-
 1. Click **Connect** on the device card.
 1. Back up the existing calibration. In the sidebar, under **Device**, click **FFC Calibration**, then click **Reset Extrinsics**.
-1. Keep **Calibration root** set to your root camera.
-1. Select the second front camera, keep **Relative to** set to the root, and enter its measured translation. Leave the rotation at zero, because it faces the same way as the root.
-1. Select each rear camera and enter its measured translation. Then set its orientation to match the backward-facing, upright module. Use the 3D view to check both the viewing cone and the physical top marker before saving.
+1. Select `CAM_C`, keep **Relative to** set to `CAM_B`, and enter its measured translation in centimeters. Leave the rotation at zero, because it faces the same way as `CAM_B`.
+1. Select `CAM_D` and `CAM_E` and enter their measured translations. Translations use {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}RDF axes{% /link %} (+X right, +Y down, +Z forward), so the rear cameras, mounted behind `CAM_B`, have a negative Z translation. Set their orientation to match the backward-facing, upright modules.
 1. Check that the 3D view matches the physical layout of your rig. The yellow tab on each camera marks its physical top, and the view cone shows the direction it faces.
 1. Click **Save and Start Calibration**. OAK Viewer saves the extrinsics and starts Dynamic Calibration.
 
 {% img src="software/depthai/multi-camera/dual-stereo-extrinsics.webp" alt="OAK Viewer Reset Extrinsics 3D view with two forward-facing and two backward-facing cameras" preview=true /%}
 
-Translations are in centimetres on {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}RDF axes{% /link %}: +X right, +Y down, +Z forward. A camera mounted behind the root has a negative Z translation.
-
-{% alert status="warning" title="Translation accuracy matters" %}
-Enter measured camera-center positions. Incorrect spacing can cause calibration failure or incorrect depth scale.
-{% /alert %}
-
 ## Run Dynamic Calibration
 
-OAK Viewer processes the pairs one after another: group 1 is the front pair and group 2 is the rear pair. For each active group, point that pair at a textured scene and move the rig slowly to fill the coverage grid. Front and rear scenes can differ; overlap is required within each pair.
-
-Confirm **both groups** finish successfully. Viewer flashes the calibration to the device. Open **Calibration Details** to compare the pairwise errors and rotation changes before and after calibration. For scene examples and troubleshooting, see {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="OAK4 FFC Getting Started-Connect in OAK Viewer-Calibrate a stereo pair in Viewer" %}Calibrate a stereo pair in Viewer{% /link %}.
+Follow {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="OAK4 FFC Getting Started-Connect in OAK Viewer-Calibrate a stereo pair in Viewer" %}Calibrate a stereo pair in Viewer{% /link %}. Viewer calibrates the front pair first and then the rear pair; point each pair at a textured scene while its group is active, and confirm **both groups** finish successfully.
 
 ## View depth from both pairs
 
