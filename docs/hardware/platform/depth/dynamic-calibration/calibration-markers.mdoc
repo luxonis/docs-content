@@ -1,6 +1,6 @@
 ---
 title = "Calibration markers"
-description = "Choose, print, measure, and place markers for DynamicCalibration."
+description = "Choose, size, print, and place markers for DynamicCalibration. Includes a marker size calculator."
 tags = ['rvc2', 'rvc4']
 ---
 
@@ -46,6 +46,48 @@ IDs must belong to the selected dictionary.
 
 ArUco and AprilTag artwork can be generated with OpenCV's {% link href="https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html" %}marker generation tools{% /link %}. The image above identifies the supported patterns; use marker artwork rather than printing a screenshot of this page.
 
+## Calculate the marker size
+
+A marker must be **at least 25 pixels across in each camera image** used for the constraint. Smaller detections are ignored. This means the shortest square side for ArUco/AprilTag, or the smallest ring diameter for a Luxonis Marker.
+
+Use the farthest planned marker distance and the focal length at the resolution sent to DynamicCalibration. For cameras with different focal lengths or viewpoints, calculate each view and use the largest required print size.
+
+{% marker-size-calculator /%}
+
+The calculator gives a geometric minimum and a print size for your chosen pixel target. The default target of **40 px** adds margin above the 25 px cutoff; it is a planning choice, not a measured accuracy guarantee. The reported setup guidance is **25–70 px**, with Luxonis Markers preferred for known-size measurements.
+
+### Calculator inputs and formula
+
+| Input | Meaning |
+| --- | --- |
+| Distance `Z` (m) | Marker distance along the camera's optical axis. Use the farthest planned position. |
+| Focal length `f` (px) | Use the smaller of `fx` and `fy` at the actual calibration input resolution. |
+| Pixel target `p` (px) | Desired size of the shortest side or smallest diameter in the image. Must be at least 25 px. |
+| Viewing angle `θ` (degrees) | Angle between the marker's normal and the viewing direction: 0° means facing the camera. |
+
+For a marker facing the camera, `S = p × Z / f`, where `S` is the printed size in meters. The calculator estimates tilt with `S ≈ p × Z / (f × cos θ)` and rounds the planned print size **up** to the next millimeter. The minimum uses `p = 25`; the planned print size uses your pixel target.
+
+For example, at `Z = 2 m` and `f = 800 px`, a marker facing the camera needs to be at least **62.5 mm** across to reach 25 px. A **100 mm** marker reaches the default 40 px target.
+
+This projection estimate assumes a small, flat marker and does not model lens distortion, blur, glare, or occlusion. Keep markers facing the cameras where possible and check their actual image size after mounting. A larger marker is not automatically more accurate; see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}size-dependent test results{% /link %}.
+
+### Find the focal length
+
+Read the intrinsics for the camera socket and image dimensions used by your calibration pipeline. Changing resolution or cropping changes the applicable focal length.
+
+```python
+import depthai as dai
+
+with dai.Device() as device:
+    calibration = device.readCalibration()
+    intrinsics = calibration.getCameraIntrinsics(
+        dai.CameraBoardSocket.CAM_B, 1280, 800
+    )
+    print("Focal length for the calculator:", min(intrinsics[0][0], intrinsics[1][1]))
+```
+
+{% gap height=24 /%}
+
 ## Print and measure
 
 Print sharp, high-contrast artwork on flat, rigid material. Leave a white margin around the pattern and keep it free of glare, folds, or stretching.
@@ -67,7 +109,7 @@ You can provide any of these measurements. One is enough to define a constraint;
 ## Place the markers
 
 - **Keep each marker visible in at least two calibration cameras at once.** The observations must come from the same synchronized image set.
-- **Check the smallest image.** Each participating view must reach 25 px. Check the farthest distance and largest expected tilt.
+- **Check the smallest image.** Each participating view must reach 25 px. Use the calculator at the farthest distance and largest expected tilt.
 - **Use unique IDs.** If the same ID appears twice in one image, both detections are ignored.
 - **Keep the markers fixed during collection.** Secure the prints before starting calibration.
 - **Spread several markers across the shared field of view.** Multiple observations can reduce detection noise, but cannot remove a shared printing or measurement error.
