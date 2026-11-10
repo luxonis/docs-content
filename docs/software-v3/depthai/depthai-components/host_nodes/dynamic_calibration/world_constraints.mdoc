@@ -1,223 +1,107 @@
 ---
-title = "World Constraints"
-description = "Give DynamicCalibration a metric reference: put fiducial markers in the scene, measure them, describe the measurements and hand them to the calibration."
-tags=['rvc2', 'rvc4']
+title = "Use markers with DynamicCalibration"
+description = "Pass measured marker sizes and distances to DepthAI world constraints, run DynamicCalibration, and check that the measurements were used."
+tags = ['rvc2', 'rvc4']
 ---
 
-# World constraints for DynamicCalibration
+# Use markers with DynamicCalibration
 
-World constraints give {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration{% /link %} a few real measurements from your scene, taken on printed markers.
+Load your measured marker sizes or distances with `setWorldConstraintsFromFile()` before the pipeline starts. These measurements are called **world constraints**. DepthAI detects the markers in synchronized camera images and uses the measurements to refine the calibration.
 
-Use this page when you can place markers in view of the cameras and want the recalibrated depth to match real distances. You add one description of the markers to your pipeline; commands, outputs and result messages stay as they are.
+This guide covers marker preparation, configuration, and calibration checks. For expected accuracy and measured results, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}Marker calibration accuracy{% /link %}.
 
-{% video src="software/depthai/nodes/world-constraints/marker-detection.webm" inline=true alt="A camera stream with ArUco markers and Luxonis Markers on a board that moves toward the camera. Each detected marker is outlined and labeled with its id and its size in pixels. The outlines turn from red to green as the markers grow." caption="Both supported marker kinds detected in a camera stream. Each label shows the marker id and its size in the image. Far away, the markers are below 25 px and are ignored (red); closer, they are large enough to be used (green)." /%}
+## Before you start
 
-{% alert status="info" %}
-World constraints need a DepthAI version newer than `3.12.0`.
-{% /alert %}
+- Use a DepthAI build **newer than `3.12.0`** that includes the world constraints APIs below. They are not available in `3.12.0` itself.
+- Start with a working {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration pipeline{% /link %} and valid camera calibration.
+- Keep each marker visible in at least two synchronized calibration images, at least 25 px across in each. Use unique IDs and keep the markers fixed during collection.
 
-Adding world constraints takes four steps:
+## Why use markers?
 
-1. {% link href="scroll-to://Put markers in the scene" %}Put markers in the scene{% /link %}.
-2. {% link href="scroll-to://Measure" %}Measure{% /link %} a distance or a marker size.
-3. {% link href="scroll-to://Describe the measurements" %}Describe the measurements{% /link %} in a JSON file or in code.
-4. {% link href="scroll-to://Hand the description to the calibration" %}Hand the description to the calibration{% /link %} and calibrate as before.
+{% link href="article://hardware.platform.depth.dynamic-calibration" %}DynamicCalibration{% /link %} normally uses matching features in camera images. It can restore stereo alignment without a printed target.
 
-## Put markers in the scene
+However, good image alignment alone does not ensure accurate depth. A small change in the angle between the cameras can shift depth measurements while leaving little visible alignment error. A marker with a measured size, or a measured distance between markers, gives the calibration a physical reference for correcting this error.
 
-Two kinds of markers are supported. Use one kind per description.
+In DepthAI, these measurements are called **world constraints**. They refine camera orientations while keeping camera centers and baseline lengths fixed. They do not replace factory calibration or correct an incorrect baseline.
 
-- **ArUco and AprilTag markers** from one dictionary, `DICT_4X4_50` by default. Any ArUco generator can produce them.
-- **Luxonis Markers**, the Luxonis lens logo as a ring marker. Six markers exist, with ids `0` to `5`.
+{% gap height=24 /%}
 
-{% img src="software/depthai/nodes/world-constraints/marker-types.webp" alt="Six ArUco markers of the dictionary DICT_4X4_50 and the six Luxonis Markers, each labeled with its id." preview=true /%}
+## Choose a marker
 
-Print the markers on flat, rigid material and place them so that:
+Use one marker type per world constraints configuration.
 
-- **Two cameras see each marker.** A marker counts only when at least two of the cameras you calibrate see it in the same synchronized frame.
-- **Each marker is at least 25 px across in every image.** This is the shortest side of an ArUco square or the smallest diameter of a Luxonis Marker ring. Smaller markers are ignored.
-- **Each id appears once.** Two markers with the same id in one image are both ignored.
-- **Markers do not move** while the calibration collects images.
-
-To estimate how large a marker appears, multiply its size by the focal length in pixels and divide by its distance. With a focal length of 800 px, a 10 cm marker at 2 m is 40 px across. You can read the focal length from the device calibration:
-
-```python
-calibration = device.readCalibration()
-intrinsics = calibration.getCameraIntrinsics(
-    dai.CameraBoardSocket.CAM_B, 1280, 800
-)
-focal_length_px = intrinsics[0][0]
-```
-
-## Measure
-
-One measurement is enough. If you give several, the calibration fits them together.
-
-{% img src="software/depthai/nodes/world-constraints/measurements.svg" alt="Top view of a scene with two markers and a device with three cameras. One line joins the centers of the two markers, one joins a marker center to the middle camera, and one spans the side of a marker." /%}
-
-| Measurement | What to measure | Key in the description |
+| Marker | Supported IDs or dictionary | Size to measure |
 | --- | --- | --- |
-| Marker to marker | The distance between the centers of two markers. | `markerDistances` |
-| Marker to camera | The distance from the center of a marker to a camera, measured to the center of its lens. | `socketDistances` |
-| Marker size | ArUco: the side of the black square. Luxonis Marker: the outer diameter of the ring. | `markerSizes` |
+| **Luxonis Marker** | Six ring markers, IDs `0`–`5`. | Outer diameter of the ring. |
+| **ArUco** | One ArUco dictionary per configuration. Default: `DICT_4X4_50`. | Side length of the outer black square, excluding the white margin. |
+| **AprilTag** | An AprilTag dictionary supported by `dai.ArucoDictionary`, selected through the ArUco marker type. | Side length of the outer black square, excluding the white margin. |
 
-- A marker size needs no tape measure in the scene: the printed size tells each camera how far away the marker is.
-- Measure the size on the printed marker with a ruler. Printers often rescale a page, so the printed size can differ from the size in the file. The {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}specification{% /link %} shows how accurately the size must be known.
-- The camera of a marker-to-camera distance can be any calibrated camera of the device, including one that is not an input of the calibration, such as `CAM_A` next to a `CAM_B` and `CAM_C` pair.
+{% collapse title="Supported dictionaries" %}
 
-## Describe the measurements
+ArUco families: `DICT_4X4`, `DICT_5X5`, `DICT_6X6`, and `DICT_7X7`, each with `_50`, `_100`, `_250`, or `_1000` suffixes, plus `DICT_ARUCO_ORIGINAL`.
 
-Write the measurements into a JSON file. This file describes the scene from the picture above:
+AprilTag dictionaries: `DICT_APRILTAG_16h5`, `DICT_APRILTAG_25h9`, `DICT_APRILTAG_36h10`, and `DICT_APRILTAG_36h11`.
 
-```json
-{
-    "markerType": "aruco",
-    "arucoDictionary": "DICT_4X4_50",
-    "lengthUnit": "m",
-    "markerDistances": [
-        {"markers": [37, 43], "distance": 0.84}
-    ],
-    "socketDistances": [
-        {"marker": 37, "socket": "CAM_A", "distance": 1.68}
-    ],
-    "markerSizes": [
-        {"marker": 43, "size": 0.15}
-    ]
-}
-```
+IDs must belong to the selected dictionary.
 
-| Key | Meaning |
-| --- | --- |
-| `markerType` | `"aruco"` (default) or `"luxonis"`. |
-| `arucoDictionary` | The dictionary the ArUco markers come from. Default `"DICT_4X4_50"`. Not used for Luxonis Markers. |
-| `lengthUnit` | Unit of every distance and size in the file: `"m"` (default), `"cm"`, `"mm"` or `"in"`. |
-| `markerDistances` | Distances between the centers of two markers. |
-| `socketDistances` | Distances from a marker center to a camera socket. |
-| `markerSizes` | Printed sizes of markers. |
-| `markers` | Optional list of the marker ids that belong to the scene. When it is given, every measurement must use an id from this list. |
+{% /collapse %}
 
-Any of the three lists can be left out. For Luxonis Markers, set the marker type and use the ids `0` to `5`:
+{% img src="software/depthai/nodes/world-constraints/marker-types.webp" alt="Examples of ArUco markers from DICT_4X4_50 and all six Luxonis ring markers, labeled with their IDs." preview=true /%}
+
+**Prefer Luxonis Markers for the known-size constraint.** They produced lower detection noise in the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}reported comparison{% /link %}. ArUco and AprilTag are useful when your scene already uses those markers. Match the configured dictionary to the printed pattern; an ID alone does not identify a dictionary.
+
+ArUco and AprilTag artwork can be generated with OpenCV's {% link href="https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html" %}marker generation tools{% /link %}. The image above identifies the supported patterns; use marker artwork rather than printing a screenshot of this page.
+
+## Print and measure
+
+Print sharp, high-contrast artwork on flat, rigid material. Leave a white margin around the pattern and keep it free of glare, folds, or stretching.
+
+Disable **Fit to page** when printing, then measure the actual print. Enter that measured size in DepthAI. The nominal size in the file is not sufficient: printer scaling can introduce a shared error across every marker.
+
+The required measurement precision depends on your depth accuracy target. For example, a marker at 2 m used to target at most 1% depth error at 8 m needs a size known to approximately **0.25%**. On a 100 mm marker, that is **0.25 mm**. This is the size-error contribution alone; detection noise adds another error. See the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}accuracy calculation{% /link %} before choosing a measurement tool.
+
+You can provide any of these measurements. One is enough to define a constraint; several measurements are fitted together.
+
+{% img src="software/depthai/nodes/world-constraints/measurements.svg" alt="Three supported measurements: marker center to marker center, marker center to a camera, and the printed size of a marker." /%}
+
+| Measurement | Measure between | DepthAI field |
+| --- | --- | --- |
+| Marker size | The edges defined in the marker table above. | `markerSizes` |
+| Marker to marker | The centers of two markers. | `markerDistances` |
+| Marker to camera | A marker center and the camera's optical center. The lens center is an accessible approximation; account for its offset when precision matters. | `socketDistances` |
+
+## Place the markers
+
+- **Keep each marker visible in at least two calibration cameras at once.** The observations must come from the same synchronized image set.
+- **Check the smallest image.** Each participating view must reach 25 px. Check the farthest distance and largest expected tilt.
+- **Use unique IDs.** If the same ID appears twice in one image, both detections are ignored.
+- **Keep the markers fixed during collection.** Secure the prints before starting calibration.
+- **Spread several markers across the shared field of view.** Multiple observations can reduce detection noise, but cannot remove a shared printing or measurement error.
+- **Keep useful scene texture visible.** Markers supplement the image-based calibration. Follow the {% link href="article://hardware.platform.depth.dynamic-calibration" scroll-to="Scenery guidelines" %}scene guidelines{% /link %} too.
+
+{% video src="software/depthai/nodes/world-constraints/marker-detection.webm" inline=true alt="ArUco and Luxonis Markers outlined in red below 25 pixels and green above the acceptance threshold." caption="Detection size changes with distance. Red markers are below the 25 px threshold; green markers are large enough to use. Keep markers fixed when collecting calibration data." /%}
+
+## 1. Save the measurements
+
+Create `world_constraints.json`. This minimal configuration describes **Luxonis Marker 0**, measured as **100 mm across its outer ring**:
 
 ```json
 {
     "markerType": "luxonis",
-    "markerDistances": [
-        {"markers": [0, 1], "distance": 0.80}
-    ],
+    "lengthUnit": "mm",
     "markerSizes": [
-        {"marker": 0, "size": 0.10},
-        {"marker": 1, "size": 0.10}
+        {"marker": 0, "size": 100.0}
     ]
 }
 ```
 
-You can also build the same description in code. Distances are in meters there.
+Replace the size with your measurement of the actual print. A marker size is enough to define a constraint. You can also supply distances between markers or from markers to cameras; see the configuration reference below.
 
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% option title="C++" /%}
-{% pp-content for="Python" %}
+## 2. Configure and run the pipeline
 
-```python
-constraints = dai.WorldConstraints()
-constraints.markerType = dai.MarkerType.ARUCO
-constraints.arucoDictionary = dai.ArucoDictionary.DICT_4X4_50
-constraints.markerDistances = [
-    dai.WorldConstraints.MarkerDistance(37, 43, 0.84),
-]
-constraints.socketDistances = [
-    dai.WorldConstraints.MarkerSocketDistance(
-        37, dai.CameraBoardSocket.CAM_A, 1.68
-    ),
-]
-constraints.markerSizes = [
-    dai.WorldConstraints.MarkerSize(43, 0.15),
-]
-```
+Call `setWorldConstraintsFromFile()` **before starting the pipeline**. Then use the normal calibration commands and output queues.
 
-Assign whole lists as shown. Appending to `constraints.markerDistances` changes a copy and has no effect.
-
-{% /pp-content %}
-{% pp-content for="C++" %}
-
-```cpp
-dai::WorldConstraints constraints;
-constraints.markerType = dai::MarkerType::ARUCO;
-constraints.arucoDictionary = dai::ArucoDictionary::DICT_4X4_50;
-constraints.markerDistances = {{37, 43, 0.84f}};
-constraints.socketDistances = {{37, dai::CameraBoardSocket::CAM_A, 1.68f}};
-constraints.markerSizes = {{43, 0.15f}};
-```
-
-{% /pp-content %}
-{% /pick-panel %}
-
-## Hand the description to the calibration
-
-Add one line to the node you already use. Everything else in the pipeline stays the same.
-
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% option title="C++" /%}
-{% pp-content for="Python" %}
-
-```python
-dyn_calib = pipeline.create(dai.node.DynamicCalibration)
-dyn_calib.setWorldConstraintsFromFile("world_constraints.json")
-
-left_out.link(dyn_calib.left)
-right_out.link(dyn_calib.right)
-```
-
-{% /pp-content %}
-{% pp-content for="C++" %}
-
-```cpp
-auto dynCalib = pipeline.create<dai::node::DynamicCalibration>();
-dynCalib->setWorldConstraintsFromFile("world_constraints.json");
-
-leftOut->link(dynCalib->left);
-rightOut->link(dynCalib->right);
-```
-
-{% /pp-content %}
-{% /pick-panel %}
-
-Each way of running the calibration has its own setter:
-
-- **A `DynamicCalibration` node:** `dyn_calib.setWorldConstraintsFromFile(path)`
-- **An {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration{% /link %} node:** `auto_calib.setWorldConstraintsFromFile(path)`
-- **Automatic calibration without a node**, enabled with `pipeline.setAutoCalibrationMode(...)` or `DEPTHAI_AUTOCALIBRATION`: `pipeline.setAutoCalibrationWorldConstraintsFromFile(path)`
-
-Each setter also exists as `...FromJson(text)` for a JSON string and without a suffix for a `dai.WorldConstraints` object, for example `dyn_calib.setWorldConstraints(constraints)`.
-
-{% alert status="warning" %}
-Set world constraints before the pipeline starts. They cannot be changed on a running pipeline. A description with an error, such as a distance that is not positive or an unknown socket, raises `ValueError` in Python and `std::invalid_argument` in C++ when you set it.
-{% /alert %}
-
-## Run the calibration
-
-Run the calibration with the same commands as without world constraints, for example `StartCalibration()`. The node finds the markers in every image set it loads and keeps the 50 most recent sets in which it found any. When a calibration runs, the measurements are applied on top of the image-based result. `ResetData()` also removes the collected marker observations.
-
-To see what the node uses, run with info logs:
-
-```bash
-DEPTHAI_LEVEL=info python3 calibration_dynamic_world_constraints.py
-```
-
-Example output:
-
-```text
-Marker constraints active: 2 markers, 1 marker distances, 1 socket distances, 1 auxiliary sockets
-Marker constraints: 12 frame sets, 24 scene points, 12 marker distances, 12 socket distances, 12 marker sizes
-Marker constraints: CAM_B-CAM_C relative rotation changed by (0.0021, 0.0274, 0.0008) deg, baseline kept at 0.0751 m
-```
-
-The first line appears when the pipeline starts. The other two appear for every calibration in which markers were used.
-
-## Complete example
-
-This example calibrates a `CAM_B` and `CAM_C` pair with the description in `world_constraints.json` and prints how much the relative rotation changed.
+Save the following as `calibration_dynamic_world_constraints.py` for Python, or as the source of your DepthAI C++ application. Run it from the directory containing `world_constraints.json`. It collects a candidate calibration for `CAM_B` and `CAM_C` and prints the rotation changes. It does not apply or flash that candidate.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -316,9 +200,139 @@ int main() {
 {% /pp-content %}
 {% /pick-panel %}
 
-## See also
+## 3. Check that the markers were used
 
- - {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}World Constraints Specification{% /link %}: expected accuracy and measured results of the marker size constraint
- - {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration node guide{% /link %}
- - {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration documentation page{% /link %}
- - {% link href="article://hardware.platform.depth.dynamic-calibration" %}General Dynamic Calibration information page{% /link %}
+Enable info logs when running your application:
+
+```bash
+DEPTHAI_LEVEL=info python3 calibration_dynamic_world_constraints.py
+```
+
+The startup log confirms that the configuration was loaded. For the single-marker file above, it reports one marker and one marker size constraint. **Loading a configuration does not confirm a usable marker observation.**
+
+During calibration, look for collected frame sets and applied constraints. For example, a configuration with several measurements can produce:
+
+```text
+Marker constraints: 12 frame sets, 24 scene points, 12 marker distances, 12 socket distances, 12 marker sizes
+Marker constraints: CAM_B-CAM_C relative rotation changed by (0.0021, 0.0274, 0.0008) deg, baseline kept at 0.0751 m
+```
+
+If markers are not being used, check the marker type and dictionary, unique IDs, image size, and visibility in two cameras. Check the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}placement requirements{% /link %} before collecting again.
+
+Read the candidate from `result.calibrationData.newCalibration` when `calibrationData` is present. The rotation deltas in `calibrationDifference.pairwiseRotationDifference` describe the change; they are not a depth accuracy score. Verify depth against an independent measurement before applying a candidate. The {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}node guide{% /link %} covers applying calibration, and the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}accuracy page{% /link %} explains what to verify.
+
+{% gap height=24 /%}
+
+## Configuration reference
+
+### JSON fields
+
+All sizes and distances must be positive. Any measurement list can be omitted when it is not needed.
+
+| Field | Meaning | Default |
+| --- | --- | --- |
+| `markerType` | `"aruco"` for ArUco/AprilTag, or `"luxonis"` for ring markers. Use one type per configuration. | `"aruco"` |
+| `arucoDictionary` | Dictionary matching the printed ArUco/AprilTag patterns. Ignored for Luxonis Markers. | `"DICT_4X4_50"` |
+| `lengthUnit` | Unit for every size and distance in the JSON: `"m"`, `"cm"`, `"mm"`, or `"in"`. | `"m"` |
+| `markerSizes` | Objects with `marker` (ID) and `size` (printed side length or ring diameter). | Omitted |
+| `markerDistances` | Objects with `markers` (two IDs) and `distance` (center to center). | Omitted |
+| `socketDistances` | Objects with `marker` (ID), `socket` (camera socket name), and `distance` (marker center to camera optical center). | Omitted |
+| `markers` | Optional list of allowed marker IDs. When present, every measurement must reference an ID in this list. | Omitted |
+
+A camera used in `socketDistances` can be another calibrated camera on the same device, even if it is not an input to DynamicCalibration. For example, use `CAM_A` as a distance reference while calibrating `CAM_B` and `CAM_C`.
+
+### Combine measurement types
+
+This example uses two markers from `DICT_4X4_50`. All measurements are in meters:
+
+```json
+{
+    "markerType": "aruco",
+    "arucoDictionary": "DICT_4X4_50",
+    "lengthUnit": "m",
+    "markerDistances": [
+        {"markers": [37, 43], "distance": 0.84}
+    ],
+    "socketDistances": [
+        {"marker": 37, "socket": "CAM_A", "distance": 1.68}
+    ],
+    "markerSizes": [
+        {"marker": 43, "size": 0.15}
+    ]
+}
+```
+
+### Configure in code
+
+The following object is equivalent to the combined JSON example above. **Values in `dai.WorldConstraints` are always in meters**, regardless of any JSON `lengthUnit`.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% option title="C++" /%}
+{% pp-content for="Python" %}
+
+```python
+constraints = dai.WorldConstraints()
+constraints.markerType = dai.MarkerType.ARUCO
+constraints.arucoDictionary = dai.ArucoDictionary.DICT_4X4_50
+constraints.markerDistances = [
+    dai.WorldConstraints.MarkerDistance(37, 43, 0.84),
+]
+constraints.socketDistances = [
+    dai.WorldConstraints.MarkerSocketDistance(
+        37, dai.CameraBoardSocket.CAM_A, 1.68
+    ),
+]
+constraints.markerSizes = [
+    dai.WorldConstraints.MarkerSize(43, 0.15),
+]
+```
+
+Assign whole lists as shown. Appending to `constraints.markerDistances` changes a copy and has no effect.
+
+{% /pp-content %}
+{% pp-content for="C++" %}
+
+```cpp
+dai::WorldConstraints constraints;
+constraints.markerType = dai::MarkerType::ARUCO;
+constraints.arucoDictionary = dai::ArucoDictionary::DICT_4X4_50;
+constraints.markerDistances = {{37, 43, 0.84f}};
+constraints.socketDistances = {{37, dai::CameraBoardSocket::CAM_A, 1.68f}};
+constraints.markerSizes = {{43, 0.15f}};
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+### Setters for each calibration mode
+
+Choose the setter for the workflow your application uses:
+
+| Workflow | Load a JSON file |
+| --- | --- |
+| `DynamicCalibration` node | `dyn_calib.setWorldConstraintsFromFile(path)` |
+| {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration node{% /link %} | `auto_calib.setWorldConstraintsFromFile(path)` |
+| Pipeline automatic calibration, enabled through `setAutoCalibrationMode()` or `DEPTHAI_AUTOCALIBRATION` | `pipeline.setAutoCalibrationWorldConstraintsFromFile(path)` |
+
+Each setter also accepts a JSON string through `...FromJson(text)` or a `dai.WorldConstraints` object without the suffix. For example:
+
+```python
+dyn_calib.setWorldConstraintsFromJson(json_text)
+# Or pass the object constructed above:
+dyn_calib.setWorldConstraints(constraints)
+```
+
+{% alert status="warning" %}
+Set world constraints before the pipeline starts. They cannot be changed while it is running. Invalid values, such as a nonpositive distance or an unknown socket, raise `ValueError` in Python or `std::invalid_argument` in C++ when the configuration is set.
+{% /alert %}
+
+## Runtime behavior
+
+- The node detects markers in each image set it loads and retains the **50 most recent sets with marker detections**.
+- Calibration first uses image correspondences, then refines the result with the available marker measurements.
+- The marker refinement changes camera orientations while keeping camera centers and baseline lengths fixed.
+- `ResetData()` clears the collected marker observations as well as the image-based data.
+- Calibration commands, output queues, and result message types are the same as without world constraints.
+
+{% partial file="software/footer-short" /%}
