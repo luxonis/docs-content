@@ -254,6 +254,35 @@ The current multi-sensor work extends DynamicCalibration beyond pairwise stereo 
 - Use `keepCameraCenters=False` for free-form recalibration where translations must also be solved, such as new FFC layouts without a reliable baseline.
 - Read coverage from `coveragePerCell` instead of assuming only two sensors are present.
 
+#### ToF-camera extrinsics
+
+Refine extrinsics between a ToF sensor and cameras on the same device using
+amplitude images and overlapping views. Requires the SDK changes in [PR #2185](https://github.com/luxonis/depthai-core/pull/2185).
+The host node converts native 16-bit amplitude internally.
+
+With ToF and camera outputs created, connect them to the node:
+
+```python
+dyn.setRunOnHost(True)
+tof.amplitude.link(dyn.inputs["tof"])
+left_out.link(dyn.left)
+right_out.link(dyn.right)
+```
+
+The [Python example](https://github.com/luxonis/depthai-core/blob/9fa3b5d6838bca0b04cfda25d2e02a167b6a7caa/examples/python/DynamicCalibration/calibration_dynamic_tof.py)
+and [C++ example](https://github.com/luxonis/depthai-core/blob/9fa3b5d6838bca0b04cfda25d2e02a167b6a7caa/examples/cpp/DynamicCalibration/calibration_dynamic_tof.cpp)
+use `OPTIMIZE_SPEED` and show previews and calibration progress. Adapt their
+`CAM_A` ToF and `CAM_B/C` camera sockets to your hardware. Run from the SDK
+checkout with matching bindings installed:
+
+```bash
+python3 examples/python/DynamicCalibration/calibration_dynamic_tof.py
+```
+
+Collect textured views shared by all sensors. Press **a** to apply a candidate
+in memory, **r** to collect again, or **q** to quit. EEPROM is never flashed;
+validate depth-to-camera alignment before using the result.
+
 ---
 
 ## Calibrate an FFC rig
