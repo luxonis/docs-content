@@ -130,9 +130,7 @@ function resolves(type, schema, { startWith }) {
     );
   }
   if (type === "python") {
-    return startWith
-      ? pythonContains(schema, startWith)
-      : !(Array.isArray(schema) && schema.length === 0);
+    return !startWith || pythonContains(schema, startWith);
   }
   return true;
 }
