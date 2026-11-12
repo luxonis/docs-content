@@ -180,7 +180,7 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
 - `product-detail` → `ProductDetail`; self-closing; attributes: `name` (String, required).
 - `product-group` → `ProductGroup`; attributes: `group` (String, required), `current-product-name` (String, optional). No child content allowed.
 - `peripheral-detail` → `PeripheralDetail`; self-closing; attributes: `id` (String, required).
-- `sensor-header` → `SensorHeader`; wraps the top of a sensor page; attributes: `name` (String, required). Shows a panel of camera modules built on that sensor, each with a Shop link, beside the wrapped content.
+- `sensor-header` → `SensorHeader`; wraps the spec table of a sensor page; attributes: `name` (String, required). Shows a panel of camera modules built on that sensor, each with a Shop link, beside the wrapped table.
 
 #### [`release-note.ts`](src/schema/tags/release-note.ts)
 - `release-note` → `ReleaseNote`; self-closing; attributes: `data` (Object, required) describing release metadata.
