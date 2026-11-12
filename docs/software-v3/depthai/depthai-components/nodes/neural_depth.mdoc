@@ -64,11 +64,10 @@ NeuralDepth provides several post-processing options to improve depth quality:
 
 - **Confidence Threshold**: Pixels with confidence below this threshold are considered invalid. Valid range is [0, 255], default is 125.
 - **Edge Threshold**: Pixels with edge magnitude below this value are considered invalid. Valid range is [0, 255], default is 10.
-- **Temporal Filter**: Averages depth values over time to reduce noise. The filter has the following parameters:
+- **Temporal Filter**: Averages disparity values over time to reduce noise. The filter has the following parameters:
   - `enable`: Boolean to enable/disable the filter (default: false)
   - `alpha`: Exponential moving average smoothing factor in range [0, 1]. Lower values provide more smoothing (great for static scenes), a value of 1.0 effectively acts as a passthrough (default: 0.4)
-  <!-- TODO(docs-check, team: DepthAI, Q-1): For NeuralDepth, does temporalFilter.delta limit the disparity change of a pixel from the previous frame (as this page says) or the step between neighboring pixels (as the depthai-core comment says), in which unit and range, and is the default of 3 a good value (the usage example on this page sets 100)? -->
-  - `delta`: Threshold for disparity change detection in range [0, 255]. Only pixels with disparity changes (current frame vs previous frame) below this value are filtered, otherwise filtering for that pixel is disabled (default: 3)
+  - `delta`: Maximum difference between the current disparity and the previous filtered disparity at the same pixel. Averaging occurs only when the absolute difference is strictly below `delta`. Use an integer in [0, 255], measured in disparity pixels at the model input resolution, before the output disparity's ×16 encoding (default: 3). Setting `0` prevents temporal averaging; it does not select an automatic threshold or disable persistence. Start with `3` and tune for the scene: larger values allow averaging across larger disparity changes and can cause motion trails.
 - **Threshold Filter**: Invalidates depth values outside a given range. The filter has the following parameters:
   - `minRange`: Minimum depth, in millimeters by default. Depth values below it are invalidated (default: 0)
   - `maxRange`: Maximum depth, in millimeters by default. Depth values above it are invalidated (default: 65535)
@@ -105,7 +104,7 @@ neuralDepth.initialConfig.setConfidenceThreshold(125)
 neuralDepth.initialConfig.setEdgeThreshold(10)
 
 neuralDepth.initialConfig.postProcessing.temporalFilter.enable = True
-neuralDepth.initialConfig.postProcessing.temporalFilter.delta = 100
+neuralDepth.initialConfig.postProcessing.temporalFilter.delta = 3
 neuralDepth.initialConfig.postProcessing.temporalFilter.alpha = 0.4
 
 # Create output queue
@@ -137,7 +136,7 @@ neuralDepth->initialConfig->setConfidenceThreshold(125);
 neuralDepth->initialConfig->setEdgeThreshold(10);
 
 neuralDepth->initialConfig->postProcessing.temporalFilter.enable = true;
-neuralDepth->initialConfig->postProcessing.temporalFilter.delta = 100;
+neuralDepth->initialConfig->postProcessing.temporalFilter.delta = 3;
 neuralDepth->initialConfig->postProcessing.temporalFilter.alpha = 0.4f;
 
 // Create output queue
