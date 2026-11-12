@@ -46,10 +46,17 @@ auto neuralDepth = pipeline.create<dai::node::NeuralDepth>();
 
 ## Model Sizes
 
-<!-- TODO(docs-check, team: DepthAI, Q-2): What is the maximum disparity of each NeuralDepth model (in pixels at the model input size), so that users can compute the minimum depth (MinZ) for their device and model? -->
 NeuralDepth supports a wide range of model sizes, from high-resolution XL variants to lower-latency presets. For a full breakdown of models, see {% link href="article://overview.toplevel-features.depth" scroll-to="Performance Metrics" %}Depth overview – Neural Stereo performance{% /link %}.
 
 The node scales the left and right frames to the input size of the selected model, and all outputs have this size, for example 480x300 for `NEURAL_DEPTH_SMALL`. To get the input size of a model, use `NeuralDepth.getInputSize(model)`.
+
+### Minimum depth
+
+The theoretical minimum depth is `MinZ = fx * B / d_max`, where `fx` is the rectified focal length in pixels at the selected model's input resolution, `B` is the stereo baseline, and `d_max` is the model's maximum disparity in pixels at that same resolution. The result uses the same unit as `B`. Use the focal length after resizing to the model input, rather than the focal length at the original camera resolution.
+
+Most LENS/LAS2 models use a nominal disparity range of 192 pixels. For a cost volume configured with `d = 192`, the limit given by `(d / 4 - 1) * 4` is 188 pixels. These limits have not been confirmed for every released model variant, so neither 192 nor 188 pixels should be assumed for all presets. Confirm the selected model's limit when calculating its minimum depth.
+
+This is a geometric limit, not a guaranteed working distance. Camera overlap, focus, and matching quality also affect the closest usable depth.
 
 ## Post-Processing
 
