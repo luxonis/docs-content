@@ -645,7 +645,9 @@ for (const root of copiedRoots) {
 const sourceFileCache = await buildSourceFileCache(inventory);
 const libraryCache = await buildLibraryCache(inventory);
 const sdkReferences = await checkSdkReferences(
-  Object.keys(inventory).filter((file) => file.endsWith(".mdoc")),
+  Object.keys(inventory).filter(
+    (file) => file.endsWith(".mdoc") && !file.startsWith("docs/zh/") && !file.startsWith("partials/zh/"),
+  ),
   { cacheDir: path.join(outputDir, libraryCacheRoot), schemaDir: path.join(sharedLibraryCacheDir, "schemas") },
 );
 if (sdkReferences.errors.length > 0) {

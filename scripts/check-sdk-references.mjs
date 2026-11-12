@@ -1,12 +1,4 @@
-// Fails the bundle build when an `{% sdk-reference %}` would not resolve at
-// render time. The docs runtime throws on an unresolved reference, which turns
-// the whole page into an HTTP 500, so the check must happen here instead.
-//
-// Version selection and `start-with` lookup mirror docs-runtime:
-//   src/schema/tags/sdk-reference.ts  (tagLibraryContext / tagSdkReference)
-//   src/reference/cpp.ts, src/reference/python.ts  (findInSchema / filterBy)
-// Pages are checked as rendered without a version in the URL, i.e. the version
-// a reader gets by default.
+// Mirrors sdk-reference resolution in docs-runtime (src/schema/tags/sdk-reference.ts, src/reference/{cpp,python}.ts).
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -30,8 +22,6 @@ function lineAt(source, index) {
   return source.slice(0, index).split("\n").length;
 }
 
-// Collects sdk-reference tags with the library-context that encloses them, plus
-// the partials a file includes.
 function scanFile(source) {
   const references = [];
   const partials = [];
@@ -66,8 +56,6 @@ function partialPath(file) {
   return `partials/${file.replace(/\.mdoc$/, "")}.mdoc`;
 }
 
-// Maps every scanned file to the docs pages that render it (directly or via
-// nested partials). A partial nobody includes is never rendered.
 function pagesRenderingFile(scans) {
   const includers = new Map();
   for (const [file, scan] of scans) {
@@ -86,7 +74,6 @@ function pagesRenderingFile(scans) {
   return resolve;
 }
 
-// docs-runtime tagLibraryContext: the version shown on the page.
 function pageVersion(libraryName, libraryInfo, manifest, context) {
   if (libraryName === "depthai" && (context.daiVersion === 2 || context.daiVersion === 3)) {
     return context.daiVersion === 2 ? "2.30.0.0" : manifest.latestVersion;
@@ -94,7 +81,6 @@ function pageVersion(libraryName, libraryInfo, manifest, context) {
   return context.version ?? libraryInfo["default-version"] ?? manifest.latestVersion;
 }
 
-// docs-runtime tagLibraryContext: the version whose schema is loaded.
 function schemaVersion(libraryName, version, manifest, page) {
   if (libraryName !== "depthai" && libraryName !== "depthai-core") return version;
   if (page.includes("software-v3")) return manifest.latestVersion;
@@ -108,7 +94,6 @@ function schemaType(libraryInfo) {
   return libraryInfo.language;
 }
 
-// docs-runtime src/reference/cpp.ts
 function normalizeCppName(name) {
   return name.replace(/^::/, "").replace(/\s+/g, " ").trim();
 }
@@ -133,9 +118,6 @@ function cppEntryContains(name, node, scope = []) {
   return children.some((child) => cppEntryContains(name, child, childScope));
 }
 
-// docs-runtime src/reference/python.ts: findInSchema returns null exactly when
-// no node in the tree has this name. filterBy (`only`) never returns null on a
-// non-empty schema.
 function pythonContains(schema, name) {
   const nodes = Array.isArray(schema) ? schema : [schema];
   return nodes.some((node) => node.name === name || pythonContains(node.children ?? [], name));
@@ -152,7 +134,6 @@ function resolves(type, schema, { startWith }) {
       ? pythonContains(schema, startWith)
       : !(Array.isArray(schema) && schema.length === 0);
   }
-  // TypeDoc references render through renderTypeDoc, which does not throw.
   return true;
 }
 
@@ -214,7 +195,6 @@ export async function checkSdkReferences(files, { cacheDir, schemaDir }) {
         errors.push(`${where}: no manifest cached for library "${context.library}"`);
         continue;
       }
-      // Only the loaded schema depends on the page (software-v3 or not).
       const version = pageVersion(context.library, libraryInfo, manifest, context);
       const variants = new Map();
       for (const page of pages) {
