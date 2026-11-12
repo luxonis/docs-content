@@ -8,9 +8,9 @@ tags=['rvc2','rvc4']
 
 
 `ObjectTracker` associates detections across frames, assigning stable IDs and reporting per-track status. It takes detections from a {% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} or {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_detection_network" %}SpatialDetectionNetwork{% /link %} and outputs {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}.
-When the upstream node is a `SpatialDetectionNetwork`, each tracklet also carries `spatialCoordinates` (X/Y/Z in mm), and the tracker can estimate optional 3D `velocity` and `speed`. ObjectTracker implementation is inspired by {% link href="https://github.com/noahcao/OC_SORT" %}OC-SORT{% /link %}.
+When the upstream node is a `SpatialDetectionNetwork`, each tracklet also carries `spatialCoordinates` (X/Y/Z in mm), and on RVC4 or the host the tracker can estimate optional 3D `velocity` and `speed`. The RVC2 device tracker leaves these optional fields unset. ObjectTracker implementation is inspired by {% link href="https://github.com/noahcao/OC_SORT" %}OC-SORT{% /link %}.
 
-Spatial data is available to tracklets automatically when detections include spatial coordinates. Spatially-aware association is a separate tracker option and is disabled by default; enable it only when depth is reliable enough to potentially improve IDs in crowded scenes, crossings, or partial occlusions.
+Spatial data is available to tracklets automatically when detections include spatial coordinates. Spatially-aware association is a separate tracker option supported on RVC4 and the host, and is disabled by default; enable it only when depth is reliable enough to potentially improve IDs in crowded scenes, crossings, or partial occlusions.
 
 In DepthAI v3, tracklets and frames additionally expose transformation metadata that allows remapping ROIs across streams (e.g., RGB → depth), as shown in the {% link href="article://software-v3.depthai.examples.object_tracker.object_tracker_remap" %}Object Tracker Remap{% /link %} example.
 
@@ -72,13 +72,14 @@ Predicts the motion of each track between detections. ObjectTracker outputs one 
 
 ## Spatial data and association
 
-<!-- TODO(docs-check, team: DepthAI, Q-1): Does the RVC2 ObjectTracker use setSpatialAssociation() and the other spatial association setters, or are they RVC4 only? -->
 Spatial data has two separate uses:
 
-- **Tracklet output:** when `inputDetections` comes from a `SpatialDetectionNetwork`, each `Tracklet` receives `spatialCoordinates`. On RVC4, if the tracker has a valid spatial state, it also outputs optional `velocity` and `speed` in m/s. RVC2 and RGB-only pipelines leave these optional fields empty, so check for `None` in Python or `std::nullopt` in C++.
-- **Track association:** call `setSpatialAssociation(true)` to use valid XYZ coordinates while matching detections to existing tracks. The spatial gate is applied alongside the 2D IoU gate, and spatial similarity is blended with the 2D association score.
+- **Tracklet output:** when `inputDetections` comes from a `SpatialDetectionNetwork`, each `Tracklet` receives `spatialCoordinates`. On RVC4 or the host, if the tracker has a valid spatial state, it also outputs optional `velocity` and `speed` in m/s. The RVC2 device tracker and RGB-only pipelines leave these optional fields empty, so check for `None` in Python or `std::nullopt` in C++.
+- **Track association (RVC4 and host):** call `setSpatialAssociation(true)` to use valid XYZ coordinates while matching detections to existing tracks. The spatial gate is applied alongside the 2D IoU gate, and spatial similarity is blended with the 2D association score.
 
-Use spatial association when nearby objects overlap in image space but are separated in depth. Keep it disabled for RGB-only tracking, or scenes where depth is too noisy to be a useful identity signal.
+The RVC2 device tracker ignores all four spatial-association setters listed below. It copies `spatialCoordinates` from spatial detections into the associated tracklets, but does not use those coordinates to match detections to tracks. Enabling spatial association therefore has no effect on ID assignment on the RVC2 device.
+
+The following settings and examples apply to RVC4 and host tracking. Use spatial association when nearby objects overlap in image space but are separated in depth. Keep it disabled for RGB-only tracking, or scenes where depth is too noisy to be a useful identity signal.
 
 | Setter | Default | How to use it |
 | --- | --- | --- |
