@@ -53,13 +53,16 @@ Left-Right Check or LR-Check is used to remove incorrectly calculated disparity 
 
 On RVC4, LR Check runs purely in software on CPU.
 
-<!-- TODO(docs-check, team: DepthAI, Q-3): On RVC4, is algorithmControl.leftRightCheckThreshold a disparity difference or a confidence difference, and in which units? -->
-**Left Right Check Threshold**: Maximum allowed disparity difference between pixels. Smaller values lead to sparser depth (more pixels invalidated).
+`algorithmControl.leftRightCheckThreshold` sets the allowed difference in **disparity**, measured in **whole disparity pixels**. The check compares a pixel's disparity with the disparity at the corresponding position in the opposite-direction map. It keeps the result only when the absolute difference is **strictly below** the threshold; otherwise, the output disparity is invalidated.
+
+For example, a threshold of `10` accepts differences below 10 disparity pixels. A difference of 10 pixels or more is rejected. The firmware converts the threshold to its internal 1/16-pixel representation automatically, so enter `10`, not `160`, for this setting.
+
+Lower thresholds make the check stricter and generally leave more pixels without valid depth.
 
 #### Usage:
 ```python
 stereo.initialConfig.algorithmControl.enableSwLeftRightCheck = True
-stereo.initialConfig.algorithmControl.leftRightCheckThreshold = 10  # Set threshold value
+stereo.initialConfig.algorithmControl.leftRightCheckThreshold = 10  # Accept disparity differences below 10 pixels
 ```
 
 **Note**: RVC4 has a different inner mechanism that basically performs the LR check functionality - this is the **Occlusion Confidence Weight** (see the Confidence Metrics section below). The occlusion confidence weight compares the difference in disparity from doing left to right and right to left search, which is essentially what LR check does.
