@@ -8,14 +8,17 @@ tags=['rvc2','rvc4']
 
 VideoEncoder encodes {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %} messages into H.264, H.265, or MJPEG streams. Use NV12 input for compatibility with all codecs on both platforms.
 
+Input format support in **DepthAI 3.12**:
+
 | Platform | Input format | H.264 | H.265 | MJPEG |
 | --- | --- | --- | --- | --- |
 | RVC2 | NV12 | Supported | Supported | Supported |
+| RVC2 | `RAW8` from a mono `Camera` | Supported | Supported | Supported |
 | RVC2 | GRAY8 | Unsupported | Unsupported | Unsupported |
 | RVC4 | NV12 | Supported | Supported | Supported |
 | RVC4 | GRAY8 | Unsupported; device crashes | Unsupported; device crashes | Supported |
 
-The default output type of a mono camera also works.
+For mono cameras, request `NV12` explicitly to use the same input format on both platforms.
 
 All codecs are lossy (except lossless MJPEG on RVC2), for more information please see [encoding quality docs](https://github.com/luxonis/oak-examples/tree/master/gen2-record-replay/encoding_quality).
 
@@ -88,8 +91,8 @@ videoEncoder.setBitrateKbps(500) # 0.5 Mbps
 # Create MJPEG encoding for the same Camera video output
 stillEncoder = pipeline.create(dai.node.VideoEncoder)
 stillEncoder.setDefaultProfilePreset(1, dai.VideoEncoderProperties.Profile.MJPEG)
-# stillEncoder.setLossless(True) # Lossless only for MJPEG
-stillEncoder.setQuality(90) # 0-100, 100 being the best quality (not lossless though)
+# stillEncoder.setLossless(True) # RVC2 MJPEG only; ignored on RVC4
+stillEncoder.setQuality(90) # RVC2: 0-100; 100 is best quality, not lossless. Ignored on RVC4.
 
 video.link(stillEncoder.input)
 video.link(videoEncoder.input)
@@ -115,8 +118,8 @@ videoEncoder->setBitrateKbps(500); // 0.5 Mbps
 // Create MJPEG encoding for the same Camera video output
 auto stillEncoder = pipeline.create<dai::node::VideoEncoder>();
 stillEncoder->setDefaultProfilePreset(1, dai::VideoEncoderProperties::Profile::MJPEG);
-// stillEncoder->setLossless(true); // Lossless only for MJPEG
-stillEncoder->setQuality(90); // 0-100, 100 being the best quality (not lossless though)
+// stillEncoder->setLossless(true); // RVC2 MJPEG only; ignored on RVC4
+stillEncoder->setQuality(90); // RVC2: 0-100; 100 is best quality, not lossless. Ignored on RVC4.
 
 video->link(stillEncoder->input);
 video->link(videoEncoder->input);
@@ -139,7 +142,7 @@ The RVC2 **MJPEG encoder** is capable of 16384x8192 resolution at 450 MPix/sec, 
 Note the processing resources of the encoder **are shared** between H.26x and JPEG.
 
 On **RVC4**, H.264, H.265 and MJPEG encode 4K at 30 FPS, and frame width does not need to be a multiple of 32.
-The RVC4 MJPEG encoder ignores `setQuality()` and `setLossless()`.
+In DepthAI 3.12, the RVC4 MJPEG encoder ignores `setQuality()` and `setLossless()`.
 
 ## Examples of functionality
 
