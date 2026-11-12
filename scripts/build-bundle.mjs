@@ -4,6 +4,7 @@ import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promi
 import { existsSync } from "node:fs";
 import path from "node:path";
 import * as TOML from "@ltd/j-toml";
+import { checkSdkReferences } from "./check-sdk-references.mjs";
 import { buildLastUpdatedMap } from "./last-updated.mjs";
 
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
@@ -643,6 +644,17 @@ for (const root of copiedRoots) {
 
 const sourceFileCache = await buildSourceFileCache(inventory);
 const libraryCache = await buildLibraryCache(inventory);
+const sdkReferences = await checkSdkReferences(
+  Object.keys(inventory).filter(
+    (file) => file.endsWith(".mdoc") && !file.startsWith("docs/zh/") && !file.startsWith("partials/zh/"),
+  ),
+  { cacheDir: path.join(outputDir, libraryCacheRoot), schemaDir: path.join(sharedLibraryCacheDir, "schemas") },
+);
+if (sdkReferences.errors.length > 0) {
+  console.error(`${sdkReferences.errors.length} sdk-reference tag(s) would fail to render (the page returns HTTP 500):`);
+  for (const error of sdkReferences.errors) console.error(`- ${error}`);
+  process.exit(1);
+}
 const productCatalog = await fetchProductCatalog();
 const navTitlesZh = await loadNavTitles();
 const lastUpdatedByFile = await buildLastUpdatedMap(["docs"], { fallbackDates: await loadLegacyLastUpdated() });
@@ -686,4 +698,5 @@ console.log(`Generated navigation/routes/frontmatter for ${Object.keys(siteStruc
 console.log(`Cached ${Object.keys(sourceFileCache).length} source files`);
 console.log(`Cached library data for ${libraryCache.libraries?.length ?? 0} libraries used by ${libraryCache.usages ?? 0} library-context tags`);
 console.log(`Wrote ${libraryCache.sharedSchemas ?? 0} shared library schemas to ${sharedLibraryCacheDir} (uploaded separately, not in the content bundle)`);
+console.log(`Checked ${sdkReferences.checked} sdk-reference renders against cached library schemas`);
 console.log(`Generated ${Object.keys(aiSearchMetadata).length} AI Search documents`);
