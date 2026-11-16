@@ -28,103 +28,20 @@ This video covers the hardware and OAK Viewer setup described below.
 
 ## Connect your camera
 
-Select the connection you are using.
+{% partial
+  file="hardware/deploy/oak4-connect"
+  variables={
+    poeImagePath: "hardware/deploy/oak4-camera-powering-internet.webp",
+    usbImagePath: "hardware/deploy/oak4-camera-over-usb.drawio.png",
+    poeUsbImagePath: "hardware/deploy/oak4-camera-over-usb-poepower.drawio.png"
+  }
+/%}
 
-{% pick-panel default="PoE+" %}
-{% option title="PoE+" /%}
-{% option title="USB-C" /%}
-{% option title="PoE+ power and USB data" /%}
-
-{% pp-content for="PoE+" %}
-- Connect the camera to a 30 W PoE+ port on your injector or switch.
-- Connect the injector or switch to your network. 
-- Connect your computer to the same network.
-- For more bandwidth and a more reliable connection, connect the computer directly to the same switch with a second Ethernet cable. Wi-Fi also works, but it may limit bandwidth.
-- Wait for the camera to finish booting.
-
-{% img src="hardware/deploy/oak4-powering-internet.webp" max-width="650" preview=true /%}
-
-The diagram shows the camera and computer connected to the same PoE+ switch. The second Ethernet cable between the switch and computer carries camera data directly to the computer.
-
-**Check the status light on the camera:**
-
-- 🔴 **Brief red flash:** The camera may not have detected a compliant PoE+ signal.
-- 🟡 **Yellow:** The camera detected 15 to 20 W and is starting in reduced-power mode.
-- 🔵 **Solid blue:** The camera has finished booting and is ready.
-- 🟠 **Solid orange:** The camera may have a device problem. Contact Luxonis Support.
-
-If the camera never reaches solid blue, see {% link href="scroll-to://Power and LED troubleshooting" %}Power and LED troubleshooting{% /link %}.
-{% /pp-content %}
-
-{% pp-content for="USB-C" %}
-- Connect a USB 3 data cable to the camera. Do not use a USB 2 or charge-only cable.
-- Connect the other end directly to a USB-C port that supports USB Power Delivery.
-- Avoid unpowered hubs and docks during the first setup.
-- Wait for the camera to finish booting.
-
-{% img src="hardware/deploy/oak4-over-usb.drawio.png" preview=true /%}
-
-**Power requirements:**
-
-- 30 W is recommended.
-- 15 to 20 W is supported with throttled camera performance, which is still sufficient for most use cases.
-- USB-A cannot provide enough power when USB carries both power and data.
-
-**Check the status light:**
-
-- 🟡 **Yellow:** The camera is running with limited power. Boot may take longer.
-- 🔵 **Solid blue:** The camera has finished booting.
-- Repeated disconnects, USB 2 speeds, or restarts when Viewer connects can indicate insufficient power.
-
-If USB-C is unstable, use PoE+ for power and USB for data.
-
-**Sharing host internet to camera:**
-
-For the best experience **we recommend connecting the camera to the internet**. You can do that by sharing host PC internet connection by: 
-1. Install {% link href="article://software-v3.oak-apps.oakctl" %}oakctl{% /link %} to your host PC.
-2. Share the host PC internet connection to the camera with 
-```bash
-oakctl usbd enable
-```
-{% /pp-content %}
-
-{% pp-content for="PoE+ power and USB data" %}
-Use this setup when you want a direct USB connection but the computer cannot power the camera reliably.
-
-- Connect the camera to a 30 W PoE+ injector or switch.
-- Connect a USB 3.0 cable from the camera to a USB 3.0 port on the computer.
-- Wait for the camera to reach a solid blue light.
-
-Because USB carries data only, the computer side may use USB-C or USB-A. The port and cable must still support USB 3.0.
-
-{% img src="hardware/deploy/oak4-over-usb-poepower.drawio.png" preview=true /%}
-
-You can also split power and data the other way around: power the camera over **USB-C** from a host or power bank, and use the **network** for data and optional internet connectivity. In that setup, USB-C is used only for power while the camera communicates over Ethernet or a supported {% link href="article://hardware.platform.deploy.oak4-wifi" %}Wi-Fi adapter{% /link %}.
-{% /pp-content %}
-{% /pick-panel %}
+You can also use a supported {% link href="article://hardware.platform.deploy.oak4-wifi" %}Wi-Fi adapter{% /link %} for network connectivity while powering the camera over USB-C.
 
 ## Install and open OAK Viewer
 
-OAK Viewer is a desktop GUI application that allows you to visualize the camera's streams and interact with the device. It is available for Windows, macOS, and Linux.
-
-{% img src="software/depthai-viewer/viewer_pipeline_3.webp" preview=true screenshot=true /%}
-
-Download and install OAK Viewer:
-{% partial file="software/install/install-oakviewer" /%}
-
-More details can be found on the {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer Documentation page{% /link %}.
-
-{% collapse title="OAK Viewer does not find the camera" %}
-
-- Wait until the camera's status light is solid blue. If it stays yellow or the camera restarts when Viewer starts a pipeline, provide at least 15 W; 30 W is recommended.
-- Update OAK Viewer, close it completely, then reopen it after reconnecting the camera.
-- **For USB:** Use a USB 3 data cable, connect directly to a USB 3 port, and avoid docks, adapters, and unpowered hubs. Try rotating the USB-C connector, another port, or a shorter known-good cable. Use an active USB 3 cable for runs longer than 2 m.
-- **For PoE+:** Reseat a known-good Cat5e or better cable and confirm that the camera and computer are on the same local network and subnet.
-- Temporarily disconnect any VPN. Allow local UDP traffic on port `11491` and TCP traffic on port `11490` through the host firewall.
-- If the computer uses both Wi-Fi and Ethernet, make sure traffic to the camera's subnet uses the interface connected to the camera.
-- Use a supported host: Ubuntu 22.04 or 24.04 on x86_64, macOS 12 or later on Apple Silicon or Intel, or Windows 10 or 11 on x86_64.
-
-{% /collapse %}
+{% partial file="hardware/deploy/oak4-viewer" /%}
 
 ## Next steps
 
@@ -293,7 +210,7 @@ If the device disconnects randomly, drops to USB2 speeds, or becomes unreliable 
 - Connect directly to a host USB3 port instead of a front-panel port, dock, or unpowered hub.
 - For a USB-only connection, a host that is not USB power-delivery (PD) capable may still provide about 15 W, which is enough for the camera to boot but can leave the link at USB2 speeds. In that case, disconnect and rotate the USB-C connector on the camera side or host side, then reconnect and check whether the link comes up at USB3 speeds, which are recommended for image streaming.
 - Replace the cable with a shorter, higher-quality USB-C cable.
-- If the host port cannot provide enough power, power the camera over PoE+ and use USB only for communication like shown in the {% link href="scroll-to://Power the camera" %}Power the camera{% /link %} section.
+- If the host port cannot provide enough power, power the camera over PoE+ and use USB only for communication like shown in the {% link href="scroll-to://Connect your camera" %}Power the camera{% /link %} section.
 - Secure the cable so vibration or movement cannot momentarily interrupt the link.
 - If the problem remains, try another host or a powered USB3 hub to rule out host-controller instability.
 - USB-C and the M8 connector are only mutually exclusive for USB data when the connected M8 peripheral requires USB connectivity, such as the M8 Controller Box or M8 WiFi Adapter. Accessories such as the M8 FSYNC Splitter, M8 FSYNC cabling, and the M8 Debugging Adapter (OAK4) do not take over the USB data path, so USB-C can still be used for data with those connected. For connector details, see {% link href="article://hardware.platform.deploy.oak4-m8-interface" %}OAK4 M8 Interface Guide{% /link %}.
@@ -306,9 +223,9 @@ If you see a yellow light on boot, the camera has detected a power supply betwee
 
 {% /accordion-item %}
 
-{% accordion-item title="Orange light (device issue)" %}
+{% accordion-item title="Orange light (factory mode)" %}
 
-If the light glows orange, please contact [support@luxonis.com](mailto:support@luxonis.com) due to a potential device issue.
+A solid orange light means device is in Factory Mode as it can be seen in the {% link href="article://hardware.platform.status-light" %}OAK4 status-light reference{% /link %}. Follow the instructions under {% link href="article://hardware.platform.deploy.oak4-som-development-guide" scroll-to="Factory Mode" %}Factory Mode{% /link %} to resolve the issue. If you can't resolve the issue on your own, record the Luxonis OS version and contact [support@luxonis.com](mailto:support@luxonis.com).
 
 {% /accordion-item %}
 
