@@ -88,7 +88,7 @@ Pressing `Ctrl+C` stops and removes the Docker container so the port is released
 
 ### Reviewing changes as a rendered diff
 
-Every PR preview comment lists the changed pages with **Diff**, **After**, and **Before** links. **Diff** (`?diff`) renders the page with added content in green and removed content in red, compared with the `main` commit the preview is based on. Pages that change only through a partial are listed too.
+Every PR preview comment lists the changed pages with **Diff**, **After**, and **Before** links. **Diff** (`?diff`) renders the page with added content in green and removed content in red, compared with the `main` commit the preview is based on. A new page is shown entirely in green and a removed page entirely in red. Pages that change only through a partial are listed too.
 
 Click a change in the **Diff** view to open its line in the PR's **Files changed** tab, including lines in partials. GitHub has no link that opens the comment box, so click the line's **+** there to comment.
 
