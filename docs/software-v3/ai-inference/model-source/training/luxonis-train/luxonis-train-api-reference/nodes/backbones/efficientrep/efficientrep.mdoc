@@ -12,7 +12,15 @@ The EfficientRep backbone of YOLOv6, built from reparameterizable blocks that fo
 
 ## Classes
 
-### EfficientRep
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientrep.efficientrep" scroll-to="efficientrep-Classes-EfficientRep" %}`EfficientRep`{% /link %} | EfficientRep backbone for object detection. |
+
+### {% badge kind="class" %}class{% /badge %} `EfficientRep`
+
+```python
+class EfficientRep(BaseNode)
+```
 
 EfficientRep backbone for object detection.
 
@@ -92,33 +100,59 @@ A node entry in the `model.nodes` section of a config:
     - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.keypoint_detection.v1.model" scroll-to="model-Classes-KeypointDetectionModel" %}KeypointDetectionModel{% /link %}
   - Pretrained weights: available for the `"n"`, `"s"`, and `"l"` variants through `weights: download`
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `blocks` |  |  |
+| `in_channels` | `int` |  |
+| `repvgg_encoder` |  |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientrep.efficientrep" scroll-to="efficientrep-Classes-EfficientRep-__init__" %}`__init__`{% /link %} | Build the stem, the four stages, and the pooling block. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientrep.efficientrep" scroll-to="efficientrep-Classes-EfficientRep-forward" %}`forward`{% /link %} | Run the stem and return the output of each stage. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientrep.efficientrep" scroll-to="efficientrep-Classes-EfficientRep-get_variants" %}`get_variants`{% /link %} | Return the default variant name and the four EfficientRep sizes. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientrep.efficientrep" scroll-to="efficientrep-Classes-EfficientRep-get_weights_url" %}`get_weights_url`{% /link %} | Return the URL of the COCO checkpoint of the variant. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(channels_list: list[int] | None = None, n_repeats: list[int] | None = None, depth_multiplier: float = 0.33, width_multiplier: float = 0.25, block: Literal['RepBlock', 'CSPStackRepBlock'] = 'RepBlock', csp_e: float = 0.5, weights: str = 'yolo', **kwargs):
+def __init__(
+    channels_list: list[int] | None = None,
+    n_repeats: list[int] | None = None,
+    depth_multiplier: float = 0.33,
+    width_multiplier: float = 0.25,
+    block: Literal['RepBlock', 'CSPStackRepBlock'] = 'RepBlock',
+    csp_e: float = 0.5,
+    weights: str = 'yolo',
+    **kwargs,
+)
 ```
 
 Build the stem, the four stages, and the pooling block.
 
 The constructor multiplies each entry of `channels_list` by `width_multiplier` and rounds it up to a multiple of 8. It multiplies each entry of `n_repeats` above `1` by `depth_multiplier` and rounds it to the nearest integer, with a minimum of `1`. Entries of `1` or less stay unchanged. An explicit argument replaces the value that a variant sets.
 
-**Parameters**
+**Args**
 
-- `channels_list` (`list[int] | None`): The output channels of the stem and the four stages, before `width_multiplier`. `None` or an empty list selects `[64, 128, 256, 512, 1024]`.
-- `n_repeats` (`list[int] | None`): The block counts of the stem and the four stages, before `depth_multiplier`. The stem does not use its entry. `None` or an empty list selects `[1, 6, 12, 18, 6]`.
-- `depth_multiplier` (`float`): The scale of the block counts.
-- `width_multiplier` (`float`): The scale of the channel counts.
-- `block` (`Literal['RepBlock', 'CSPStackRepBlock']`): The block type of the stages. `"RepBlock"` stacks as many {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-GeneralReparameterizableBlock" %}GeneralReparameterizableBlock{% /link %} blocks as the block count. `"CSPStackRepBlock"` uses one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-CSPStackRepBlock" %}CSPStackRepBlock{% /link %} with the block count as `n_blocks`.
-- `csp_e` (`float`): The fraction of the output channels on each of the two paths of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-CSPStackRepBlock" %}CSPStackRepBlock{% /link %}. `"RepBlock"` does not use it.
-- `weights` (`str`): The weights argument of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. `"yolo"` applies the YOLO initialization. `"download"` loads the COCO weights from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientrep.efficientrep" scroll-to="efficientrep-Classes-EfficientRep-Methods-get_weights_url" %}get_weights_url{% /link %}. Only the `"n"`, `"s"`, and `"l"` variants have them.
-- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `channels_list` | `list[int] \| None` | The output channels of the stem and the four stages, before `width_multiplier`. `None` or an empty list selects `[64, 128, 256, 512, 1024]`. | `None` |
+| `n_repeats` | `list[int] \| None` | The block counts of the stem and the four stages, before `depth_multiplier`. The stem does not use its entry. `None` or an empty list selects `[1, 6, 12, 18, 6]`. | `None` |
+| `depth_multiplier` | `float` | The scale of the block counts. | `0.33` |
+| `width_multiplier` | `float` | The scale of the channel counts. | `0.25` |
+| `block` | `Literal['RepBlock', 'CSPStackRepBlock']` | The block type of the stages. `"RepBlock"` stacks as many {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-GeneralReparameterizableBlock" %}GeneralReparameterizableBlock{% /link %} blocks as the block count. `"CSPStackRepBlock"` uses one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-CSPStackRepBlock" %}CSPStackRepBlock{% /link %} with the block count as `n_blocks`. | `'RepBlock'` |
+| `csp_e` | `float` | The fraction of the output channels on each of the two paths of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-CSPStackRepBlock" %}CSPStackRepBlock{% /link %}. `"RepBlock"` does not use it. | `0.5` |
+| `weights` | `str` | The weights argument of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. `"yolo"` applies the YOLO initialization. `"download"` loads the COCO weights from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.efficientrep.efficientrep" scroll-to="efficientrep-Classes-EfficientRep-get_weights_url" %}get_weights_url{% /link %}. Only the `"n"`, `"s"`, and `"l"` variants have them. | `'yolo'` |
+| `**kwargs` |  | Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(inputs: Tensor) -> list[Tensor]:
+def forward(inputs: Tensor) -> list[Tensor]
 ```
 
 Run the stem and return the output of each stage.
@@ -135,18 +169,22 @@ Run the stem and return the output of each stage.
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `inputs` (`Tensor`): Image batch of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `Tensor` | Image batch of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `list[Tensor]`: The outputs of the four stages, at the strides 4, 8, 16, and 32. Their channels are the last four entries of the scaled `channels_list`.
+| Type | Description |
+| --- | --- |
+| `list[Tensor]` | The outputs of the four stages, at the strides 4, 8, 16, and 32. Their channels are the last four entries of the scaled `channels_list`. |
 
-##### get_variants
+#### {% badge kind="function" %}static method{% /badge %} `get_variants`
 
 ```python
-def get_variants() -> tuple[str, dict[str, Kwargs]]:
+def get_variants() -> tuple[str, dict[str, Kwargs]]
 ```
 
 Return the default variant name and the four EfficientRep sizes.
@@ -166,35 +204,20 @@ True
 
 **Returns**
 
-- `tuple[str, dict[str, Kwargs]]`: The name `"n"`, and a dictionary that maps each variant name and alias to its constructor arguments.
+| Type | Description |
+| --- | --- |
+| `tuple[str, dict[str, Kwargs]]` | The name `"n"`, and a dictionary that maps each variant name and alias to its constructor arguments. |
 
-##### get_weights_url
+#### {% badge kind="function" %}method{% /badge %} `get_weights_url`
 
 ```python
-def get_weights_url(self) -> str:
+def get_weights_url() -> str
 ```
 
 Return the URL of the COCO checkpoint of the variant.
 
 **Raises**
 
-- `ValueError`: When no variant built the node, or for the `"m"` variant, which has no checkpoint.
-
-#### Attributes
-
-##### blocks
-
-
-
-##### in_channels
-
-The number of channels of the attached inputs.
-
-It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### repvgg_encoder
+| Type | Description |
+| --- | --- |
+| `ValueError` | When no variant built the node, or for the `"m"` variant, which has no checkpoint. |

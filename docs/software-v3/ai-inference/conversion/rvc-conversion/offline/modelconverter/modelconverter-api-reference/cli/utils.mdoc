@@ -14,104 +14,139 @@ Turns what the user typed on the command line into what the platform packages ex
 
 ## Functions
 
-### display_output_path
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.cli.utils" scroll-to="utils-Functions-display_output_path" %}`display_output_path`{% /link %} | Return the host-visible representation of an output path when available. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.cli.utils" scroll-to="utils-Functions-extract_preprocessing" %}`extract_preprocessing`{% /link %} | Move the preprocessing out of the config into archive blocks. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.cli.utils" scroll-to="utils-Functions-get_configs" %}`get_configs`{% /link %} | Set up the configuration. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.cli.utils" scroll-to="utils-Functions-get_output_dir_name" %}`get_output_dir_name`{% /link %} | Determine the directory the conversion writes its results to. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.cli.utils" scroll-to="utils-Functions-init_dirs" %}`init_dirs`{% /link %} | Create the directories a conversion reads from and writes to. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.cli.utils" scroll-to="utils-Functions-resolve_output_dir" %}`resolve_output_dir`{% /link %} | Resolve a user-provided `--output-dir` under {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.constants" scroll-to="constants-Module%20Attributes-OUTPUTS_DIR" %}OUTPUTS_DIR{% /link %}. |
+
+### {% badge kind="function" %}function{% /badge %} `display_output_path`
 
 ```python
-def display_output_path(path: Path) -> str:
+def display_output_path(path: Path) -> str
 ```
 
 Return the host-visible representation of an output path when available.
 
-**Parameters**
+**Args**
 
-- `path` (`Path`): Artifact path produced by the current conversion environment.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `path` | `Path` | Artifact path produced by the current conversion environment. | _required_ |
 
 **Returns**
 
-- `str`: Host-visible path for a Docker output when mapping context is available, otherwise the original path representation.
+| Type | Description |
+| --- | --- |
+| `str` | Host-visible path for a Docker output when mapping context is available, otherwise the original path representation. |
 
-### extract_preprocessing
+### {% badge kind="function" %}function{% /badge %} `extract_preprocessing`
 
 ```python
-def extract_preprocessing(cfg: Config) -> tuple[Config, dict[str, PreprocessingBlock]]:
+def extract_preprocessing(cfg: Config) -> tuple[Config, dict[str, PreprocessingBlock]]
 ```
 
 Move the preprocessing out of the config into archive blocks.
 
 Mean values, scale values and the color encoding are cleared on every input of the config -- so they are not baked into the converted model -- and returned as `PreprocessingBlock` objects to be stored in the NN Archive instead. A raw input only gets a block when it has mean or scale values.
 
-**Parameters**
+**Args**
 
-- `cfg` (`Config`): Single-stage config to take the preprocessing from. Its inputs are modified in place.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `cfg` | `Config` | Single-stage config to take the preprocessing from. Its inputs are modified in place. | _required_ |
 
 **Returns**
 
-- `tuple[Config, dict[str, PreprocessingBlock]]`: Tuple of the modified config and the preprocessing blocks keyed by input name.
+| Type | Description |
+| --- | --- |
+| `tuple[Config, dict[str, PreprocessingBlock]]` | Tuple of the modified config and the preprocessing blocks keyed by input name. |
 
 **Raises**
 
-- `ValueError`: If the config has more than one stage.
+| Type | Description |
+| --- | --- |
+| `ValueError` | If the config has more than one stage. |
 
-### get_configs
+### {% badge kind="function" %}function{% /badge %} `get_configs`
 
 ```python
-def get_configs(platform: Platform, path: str | None, opts: list[str] | Params | None = None) -> tuple[Config, NNArchiveConfig | None, str | None]:
+def get_configs(
+    platform: Platform,
+    path: str | None,
+    opts: list[str] | Params | None = None,
+) -> tuple[Config, NNArchiveConfig | None, str | None]
 ```
 
 Set up the configuration.
 
-**Parameters**
+**Args**
 
-- `platform` (`Platform`): Platform the config is built for.
-- `path` (`str | None`): Path to the configuration file or NN Archive. If `None`, the config is built from the overrides alone.
-- `opts` (`list[str] | Params | None`): Optional CLI overrides of the config file. Either a mapping, or a flat list alternating keys and values.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `platform` | `Platform` | Platform the config is built for. | _required_ |
+| `path` | `str \| None` | Path to the configuration file or NN Archive. If `None`, the config is built from the overrides alone. | _required_ |
+| `opts` | `list[str] \| Params \| None` | Optional CLI overrides of the config file. Either a mapping, or a flat list alternating keys and values. | `None` |
 
 **Returns**
 
-- `tuple[Config, NNArchiveConfig | None, str | None]`: Tuple of the parsed modelconverter {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.config" scroll-to="config-Classes-Config" %}Config{% /link %}, the `NNArchiveConfig` if the input was an NN Archive and `None` otherwise, and the key of the main stage -- `None` for a multi-stage config in which no main stage was recognized.
+| Type | Description |
+| --- | --- |
+| `tuple[Config, NNArchiveConfig \| None, str \| None]` | Tuple of the parsed modelconverter {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.config" scroll-to="config-Classes-Config" %}Config{% /link %}, the `NNArchiveConfig` if the input was an NN Archive and `None` otherwise, and the key of the main stage -- `None` for a multi-stage config in which no main stage was recognized. |
 
 **Raises**
 
-- `ValueError`: If `opts` is a list of odd length.
+| Type | Description |
+| --- | --- |
+| `ValueError` | If `opts` is a list of odd length. |
 
-### get_output_dir_name
+### {% badge kind="function" %}function{% /badge %} `get_output_dir_name`
 
 ```python
-def get_output_dir_name(platform: Platform, name: str, output_dir: str | None) -> Path:
+def get_output_dir_name(platform: Platform, name: str, output_dir: str | None) -> Path
 ```
 
 Determine the directory the conversion writes its results to.
 
-An existing destination is cleared first, but only when it is a directory that a previous conversion produced -- one holding a {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.constants" scroll-to="constants-Attributes-CONVERSION_MARKER" %}CONVERSION_MARKER{% /link %} file -- or an empty one.
+An existing destination is cleared first, but only when it is a directory that a previous conversion produced -- one holding a {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.constants" scroll-to="constants-Module%20Attributes-CONVERSION_MARKER" %}CONVERSION_MARKER{% /link %} file -- or an empty one.
 
-**Parameters**
+**Args**
 
-- `platform` (`Platform`): Platform the model is converted for, used in the generated name.
-- `name` (`str`): Name of the model, sanitized before use.
-- `output_dir` (`str | None`): Directory named by the user, resolved under {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.constants" scroll-to="constants-Attributes-OUTPUTS_DIR" %}OUTPUTS_DIR{% /link %}. If `None`, a directory named `<name>_to_<platform>_<timestamp>` is used instead.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `platform` | `Platform` | Platform the model is converted for, used in the generated name. | _required_ |
+| `name` | `str` | Name of the model, sanitized before use. | _required_ |
+| `output_dir` | `str \| None` | Directory named by the user, resolved under {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.constants" scroll-to="constants-Module%20Attributes-OUTPUTS_DIR" %}OUTPUTS_DIR{% /link %}. If `None`, a directory named `<name>_to_<platform>_<timestamp>` is used instead. | _required_ |
 
 **Returns**
 
-- `Path`: Path to the output directory. It is not created here.
+| Type | Description |
+| --- | --- |
+| `Path` | Path to the output directory. It is not created here. |
 
 **Raises**
 
-- `ModelconverterException`: If, in a containerized run, `output_dir` is empty, absolute or contains `..`; or if the destination exists but is not a directory, or is a non-empty directory that does not hold the results of a previous conversion.
+| Type | Description |
+| --- | --- |
+| `ModelconverterException` | If, in a containerized run, `output_dir` is empty, absolute or contains `..`; or if the destination exists but is not a directory, or is a non-empty directory that does not hold the results of a previous conversion. |
 
-### init_dirs
+### {% badge kind="function" %}function{% /badge %} `init_dirs`
 
 ```python
-def init_dirs():
+def init_dirs()
 ```
 
 Create the directories a conversion reads from and writes to.
 
-### resolve_output_dir
+### {% badge kind="function" %}function{% /badge %} `resolve_output_dir`
 
 ```python
-def resolve_output_dir(output_dir: str) -> Path:
+def resolve_output_dir(output_dir: str) -> Path
 ```
 
-Resolve a user-provided `--output-dir` under {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.constants" scroll-to="constants-Attributes-OUTPUTS_DIR" %}OUTPUTS_DIR{% /link %}.
+Resolve a user-provided `--output-dir` under {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.constants" scroll-to="constants-Module%20Attributes-OUTPUTS_DIR" %}OUTPUTS_DIR{% /link %}.
 
 Only the host's `./output` is mounted into the container, so an absolute path -- which `pathlib` would let win over the mount point -- or one escaping upwards through `..` would be written to a container-only location and lost when the container is removed. A native run writes straight to the host filesystem, where every path the user names is reachable, so any path is honored there.

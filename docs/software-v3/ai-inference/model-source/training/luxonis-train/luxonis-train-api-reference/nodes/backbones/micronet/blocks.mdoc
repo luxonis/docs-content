@@ -12,7 +12,20 @@ The blocks of the MicroNet backbone.
 
 ## Classes
 
-### ChannelShuffle
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle" %}`ChannelShuffle`{% /link %} | Channel shuffle that interleaves the channels of the groups. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv" %}`DepthSpatialSepConv`{% /link %} | Factorized depthwise convolution that expands the channels. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}`DYShiftMax`{% /link %} | Dynamic Shift-Max activation of MicroNet. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-MicroBlock" %}`MicroBlock`{% /link %} | The basic block of MicroNet. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-SpatialSepConvSF" %}`SpatialSepConvSF`{% /link %} | Spatially separable convolution with a channel shuffle. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-Stem" %}`Stem`{% /link %} | Stem of MicroNet. |
+
+### {% badge kind="class" %}class{% /badge %} `ChannelShuffle`
+
+```python
+class ChannelShuffle(nn.Module)
+```
 
 Channel shuffle that interleaves the channels of the groups.
 
@@ -27,37 +40,52 @@ The module splits the channels into `groups` groups of equal size. The output ta
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle-__init__" %}`__init__`{% /link %} | Store the number of groups. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle-forward" %}`forward`{% /link %} | Interleave the channels of the groups. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(groups: int):
+def __init__(groups: int)
 ```
 
 Store the number of groups.
 
-**Parameters**
+**Args**
 
-- `groups` (`int`): The number of groups. The number of input channels must be a multiple of it.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `groups` | `int` | The number of groups. The number of input channels must be a multiple of it. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Interleave the channels of the groups.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, C, H, W]`. `C` must be a multiple of `groups`. Otherwise, the reshape raises `RuntimeError`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, C, H, W]`. `C` must be a multiple of `groups`. Otherwise, the reshape raises `RuntimeError`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The input with its channels in the new order, of the same shape.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The input with its channels in the new order, of the same shape. |
 
-### DepthSpatialSepConv
+### {% badge kind="class" %}class{% /badge %} `DepthSpatialSepConv`
+
+```python
+class DepthSpatialSepConv(nn.Module)
+```
 
 Factorized depthwise convolution that expands the channels.
 
@@ -72,46 +100,61 @@ torch.Size([1, 24, 5, 5])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `conv` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv-__init__" %}`__init__`{% /link %} | Initialize the two depthwise convolutions. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv-forward" %}`forward`{% /link %} | Apply the two convolutions and their batch norms. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(in_channels: int, expand: tuple[int, int], kernel_size: int, stride: int):
+def __init__(in_channels: int, expand: tuple[int, int], kernel_size: int, stride: int)
 ```
 
 Initialize the two depthwise convolutions.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `expand` (`tuple[int, int]`): The channel multipliers of the *k*×1 and the 1×*k* convolution. The block has `in_channels * expand[0] * expand[1]` output channels.
-- `kernel_size` (`int`): The kernel size *k*. The padding is `kernel_size // 2`.
-- `stride` (`int`): The stride along the height and the width.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `expand` | `tuple[int, int]` | The channel multipliers of the *k*×1 and the 1×*k* convolution. The block has `in_channels * expand[0] * expand[1]` output channels. | _required_ |
+| `kernel_size` | `int` | The kernel size *k*. The padding is `kernel_size // 2`. | _required_ |
+| `stride` | `int` | The stride along the height and the width. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Apply the two convolutions and their batch norms.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The output of shape `[B, in_channels * expand[0] * expand[1], H', W']`. For an odd `kernel_size`, `H'` is `ceil(H / stride)` and `W'` is `ceil(W / stride)`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The output of shape `[B, in_channels * expand[0] * expand[1], H', W']`. For an odd `kernel_size`, `H'` is `ceil(H / stride)` and `W'` is `ceil(W / stride)`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `DYShiftMax`
 
-##### conv
-
-
-
-### DYShiftMax
+```python
+class DYShiftMax(nn.Module)
+```
 
 Dynamic Shift-Max activation of MicroNet.
 
@@ -132,54 +175,75 @@ torch.Size([2, 8, 4, 4])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `avg_pool` |  |
+| `fc` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax-__init__" %}`__init__`{% /link %} | Initialize the squeeze network and the channel shift. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax-forward" %}`forward`{% /link %} | Apply the activation with the coefficients of the input. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(in_channels: int, out_channels: int, init_a: tuple[float, float] = (0.0, 0.0), init_b: tuple[float, float] = (0.0, 0.0), use_relu: bool = True, groups: int = 6, reduction: int = 4, expansion: bool = False):
+def __init__(
+    in_channels: int,
+    out_channels: int,
+    init_a: tuple[float, float] = (0.0, 0.0),
+    init_b: tuple[float, float] = (0.0, 0.0),
+    use_relu: bool = True,
+    groups: int = 6,
+    reduction: int = 4,
+    expansion: bool = False,
+)
 ```
 
 Initialize the squeeze network and the channel shift.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels. It must be a multiple of the number of groups.
-- `out_channels` (`int`): The number of channels of each coefficient. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax-Methods-forward" %}forward{% /link %} needs it equal to `in_channels` or to `1`. With `1`, all channels of a sample share each coefficient.
-- `init_a` (`tuple[float, float]`): The offsets for *a*1 and *a*2. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax-Methods-forward" %}forward{% /link %} adds `init_a[0]` to *a*1. It does not read `init_a[1]`, because it adds `init_b[1]` to *a*2.
-- `init_b` (`tuple[float, float]`): The offsets for *b*1 and *b*2. `init_b[1]` also goes to *a*2.
-- `use_relu` (`bool`): `True` selects two branches and their maximum, a dynamic form of `ReLU`. `False` selects one branch without a maximum.
-- `groups` (`int`): The number of channel groups for the shift. With `1`, the shift moves the channels by one position.
-- `reduction` (`int`): The divisor of `in_channels` for the hidden layer of the squeeze network. The module rounds `in_channels // reduction` to the nearest multiple of `4`, with a minimum of `4`. When the rounding goes more than 10% down, it adds `4`.
-- `expansion` (`bool`): When `True` and `groups` is not `1`, the number of groups is `in_channels // groups`. Then `groups` is the number of channels in each group.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. It must be a multiple of the number of groups. | _required_ |
+| `out_channels` | `int` | The number of channels of each coefficient. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax-forward" %}forward{% /link %} needs it equal to `in_channels` or to `1`. With `1`, all channels of a sample share each coefficient. | _required_ |
+| `init_a` | `tuple[float, float]` | The offsets for *a*1 and *a*2. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax-forward" %}forward{% /link %} adds `init_a[0]` to *a*1. It does not read `init_a[1]`, because it adds `init_b[1]` to *a*2. | `(0.0, 0.0)` |
+| `init_b` | `tuple[float, float]` | The offsets for *b*1 and *b*2. `init_b[1]` also goes to *a*2. | `(0.0, 0.0)` |
+| `use_relu` | `bool` | `True` selects two branches and their maximum, a dynamic form of `ReLU`. `False` selects one branch without a maximum. | `True` |
+| `groups` | `int` | The number of channel groups for the shift. With `1`, the shift moves the channels by one position. | `6` |
+| `reduction` | `int` | The divisor of `in_channels` for the hidden layer of the squeeze network. The module rounds `in_channels // reduction` to the nearest multiple of `4`, with a minimum of `4`. When the rounding goes more than 10% down, it adds `4`. | `4` |
+| `expansion` | `bool` | When `True` and `groups` is not `1`, the number of groups is `in_channels // groups`. Then `groups` is the number of channels in each group. | `False` |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Apply the activation with the coefficients of the input.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The activated input, of the same shape.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The activated input, of the same shape. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `MicroBlock`
 
-##### avg_pool
-
-
-
-##### fc
-
-
-
-### MicroBlock
+```python
+class MicroBlock(nn.Module)
+```
 
 The basic block of MicroNet.
 
@@ -218,53 +282,80 @@ torch.Size([2, 48, 16, 16])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `layers` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-MicroBlock-__init__" %}`__init__`{% /link %} | Build the layers of the lite, transition, or full layout. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-MicroBlock-forward" %}`forward`{% /link %} | Run the layers, and add the input for a residual connection. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(in_channels: int, out_channels: int, kernel_size: int = 3, stride: int = 1, expand_ratio: tuple[int, int] = (2, 2), groups_1: tuple[int, int] = (0, 6), groups_2: tuple[int, int] = (1, 1), dy_shift: tuple[int, int, int] = (2, 0, 1), reduction_factor: int = 1, init_a: tuple[float, float] = (1.0, 1.0), init_b: tuple[float, float] = (0.0, 0.0)):
+def __init__(
+    in_channels: int,
+    out_channels: int,
+    kernel_size: int = 3,
+    stride: int = 1,
+    expand_ratio: tuple[int, int] = (2, 2),
+    groups_1: tuple[int, int] = (0, 6),
+    groups_2: tuple[int, int] = (1, 1),
+    dy_shift: tuple[int, int, int] = (2, 0, 1),
+    reduction_factor: int = 1,
+    init_a: tuple[float, float] = (1.0, 1.0),
+    init_b: tuple[float, float] = (0.0, 0.0),
+)
 ```
 
 Build the layers of the lite, transition, or full layout.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `out_channels` (`int`): The number of output channels of a lite or a full block. The layers of a transition block do not read it. The residual check reads it in all layouts.
-- `kernel_size` (`int`): The kernel size *k* of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv" %}DepthSpatialSepConv{% /link %}, which is a *k*×1 and a 1×*k* convolution. A transition block ignores it.
-- `stride` (`int`): The stride of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv" %}DepthSpatialSepConv{% /link %}. The layers of a transition block ignore it.
-- `expand_ratio` (`tuple[int, int]`): The two channel multipliers of the expansion. A lite block applies one multiplier in each half of its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv" %}DepthSpatialSepConv{% /link %}. The other layouts apply the product in the expansion 1×1 convolution.
-- `groups_1` (`tuple[int, int]`): The first value is the number of groups of the expansion 1×1 convolution. `0` selects a lite block. The second value sets the groups of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %} layers before the projection and of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle" %}ChannelShuffle{% /link %} after the first activation. In the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %} after the depthwise convolution of a full block, the groups are the expanded channels divided by the value, when the value is not `1`. In a transition block, the value sets the groups of its only {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}.
-- `groups_2` (`tuple[int, int]`): The first value is the number of groups of the projection 1×1 convolution. The second value sets the groups of the last {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %} and of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle" %}ChannelShuffle{% /link %} after it. `0` selects a transition block when `groups_1[0]` is not `0`.
-- `dy_shift` (`tuple[int, int, int]`): The activations after the expansion convolution, after the depthwise convolution, and after the projection. In the first two positions, a positive value selects {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}, and other values select `ReLU6`. `2` selects two branches, and another positive value selects one branch. In the last position, a positive value selects a one-branch {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}, and other values select no activation. A lite block ignores the first value. A transition block reads only the last value, for the activation after its expansion. In a lite or a full block, values other than `0` also add a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle" %}ChannelShuffle{% /link %} after an activation. In a lite block, the second value adds one with `C // 2` groups, where `C` is the number of expanded channels. In a full block, the first two values share one after the depthwise activation. It has `C // 4` groups when both values are not `0`, and `C // 2` groups when only one is not `0`. The last value adds one with `out_channels // 2` groups. In a lite block, it does so only when `out_channels` is even.
-- `reduction_factor` (`int`): The reduction of the squeeze network of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}. The activations use a `reduction` of `8 * reduction_factor`. The last activation of a lite block uses `4 * reduction_factor`. The last activation of a full block also does, when `out_channels` is smaller than the expanded channels.
-- `init_a` (`tuple[float, float]`): The offsets for the weights of the input in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}. The activations after the expansion and after the depthwise convolution use them. The last activation, and the activation of a transition block, use `(1.0, 0.0)` instead.
-- `init_b` (`tuple[float, float]`): The offsets for the weights of the shifted input in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}. The same activations as for `init_a` use them. The others use `(0.0, 0.0)`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `out_channels` | `int` | The number of output channels of a lite or a full block. The layers of a transition block do not read it. The residual check reads it in all layouts. | _required_ |
+| `kernel_size` | `int` | The kernel size *k* of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv" %}DepthSpatialSepConv{% /link %}, which is a *k*×1 and a 1×*k* convolution. A transition block ignores it. | `3` |
+| `stride` | `int` | The stride of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv" %}DepthSpatialSepConv{% /link %}. The layers of a transition block ignore it. | `1` |
+| `expand_ratio` | `tuple[int, int]` | The two channel multipliers of the expansion. A lite block applies one multiplier in each half of its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DepthSpatialSepConv" %}DepthSpatialSepConv{% /link %}. The other layouts apply the product in the expansion 1×1 convolution. | `(2, 2)` |
+| `groups_1` | `tuple[int, int]` | The first value is the number of groups of the expansion 1×1 convolution. `0` selects a lite block. The second value sets the groups of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %} layers before the projection and of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle" %}ChannelShuffle{% /link %} after the first activation. In the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %} after the depthwise convolution of a full block, the groups are the expanded channels divided by the value, when the value is not `1`. In a transition block, the value sets the groups of its only {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}. | `(0, 6)` |
+| `groups_2` | `tuple[int, int]` | The first value is the number of groups of the projection 1×1 convolution. The second value sets the groups of the last {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %} and of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle" %}ChannelShuffle{% /link %} after it. `0` selects a transition block when `groups_1[0]` is not `0`. | `(1, 1)` |
+| `dy_shift` | `tuple[int, int, int]` | The activations after the expansion convolution, after the depthwise convolution, and after the projection. In the first two positions, a positive value selects {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}, and other values select `ReLU6`. `2` selects two branches, and another positive value selects one branch. In the last position, a positive value selects a one-branch {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}, and other values select no activation. A lite block ignores the first value. A transition block reads only the last value, for the activation after its expansion. In a lite or a full block, values other than `0` also add a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-ChannelShuffle" %}ChannelShuffle{% /link %} after an activation. In a lite block, the second value adds one with `C // 2` groups, where `C` is the number of expanded channels. In a full block, the first two values share one after the depthwise activation. It has `C // 4` groups when both values are not `0`, and `C // 2` groups when only one is not `0`. The last value adds one with `out_channels // 2` groups. In a lite block, it does so only when `out_channels` is even. | `(2, 0, 1)` |
+| `reduction_factor` | `int` | The reduction of the squeeze network of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}. The activations use a `reduction` of `8 * reduction_factor`. The last activation of a lite block uses `4 * reduction_factor`. The last activation of a full block also does, when `out_channels` is smaller than the expanded channels. | `1` |
+| `init_a` | `tuple[float, float]` | The offsets for the weights of the input in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}. The activations after the expansion and after the depthwise convolution use them. The last activation, and the activation of a transition block, use `(1.0, 0.0)` instead. | `(1.0, 1.0)` |
+| `init_b` | `tuple[float, float]` | The offsets for the weights of the shifted input in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %}. The same activations as for `init_a` use them. The others use `(0.0, 0.0)`. | `(0.0, 0.0)` |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(inputs: Tensor) -> Tensor:
+def forward(inputs: Tensor) -> Tensor
 ```
 
 Run the layers, and add the input for a residual connection.
 
-**Parameters**
+**Args**
 
-- `inputs` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The output of shape `[B, C, H', W']`. `C` is `out_channels` for a lite or a full block, and the expanded number of channels for a transition block. For an odd `kernel_size`, `H'` is `ceil(H / stride)` and `W'` is `ceil(W / stride)`. A transition block keeps `H` and `W`. With the residual connection, the output is the sum of the layer output and `inputs`. For a transition block, this sum raises `RuntimeError` unless the expanded number of channels is equal to `in_channels`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The output of shape `[B, C, H', W']`. `C` is `out_channels` for a lite or a full block, and the expanded number of channels for a transition block. For an odd `kernel_size`, `H'` is `ceil(H / stride)` and `W'` is `ceil(W / stride)`. A transition block keeps `H` and `W`. With the residual connection, the output is the sum of the layer output and `inputs`. For a transition block, this sum raises `RuntimeError` unless the expanded number of channels is equal to `in_channels`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `SpatialSepConvSF`
 
-##### layers
-
-
-
-### SpatialSepConvSF
+```python
+class SpatialSepConvSF(nn.Module)
+```
 
 Spatially separable convolution with a channel shuffle.
 
@@ -279,46 +370,61 @@ torch.Size([1, 8, 16, 16])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `conv` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-SpatialSepConvSF-__init__" %}`__init__`{% /link %} | Initialize the two convolutions and the channel shuffle. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-SpatialSepConvSF-forward" %}`forward`{% /link %} | Apply the convolutions, the batch norms, and the shuffle. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(in_channels: int, outs: tuple[int, int], kernel_size: int, stride: int):
+def __init__(in_channels: int, outs: tuple[int, int], kernel_size: int, stride: int)
 ```
 
 Initialize the two convolutions and the channel shuffle.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `outs` (`tuple[int, int]`): The channel layout. The first value is the number of output channels of the *k*×1 convolution. It is also the number of groups of the 1×*k* convolution and of the shuffle. The second value is the channel multiplier of the 1×*k* convolution.
-- `kernel_size` (`int`): The kernel size *k*. The padding is `kernel_size // 2`.
-- `stride` (`int`): The stride along the height and the width.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `outs` | `tuple[int, int]` | The channel layout. The first value is the number of output channels of the *k*×1 convolution. It is also the number of groups of the 1×*k* convolution and of the shuffle. The second value is the channel multiplier of the 1×*k* convolution. | _required_ |
+| `kernel_size` | `int` | The kernel size *k*. The padding is `kernel_size // 2`. | _required_ |
+| `stride` | `int` | The stride along the height and the width. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Apply the convolutions, the batch norms, and the shuffle.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The output of shape `[B, outs[0] * outs[1], H', W']`. For an odd `kernel_size`, `H'` is `ceil(H / stride)` and `W'` is `ceil(W / stride)`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The output of shape `[B, outs[0] * outs[1], H', W']`. For an odd `kernel_size`, `H'` is `ceil(H / stride)` and `W'` is `ceil(W / stride)`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `Stem`
 
-##### conv
-
-
-
-### Stem
+```python
+class Stem(nn.Module)
+```
 
 Stem of MicroNet.
 
@@ -333,38 +439,51 @@ torch.Size([1, 6, 16, 16])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `stem` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-Stem-__init__" %}`__init__`{% /link %} | Initialize the convolution and the activation. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-Stem-forward" %}`forward`{% /link %} | Apply the convolution and `ReLU6`. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(in_channels: int, stride: int, outs: tuple[int, int] = (4, 4)):
+def __init__(in_channels: int, stride: int, outs: tuple[int, int] = (4, 4))
 ```
 
 Initialize the convolution and the activation.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `stride` (`int`): The stride along the height and the width.
-- `outs` (`tuple[int, int]`): The channel layout of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-SpatialSepConvSF" %}SpatialSepConvSF{% /link %}. The first value is the number of output channels of the 3×1 convolution and the number of groups after it. The second value is the channel multiplier. The stem has `outs[0] * outs[1]` output channels.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `stride` | `int` | The stride along the height and the width. | _required_ |
+| `outs` | `tuple[int, int]` | The channel layout of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-SpatialSepConvSF" %}SpatialSepConvSF{% /link %}. The first value is the number of output channels of the 3×1 convolution and the number of groups after it. The second value is the channel multiplier. The stem has `outs[0] * outs[1]` output channels. | `(4, 4)` |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Apply the convolution and `ReLU6`.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The output of shape `[B, outs[0] * outs[1], ceil(H / stride), ceil(W / stride)]`, with values in `[0, 6]`.
-
-#### Attributes
-
-##### stem
+| Type | Description |
+| --- | --- |
+| `Tensor` | The output of shape `[B, outs[0] * outs[1], ceil(H / stride), ceil(W / stride)]`, with values in `[0, 6]`. |

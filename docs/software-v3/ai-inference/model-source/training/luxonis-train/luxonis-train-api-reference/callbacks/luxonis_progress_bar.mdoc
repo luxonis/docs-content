@@ -16,18 +16,35 @@ The progress bars of the trainer, and the optimizer summary.
 
 ## Classes
 
-### BaseLuxonisProgressBar
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar" %}`BaseLuxonisProgressBar`{% /link %} | Base class for the progress bars of the trainer. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar" %}`LuxonisRichProgressBar`{% /link %} | Progress bar that prints styled text with `rich`. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar" %}`LuxonisTQDMProgressBar`{% /link %} | Progress bar that prints plain text with `tqdm`. |
+
+### {% badge kind="class" %}class{% /badge %} `BaseLuxonisProgressBar`
+
+```python
+class BaseLuxonisProgressBar(ABC, ProgressBar)
+```
 
 Base class for the progress bars of the trainer.
 
-The class drops the `v_num` item from the bar and adds the running mean of the train loss as `Loss`. A subclass prints the results of an evaluation epoch with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-Methods-print_results" %}BaseLuxonisProgressBar.print_results{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-Methods-print_table" %}BaseLuxonisProgressBar.print_table{% /link %}. The subclasses also write one summary line per train epoch to the log file.
+The class drops the `v_num` item from the bar and adds the running mean of the train loss as `Loss`. A subclass prints the results of an evaluation epoch with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-print_results" %}BaseLuxonisProgressBar.print_results{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-print_table" %}BaseLuxonisProgressBar.print_table{% /link %}. The subclasses also write one summary line per train epoch to the log file.
 
-#### Methods
+**Methods**
 
-##### format_matrix_for_printing
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-format_matrix_for_printing" %}`format_matrix_for_printing`{% /link %} | Convert a matrix metric into a printable dictionary. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-get_metrics" %}`get_metrics`{% /link %} | Return the items shown at the end of the progress bar. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-print_results" %}`print_results`{% /link %} | Print the results of an evaluation epoch. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-print_table" %}`print_table`{% /link %} | Print one table. |
+
+#### {% badge kind="function" %}method{% /badge %} `format_matrix_for_printing`
 
 ```python
-def format_matrix_for_printing(node: Any, name: str, value: Tensor) -> dict[str, Any]:
+def format_matrix_for_printing(node: Any, name: str, value: Tensor) -> dict[str, Any]
 ```
 
 Convert a matrix metric into a printable dictionary.
@@ -53,163 +70,123 @@ The result has the keys `"values"` (the matrix as a nested list), `"row_labels"`
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `node` (`Any`): The node the metric is attached to. When the object has a `module` attribute, as a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}NodeWrapper{% /link %} has, the method reads the class names from that attribute.
-- `name` (`str`): Name of the metric. Unused.
-- `value` (`Tensor`): The matrix, of shape `[R, C]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `node` | `Any` | The node the metric is attached to. When the object has a `module` attribute, as a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}NodeWrapper{% /link %} has, the method reads the class names from that attribute. | _required_ |
+| `name` | `str` | Name of the metric. Unused. | _required_ |
+| `value` | `Tensor` | The matrix, of shape `[R, C]`. | _required_ |
 
 **Returns**
 
-- `dict[str, Any]`: The matrix values and their labels.
+| Type | Description |
+| --- | --- |
+| `dict[str, Any]` | The matrix values and their labels. |
 
-##### get_metrics
+#### {% badge kind="function" %}method{% /badge %} `get_metrics`
 
 ```python
-def get_metrics(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule) -> dict[str, int | str | float | dict[str, float]]:
+def get_metrics(
+    trainer: pl.Trainer,
+    pl_module: lxt.LuxonisLightningModule,
+) -> dict[str, int | str | float | dict[str, float]]
 ```
 
 Return the items shown at the end of the progress bar.
 
 The items are the metrics that the model logs with `prog_bar=True`, as `ProgressBar.get_metrics` collects them, without the `v_num` entry. When the train loss accumulator of `pl_module` holds a `"loss"` entry, the method adds it as `Loss`. That value is the running mean of the total loss over the batches of the current epoch so far.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. Its train loss accumulator provides the `Loss` value.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. Its train loss accumulator provides the `Loss` value. | _required_ |
 
 **Returns**
 
-- `dict[str, int | str | float | dict[str, float]]`: The items to show, keyed by name.
+| Type | Description |
+| --- | --- |
+| `dict[str, int \| str \| float \| dict[str, float]]` | The items to show, keyed by name. |
 
-##### print_results
+#### {% badge kind="function" %}method{% /badge %} `print_results`
 
 ```python
-def print_results(stage: str, loss: float, metrics: Mapping[str, Mapping[str, int | str | float]], matrices: Mapping[str, Mapping[str, Mapping[str, Any]]]):
+def print_results(
+    stage: str,
+    loss: float,
+    metrics: Mapping[str, Mapping[str, int | str | float]],
+    matrices: Mapping[str, Mapping[str, Mapping[str, Any]]],
+)
 ```
 
 Print the results of an evaluation epoch.
 
 An implementation must print the stage name, the loss, one table per node in `metrics`, and one table per matrix in `matrices`.
 
-**Parameters**
+**Args**
 
-- `stage` (`str`): Name of the stage, for example `"Validation"`.
-- `loss` (`float`): Mean loss of the epoch.
-- `metrics` (`Mapping[str, Mapping[str, int | str | float]]`): Scalar metrics as `{node_name: {metric_name: value}}`.
-- `matrices` (`Mapping[str, Mapping[str, Mapping[str, Any]]]`): Matrix metrics as `{node_name: {metric_name: matrix}}`. Each matrix is a dictionary in the format of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-Methods-format_matrix_for_printing" %}BaseLuxonisProgressBar.format_matrix_for_printing{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `stage` | `str` | Name of the stage, for example `"Validation"`. | _required_ |
+| `loss` | `float` | Mean loss of the epoch. | _required_ |
+| `metrics` | `Mapping[str, Mapping[str, int \| str \| float]]` | Scalar metrics as `{node_name: {metric_name: value}}`. | _required_ |
+| `matrices` | `Mapping[str, Mapping[str, Mapping[str, Any]]]` | Matrix metrics as `{node_name: {metric_name: matrix}}`. Each matrix is a dictionary in the format of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-format_matrix_for_printing" %}BaseLuxonisProgressBar.format_matrix_for_printing{% /link %}. | _required_ |
 
-##### print_table
+#### {% badge kind="function" %}method{% /badge %} `print_table`
 
 ```python
-def print_table(title: str, table: Iterable[tuple[str | int | float, ...]], column_names: list[str]):
+def print_table(
+    title: str,
+    table: Iterable[tuple[str | int | float, ...]],
+    column_names: list[str],
+)
 ```
 
 Print one table.
 
 An implementation must print `title`, then a table with one header per entry of `column_names` and one row per tuple of `table`.
 
-**Parameters**
+**Args**
 
-- `title` (`str`): Title of the table.
-- `table` (`Iterable[tuple[str | int | float, ...]]`): The rows. Each row is a tuple with one value per column.
-- `column_names` (`list[str]`): Names of the columns.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `title` | `str` | Title of the table. | _required_ |
+| `table` | `Iterable[tuple[str \| int \| float, ...]]` | The rows. Each row is a tuple with one value per column. | _required_ |
+| `column_names` | `list[str]` | Names of the columns. | _required_ |
 
-### LuxonisRichProgressBar
+### {% badge kind="class" %}class{% /badge %} `LuxonisRichProgressBar`
+
+```python
+class LuxonisRichProgressBar(RichProgressBar, BaseLuxonisProgressBar)
+```
 
 Progress bar that prints styled text with `rich`.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel" %}LuxonisModel{% /link %} uses this bar when `rich_logging` is `True` in the config. The bar prints the results of an evaluation epoch as `rich` tables on the console. It renders the same tables without terminal styling into a buffer and writes the buffer to the log file only.
 
-#### Methods
+**Properties**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-console" %}`console`{% /link %} | `Console` | The `rich` console that the bar prints to. |
 
-```python
-def __init__(self):
-```
+**Methods**
 
-Initialize the bar with `leave=True` and a log console.
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-__init__" %}`__init__`{% /link %} | Initialize the bar with `leave=True` and a log console. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-on_train_epoch_end" %}`on_train_epoch_end`{% /link %} | Refresh the train task and log the epoch summary. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-on_train_epoch_start" %}`on_train_epoch_start`{% /link %} | Start the train task and record the epoch start time. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-print_results" %}`print_results`{% /link %} | Print the results of an evaluation epoch. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-print_table" %}`print_table`{% /link %} | Print one table as a `rich` table. |
 
-The finished train bar stays in the terminal at the end of each epoch. The log console writes into an in-memory buffer without terminal styling. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-Methods-print_results" %}LuxonisRichProgressBar.print_results{% /link %} writes the buffer to the log file and clears it.
-
-##### on_train_epoch_end
-
-```python
-def on_train_epoch_end(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule):
-```
-
-Refresh the train task and log the epoch summary.
-
-Lightning calls this hook at the end of every train epoch. The Lightning `RichProgressBar` base class updates the metrics column of an enabled display and refreshes the display. The items come from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-Methods-get_metrics" %}BaseLuxonisProgressBar.get_metrics{% /link %}, with every tensor replaced by its `item()` value. Then one summary line goes to the log file only, in the form `[Epoch <n>/<max>] Duration: <s>s | Train Loss: <loss>`. The duration is the time since {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-Methods-on_train_epoch_start" %}LuxonisRichProgressBar.on_train_epoch_start{% /link %}, the validation of the epoch included. The loss is the `train/loss` value of `trainer.callback_metrics`.
-
-Lightning runs this hook before {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-on_train_epoch_end" %}LuxonisLightningModule.on_train_epoch_end{% /link %}, which logs `train/loss`. So the line shows the value of the previous epoch. It shows `N/A` when the value is missing or zero, as in the first epoch.
-
-**Parameters**
-
-- `trainer` (`pl.Trainer`): The trainer.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. The base class reads its metrics for the metrics column.
-
-##### on_train_epoch_start
+#### {% badge kind="data" %}property{% /badge %} `console`
 
 ```python
-def on_train_epoch_start(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule):
+console: Console
 ```
-
-Start the train task and record the epoch start time.
-
-Lightning calls this hook at the start of every train epoch. The Lightning `RichProgressBar` base class adds a train task named after the epoch. From the second epoch on, it first stops the current display and starts a new one, because `leave` is `True`. A disabled bar skips all of that. The start time feeds the duration in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-Methods-on_train_epoch_end" %}LuxonisRichProgressBar.on_train_epoch_end{% /link %}.
-
-**Parameters**
-
-- `trainer` (`pl.Trainer`): The trainer.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. Unused.
-
-##### print_results
-
-```python
-def print_results(stage: str, loss: float, metrics: Mapping[str, Mapping[str, int | str | float]], matrices: Mapping[str, Mapping[str, Mapping[str, Any]]]):
-```
-
-Print the results of an evaluation epoch.
-
-On the console, the output starts with a magenta rule that holds the stage name, then the loss and a `Metrics:` heading. Each node in `metrics` gets a `rich` table with its name as the title and the columns `Name` and `Value`. The matrices of that node follow its table. The matrices of the nodes that have no scalar metrics come last, under the title `<node>/<matrix title>`. The title of a matrix is its name in title case, with spaces for underscores. A matrix prints as a table. Its header holds the `row_axis` and `col_axis` names of the matrix and the column labels. Each row starts with its row label. A closing rule ends the output. The same output, without terminal styling, goes to the log file only. The method then clears the log buffer.
-
-**Parameters**
-
-- `stage` (`str`): Name of the stage, for example `"Validation"`.
-- `loss` (`float`): Mean loss of the epoch.
-- `metrics` (`Mapping[str, Mapping[str, int | str | float]]`): Scalar metrics as `{node_name: {metric_name: value}}`.
-- `matrices` (`Mapping[str, Mapping[str, Mapping[str, Any]]]`): Matrix metrics as `{node_name: {metric_name: matrix}}`, in the format of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-Methods-format_matrix_for_printing" %}BaseLuxonisProgressBar.format_matrix_for_printing{% /link %}.
-
-**Raises**
-
-- `RuntimeError`: When the console of the bar does not exist yet, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-Attributes-console" %}LuxonisRichProgressBar.console{% /link %}.
-
-##### print_table
-
-```python
-def print_table(title: str, table: Iterable[tuple[str | int | float, ...]], column_names: list[str], console: Console | None = None):
-```
-
-Print one table as a `rich` table.
-
-The title is bold and the headers are bold magenta. The first column is magenta and the other columns are white. `str` converts the first element of each row. A `float` in the other elements prints with five decimals. Any other element prints with `str`.
-
-**Parameters**
-
-- `title` (`str`): Title of the table.
-- `table` (`Iterable[tuple[str | int | float, ...]]`): The rows. Each row is a tuple with one value per column.
-- `column_names` (`list[str]`): Names of the columns.
-- `console` (`Console | None`): The console to print to. `None` means the console of the bar, the terminal.
-
-**Raises**
-
-- `RuntimeError`: When `console` is `None` and the console of the bar does not exist yet, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-Attributes-console" %}LuxonisRichProgressBar.console{% /link %}.
-
-#### Attributes
-
-##### console
 
 The `rich` console that the bar prints to.
 
@@ -217,97 +194,243 @@ The Lightning `RichProgressBar` base class creates the console when a stage star
 
 **Raises**
 
-- `RuntimeError`: When the console does not exist yet. The message asks the user to set `rich_logging` to `False` in the config.
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the console does not exist yet. The message asks the user to set `rich_logging` to `False` in the config. |
 
-### LuxonisTQDMProgressBar
+#### {% badge kind="function" %}method{% /badge %} `__init__`
+
+```python
+def __init__()
+```
+
+Initialize the bar with `leave=True` and a log console.
+
+The finished train bar stays in the terminal at the end of each epoch. The log console writes into an in-memory buffer without terminal styling. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-print_results" %}LuxonisRichProgressBar.print_results{% /link %} writes the buffer to the log file and clears it.
+
+#### {% badge kind="function" %}method{% /badge %} `on_train_epoch_end`
+
+```python
+def on_train_epoch_end(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule)
+```
+
+Refresh the train task and log the epoch summary.
+
+Lightning calls this hook at the end of every train epoch. The Lightning `RichProgressBar` base class updates the metrics column of an enabled display and refreshes the display. The items come from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-get_metrics" %}BaseLuxonisProgressBar.get_metrics{% /link %}, with every tensor replaced by its `item()` value. Then one summary line goes to the log file only, in the form `[Epoch <n>/<max>] Duration: <s>s | Train Loss: <loss>`. The duration is the time since {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-on_train_epoch_start" %}LuxonisRichProgressBar.on_train_epoch_start{% /link %}, the validation of the epoch included. The loss is the `train/loss` value of `trainer.callback_metrics`.
+
+Lightning runs this hook before {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-on_train_epoch_end" %}LuxonisLightningModule.on_train_epoch_end{% /link %}, which logs `train/loss`. So the line shows the value of the previous epoch. It shows `N/A` when the value is missing or zero, as in the first epoch.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. The base class reads its metrics for the metrics column. | _required_ |
+
+#### {% badge kind="function" %}method{% /badge %} `on_train_epoch_start`
+
+```python
+def on_train_epoch_start(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule)
+```
+
+Start the train task and record the epoch start time.
+
+Lightning calls this hook at the start of every train epoch. The Lightning `RichProgressBar` base class adds a train task named after the epoch. From the second epoch on, it first stops the current display and starts a new one, because `leave` is `True`. A disabled bar skips all of that. The start time feeds the duration in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-on_train_epoch_end" %}LuxonisRichProgressBar.on_train_epoch_end{% /link %}.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. Unused. | _required_ |
+
+#### {% badge kind="function" %}method{% /badge %} `print_results`
+
+```python
+def print_results(
+    stage: str,
+    loss: float,
+    metrics: Mapping[str, Mapping[str, int | str | float]],
+    matrices: Mapping[str, Mapping[str, Mapping[str, Any]]],
+)
+```
+
+Print the results of an evaluation epoch.
+
+On the console, the output starts with a magenta rule that holds the stage name, then the loss and a `Metrics:` heading. Each node in `metrics` gets a `rich` table with its name as the title and the columns `Name` and `Value`. The matrices of that node follow its table. The matrices of the nodes that have no scalar metrics come last, under the title `<node>/<matrix title>`. The title of a matrix is its name in title case, with spaces for underscores. A matrix prints as a table. Its header holds the `row_axis` and `col_axis` names of the matrix and the column labels. Each row starts with its row label. A closing rule ends the output. The same output, without terminal styling, goes to the log file only. The method then clears the log buffer.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `stage` | `str` | Name of the stage, for example `"Validation"`. | _required_ |
+| `loss` | `float` | Mean loss of the epoch. | _required_ |
+| `metrics` | `Mapping[str, Mapping[str, int \| str \| float]]` | Scalar metrics as `{node_name: {metric_name: value}}`. | _required_ |
+| `matrices` | `Mapping[str, Mapping[str, Mapping[str, Any]]]` | Matrix metrics as `{node_name: {metric_name: matrix}}`, in the format of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-format_matrix_for_printing" %}BaseLuxonisProgressBar.format_matrix_for_printing{% /link %}. | _required_ |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the console of the bar does not exist yet, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-console" %}LuxonisRichProgressBar.console{% /link %}. |
+
+#### {% badge kind="function" %}method{% /badge %} `print_table`
+
+```python
+def print_table(
+    title: str,
+    table: Iterable[tuple[str | int | float, ...]],
+    column_names: list[str],
+    console: Console | None = None,
+)
+```
+
+Print one table as a `rich` table.
+
+The title is bold and the headers are bold magenta. The first column is magenta and the other columns are white. `str` converts the first element of each row. A `float` in the other elements prints with five decimals. Any other element prints with `str`.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `title` | `str` | Title of the table. | _required_ |
+| `table` | `Iterable[tuple[str \| int \| float, ...]]` | The rows. Each row is a tuple with one value per column. | _required_ |
+| `column_names` | `list[str]` | Names of the columns. | _required_ |
+| `console` | `Console \| None` | The console to print to. `None` means the console of the bar, the terminal. | `None` |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When `console` is `None` and the console of the bar does not exist yet, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisRichProgressBar-console" %}LuxonisRichProgressBar.console{% /link %}. |
+
+### {% badge kind="class" %}class{% /badge %} `LuxonisTQDMProgressBar`
+
+```python
+class LuxonisTQDMProgressBar(TQDMProgressBar, BaseLuxonisProgressBar)
+```
 
 Progress bar that prints plain text with `tqdm`.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel" %}LuxonisModel{% /link %} uses this bar when `rich_logging` is `False` in the config. The bar prints the results of an evaluation epoch as `tabulate` grids through the logger, so that the console and the log file receive the same text.
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-__init__" %}`__init__`{% /link %} | Initialize the bar with `leave=True`. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-on_train_epoch_end" %}`on_train_epoch_end`{% /link %} | Close the train bar and log the epoch summary. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-on_train_epoch_start" %}`on_train_epoch_start`{% /link %} | Start a new train bar and record the epoch start time. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-print_results" %}`print_results`{% /link %} | Print the results of an evaluation epoch through the logger. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-print_table" %}`print_table`{% /link %} | Print one table as a `tabulate` grid through the logger. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(self):
+def __init__()
 ```
 
 Initialize the bar with `leave=True`.
 
 The finished train bar stays in the terminal at the end of each epoch, and the next epoch gets a new bar.
 
-##### on_train_epoch_end
+#### {% badge kind="function" %}method{% /badge %} `on_train_epoch_end`
 
 ```python
-def on_train_epoch_end(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule):
+def on_train_epoch_end(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule)
 ```
 
 Close the train bar and log the epoch summary.
 
-Lightning calls this hook at the end of every train epoch. The Lightning `TQDMProgressBar` base class sets the postfix of an enabled bar from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-Methods-get_metrics" %}BaseLuxonisProgressBar.get_metrics{% /link %} and closes the bar. Then one summary line goes to the log file only, in the form `[Epoch <n>/<max>] Duration: <s>s | Train Loss: <loss>`. The duration is the time since {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-Methods-on_train_epoch_start" %}LuxonisTQDMProgressBar.on_train_epoch_start{% /link %}, the validation of the epoch included. The loss is the `train/loss` value of `trainer.callback_metrics`.
+Lightning calls this hook at the end of every train epoch. The Lightning `TQDMProgressBar` base class sets the postfix of an enabled bar from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-get_metrics" %}BaseLuxonisProgressBar.get_metrics{% /link %} and closes the bar. Then one summary line goes to the log file only, in the form `[Epoch <n>/<max>] Duration: <s>s | Train Loss: <loss>`. The duration is the time since {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-on_train_epoch_start" %}LuxonisTQDMProgressBar.on_train_epoch_start{% /link %}, the validation of the epoch included. The loss is the `train/loss` value of `trainer.callback_metrics`.
 
-Lightning runs this hook before {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-on_train_epoch_end" %}LuxonisLightningModule.on_train_epoch_end{% /link %}, which logs `train/loss`. So the line shows the value of the previous epoch. It shows `N/A` when the value is missing or zero, as in the first epoch.
+Lightning runs this hook before {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-on_train_epoch_end" %}LuxonisLightningModule.on_train_epoch_end{% /link %}, which logs `train/loss`. So the line shows the value of the previous epoch. It shows `N/A` when the value is missing or zero, as in the first epoch.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. The base class reads its metrics for the bar postfix.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. The base class reads its metrics for the bar postfix. | _required_ |
 
-##### on_train_epoch_start
+#### {% badge kind="function" %}method{% /badge %} `on_train_epoch_start`
 
 ```python
-def on_train_epoch_start(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule):
+def on_train_epoch_start(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule)
 ```
 
 Start a new train bar and record the epoch start time.
 
-Lightning calls this hook at the start of every train epoch. The Lightning `TQDMProgressBar` base class creates a new bar, because `leave` is `True`, and sets its description to `Epoch N`. The start time feeds the duration in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-Methods-on_train_epoch_end" %}LuxonisTQDMProgressBar.on_train_epoch_end{% /link %}.
+Lightning calls this hook at the start of every train epoch. The Lightning `TQDMProgressBar` base class creates a new bar, because `leave` is `True`, and sets its description to `Epoch N`. The start time feeds the duration in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-LuxonisTQDMProgressBar-on_train_epoch_end" %}LuxonisTQDMProgressBar.on_train_epoch_end{% /link %}.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. Unused.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. Unused. | _required_ |
 
-##### print_results
+#### {% badge kind="function" %}method{% /badge %} `print_results`
 
 ```python
-def print_results(stage: str, loss: float, metrics: Mapping[str, Mapping[str, int | str | float]], matrices: Mapping[str, Mapping[str, Mapping[str, Any]]]):
+def print_results(
+    stage: str,
+    loss: float,
+    metrics: Mapping[str, Mapping[str, int | str | float]],
+    matrices: Mapping[str, Mapping[str, Mapping[str, Any]]],
+)
 ```
 
 Print the results of an evaluation epoch through the logger.
 
 The output starts with a rule that holds the stage name, then the loss and a `Metrics:` heading. Each node in `metrics` gets a rule with its name and a `tabulate` grid with the columns `Name` and `Value`. The matrices of that node follow its grid. The matrices of the nodes that have no scalar metrics come last, under the title `<node>/<matrix title>`. The title of a matrix is its name in title case, with spaces for underscores. A matrix prints as a rule with its title and a grid. The header of the grid holds the `row_axis` and `col_axis` names of the matrix and the column labels. Each row starts with its row label. A closing rule ends the output. Every line goes through `logger.info`, so it reaches the console and the log file.
 
-**Parameters**
+**Args**
 
-- `stage` (`str`): Name of the stage, for example `"Validation"`.
-- `loss` (`float`): Mean loss of the epoch.
-- `metrics` (`Mapping[str, Mapping[str, int | str | float]]`): Scalar metrics as `{node_name: {metric_name: value}}`.
-- `matrices` (`Mapping[str, Mapping[str, Mapping[str, Any]]]`): Matrix metrics as `{node_name: {metric_name: matrix}}`, in the format of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-Methods-format_matrix_for_printing" %}BaseLuxonisProgressBar.format_matrix_for_printing{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `stage` | `str` | Name of the stage, for example `"Validation"`. | _required_ |
+| `loss` | `float` | Mean loss of the epoch. | _required_ |
+| `metrics` | `Mapping[str, Mapping[str, int \| str \| float]]` | Scalar metrics as `{node_name: {metric_name: value}}`. | _required_ |
+| `matrices` | `Mapping[str, Mapping[str, Mapping[str, Any]]]` | Matrix metrics as `{node_name: {metric_name: matrix}}`, in the format of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Classes-BaseLuxonisProgressBar-format_matrix_for_printing" %}BaseLuxonisProgressBar.format_matrix_for_printing{% /link %}. | _required_ |
 
-##### print_table
+#### {% badge kind="function" %}method{% /badge %} `print_table`
 
 ```python
-def print_table(title: str, table: Iterable[tuple[str | int | float, ...]], column_names: list[str]):
+def print_table(
+    title: str,
+    table: Iterable[tuple[str | int | float, ...]],
+    column_names: list[str],
+)
 ```
 
 Print one table as a `tabulate` grid through the logger.
 
 The output is a rule with `title`, then the table in the `fancy_grid` format with right-aligned numbers.
 
-**Parameters**
+**Args**
 
-- `title` (`str`): Title of the table.
-- `table` (`Iterable[tuple[str | int | float, ...]]`): The rows. Each row is a tuple with one value per column.
-- `column_names` (`list[str]`): Names of the columns.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `title` | `str` | Title of the table. | _required_ |
+| `table` | `Iterable[tuple[str \| int \| float, ...]]` | The rows. Each row is a tuple with one value per column. | _required_ |
+| `column_names` | `list[str]` | Names of the columns. | _required_ |
 
 ## Functions
 
-### build_optimizer_summary
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Functions-build_optimizer_summary" %}`build_optimizer_summary`{% /link %} | Build the summary of the optimizers and their parameter groups. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Functions-log_optimizer_summary" %}`log_optimizer_summary`{% /link %} | Log the summary from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Functions-build_optimizer_summary" %}build_optimizer_summary{% /link %}. |
+
+### {% badge kind="function" %}function{% /badge %} `build_optimizer_summary`
 
 ```python
-def build_optimizer_summary(optimizers: Sequence[Optimizer], schedulers: Sequence[LRSchedulerTypeUnion | LRSchedulerConfig], modules: Mapping[str, nn.Module]) -> dict[str, Any]:
+def build_optimizer_summary(
+    optimizers: Sequence[Optimizer],
+    schedulers: Sequence[LRSchedulerTypeUnion | LRSchedulerConfig],
+    modules: Mapping[str, nn.Module],
+) -> dict[str, Any]
 ```
 
 Build the summary of the optimizers and their parameter groups.
@@ -363,31 +486,39 @@ Each group holds `index`, `n_tensors`, `n_params`, the trainable and frozen coun
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `optimizers` (`Sequence[Optimizer]`): The optimizers, in order.
-- `schedulers` (`Sequence[LRSchedulerTypeUnion | LRSchedulerConfig]`): One entry per optimizer. A dictionary contributes the class name of its `"scheduler"` entry, as a Lightning scheduler config dictionary holds one. Any other object contributes its own class name, so `None` for an optimizer without a scheduler shows as `"NoneType"`. A Lightning `LRSchedulerConfig` dataclass is not a dictionary, so it shows as `"LRSchedulerConfig"`.
-- `modules` (`Mapping[str, nn.Module]`): The owner modules keyed by name, usually the nodes of the model keyed by node name.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `optimizers` | `Sequence[Optimizer]` | The optimizers, in order. | _required_ |
+| `schedulers` | `Sequence[LRSchedulerTypeUnion \| LRSchedulerConfig]` | One entry per optimizer. A dictionary contributes the class name of its `"scheduler"` entry, as a Lightning scheduler config dictionary holds one. Any other object contributes its own class name, so `None` for an optimizer without a scheduler shows as `"NoneType"`. A Lightning `LRSchedulerConfig` dataclass is not a dictionary, so it shows as `"LRSchedulerConfig"`. | _required_ |
+| `modules` | `Mapping[str, nn.Module]` | The owner modules keyed by name, usually the nodes of the model keyed by node name. | _required_ |
 
 **Returns**
 
-- `dict[str, Any]`: The summary described above.
+| Type | Description |
+| --- | --- |
+| `dict[str, Any]` | The summary described above. |
 
 **Raises**
 
-- `ValueError`: When `optimizers` and `schedulers` differ in length.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `optimizers` and `schedulers` differ in length. |
 
-### log_optimizer_summary
+### {% badge kind="function" %}function{% /badge %} `log_optimizer_summary`
 
 ```python
-def log_optimizer_summary(summary: dict[str, Any], use_rich: bool = True):
+def log_optimizer_summary(summary: dict[str, Any], use_rich: bool = True)
 ```
 
 Log the summary from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Functions-build_optimizer_summary" %}build_optimizer_summary{% /link %}.
 
 With `use_rich`, the summary goes to the global `rich` console as nested panels. A header panel holds the totals. Then one panel per optimizer holds one panel per group. A group panel holds one panel with the hyperparameters and one with the owners. Without `use_rich`, the summary goes through `logger.info` as an indented plain-text list, which reaches the console and the log file. In both cases the function also writes the summary as JSON to the log file only, with `str` for a value that JSON cannot encode.
 
-**Parameters**
+**Args**
 
-- `summary` (`dict[str, Any]`): The summary from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Functions-build_optimizer_summary" %}build_optimizer_summary{% /link %}.
-- `use_rich` (`bool`): Whether to render the summary with `rich` panels.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `summary` | `dict[str, Any]` | The summary from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_progress_bar" scroll-to="luxonis_progress_bar-Functions-build_optimizer_summary" %}build_optimizer_summary{% /link %}. | _required_ |
+| `use_rich` | `bool` | Whether to render the summary with `rich` panels. | `True` |

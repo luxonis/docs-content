@@ -12,10 +12,23 @@ Pre-annotation of a directory of images with a trained model, into a new dataset
 
 ## Functions
 
-### annotate_from_directory
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.annotate_utils" scroll-to="annotate_utils-Functions-annotate_from_directory" %}`annotate_from_directory`{% /link %} | Annotate image files with a model into a new dataset. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.annotate_utils" scroll-to="annotate_utils-Functions-annotated_dataset_generator" %}`annotated_dataset_generator`{% /link %} | Yield the dataset records that the heads of a model predict. |
+
+### {% badge kind="function" %}function{% /badge %} `annotate_from_directory`
 
 ```python
-def annotate_from_directory(model: lxt.LuxonisModel, img_paths: Iterable[PathType], dataset_name: str, bucket_storage: Literal['local', 'gcs'] = 'local', delete_local: bool = True, delete_remote: bool = True, team_id: str | None = None) -> LuxonisDataset:
+def annotate_from_directory(
+    model: lxt.LuxonisModel,
+    img_paths: Iterable[PathType],
+    dataset_name: str,
+    bucket_storage: Literal['local', 'gcs'] = 'local',
+    delete_local: bool = True,
+    delete_remote: bool = True,
+    team_id: str | None = None,
+) -> LuxonisDataset
 ```
 
 Annotate image files with a model into a new dataset.
@@ -27,47 +40,62 @@ The function runs these steps:
 - It splits a non-empty dataset into `train`, `val`, and `test` in the ratio 0.8, 0.1, and 0.1. For an empty dataset, it logs a warning.
 - It deletes the local copy of the `infer_from_directory` dataset.
 
-The function does not load weights. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel-Methods-annotate" %}LuxonisModel.annotate{% /link %} loads them before the call.
+The function does not load weights. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel-annotate" %}LuxonisModel.annotate{% /link %} loads them before the call.
 
-**Parameters**
+**Args**
 
-- `model` (`lxt.LuxonisModel`): The model that predicts the annotations. The loader applies its `trainer.preprocessing`.
-- `img_paths` (`Iterable[PathType]`): The image files to annotate.
-- `dataset_name` (`str`): The name of the new dataset.
-- `bucket_storage` (`Literal['local', 'gcs']`): The storage backend of the new dataset.
-- `delete_local` (`bool`): Delete the local files of an existing dataset named `dataset_name` before the function creates the new dataset. With `False` and `"local"` storage, the records go into the existing dataset.
-- `delete_remote` (`bool`): Delete the remote files of an existing dataset named `dataset_name`. The value has an effect only with `"gcs"` storage.
-- `team_id` (`str | None`): The team that owns the dataset. `None` reads `LUXONISML_TEAM_ID` from the environment.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `model` | `lxt.LuxonisModel` | The model that predicts the annotations. The loader applies its `trainer.preprocessing`. | _required_ |
+| `img_paths` | `Iterable[PathType]` | The image files to annotate. | _required_ |
+| `dataset_name` | `str` | The name of the new dataset. | _required_ |
+| `bucket_storage` | `Literal['local', 'gcs']` | The storage backend of the new dataset. | `'local'` |
+| `delete_local` | `bool` | Delete the local files of an existing dataset named `dataset_name` before the function creates the new dataset. With `False` and `"local"` storage, the records go into the existing dataset. | `True` |
+| `delete_remote` | `bool` | Delete the remote files of an existing dataset named `dataset_name`. The value has an effect only with `"gcs"` storage. | `True` |
+| `team_id` | `str \| None` | The team that owns the dataset. `None` reads `LUXONISML_TEAM_ID` from the environment. | `None` |
 
 **Returns**
 
-- `LuxonisDataset`: The new dataset with the annotations.
+| Type | Description |
+| --- | --- |
+| `LuxonisDataset` | The new dataset with the annotations. |
 
-### annotated_dataset_generator
+### {% badge kind="function" %}function{% /badge %} `annotated_dataset_generator`
 
 ```python
-def annotated_dataset_generator(model: lxt.LuxonisModel, loader: torch_data.DataLoader) -> DatasetIterator:
+def annotated_dataset_generator(
+    model: lxt.LuxonisModel,
+    loader: torch_data.DataLoader,
+) -> DatasetIterator
 ```
 
 Yield the dataset records that the heads of a model predict.
 
-The generator puts the Lightning module of `model` in eval mode. For each batch of `loader`, it runs {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-full_forward" %}LuxonisLightningModule.full_forward{% /link %} without gradients. For each output node that is a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead" %}BaseHead{% /link %}, it calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-Methods-annotate" %}BaseHead.annotate{% /link %}. The call gets the outputs of the head, the image paths from the `"path"` sample metadata, and the `trainer.preprocessing` of the config. The generator skips the other output nodes.
+The generator puts the Lightning module of `model` in eval mode. For each batch of `loader`, it runs {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-full_forward" %}LuxonisLightningModule.full_forward{% /link %} without gradients. For each output node that is a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead" %}BaseHead{% /link %}, it calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_head" scroll-to="base_head-Classes-BaseHead-annotate" %}BaseHead.annotate{% /link %}. The call gets the outputs of the head, the image paths from the `"path"` sample metadata, and the `trainer.preprocessing` of the config. The generator skips the other output nodes.
 
 A record from `annotate` that is a dictionary becomes a `DatasetRecord`. When the only validation error of a record is a bounding box outside the clipping range, the generator skips the record and logs a debug message.
 
-**Parameters**
+**Args**
 
-- `model` (`lxt.LuxonisModel`): The model that predicts the annotations.
-- `loader` (`torch_data.DataLoader`): A loader whose batches hold the inputs, the labels, and a list with the metadata of each sample, as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.infer_utils" scroll-to="infer_utils-Functions-create_loader_from_directory" %}create_loader_from_directory{% /link %} builds with `return_sample_metadata=True`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `model` | `lxt.LuxonisModel` | The model that predicts the annotations. | _required_ |
+| `loader` | `torch_data.DataLoader` | A loader whose batches hold the inputs, the labels, and a list with the metadata of each sample, as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.infer_utils" scroll-to="infer_utils-Functions-create_loader_from_directory" %}create_loader_from_directory{% /link %} builds with `return_sample_metadata=True`. | _required_ |
 
 **Returns**
 
-- `DatasetIterator`
+| Type | Description |
+| --- | --- |
+| `DatasetIterator` |  |
 
 **Yields**
 
-- The records that the heads give for the images.
+| Type | Description |
+| --- | --- |
+|  | The records that the heads give for the images. |
 
 **Raises**
 
-- `ValidationError`: When a record fails the validation of `DatasetRecord` for another reason.
+| Type | Description |
+| --- | --- |
+| `ValidationError` | When a record fails the validation of `DatasetRecord` for another reason. |

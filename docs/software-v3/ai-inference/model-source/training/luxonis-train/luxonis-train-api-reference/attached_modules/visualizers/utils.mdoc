@@ -14,15 +14,36 @@ The helpers convert between tensors and images, denormalize the input images, se
 
 ## Functions
 
-### combine_visualizations
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-combine_visualizations" %}`combine_visualizations`{% /link %} | Combine the output of a visualizer into one image batch. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-denormalize" %}`denormalize`{% /link %} | Undo the normalization of an image. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-draw_bounding_box_labels" %}`draw_bounding_box_labels`{% /link %} | Draw normalized bounding boxes on an image. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-draw_keypoint_labels" %}`draw_keypoint_labels`{% /link %} | Draw normalized keypoints on an image. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-draw_segmentation_targets" %}`draw_segmentation_targets`{% /link %} | Blend segmentation masks into an image. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-dynamically_determine_font_scale" %}`dynamically_determine_font_scale`{% /link %} | Select a font scale and a line thickness for an image size. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-figure_to_torch" %}`figure_to_torch`{% /link %} | Render a matplotlib figure to an RGB image tensor and close it. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-get_color" %}`get_color`{% /link %} | Return a distinct RGB color for an integer. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-get_denormalized_images" %}`get_denormalized_images`{% /link %} | Convert a batch of model input images to `uint8` images. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-get_prediction_labels" %}`get_prediction_labels`{% /link %} | Build the text label of each predicted box. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-hsl_to_rgb" %}`hsl_to_rgb`{% /link %} | Convert an HSL color to an 8-bit RGB color. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-number_to_hsl" %}`number_to_hsl`{% /link %} | Map an integer to a hue, with fixed saturation and lightness. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-numpy_to_torch_img" %}`numpy_to_torch_img`{% /link %} | Convert a NumPy image to a torch image. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-potentially_upscale_masks" %}`potentially_upscale_masks`{% /link %} | Resize segmentation masks by a factor with nearest interpolation. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-preprocess_images" %}`preprocess_images`{% /link %} | Convert a batch of model input images to `uint8` images. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Functions-torch_img_to_numpy" %}`torch_img_to_numpy`{% /link %} | Convert a torch image to a `uint8` NumPy image. |
+
+### {% badge kind="function" %}function{% /badge %} `combine_visualizations`
 
 ```python
-def combine_visualizations(visualization: Tensor | tuple[Tensor, Tensor] | tuple[Tensor, list[Tensor]]) -> Tensor:
+def combine_visualizations(
+    visualization: Tensor | tuple[Tensor, Tensor] | tuple[Tensor, list[Tensor]],
+) -> Tensor
 ```
 
 Combine the output of a visualizer into one image batch.
 
-The trainer calls this function on the result of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer-Methods-run" %}BaseVisualizer.run{% /link %}:
+The trainer calls this function on the result of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer-run" %}BaseVisualizer.run{% /link %}:
 
 - A single tensor: the function returns it unchanged.
 - A pair `(labels, predictions)` of tensors, in a tuple or a list: the function resizes both batches to the larger height. Each batch keeps its aspect ratio. The function then puts the batches side by side, with the labels on the left.
@@ -40,23 +61,34 @@ True
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `visualization` (`Tensor | tuple[Tensor, Tensor] | tuple[Tensor, list[Tensor]]`): The output of a visualizer. The images have the shape `[B, C, H, W]`, and the two batches of a pair have the same `B` and `C`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `visualization` | `Tensor \| tuple[Tensor, Tensor] \| tuple[Tensor, list[Tensor]]` | The output of a visualizer. The images have the shape `[B, C, H, W]`, and the two batches of a pair have the same `B` and `C`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The images of shape `[B, C, H, W]`. For a pair, `H` is the larger height and `W` is the sum of the resized widths.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The images of shape `[B, C, H, W]`. For a pair, `H` is the larger height and `W` is the sum of the resized widths. |
 
 **Raises**
 
-- `NotImplementedError`: When the second item is a list or a tuple of tensors.
-- `ValueError`: When `visualization` has any other form.
+| Type | Description |
+| --- | --- |
+| `NotImplementedError` | When the second item is a list or a tuple of tensors. |
+| `ValueError` | When `visualization` has any other form. |
 
-### denormalize
+### {% badge kind="function" %}function{% /badge %} `denormalize`
 
 ```python
-def denormalize(img: Tensor, mean: list[float] | float | None = None, std: list[float] | float | None = None, to_uint8: bool = False) -> Tensor:
+def denormalize(
+    img: Tensor,
+    mean: list[float] | float | None = None,
+    std: list[float] | float | None = None,
+    to_uint8: bool = False,
+) -> Tensor
 ```
 
 Undo the normalization of an image.
@@ -79,21 +111,25 @@ where *μ* is `mean` and *σ* is `std`. With `to_uint8`, it then multiplies the 
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `img` (`Tensor`): A normalized image of shape `[C, H, W]`.
-- `mean` (`list[float] | float | None`): The mean of the normalization, one value for each channel or one `float` for all channels. `None` selects `0`.
-- `std` (`list[float] | float | None`): The standard deviation of the normalization, in the same form as `mean`. `None` selects `1`.
-- `to_uint8` (`bool`): Whether to scale the result to a `uint8` image.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `img` | `Tensor` | A normalized image of shape `[C, H, W]`. | _required_ |
+| `mean` | `list[float] \| float \| None` | The mean of the normalization, one value for each channel or one `float` for all channels. `None` selects `0`. | `None` |
+| `std` | `list[float] \| float \| None` | The standard deviation of the normalization, in the same form as `mean`. `None` selects `1`. | `None` |
+| `to_uint8` | `bool` | Whether to scale the result to a `uint8` image. | `False` |
 
 **Returns**
 
-- `Tensor`: A new image of shape `[C, H, W]`, of dtype `uint8` with `to_uint8`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A new image of shape `[C, H, W]`, of dtype `uint8` with `to_uint8`. |
 
-### draw_bounding_box_labels
+### {% badge kind="function" %}function{% /badge %} `draw_bounding_box_labels`
 
 ```python
-def draw_bounding_box_labels(img: Tensor, label: Tensor, **kwargs) -> Tensor:
+def draw_bounding_box_labels(img: Tensor, label: Tensor, **kwargs) -> Tensor
 ```
 
 Draw normalized bounding boxes on an image.
@@ -115,20 +151,24 @@ The box `[0.25, 0.25, 0.5, 0.5]` on an image of width `8` and height `4` becomes
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `img` (`Tensor`): A `uint8` image of shape `[C, H, W]`.
-- `label` (`Tensor`): Boxes of shape `[N, 4]`, with rows `[x, y, w, h]` normalized to `[0, 1]`.
-- `**kwargs`: Keyword arguments forwarded to `draw_bounding_boxes`, such as `labels`, `colors`, and `width`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `img` | `Tensor` | A `uint8` image of shape `[C, H, W]`. | _required_ |
+| `label` | `Tensor` | Boxes of shape `[N, 4]`, with rows `[x, y, w, h]` normalized to `[0, 1]`. | _required_ |
+| `**kwargs` |  | Keyword arguments forwarded to `draw_bounding_boxes`, such as `labels`, `colors`, and `width`. |  |
 
 **Returns**
 
-- `Tensor`: A new image of the same shape as `img`, with the boxes drawn.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A new image of the same shape as `img`, with the boxes drawn. |
 
-### draw_keypoint_labels
+### {% badge kind="function" %}function{% /badge %} `draw_keypoint_labels`
 
 ```python
-def draw_keypoint_labels(img: Tensor, label: Tensor, **kwargs) -> Tensor:
+def draw_keypoint_labels(img: Tensor, label: Tensor, **kwargs) -> Tensor
 ```
 
 Draw normalized keypoints on an image.
@@ -150,20 +190,29 @@ The keypoint lands on the pixel in row `1` and column `2`. The call also changes
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `img` (`Tensor`): A `uint8` image of shape `[C, H, W]`.
-- `label` (`Tensor`): Keypoints of shape `[N, 3K]`, with rows `[x_1, y_1, v_1, ..., x_K, y_K, v_K]`. The coordinates are normalized to `[0, 1]`.
-- `**kwargs`: Keyword arguments forwarded to `draw_keypoints`, such as `colors`, `radius`, and `connectivity`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `img` | `Tensor` | A `uint8` image of shape `[C, H, W]`. | _required_ |
+| `label` | `Tensor` | Keypoints of shape `[N, 3K]`, with rows `[x_1, y_1, v_1, ..., x_K, y_K, v_K]`. The coordinates are normalized to `[0, 1]`. | _required_ |
+| `**kwargs` |  | Keyword arguments forwarded to `draw_keypoints`, such as `colors`, `radius`, and `connectivity`. |  |
 
 **Returns**
 
-- `Tensor`: A new image of the same shape as `img`, with the keypoints drawn. `img` itself when `label` holds no keypoints.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A new image of the same shape as `img`, with the keypoints drawn. `img` itself when `label` holds no keypoints. |
 
-### draw_segmentation_targets
+### {% badge kind="function" %}function{% /badge %} `draw_segmentation_targets`
 
 ```python
-def draw_segmentation_targets(image: Tensor, target: Tensor, alpha: float = 0.4, colors: Color | list[Color] | None = None) -> Tensor:
+def draw_segmentation_targets(
+    image: Tensor,
+    target: Tensor,
+    alpha: float = 0.4,
+    colors: Color | list[Color] | None = None,
+) -> Tensor
 ```
 
 Blend segmentation masks into an image.
@@ -183,21 +232,31 @@ The function moves the image and the masks to the CPU and calls `torchvision.uti
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `image` (`Tensor`): An RGB image of shape `[3, H, W]`, of dtype `uint8`, or floating point with values in `[0, 1]`.
-- `target` (`Tensor`): Masks of shape `[N, H, W]`, or one mask of shape `[H, W]`. Every non-zero value marks a pixel of the mask.
-- `alpha` (`float`): The opacity of the masks, from `0` for transparent to `1` for opaque.
-- `colors` (`Color | list[Color] | None`): One color for each mask, or one color for all masks. When `None`, `torchvision` selects the colors.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `image` | `Tensor` | An RGB image of shape `[3, H, W]`, of dtype `uint8`, or floating point with values in `[0, 1]`. | _required_ |
+| `target` | `Tensor` | Masks of shape `[N, H, W]`, or one mask of shape `[H, W]`. Every non-zero value marks a pixel of the mask. | _required_ |
+| `alpha` | `float` | The opacity of the masks, from `0` for transparent to `1` for opaque. | `0.4` |
+| `colors` | `Color \| list[Color] \| None` | One color for each mask, or one color for all masks. When `None`, `torchvision` selects the colors. | `None` |
 
 **Returns**
 
-- `Tensor`: A new image on the CPU, of the same shape and dtype as `image`. When `target` holds no masks, `torchvision` issues a warning, and the function returns the image unchanged.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A new image on the CPU, of the same shape and dtype as `image`. When `target` holds no masks, `torchvision` issues a warning, and the function returns the image unchanged. |
 
-### dynamically_determine_font_scale
+### {% badge kind="function" %}function{% /badge %} `dynamically_determine_font_scale`
 
 ```python
-def dynamically_determine_font_scale(height: int, width: int, thickness: int, font_scale: float | None = None, scale_factor: float = 500.0) -> tuple[float, int]:
+def dynamically_determine_font_scale(
+    height: int,
+    width: int,
+    thickness: int,
+    font_scale: float | None = None,
+    scale_factor: float = 500.0,
+) -> tuple[float, int]
 ```
 
 Select a font scale and a line thickness for an image size.
@@ -217,22 +276,26 @@ A scale below `1` gets the thickness `1`. A scale of `1` or more keeps `thicknes
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `height` (`int`): The image height, in pixels.
-- `width` (`int`): The image width, in pixels.
-- `thickness` (`int`): The line thickness for a scale of `1` or more.
-- `font_scale` (`float | None`): A fixed font scale. `None` selects the computed scale.
-- `scale_factor` (`float`): The effective image size, in pixels, that gives the scale `1`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `height` | `int` | The image height, in pixels. | _required_ |
+| `width` | `int` | The image width, in pixels. | _required_ |
+| `thickness` | `int` | The line thickness for a scale of `1` or more. | _required_ |
+| `font_scale` | `float \| None` | A fixed font scale. `None` selects the computed scale. | `None` |
+| `scale_factor` | `float` | The effective image size, in pixels, that gives the scale `1`. | `500.0` |
 
 **Returns**
 
-- `tuple[float, int]`: The font scale and the line thickness.
+| Type | Description |
+| --- | --- |
+| `tuple[float, int]` | The font scale and the line thickness. |
 
-### figure_to_torch
+### {% badge kind="function" %}function{% /badge %} `figure_to_torch`
 
 ```python
-def figure_to_torch(fig: Figure, width: int, height: int) -> Tensor:
+def figure_to_torch(fig: Figure, width: int, height: int) -> Tensor
 ```
 
 Render a matplotlib figure to an RGB image tensor and close it.
@@ -249,20 +312,24 @@ torch.Size([3, 32, 64])
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `fig` (`Figure`): The matplotlib figure to render.
-- `width` (`int`): The width of the image, in pixels.
-- `height` (`int`): The height of the image, in pixels.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `fig` | `Figure` | The matplotlib figure to render. | _required_ |
+| `width` | `int` | The width of the image, in pixels. | _required_ |
+| `height` | `int` | The height of the image, in pixels. | _required_ |
 
 **Returns**
 
-- `Tensor`: A `uint8` image of shape `[3, height, width]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A `uint8` image of shape `[3, height, width]`. |
 
-### get_color
+### {% badge kind="function" %}function{% /badge %} `get_color`
 
 ```python
-def get_color(seed: int) -> Color:
+def get_color(seed: int) -> Color
 ```
 
 Return a distinct RGB color for an integer.
@@ -276,18 +343,22 @@ The color is not random. The same `seed` always gives the same color. The functi
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `seed` (`int`): The integer that selects the color.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `seed` | `int` | The integer that selects the color. | _required_ |
 
 **Returns**
 
-- `Color`: The red, green, and blue values, in `[0, 255]`.
+| Type | Description |
+| --- | --- |
+| `Color` | The red, green, and blue values, in `[0, 255]`. |
 
-### get_denormalized_images
+### {% badge kind="function" %}function{% /badge %} `get_denormalized_images`
 
 ```python
-def get_denormalized_images(cfg: Config, images: Tensor) -> Tensor:
+def get_denormalized_images(cfg: Config, images: Tensor) -> Tensor
 ```
 
 Convert a batch of model input images to `uint8` images.
@@ -296,19 +367,28 @@ When `trainer.preprocessing.normalize` is active, the function reads `mean` and 
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule" %}LuxonisLightningModule{% /link %} and the inference utilities use the result as the canvas of the visualizers. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback" %}GradCamCallback{% /link %} draws its heat maps on it.
 
-**Parameters**
+**Args**
 
-- `cfg` (`Config`): The config of the model.
-- `images` (`Tensor`): The input images of shape `[B, C, H, W]`, as the loader returns them.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `cfg` | `Config` | The config of the model. | _required_ |
+| `images` | `Tensor` | The input images of shape `[B, C, H, W]`, as the loader returns them. | _required_ |
 
 **Returns**
 
-- `Tensor`: A new `uint8` tensor of shape `[B, C, H, W]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A new `uint8` tensor of shape `[B, C, H, W]`. |
 
-### get_prediction_labels
+### {% badge kind="function" %}function{% /badge %} `get_prediction_labels`
 
 ```python
-def get_prediction_labels(prediction: Tensor, label_dict: Mapping[int, str] | None, draw_labels: bool, draw_scores: bool) -> list[str] | None:
+def get_prediction_labels(
+    prediction: Tensor,
+    label_dict: Mapping[int, str] | None,
+    draw_labels: bool,
+    draw_scores: bool,
+) -> list[str] | None
 ```
 
 Build the text label of each predicted box.
@@ -331,21 +411,25 @@ A label holds the class name when `draw_labels` is set, and the confidence with 
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `prediction` (`Tensor`): Boxes of shape `[M, 6]`, with rows `[x1, y1, x2, y2, conf, class]`.
-- `label_dict` (`Mapping[int, str] | None`): Class names by class index. A class without a name, or every class when `None`, gets its index as the name.
-- `draw_labels` (`bool`): Whether the labels hold the class names.
-- `draw_scores` (`bool`): Whether the labels hold the confidences.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `prediction` | `Tensor` | Boxes of shape `[M, 6]`, with rows `[x1, y1, x2, y2, conf, class]`. | _required_ |
+| `label_dict` | `Mapping[int, str] \| None` | Class names by class index. A class without a name, or every class when `None`, gets its index as the name. | _required_ |
+| `draw_labels` | `bool` | Whether the labels hold the class names. | _required_ |
+| `draw_scores` | `bool` | Whether the labels hold the confidences. | _required_ |
 
 **Returns**
 
-- `list[str] | None`: One label for each box, or `None` when both `draw_labels` and `draw_scores` are `False`.
+| Type | Description |
+| --- | --- |
+| `list[str] \| None` | One label for each box, or `None` when both `draw_labels` and `draw_scores` are `False`. |
 
-### hsl_to_rgb
+### {% badge kind="function" %}function{% /badge %} `hsl_to_rgb`
 
 ```python
-def hsl_to_rgb(hsl: tuple[float, float, float]) -> Color:
+def hsl_to_rgb(hsl: tuple[float, float, float]) -> Color
 ```
 
 Convert an HSL color to an 8-bit RGB color.
@@ -359,18 +443,22 @@ The function truncates each channel to an integer.
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `hsl` (`tuple[float, float, float]`): The hue in degrees, in `[0, 360)`, and the saturation and the lightness, in `[0, 1]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `hsl` | `tuple[float, float, float]` | The hue in degrees, in `[0, 360)`, and the saturation and the lightness, in `[0, 1]`. | _required_ |
 
 **Returns**
 
-- `Color`: The red, green, and blue values, in `[0, 255]`.
+| Type | Description |
+| --- | --- |
+| `Color` | The red, green, and blue values, in `[0, 255]`. |
 
-### number_to_hsl
+### {% badge kind="function" %}function{% /badge %} `number_to_hsl`
 
 ```python
-def number_to_hsl(seed: int) -> tuple[float, float, float]:
+def number_to_hsl(seed: int) -> tuple[float, float, float]
 ```
 
 Map an integer to a hue, with fixed saturation and lightness.
@@ -384,18 +472,22 @@ The hue is `(seed * 157) % 360`. The prime factor spreads the hues of consecutiv
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `seed` (`int`): The integer to map.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `seed` | `int` | The integer to map. | _required_ |
 
 **Returns**
 
-- `tuple[float, float, float]`: The hue in degrees, in `[0, 360)`, the saturation, and the lightness.
+| Type | Description |
+| --- | --- |
+| `tuple[float, float, float]` | The hue in degrees, in `[0, 360)`, the saturation, and the lightness. |
 
-### numpy_to_torch_img
+### {% badge kind="function" %}function{% /badge %} `numpy_to_torch_img`
 
 ```python
-def numpy_to_torch_img(img: np.ndarray) -> Tensor:
+def numpy_to_torch_img(img: np.ndarray) -> Tensor
 ```
 
 Convert a NumPy image to a torch image.
@@ -410,18 +502,22 @@ torch.Size([3, 4, 6])
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `img` (`np.ndarray`): An image of shape `[H, W, C]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `img` | `np.ndarray` | An image of shape `[H, W, C]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: A view of shape `[C, H, W]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A view of shape `[C, H, W]`. |
 
-### potentially_upscale_masks
+### {% badge kind="function" %}function{% /badge %} `potentially_upscale_masks`
 
 ```python
-def potentially_upscale_masks(image_masks: Tensor, scale: float = 1.0) -> Tensor:
+def potentially_upscale_masks(image_masks: Tensor, scale: float = 1.0) -> Tensor
 ```
 
 Resize segmentation masks by a factor with nearest interpolation.
@@ -437,19 +533,27 @@ The new height and width are `int(H * scale)` and `int(W * scale)`, so a factor 
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `image_masks` (`Tensor`): Masks of shape `[N, H, W]`. Every non-zero value marks a pixel of a mask.
-- `scale` (`float`): The resize factor.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `image_masks` | `Tensor` | Masks of shape `[N, H, W]`. Every non-zero value marks a pixel of a mask. | _required_ |
+| `scale` | `float` | The resize factor. | `1.0` |
 
 **Returns**
 
-- `Tensor`: Boolean masks of shape `[N, int(H * scale), int(W * scale)]`, or `image_masks` itself when `scale` is `1`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | Boolean masks of shape `[N, int(H * scale), int(W * scale)]`, or `image_masks` itself when `scale` is `1`. |
 
-### preprocess_images
+### {% badge kind="function" %}function{% /badge %} `preprocess_images`
 
 ```python
-def preprocess_images(imgs: Tensor, mean: list[float] | float | None = None, std: list[float] | float | None = None) -> Tensor:
+def preprocess_images(
+    imgs: Tensor,
+    mean: list[float] | float | None = None,
+    std: list[float] | float | None = None,
+) -> Tensor
 ```
 
 Convert a batch of model input images to `uint8` images.
@@ -466,20 +570,27 @@ When `mean` or `std` is given, {% link href="article://software-v3.ai-inference.
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `imgs` (`Tensor`): Images of shape `[B, C, H, W]`.
-- `mean` (`list[float] | float | None`): The mean of the normalization, one value for each channel or one value for all channels.
-- `std` (`list[float] | float | None`): The standard deviation of the normalization, in the same form as `mean`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `imgs` | `Tensor` | Images of shape `[B, C, H, W]`. | _required_ |
+| `mean` | `list[float] \| float \| None` | The mean of the normalization, one value for each channel or one value for all channels. | `None` |
+| `std` | `list[float] \| float \| None` | The standard deviation of the normalization, in the same form as `mean`. | `None` |
 
 **Returns**
 
-- `Tensor`: A new `uint8` tensor of shape `[B, C, H, W]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A new `uint8` tensor of shape `[B, C, H, W]`. |
 
-### torch_img_to_numpy
+### {% badge kind="function" %}function{% /badge %} `torch_img_to_numpy`
 
 ```python
-def torch_img_to_numpy(img: Tensor, reverse_colors: bool = False) -> npt.NDArray[np.uint8]:
+def torch_img_to_numpy(
+    img: Tensor,
+    reverse_colors: bool = False,
+) -> npt.NDArray[np.uint8]
 ```
 
 Convert a torch image to a `uint8` NumPy image.
@@ -497,15 +608,27 @@ The function multiplies a floating point image by `255` and truncates it to inte
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `img` (`Tensor`): An image of shape `[C, H, W]`. A floating point image has values in `[0, 1]`.
-- `reverse_colors` (`bool`): Whether to swap the first and the third channel, for example from RGB to BGR. The image must then have three channels.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `img` | `Tensor` | An image of shape `[C, H, W]`. A floating point image has values in `[0, 1]`. | _required_ |
+| `reverse_colors` | `bool` | Whether to swap the first and the third channel, for example from RGB to BGR. The image must then have three channels. | `False` |
 
 **Returns**
 
-- `npt.NDArray[np.uint8]`: A new contiguous image of shape `[H, W, C]`.
+| Type | Description |
+| --- | --- |
+| `npt.NDArray[np.uint8]` | A new contiguous image of shape `[H, W, C]`. |
 
-## Attributes
+## Module Attributes
 
-### Color
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.utils" scroll-to="utils-Module%20Attributes-Color" %}`Color`{% /link %} |  |
+
+### {% badge kind="data" %}variable{% /badge %} `Color`
+
+```python
+Color = str | tuple[int, int, int]
+```

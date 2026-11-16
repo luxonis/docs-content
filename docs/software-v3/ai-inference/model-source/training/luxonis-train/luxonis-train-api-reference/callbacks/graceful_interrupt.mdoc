@@ -14,7 +14,15 @@ The callback saves a resume checkpoint and skips the remaining train-end callbac
 
 ## Classes
 
-### GracefulInterruptCallback
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback" %}`GracefulInterruptCallback`{% /link %} | Callback that stops a fit cleanly on `SIGINT` or `SIGTERM`. |
+
+### {% badge kind="class" %}class{% /badge %} `GracefulInterruptCallback`
+
+```python
+class GracefulInterruptCallback(pl.Callback)
+```
 
 Callback that stops a fit cleanly on `SIGINT` or `SIGTERM`.
 
@@ -23,50 +31,67 @@ Callback that stops a fit cleanly on `SIGINT` or `SIGTERM`.
 - **First signal**: the handler logs a warning with the path and saves `resume.ckpt` in `save_dir`. When the callback has a tracker, the handler then uploads the checkpoint and finalizes the run with the status `"failed"`. The handler logs the error of a failed step and does not raise it. A failed save does not stop the upload. A failed upload skips the finalization. Then the handler sets `trainer.should_stop` to `True`.
 - **Second signal**: the handler logs a warning and calls `os._exit(1)`. The process ends at once, without cleanup.
 
-After the first `SIGINT`, Lightning ends the fit. Then {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback-Methods-on_train_end" %}GracefulInterruptCallback.on_train_end{% /link %} raises `SystemExit`, so no train-end hook of a later callback runs. When the fit starts to run, Lightning installs its own `SIGTERM` handler, which also calls the handler of the callback. After the first `SIGTERM`, Lightning raises its `SIGTERMException`, a `SystemExit`, at the end of the current batch or epoch. Then no train-end hook runs.
+After the first `SIGINT`, Lightning ends the fit. Then {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback-on_train_end" %}GracefulInterruptCallback.on_train_end{% /link %} raises `SystemExit`, so no train-end hook of a later callback runs. When the fit starts to run, Lightning installs its own `SIGTERM` handler, which also calls the handler of the callback. After the first `SIGTERM`, Lightning raises its `SIGTERMException`, a `SystemExit`, at the end of the current batch or epoch. Then no train-end hook runs.
 
 The handler ignores a signal in a process other than the one that created the callback, for example in a data loader worker.
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback-__init__" %}`__init__`{% /link %} | Initialize the callback. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback-on_train_end" %}`on_train_end`{% /link %} | Stop the process after an interrupted fit. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback-setup" %}`setup`{% /link %} | Install the signal handler when a fit starts. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback-teardown" %}`teardown`{% /link %} | Restore the signal handlers when a fit ends. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(save_dir: Path, tracker: LuxonisTrackerPL | None = None):
+def __init__(save_dir: Path, tracker: LuxonisTrackerPL | None = None)
 ```
 
 Initialize the callback.
 
-**Parameters**
+**Args**
 
-- `save_dir` (`Path`): The directory for `resume.ckpt`. The callback converts the value to a `pathlib.Path`, so a `str` is also valid.
-- `tracker` (`LuxonisTrackerPL | None`): The tracker that receives `resume.ckpt` on the first interrupt. The first interrupt also finalizes its run with the status `"failed"`. `None` skips the upload and the finalization.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `save_dir` | `Path` | The directory for `resume.ckpt`. The callback converts the value to a `pathlib.Path`, so a `str` is also valid. | _required_ |
+| `tracker` | `LuxonisTrackerPL \| None` | The tracker that receives `resume.ckpt` on the first interrupt. The first interrupt also finalizes its run with the status `"failed"`. `None` skips the upload and the finalization. | `None` |
 
-##### on_train_end
+#### {% badge kind="function" %}method{% /badge %} `on_train_end`
 
 ```python
-def on_train_end(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule):
+def on_train_end(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule)
 ```
 
 Stop the process after an interrupted fit.
 
 Lightning calls this hook at the end of a fit. After a fit without an interrupt, the hook does nothing. After an interrupt, the hook logs a warning and calls `sys.exit(0)`. After a `SIGTERM`, Lightning raises its own exception before this hook runs.
 
-The `SystemExit` stops the train-end hooks of the callbacks that come after this one. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel" %}LuxonisModel{% /link %} gives this callback to the trainer. Lightning adds the callbacks of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-configure_callbacks" %}LuxonisLightningModule.configure_callbacks{% /link %} after it. Thus the callbacks of the config, for example {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.test_on_train_end" scroll-to="test_on_train_end-Classes-TestOnTrainEnd" %}TestOnTrainEnd{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.export_on_train_end" scroll-to="export_on_train_end-Classes-ExportOnTrainEnd" %}ExportOnTrainEnd{% /link %}, come later. When the config lists this callback itself, Lightning drops the instance that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel" %}LuxonisModel{% /link %} created. The instance of the config then runs at its position in the config. After the exception, Lightning calls the `on_exception` hooks, but not the `teardown` hooks.
+The `SystemExit` stops the train-end hooks of the callbacks that come after this one. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel" %}LuxonisModel{% /link %} gives this callback to the trainer. Lightning adds the callbacks of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-configure_callbacks" %}LuxonisLightningModule.configure_callbacks{% /link %} after it. Thus the callbacks of the config, for example {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.test_on_train_end" scroll-to="test_on_train_end-Classes-TestOnTrainEnd" %}TestOnTrainEnd{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.export_on_train_end" scroll-to="export_on_train_end-Classes-ExportOnTrainEnd" %}ExportOnTrainEnd{% /link %}, come later. When the config lists this callback itself, Lightning drops the instance that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.core" scroll-to="core-Classes-LuxonisModel" %}LuxonisModel{% /link %} created. The instance of the config then runs at its position in the config. After the exception, Lightning calls the `on_exception` hooks, but not the `teardown` hooks.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. Unused.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. Unused. | _required_ |
 
 **Raises**
 
-- `SystemExit`: With the code `0`, when an interrupt stopped the fit.
+| Type | Description |
+| --- | --- |
+| `SystemExit` | With the code `0`, when an interrupt stopped the fit. |
 
-##### setup
+#### {% badge kind="function" %}method{% /badge %} `setup`
 
 ```python
-def setup(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule, stage: str | None = None):
+def setup(
+    trainer: pl.Trainer,
+    pl_module: lxt.LuxonisLightningModule,
+    stage: str | None = None,
+)
 ```
 
 Install the signal handler when a fit starts.
@@ -75,24 +100,32 @@ Lightning calls this hook at the start of every stage. The hook stores `trainer`
 
 For `"fit"`, in the process that created the callback, the hook saves the current handlers of `SIGINT` and `SIGTERM` and installs its own handler. In any process, the hook then logs `Added GracefulInterrupt callback` at the `INFO` level.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer to save and stop on an interrupt.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. Unused.
-- `stage` (`str | None`): The stage that starts, for example `"fit"`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer to save and stop on an interrupt. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. Unused. | _required_ |
+| `stage` | `str \| None` | The stage that starts, for example `"fit"`. | `None` |
 
-##### teardown
+#### {% badge kind="function" %}method{% /badge %} `teardown`
 
 ```python
-def teardown(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule, stage: str | None = None):
+def teardown(
+    trainer: pl.Trainer,
+    pl_module: lxt.LuxonisLightningModule,
+    stage: str | None = None,
+)
 ```
 
 Restore the signal handlers when a fit ends.
 
-Lightning calls this hook at the end of every stage that finishes without an exception. For `"fit"`, in the process that created the callback, the hook puts back the handlers that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback-Methods-setup" %}GracefulInterruptCallback.setup{% /link %} saved. For other stages and in other processes, the hook does nothing. After an interrupt, Lightning does not call this hook, so the handler of the callback stays installed.
+Lightning calls this hook at the end of every stage that finishes without an exception. For `"fit"`, in the process that created the callback, the hook puts back the handlers that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.graceful_interrupt" scroll-to="graceful_interrupt-Classes-GracefulInterruptCallback-setup" %}GracefulInterruptCallback.setup{% /link %} saved. For other stages and in other processes, the hook does nothing. After an interrupt, Lightning does not call this hook, so the handler of the callback stays installed.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. Unused.
-- `stage` (`str | None`): The stage that ends.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. Unused. | _required_ |
+| `stage` | `str \| None` | The stage that ends. | `None` |

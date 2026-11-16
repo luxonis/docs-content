@@ -12,13 +12,21 @@ Color gradients (colormaps) for scalar fields such as heatmaps.
 
 A {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %} maps a scalar in `[0, 1]` to a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.base" scroll-to="base-Classes-Color" %}Color{% /link %} by linearly interpolating between ordered color stops. It is the color model for heatmaps, kept separate from the class {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.palette" scroll-to="palette-Classes-Palette" %}Palette{% /link %} because a heatmap colors a continuous magnitude, not a set of discrete classes.
 
-A handful of ready-made gradients are registered by name in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Attributes-GRADIENTS" %}GRADIENTS{% /link %} (perceptually-uniform ones like `"viridis"`/`"turbo"` plus classics like `"jet"` and `"hot"`). Resolve a name or pass your own with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Functions-resolve_gradient" %}resolve_gradient{% /link %}; build a custom one with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-Methods-from_colors" %}Gradient.from_colors{% /link %}.
+A handful of ready-made gradients are registered by name in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Module%20Attributes-GRADIENTS" %}GRADIENTS{% /link %} (perceptually-uniform ones like `"viridis"`/`"turbo"` plus classics like `"jet"` and `"hot"`). Resolve a name or pass your own with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Functions-resolve_gradient" %}resolve_gradient{% /link %}; build a custom one with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-from_colors" %}Gradient.from_colors{% /link %}.
 
-Only {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-Methods-colorize" %}Gradient.colorize{% /link %} needs NumPy, and it imports it when called, so this module stays importable on a base `luxonis-ml` install that has no NumPy.
+Only {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-colorize" %}Gradient.colorize{% /link %} needs NumPy, and it imports it when called, so this module stays importable on a base `luxonis-ml` install that has no NumPy.
 
 ## Classes
 
-### Gradient
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}`Gradient`{% /link %} | A colormap: an ordered set of color stops interpolated in RGB. |
+
+### {% badge kind="class" %}class{% /badge %} `Gradient`
+
+```python
+class Gradient
+```
 
 A colormap: an ordered set of color stops interpolated in RGB.
 
@@ -36,77 +44,105 @@ Color(r=255, g=0, b=0, a=255)
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### color_at
+| Name | Type | Description |
+| --- | --- | --- |
+| `stops` | `tuple[tuple[float, Color], ...]` | Ascending `(position, color)` pairs with positions in `[0, 1]`; the first should be at `0.0` and the last at `1.0`. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-color_at" %}`color_at`{% /link %} | Return the color at scalar `t` in `[0, 1]` (clamped). |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-colorize" %}`colorize`{% /link %} | Map a scalar field to RGB, interpolating each channel through the stops. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-from_colors" %}`from_colors`{% /link %} | Build a gradient from colors, evenly spaced unless positions are given. |
+
+#### {% badge kind="function" %}method{% /badge %} `color_at`
 
 ```python
-def color_at(t: float) -> Color:
+def color_at(t: float) -> Color
 ```
 
 Return the color at scalar `t` in `[0, 1]` (clamped).
 
 All four channels are interpolated, so a gradient between translucent stops fades in alpha too.
 
-**Parameters**
+**Args**
 
-- `t` (`float`): The position along the gradient.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `t` | `float` | The position along the gradient. | _required_ |
 
 **Returns**
 
-- `Color`: The interpolated {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.base" scroll-to="base-Classes-Color" %}Color{% /link %}.
+| Type | Description |
+| --- | --- |
+| `Color` | The interpolated {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.base" scroll-to="base-Classes-Color" %}Color{% /link %}. |
 
-##### colorize
+#### {% badge kind="function" %}method{% /badge %} `colorize`
 
 ```python
-def colorize(field: npt.ArrayLike) -> np.ndarray:
+def colorize(field: npt.ArrayLike) -> np.ndarray
 ```
 
 Map a scalar field to RGB, interpolating each channel through the stops.
 
-Only the color channels are mapped: the result is opaque RGB, so any alpha on the stops is ignored. Use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-Methods-color_at" %}color_at{% /link %} when alpha matters.
+Only the color channels are mapped: the result is opaque RGB, so any alpha on the stops is ignored. Use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient-color_at" %}color_at{% /link %} when alpha matters.
 
-**Parameters**
+**Args**
 
-- `field` (`npt.ArrayLike`): An array of scalars, expected in `[0, 1]` (values are clamped). Any shape is accepted, as is anything `numpy.asarray` converts to a float array.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `field` | `npt.ArrayLike` | An array of scalars, expected in `[0, 1]` (values are clamped). Any shape is accepted, as is anything `numpy.asarray` converts to a float array. | _required_ |
 
 **Returns**
 
-- `np.ndarray`: A `uint8` array shaped `(*field.shape, 3)` in RGB order.
+| Type | Description |
+| --- | --- |
+| `np.ndarray` | A `uint8` array shaped `(*field.shape, 3)` in RGB order. |
 
-##### from_colors
+#### {% badge kind="function" %}class method{% /badge %} `from_colors`
 
 ```python
-def from_colors(colors: list[ColorLike], *, positions: list[float] | None = None) -> Gradient:
+def from_colors(
+    colors: list[ColorLike],
+    *,
+    positions: list[float] | None = None,
+) -> Gradient
 ```
 
 Build a gradient from colors, evenly spaced unless positions are given.
 
-**Parameters**
+**Args**
 
-- `colors` (`list[ColorLike]`): Two or more colors (hex strings, tuples, or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.base" scroll-to="base-Classes-Color" %}Color{% /link %}), from the low end of the scale to the high end.
-- `positions` (`list[float] | None`): Optional stop positions in `[0, 1]`, one per color; when `None` the colors are spread evenly from `0` to `1`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `colors` | `list[ColorLike]` | Two or more colors (hex strings, tuples, or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.base" scroll-to="base-Classes-Color" %}Color{% /link %}), from the low end of the scale to the high end. | _required_ |
+| `positions` | `list[float] \| None` | Optional stop positions in `[0, 1]`, one per color; when `None` the colors are spread evenly from `0` to `1`. | `None` |
 
 **Returns**
 
-- `Gradient`: The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %}.
+| Type | Description |
+| --- | --- |
+| `Gradient` | The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %}. |
 
 **Raises**
 
-- `ValueError`: If fewer than two colors are given, or `positions` is given with a different length than `colors`, a position outside `[0, 1]`, or a repeated position.
-
-#### Attributes
-
-##### stops
-
-Ascending `(position, color)` pairs with positions in `[0, 1]`; the first should be at `0.0` and the last at `1.0`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | If fewer than two colors are given, or `positions` is given with a different length than `colors`, a position outside `[0, 1]`, or a repeated position. |
 
 ## Functions
 
-### resolve_gradient
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Functions-resolve_gradient" %}`resolve_gradient`{% /link %} | Resolve a gradient or a preset name to a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %}. |
+
+### {% badge kind="function" %}function{% /badge %} `resolve_gradient`
 
 ```python
-def resolve_gradient(gradient: Gradient | str) -> Gradient:
+def resolve_gradient(gradient: Gradient | str) -> Gradient
 ```
 
 Resolve a gradient or a preset name to a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %}.
@@ -118,34 +154,66 @@ Color(r=255, g=255, b=255, a=255)
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `gradient` (`Gradient | str`): A {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %}, or the name of a preset in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Attributes-GRADIENTS" %}GRADIENTS{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `gradient` | `Gradient \| str` | A {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %}, or the name of a preset in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Module%20Attributes-GRADIENTS" %}GRADIENTS{% /link %}. | _required_ |
 
 **Returns**
 
-- `Gradient`: The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %}.
+| Type | Description |
+| --- | --- |
+| `Gradient` | The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Classes-Gradient" %}Gradient{% /link %}. |
 
 **Raises**
 
-- `KeyError`: If a name is given that is not a registered preset.
+| Type | Description |
+| --- | --- |
+| `KeyError` | If a name is given that is not a registered preset. |
 
-## Attributes
+## Module Attributes
 
-### DEFAULT_DIVERGING_GRADIENT
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Module%20Attributes-DEFAULT_DIVERGING_GRADIENT" %}`DEFAULT_DIVERGING_GRADIENT`{% /link %} | `str` | Name of the gradient used for a signed field when none is given. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Module%20Attributes-DEFAULT_GRADIENT" %}`DEFAULT_GRADIENT`{% /link %} | `str` | Name of the gradient used for an unsigned field when none is given. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Module%20Attributes-DIVERGING_GRADIENTS" %}`DIVERGING_GRADIENTS`{% /link %} |  | Presets built around a neutral midpoint. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Module%20Attributes-GRADIENTS" %}`GRADIENTS`{% /link %} | `dict[str, Gradient]` | The preset gradients, keyed by name. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Functions-resolve_gradient" %}resolve_gradient{% /link %}. |
+
+### {% badge kind="data" %}constant{% /badge %} `DEFAULT_DIVERGING_GRADIENT`
+
+```python
+DEFAULT_DIVERGING_GRADIENT: str = 'coolwarm'
+```
 
 Name of the gradient used for a signed field when none is given.
 
-### DEFAULT_GRADIENT
+### {% badge kind="data" %}constant{% /badge %} `DEFAULT_GRADIENT`
+
+```python
+DEFAULT_GRADIENT: str = 'turbo'
+```
 
 Name of the gradient used for an unsigned field when none is given.
 
-### DIVERGING_GRADIENTS
+### {% badge kind="data" %}constant{% /badge %} `DIVERGING_GRADIENTS`
+
+```python
+DIVERGING_GRADIENTS = frozenset({'coolwarm', 'rdbu', 'seismic'})
+```
 
 Presets built around a neutral midpoint.
 
 Each has an odd number of evenly spaced stops with a near-white one in the middle, so centering a heatmap puts that neutral color exactly on the center value. The sequential presets have no such anchor: centering them still balances the range, but no particular color marks the middle.
 
-### GRADIENTS
+### {% badge kind="data" %}constant{% /badge %} `GRADIENTS`
+
+```python
+GRADIENTS: dict[str, Gradient] = {
+    name: Gradient.from_colors(list(colors)) for name,
+    colors in _PRESETS.items(),
+}
+```
 
 The preset gradients, keyed by name. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.color.gradient" scroll-to="gradient-Functions-resolve_gradient" %}resolve_gradient{% /link %}.

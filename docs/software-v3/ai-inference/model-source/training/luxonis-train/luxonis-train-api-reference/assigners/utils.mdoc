@@ -14,10 +14,16 @@ The helpers find the anchors inside each box, resolve the anchors that are posit
 
 ## Functions
 
-### batch_iou
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.utils" scroll-to="utils-Functions-batch_iou" %}`batch_iou`{% /link %} | Compute the IoU between each pair of boxes in each image. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.utils" scroll-to="utils-Functions-candidates_in_gt" %}`candidates_in_gt`{% /link %} | Mark the anchors that have a center inside each box. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.utils" scroll-to="utils-Functions-fix_collisions" %}`fix_collisions`{% /link %} | Resolve the anchors that are positive for more than one box. |
+
+### {% badge kind="function" %}function{% /badge %} `batch_iou`
 
 ```python
-def batch_iou(batch1: Tensor, batch2: Tensor) -> Tensor:
+def batch_iou(batch1: Tensor, batch2: Tensor) -> Tensor
 ```
 
 Compute the IoU between each pair of boxes in each image.
@@ -36,19 +42,27 @@ The function calls {% link href="article://software-v3.ai-inference.model-source
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `batch1` (`Tensor`): Boxes in `xyxy` format with shape `[bs, N, 4]`.
-- `batch2` (`Tensor`): Boxes in `xyxy` format with shape `[bs, M, 4]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `batch1` | `Tensor` | Boxes in `xyxy` format with shape `[bs, N, 4]`. | _required_ |
+| `batch2` | `Tensor` | Boxes in `xyxy` format with shape `[bs, M, 4]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: IoU values with shape `[bs, N, M]`. The value at `[b, i, j]` is the IoU between `batch1[b, i]` and `batch2[b, j]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | IoU values with shape `[bs, N, M]`. The value at `[b, i, j]` is the IoU between `batch1[b, i]` and `batch2[b, j]`. |
 
-### candidates_in_gt
+### {% badge kind="function" %}function{% /badge %} `candidates_in_gt`
 
 ```python
-def candidates_in_gt(anchor_centers: Tensor, gt_bboxes: Tensor, eps: float = 1e-09) -> Tensor:
+def candidates_in_gt(
+    anchor_centers: Tensor,
+    gt_bboxes: Tensor,
+    eps: float = 1e-09,
+) -> Tensor
 ```
 
 Mark the anchors that have a center inside each box.
@@ -65,20 +79,28 @@ A center is inside a box when its distance to each of the four sides of the box 
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `anchor_centers` (`Tensor`): Anchor centers `(x, y)` with shape `[n_anchors, 2]`.
-- `gt_bboxes` (`Tensor`): Boxes in `xyxy` format with shape `[n_boxes, 4]`. The assigners give the ground truth boxes of all images as one flat tensor, so `n_boxes` is `bs * n_max_boxes`.
-- `eps` (`float`): The value that the distance between a center and each side of the box must exceed.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `anchor_centers` | `Tensor` | Anchor centers `(x, y)` with shape `[n_anchors, 2]`. | _required_ |
+| `gt_bboxes` | `Tensor` | Boxes in `xyxy` format with shape `[n_boxes, 4]`. The assigners give the ground truth boxes of all images as one flat tensor, so `n_boxes` is `bs * n_max_boxes`. | _required_ |
+| `eps` | `float` | The value that the distance between a center and each side of the box must exceed. | `1e-09` |
 
 **Returns**
 
-- `Tensor`: Mask with shape `[n_boxes, n_anchors]` and the dtype of `gt_bboxes`. `1` marks a center inside the box.
+| Type | Description |
+| --- | --- |
+| `Tensor` | Mask with shape `[n_boxes, n_anchors]` and the dtype of `gt_bboxes`. `1` marks a center inside the box. |
 
-### fix_collisions
+### {% badge kind="function" %}function{% /badge %} `fix_collisions`
 
 ```python
-def fix_collisions(mask_pos: Tensor, overlaps: Tensor, n_max_boxes: int) -> tuple[Tensor, Tensor, Tensor]:
+def fix_collisions(
+    mask_pos: Tensor,
+    overlaps: Tensor,
+    n_max_boxes: int,
+) -> tuple[Tensor, Tensor, Tensor]
 ```
 
 Resolve the anchors that are positive for more than one box.
@@ -104,11 +126,13 @@ The second anchor is positive for both boxes. It has the higher overlap with the
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `mask_pos` (`Tensor`): Positive mask with shape `[bs, n_max_boxes, n_anchors]`. `1` marks an anchor that is positive for a box.
-- `overlaps` (`Tensor`): The overlap of each box and anchor with shape `[bs, n_max_boxes, n_anchors]`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.atss_assigner" scroll-to="atss_assigner-Classes-ATSSAssigner" %}ATSSAssigner{% /link %} gives the IoU with the anchor boxes. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner" %}TaskAlignedAssigner{% /link %} gives the IoU with the predicted boxes, times the object keypoint similarity when it gets keypoints.
-- `n_max_boxes` (`int`): Number of box slots per image, the size of dimension `1` of `mask_pos`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `mask_pos` | `Tensor` | Positive mask with shape `[bs, n_max_boxes, n_anchors]`. `1` marks an anchor that is positive for a box. | _required_ |
+| `overlaps` | `Tensor` | The overlap of each box and anchor with shape `[bs, n_max_boxes, n_anchors]`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.atss_assigner" scroll-to="atss_assigner-Classes-ATSSAssigner" %}ATSSAssigner{% /link %} gives the IoU with the anchor boxes. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner" %}TaskAlignedAssigner{% /link %} gives the IoU with the predicted boxes, times the object keypoint similarity when it gets keypoints. | _required_ |
+| `n_max_boxes` | `int` | Number of box slots per image, the size of dimension `1` of `mask_pos`. | _required_ |
 
 **Returns**
 

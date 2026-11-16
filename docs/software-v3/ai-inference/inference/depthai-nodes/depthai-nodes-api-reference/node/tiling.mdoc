@@ -10,7 +10,16 @@ Python API: `depthai_nodes.node.tiling`
 
 ## Classes
 
-### Tiling
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling" %}`Tiling`{% /link %} | Emit groups of ImageManip crop configurations at startup and on updates. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-TilingCfg" %}`TilingCfg`{% /link %} | Configuration shared by tiling geometry and ImageManip generation. |
+
+### {% badge kind="class" %}class{% /badge %} `Tiling`
+
+```python
+class Tiling(BaseThreadedHostNode)
+```
 
 Emit groups of ImageManip crop configurations at startup and on updates.
 
@@ -18,54 +27,117 @@ Emit groups of ImageManip crop configurations at startup and on updates.
 
 Use with `FrameCropper.fromManipConfigs(waitForConfig=False)` to reuse the latest group for subsequent frames.
 
-#### Methods
+**Properties**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling-out" %}`out`{% /link %} | `dai.Node.Output` | Return the output stream of tile configuration groups. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling-tileCount" %}`tileCount`{% /link %} | `int` | Return the number of tiles in the current configuration. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling-tilePositions" %}`tilePositions`{% /link %} | `list[tuple[int, int, int, int]]` | Return crop rectangles as `(xmin, ymin, xmax, ymax)` pixel bounds. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling-__init__" %}`__init__`{% /link %} | Initialize logging and the platform-specific output image format. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling-build" %}`build`{% /link %} | Store the initial configuration for emission when the pipeline starts. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling-run" %}`run`{% /link %} | Compute and send the initial crop-configuration group once. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling-updateTilingConfig" %}`updateTilingConfig`{% /link %} | Update selected settings and immediately emit a new configuration group. |
+
+#### {% badge kind="data" %}property{% /badge %} `out`
 
 ```python
-def __init__(self):
+out: dai.Node.Output
+```
+
+Return the output stream of tile configuration groups.
+
+#### {% badge kind="data" %}property{% /badge %} `tileCount`
+
+```python
+tileCount: int
+```
+
+Return the number of tiles in the current configuration.
+
+#### {% badge kind="data" %}property{% /badge %} `tilePositions`
+
+```python
+tilePositions: list[tuple[int, int, int, int]]
+```
+
+Return crop rectangles as `(xmin, ymin, xmax, ymax)` pixel bounds.
+
+Requires `build()` first. Includes the full canvas first when global detection is enabled, followed by the computed cell or group rectangles.
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
+
+```python
+def __init__()
 ```
 
 Initialize logging and the platform-specific output image format.
 
 **Raises**
 
-- `ValueError`: If the pipeline device platform has no configured image-frame format.
+| Type | Description |
+| --- | --- |
+| `ValueError` | If the pipeline device platform has no configured image-frame format. |
 
-##### build
+#### {% badge kind="function" %}method{% /badge %} `build`
 
 ```python
-def build(overlap: float, gridSize: tuple[int, int], canvasShape: tuple[int, int], resizeShape: tuple[int, int], resizeMode: dai.ImageManipConfig.ResizeMode, globalDetection: bool = False, gridMatrix: np.ndarray | list | None = None) -> Tiling:
+def build(
+    overlap: float,
+    gridSize: tuple[int, int],
+    canvasShape: tuple[int, int],
+    resizeShape: tuple[int, int],
+    resizeMode: dai.ImageManipConfig.ResizeMode,
+    globalDetection: bool = False,
+    gridMatrix: np.ndarray | list | None = None,
+) -> Tiling
 ```
 
 Store the initial configuration for emission when the pipeline starts.
 
-**Parameters**
+**Args**
 
-- `overlap` (`float`): Fractional overlap between adjacent cells, in [0, 1).
-- `gridSize` (`tuple[int, int]`): Grid dimensions as `(columns, rows)`.
-- `canvasShape` (`tuple[int, int]`): Source canvas size as `(width, height)` pixels.
-- `resizeShape` (`tuple[int, int]`): Output crop size as `(width, height)` pixels.
-- `resizeMode` (`dai.ImageManipConfig.ResizeMode`): ImageManip resizing policy for each crop.
-- `globalDetection` (`bool`): Prepend a crop covering the entire canvas when true.
-- `gridMatrix` (`np.ndarray | list | None`): Optional row-major grid labels. Four-connected cells with equal labels are merged into their enclosing rectangle.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `overlap` | `float` | Fractional overlap between adjacent cells, in [0, 1). | _required_ |
+| `gridSize` | `tuple[int, int]` | Grid dimensions as `(columns, rows)`. | _required_ |
+| `canvasShape` | `tuple[int, int]` | Source canvas size as `(width, height)` pixels. | _required_ |
+| `resizeShape` | `tuple[int, int]` | Output crop size as `(width, height)` pixels. | _required_ |
+| `resizeMode` | `dai.ImageManipConfig.ResizeMode` | ImageManip resizing policy for each crop. | _required_ |
+| `globalDetection` | `bool` | Prepend a crop covering the entire canvas when true. | `False` |
+| `gridMatrix` | `np.ndarray \| list \| None` | Optional row-major grid labels. Four-connected cells with equal labels are merged into their enclosing rectangle. | `None` |
 
 **Returns**
 
-- `Tiling`: This node. Crop generation and validation occur when it runs.
+| Type | Description |
+| --- | --- |
+| `Tiling` | This node. Crop generation and validation occur when it runs. |
 
-##### run
+#### {% badge kind="function" %}method{% /badge %} `run`
 
 ```python
-def run(self):
+def run()
 ```
 
 Compute and send the initial crop-configuration group once.
 
-##### updateTilingConfig
+#### {% badge kind="function" %}method{% /badge %} `updateTilingConfig`
 
 ```python
-def updateTilingConfig(overlap: float | None = None, gridSize: tuple[int, int] | None = None, canvasShape: tuple[int, int] | None = None, resizeShape: tuple[int, int] | None = None, resizeMode: dai.ImageManipConfig.ResizeMode | None = None, globalDetection: bool | None = None, gridMatrix: np.ndarray | list | None | None = None):
+def updateTilingConfig(
+    overlap: float | None = None,
+    gridSize: tuple[int, int] | None = None,
+    canvasShape: tuple[int, int] | None = None,
+    resizeShape: tuple[int, int] | None = None,
+    resizeMode: dai.ImageManipConfig.ResizeMode | None = None,
+    globalDetection: bool | None = None,
+    gridMatrix: np.ndarray | list | None | None = None,
+)
 ```
 
 Update selected settings and immediately emit a new configuration group.
@@ -74,67 +146,41 @@ Update selected settings and immediately emit a new configuration group.
 Updates mutate the stored configuration before crop validation. `None` cannot be used to clear an existing grid matrix.
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `overlap` (`float | None`): Fractional overlap between adjacent cells, in [0, 1). `None` preserves the current value.
-- `gridSize` (`tuple[int, int] | None`): Grid dimensions as `(columns, rows)`. `None` preserves the current value.
-- `canvasShape` (`tuple[int, int] | None`): Source canvas size as `(width, height)` pixels. `None` preserves the current value.
-- `resizeShape` (`tuple[int, int] | None`): Output crop size as `(width, height)` pixels. `None` preserves the current value.
-- `resizeMode` (`dai.ImageManipConfig.ResizeMode | None`): ImageManip resizing policy for each crop. `None` preserves the current value.
-- `globalDetection` (`bool | None`): Prepend a crop covering the entire canvas when true. `None` preserves the current value.
-- `gridMatrix` (`np.ndarray | list | None | None`): Optional row-major grid labels. Four-connected cells with equal labels are merged into their enclosing rectangle. `None` preserves the current value.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `overlap` | `float \| None` | Fractional overlap between adjacent cells, in [0, 1). `None` preserves the current value. | `None` |
+| `gridSize` | `tuple[int, int] \| None` | Grid dimensions as `(columns, rows)`. `None` preserves the current value. | `None` |
+| `canvasShape` | `tuple[int, int] \| None` | Source canvas size as `(width, height)` pixels. `None` preserves the current value. | `None` |
+| `resizeShape` | `tuple[int, int] \| None` | Output crop size as `(width, height)` pixels. `None` preserves the current value. | `None` |
+| `resizeMode` | `dai.ImageManipConfig.ResizeMode \| None` | ImageManip resizing policy for each crop. `None` preserves the current value. | `None` |
+| `globalDetection` | `bool \| None` | Prepend a crop covering the entire canvas when true. `None` preserves the current value. | `None` |
+| `gridMatrix` | `np.ndarray \| list \| None \| None` | Optional row-major grid labels. Four-connected cells with equal labels are merged into their enclosing rectangle. `None` preserves the current value. | `None` |
 
 **Raises**
 
-- `RuntimeError`: If `build()` has not been called.
-- `ValueError`: If overlap is outside [0, 1) or the grid matrix dimensions disagree with `gridSize`.
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | If `build()` has not been called. |
+| `ValueError` | If overlap is outside [0, 1) or the grid matrix dimensions disagree with `gridSize`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `TilingCfg`
 
-##### out
-
-Return the output stream of tile configuration groups.
-
-##### tileCount
-
-Return the number of tiles in the current configuration.
-
-##### tilePositions
-
-Return crop rectangles as `(xmin, ymin, xmax, ymax)` pixel bounds.
-
-Requires `build()` first. Includes the full canvas first when global detection is enabled, followed by the computed cell or group rectangles.
-
-### TilingCfg
+```python
+class TilingCfg
+```
 
 Configuration shared by tiling geometry and ImageManip generation.
 
-#### Attributes
+**Attributes**
 
-##### canvasShape
-
-Source canvas size as `(width, height)` pixels.
-
-##### globalDetection
-
-Prepend a crop covering the entire canvas when true.
-
-##### gridMatrix
-
-Optional row-major grid labels. Four-connected cells with equal labels are merged into their enclosing rectangle.
-
-##### gridSize
-
-Grid dimensions as `(columns, rows)`.
-
-##### overlap
-
-Fractional overlap between adjacent cells, in [0, 1).
-
-##### resizeMode
-
-ImageManip resizing policy for each crop.
-
-##### resizeShape
-
-Output crop size as `(width, height)` pixels.
+| Name | Type | Description |
+| --- | --- | --- |
+| `canvasShape` | `tuple[int, int]` | Source canvas size as `(width, height)` pixels. |
+| `globalDetection` | `bool` | Prepend a crop covering the entire canvas when true. |
+| `gridMatrix` | `np.ndarray \| list \| None` | Optional row-major grid labels. Four-connected cells with equal labels are merged into their enclosing rectangle. |
+| `gridSize` | `tuple[int, int]` | Grid dimensions as `(columns, rows)`. |
+| `overlap` | `float` | Fractional overlap between adjacent cells, in [0, 1). |
+| `resizeMode` | `dai.ImageManipConfig.ResizeMode` | ImageManip resizing policy for each crop. |
+| `resizeShape` | `tuple[int, int]` | Output crop size as `(width, height)` pixels. |

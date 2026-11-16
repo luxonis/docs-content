@@ -18,13 +18,21 @@ Unless required by applicable law or agreed to in writing, software distributed 
 
 ## Classes
 
-### GPUStatsMonitor
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor" %}`GPUStatsMonitor`{% /link %} | Callback that logs the GPU statistics of `nvidia-smi`. |
+
+### {% badge kind="class" %}class{% /badge %} `GPUStatsMonitor`
+
+```python
+class GPUStatsMonitor(pl.Callback)
+```
 
 Callback that logs the GPU statistics of `nvidia-smi`.
 
 The callback queries `nvidia-smi --query-gpu` for each GPU of the trainer at the start and at the end of a train batch. It logs the values with the logger of the trainer, at `trainer.global_step`. It logs only on the steps where the trainer updates its logs. Lightning selects these steps with `log_every_n_steps` of the trainer. The batch hooks run on rank 0 only.
 
-Each flag of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-Methods-__init__" %}GPUStatsMonitor.__init__{% /link %} turns on a set of queries:
+Each flag of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-__init__" %}GPUStatsMonitor.__init__{% /link %} turns on a set of queries:
 
 - `gpu_utilization`: `utilization.gpu`, in percent. It is the part of the last sample period in which one or more kernels ran on the GPU. The callback logs it at the start and at the end of a batch.
 - `memory_utilization`: `memory.used` and `memory.free`, in MiB, and `utilization.memory`, in percent. The last value is the part of the last sample period in which the GPU read or wrote its memory. The callback logs them at the start and at the end of a batch.
@@ -51,49 +59,77 @@ trainer:
         intra_step_time: true
 ```
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-__init__" %}`__init__`{% /link %} | Initialize the callback with the statistics to log. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-is_available" %}`is_available`{% /link %} | Return whether this machine can run the callback. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-on_train_batch_end" %}`on_train_batch_end`{% /link %} | Log all enabled GPU statistics after a batch. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-on_train_batch_start" %}`on_train_batch_start`{% /link %} | Log the GPU utilization and memory before a batch. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-on_train_epoch_start" %}`on_train_epoch_start`{% /link %} | Clear the recorded batch times. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-setup" %}`setup`{% /link %} | Check the trainer and find the GPUs to query. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(memory_utilization: bool = True, gpu_utilization: bool = True, intra_step_time: bool = False, inter_step_time: bool = False, fan_speed: bool = False, temperature: bool = False):
+def __init__(
+    memory_utilization: bool = True,
+    gpu_utilization: bool = True,
+    intra_step_time: bool = False,
+    inter_step_time: bool = False,
+    fan_speed: bool = False,
+    temperature: bool = False,
+)
 ```
 
 Initialize the callback with the statistics to log.
 
-The class docstring describes each statistic. The constructor checks only for `nvidia-smi`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-Methods-setup" %}GPUStatsMonitor.setup{% /link %} checks for a logger and for CUDA.
+The class docstring describes each statistic. The constructor checks only for `nvidia-smi`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-setup" %}GPUStatsMonitor.setup{% /link %} checks for a logger and for CUDA.
 
-**Parameters**
+**Args**
 
-- `memory_utilization` (`bool`): Log `memory.used`, `memory.free`, and `utilization.memory` at the start and at the end of a batch.
-- `gpu_utilization` (`bool`): Log `utilization.gpu` at the start and at the end of a batch.
-- `intra_step_time` (`bool`): Log the time from the start to the end of a batch as `batch_time/intra_step (ms)`.
-- `inter_step_time` (`bool`): Log the time from the end of a batch to the start of the next batch as `batch_time/inter_step (ms)`.
-- `fan_speed` (`bool`): Log `fan.speed` at the end of a batch.
-- `temperature` (`bool`): Log `temperature.gpu` and `temperature.memory` at the end of a batch.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `memory_utilization` | `bool` | Log `memory.used`, `memory.free`, and `utilization.memory` at the start and at the end of a batch. | `True` |
+| `gpu_utilization` | `bool` | Log `utilization.gpu` at the start and at the end of a batch. | `True` |
+| `intra_step_time` | `bool` | Log the time from the start to the end of a batch as `batch_time/intra_step (ms)`. | `False` |
+| `inter_step_time` | `bool` | Log the time from the end of a batch to the start of the next batch as `batch_time/inter_step (ms)`. | `False` |
+| `fan_speed` | `bool` | Log `fan.speed` at the end of a batch. | `False` |
+| `temperature` | `bool` | Log `temperature.gpu` and `temperature.memory` at the end of a batch. | `False` |
 
 **Raises**
 
-- `MisconfigurationException`: When the `nvidia-smi` executable is not on the `PATH`. The message says that the NVIDIA driver is not installed.
+| Type | Description |
+| --- | --- |
+| `MisconfigurationException` | When the `nvidia-smi` executable is not on the `PATH`. The message says that the NVIDIA driver is not installed. |
 
-##### is_available
+#### {% badge kind="function" %}static method{% /badge %} `is_available`
 
 ```python
-def is_available() -> bool:
+def is_available() -> bool
 ```
 
 Return whether this machine can run the callback.
 
-The constructor and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-Methods-setup" %}GPUStatsMonitor.setup{% /link %} do not call this method. They do their own checks and raise an error instead.
+The constructor and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gpu_stats_monitor" scroll-to="gpu_stats_monitor-Classes-GPUStatsMonitor-setup" %}GPUStatsMonitor.setup{% /link %} do not call this method. They do their own checks and raise an error instead.
 
 **Returns**
 
-- `bool`: `True` when the `nvidia-smi` executable is on the `PATH` and the Lightning `CUDAAccelerator` reports CUDA as available.
+| Type | Description |
+| --- | --- |
+| `bool` | `True` when the `nvidia-smi` executable is on the `PATH` and the Lightning `CUDAAccelerator` reports CUDA as available. |
 
-##### on_train_batch_end
+#### {% badge kind="function" %}method{% /badge %} `on_train_batch_end`
 
 ```python
-def on_train_batch_end(trainer: pl.Trainer, pl_module: pl.LightningModule, outputs: STEP_OUTPUT, batch: Any, batch_idx: int):
+def on_train_batch_end(
+    trainer: pl.Trainer,
+    pl_module: pl.LightningModule,
+    outputs: STEP_OUTPUT,
+    batch: Any,
+    batch_idx: int,
+)
 ```
 
 Log all enabled GPU statistics after a batch.
@@ -102,18 +138,25 @@ Lightning calls this hook after every train batch. The hook runs on rank 0 only.
 
 Otherwise the hook queries `nvidia-smi` for the statistics of the enabled flags among `gpu_utilization`, `memory_utilization`, `fan_speed`, and `temperature`. When `intra_step_time` is on, the hook adds `batch_time/intra_step (ms)`. It logs the values with `trainer.logger.log_metrics` at `trainer.global_step`.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Its logger receives the values.
-- `pl_module` (`pl.LightningModule`): The model. Unused.
-- `outputs` (`STEP_OUTPUT`): The output of the training step. Unused.
-- `batch` (`Any`): The batch. Unused.
-- `batch_idx` (`int`): The index of the batch. Unused.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Its logger receives the values. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model. Unused. | _required_ |
+| `outputs` | `STEP_OUTPUT` | The output of the training step. Unused. | _required_ |
+| `batch` | `Any` | The batch. Unused. | _required_ |
+| `batch_idx` | `int` | The index of the batch. Unused. | _required_ |
 
-##### on_train_batch_start
+#### {% badge kind="function" %}method{% /badge %} `on_train_batch_start`
 
 ```python
-def on_train_batch_start(trainer: pl.Trainer, pl_module: pl.LightningModule, batch: Any, batch_idx: int):
+def on_train_batch_start(
+    trainer: pl.Trainer,
+    pl_module: pl.LightningModule,
+    batch: Any,
+    batch_idx: int,
+)
 ```
 
 Log the GPU utilization and memory before a batch.
@@ -122,44 +165,52 @@ Lightning calls this hook before every train batch. The hook runs on rank 0 only
 
 Otherwise the hook queries `nvidia-smi` for the statistics of the enabled flags among `gpu_utilization` and `memory_utilization`. When `inter_step_time` is on and the previous batch recorded its end time, the hook adds `batch_time/inter_step (ms)`. It logs the values with `trainer.logger.log_metrics` at `trainer.global_step`.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Its logger receives the values.
-- `pl_module` (`pl.LightningModule`): The model. Unused.
-- `batch` (`Any`): The batch. Unused.
-- `batch_idx` (`int`): The index of the batch. Unused.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Its logger receives the values. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model. Unused. | _required_ |
+| `batch` | `Any` | The batch. Unused. | _required_ |
+| `batch_idx` | `int` | The index of the batch. Unused. | _required_ |
 
-##### on_train_epoch_start
+#### {% badge kind="function" %}method{% /badge %} `on_train_epoch_start`
 
 ```python
-def on_train_epoch_start(trainer: pl.Trainer, pl_module: pl.LightningModule):
+def on_train_epoch_start(trainer: pl.Trainer, pl_module: pl.LightningModule)
 ```
 
 Clear the recorded batch times.
 
 Lightning calls this hook at the start of every train epoch, on every rank. Because of the reset, the first batch of an epoch logs no `batch_time/inter_step (ms)` value.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The model. Unused.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model. Unused. | _required_ |
 
-##### setup
+#### {% badge kind="function" %}method{% /badge %} `setup`
 
 ```python
-def setup(trainer: pl.Trainer, pl_module: pl.LightningModule, stage: str | None = None):
+def setup(trainer: pl.Trainer, pl_module: pl.LightningModule, stage: str | None = None)
 ```
 
 Check the trainer and find the GPUs to query.
 
 Lightning calls this hook at the start of every stage. The hook stores the sorted, unique device indices of `trainer`. It maps each index to a physical GPU ID through the `CUDA_VISIBLE_DEVICES` environment variable. When the variable is not set, each GPU ID is equal to its index.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. It must have a logger.
-- `pl_module` (`pl.LightningModule`): The model. Unused.
-- `stage` (`str | None`): The stage that starts. Unused.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. It must have a logger. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model. Unused. | _required_ |
+| `stage` | `str \| None` | The stage that starts. Unused. | `None` |
 
 **Raises**
 
-- `MisconfigurationException`: When `trainer` has no logger, or when CUDA is not available.
+| Type | Description |
+| --- | --- |
+| `MisconfigurationException` | When `trainer` has no logger, or when CUDA is not available. |

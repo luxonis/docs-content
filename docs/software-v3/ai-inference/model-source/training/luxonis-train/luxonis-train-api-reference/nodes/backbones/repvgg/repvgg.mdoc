@@ -12,7 +12,15 @@ The RepVGG backbone, which trains as a multi-branch network and folds into a pla
 
 ## Classes
 
-### RepVGG
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.repvgg.repvgg" scroll-to="repvgg-Classes-RepVGG" %}`RepVGG`{% /link %} | RepVGG backbone. |
+
+### {% badge kind="class" %}class{% /badge %} `RepVGG`
+
+```python
+class RepVGG(BaseNode)
+```
 
 RepVGG backbone.
 
@@ -29,7 +37,7 @@ The backbone is a stem and four stages of {% link href="article://software-v3.ai
 {% /alert %}
 
 {% alert status="info" title="Notes" %}
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.repvgg.repvgg" scroll-to="repvgg-Classes-RepVGG-Methods-forward" %}forward{% /link %} returns the output of every block of the four stages, not only of the last block of each stage. The list does not hold the stem output. The stem and the first block of each stage have a stride of `2`.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.repvgg.repvgg" scroll-to="repvgg-Classes-RepVGG-forward" %}forward{% /link %} returns the output of every block of the four stages, not only of the last block of each stage. The list does not hold the stem output. The stem and the first block of each stage have a stride of `2`.
 {% /alert %}
 
 - `Variants:`:
@@ -70,28 +78,50 @@ A node entry in the `model.nodes` section of a config:
 - `Compatible with:`:
   - Attach index: `-1`, the last output of the input node
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `blocks` |  |  |
+| `in_channels` | `int` |  |
+| `stage0` |  |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.repvgg.repvgg" scroll-to="repvgg-Classes-RepVGG-__init__" %}`__init__`{% /link %} | Initialize the stem and the four stages. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.repvgg.repvgg" scroll-to="repvgg-Classes-RepVGG-forward" %}`forward`{% /link %} | Run the stem and the four stages on a batch of images. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.repvgg.repvgg" scroll-to="repvgg-Classes-RepVGG-get_variants" %}`get_variants`{% /link %} | Return the default variant name and the three RepVGG variants. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(n_blocks: tuple[int, int, int, int] = (2, 4, 14, 1), width_multiplier: tuple[float, float, float, float] = (0.75, 0.75, 0.75, 2.5), override_groups_map: dict[int, int] | None = None, use_se: bool = False, **kwargs):
+def __init__(
+    n_blocks: tuple[int, int, int, int] = (2, 4, 14, 1),
+    width_multiplier: tuple[float, float, float, float] = (0.75, 0.75, 0.75, 2.5),
+    override_groups_map: dict[int, int] | None = None,
+    use_se: bool = False,
+    **kwargs,
+)
 ```
 
 Initialize the stem and the four stages.
 
-**Parameters**
+**Args**
 
-- `n_blocks` (`tuple[int, int, int, int]`): The number of blocks in each stage. The first block of each stage has a stride of `2`.
-- `width_multiplier` (`tuple[float, float, float, float]`): The channel multipliers `w` of the four stages. The stages have `int(64 * w[0])`, `int(128 * w[1])`, `int(256 * w[2])`, and `int(512 * w[3])` output channels. The stem has `min(64, int(64 * w[0]))` output channels.
-- `override_groups_map` (`dict[int, int] | None`): The number of groups of the convolutions in each stage, keyed by the stage index from `0` to `3`. The key is not a block index. A stage without a key, and the stem, use `1`. `None` gives `1` to all stages.
-- `use_se` (`bool`): Whether to add a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SqueezeExciteBlock" %}SqueezeExciteBlock{% /link %} to the stem and to each block. It runs on the sum of the branches, before the `ReLU`, with `out_channels // 16` hidden channels.
-- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `n_blocks` | `tuple[int, int, int, int]` | The number of blocks in each stage. The first block of each stage has a stride of `2`. | `(2, 4, 14, 1)` |
+| `width_multiplier` | `tuple[float, float, float, float]` | The channel multipliers `w` of the four stages. The stages have `int(64 * w[0])`, `int(128 * w[1])`, `int(256 * w[2])`, and `int(512 * w[3])` output channels. The stem has `min(64, int(64 * w[0]))` output channels. | `(0.75, 0.75, 0.75, 2.5)` |
+| `override_groups_map` | `dict[int, int] \| None` | The number of groups of the convolutions in each stage, keyed by the stage index from `0` to `3`. The key is not a block index. A stage without a key, and the stem, use `1`. `None` gives `1` to all stages. | `None` |
+| `use_se` | `bool` | Whether to add a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SqueezeExciteBlock" %}SqueezeExciteBlock{% /link %} to the stem and to each block. It runs on the sum of the branches, before the `ReLU`, with `out_channels // 16` hidden channels. | `False` |
+| `**kwargs` |  | Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(inputs: Tensor) -> list[Tensor]:
+def forward(inputs: Tensor) -> list[Tensor]
 ```
 
 Run the stem and the four stages on a batch of images.
@@ -113,18 +143,22 @@ The indices `1`, `5`, `19`, and `20` select the last block of each stage of `"A0
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `inputs` (`Tensor`): The input images, of shape `[B, C, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `Tensor` | The input images, of shape `[B, C, H, W]`. | _required_ |
 
 **Returns**
 
-- `list[Tensor]`: The output of each block of the four stages, in order. The list holds `sum(n_blocks)` tensors and not the stem output. The blocks of stage `i`, from `0` to `3`, have a stride of `2 ** (i + 2)`.
+| Type | Description |
+| --- | --- |
+| `list[Tensor]` | The output of each block of the four stages, in order. The list holds `sum(n_blocks)` tensors and not the stem output. The blocks of stage `i`, from `0` to `3`, have a stride of `2 ** (i + 2)`. |
 
-##### get_variants
+#### {% badge kind="function" %}static method{% /badge %} `get_variants`
 
 ```python
-def get_variants() -> tuple[str, dict[str, Kwargs]]:
+def get_variants() -> tuple[str, dict[str, Kwargs]]
 ```
 
 Return the default variant name and the three RepVGG variants.
@@ -144,23 +178,6 @@ All variants set `n_blocks` to `(2, 4, 14, 1)`. They differ in `width_multiplier
 
 **Returns**
 
-- `tuple[str, dict[str, Kwargs]]`: The name of the default variant, `"A0"`, and a dictionary that maps `"A0"`, `"A1"`, and `"A2"` to their constructor arguments.
-
-#### Attributes
-
-##### blocks
-
-
-
-##### in_channels
-
-The number of channels of the attached inputs.
-
-It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### stage0
+| Type | Description |
+| --- | --- |
+| `tuple[str, dict[str, Kwargs]]` | The name of the default variant, `"A0"`, and a dictionary that maps `"A0"`, `"A1"`, and `"A2"` to their constructor arguments. |

@@ -12,7 +12,16 @@ The YOLOv6 detection loss, and the varifocal loss it uses for classification.
 
 ## Classes
 
-### AdaptiveDetectionLoss
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-AdaptiveDetectionLoss" %}`AdaptiveDetectionLoss`{% /link %} | Bounding box loss of YOLOv6, with a warmup of the anchor assignment. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-VarifocalLoss" %}`VarifocalLoss`{% /link %} | Varifocal loss, which trains IoU-aware class scores. |
+
+### {% badge kind="class" %}class{% /badge %} `AdaptiveDetectionLoss`
+
+```python
+class AdaptiveDetectionLoss(BaseLoss)
+```
 
 Bounding box loss of YOLOv6, with a warmup of the anchor assignment.
 
@@ -53,97 +62,96 @@ Attached to a `EfficientBBoxHead` in `model.nodes`:
   - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.detection.v1.model" scroll-to="model-Classes-DetectionModel" %}DetectionModel{% /link %}
   - Nodes: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.efficient_bbox_head" scroll-to="efficient_bbox_head-Classes-EfficientBBoxHead" %}EfficientBBoxHead{% /link %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `anchor_points` | `Tensor` |  |
+| `anchor_points_strided` | `Tensor` |  |
+| `anchors` | `Tensor` |  |
+| `atss_assigner` |  |  |
+| `gt_bboxes_scale` | `Tensor` |  |
+| `n_anchors_list` | `list[int]` |  |
+| `node` | `EfficientBBoxHead` |  |
+| `stride_tensor` | `Tensor` |  |
+| `supported_tasks` |  |  |
+| `tal_assigner` |  |  |
+| `varifocal_loss` |  |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-AdaptiveDetectionLoss-__init__" %}`__init__`{% /link %} | Initialize the loss, its two assigners, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-VarifocalLoss" %}VarifocalLoss{% /link %}. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-AdaptiveDetectionLoss-forward" %}`forward`{% /link %} | Assign the anchors to the target boxes and compute the loss. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(n_warmup_epochs: int = 0, iou_type: IoUType = 'giou', reduction: Literal['sum', 'mean'] = 'mean', class_loss_weight: float = 1.0, iou_loss_weight: float = 2.5, per_class_weights: list[float] | None = None, skip_stal: bool = False, **kwargs):
+def __init__(
+    n_warmup_epochs: int = 0,
+    iou_type: IoUType = 'giou',
+    reduction: Literal['sum', 'mean'] = 'mean',
+    class_loss_weight: float = 1.0,
+    iou_loss_weight: float = 2.5,
+    per_class_weights: list[float] | None = None,
+    skip_stal: bool = False,
+    **kwargs,
+)
 ```
 
 Initialize the loss, its two assigners, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-VarifocalLoss" %}VarifocalLoss{% /link %}.
 
-The method reads the strides, the grid cell size, the grid cell offset, the number of classes, and the input image size from the node. The loss therefore needs a node: without `node`, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.base_attached_module" scroll-to="base_attached_module-Classes-BaseAttachedModule-Attributes-node" %}BaseAttachedModule.node{% /link %} raises `RuntimeError`. The code adapts [PPYOLOE_pytorch](https://github.com/Nioolek/PPYOLOE_pytorch/blob/master/ppyoloe/models).
+The method reads the strides, the grid cell size, the grid cell offset, the number of classes, and the input image size from the node. The loss therefore needs a node: without `node`, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.base_attached_module" scroll-to="base_attached_module-Classes-BaseAttachedModule-node" %}BaseAttachedModule.node{% /link %} raises `RuntimeError`. The code adapts [PPYOLOE_pytorch](https://github.com/Nioolek/PPYOLOE_pytorch/blob/master/ppyoloe/models).
 
-**Parameters**
+**Args**
 
-- `n_warmup_epochs` (`int`): The number of epochs, counted from epoch `0`, that use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.atss_assigner" scroll-to="atss_assigner-Classes-ATSSAssigner" %}ATSSAssigner{% /link %} with `topk=9`. The later epochs use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner" %}TaskAlignedAssigner{% /link %} with `topk=13`, `alpha=1.0`, and `beta=6.0`.
-- `iou_type` (`IoUType`): The IoU variant of the box term: `"none"` for the plain IoU, `"giou"`, `"diou"`, `"ciou"`, or `"siou"`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-bbox_iou" %}luxonis_train.utils.bbox_iou{% /link %} describes the variants.
-- `reduction` (`Literal['sum', 'mean']`): The loss does not read it. Both terms always use the normalized sum of the class formula.
-- `class_loss_weight` (`float`): The factor *λ*cls of the classification term.
-- `iou_loss_weight` (`float`): The factor *λ*iou of the box term.
-- `per_class_weights` (`list[float] | None`): One factor for each class. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-VarifocalLoss" %}VarifocalLoss{% /link %} multiplies the weight of each class by its factor. A list with a length other than the number of classes logs a warning, and the loss then uses no factors. `None` uses no factors.
-- `skip_stal` (`bool`): `True` turns off the Small-Target-Aware Label Assignment of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner" %}TaskAlignedAssigner{% /link %}.
-- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.base_loss" scroll-to="base_loss-Classes-BaseLoss" %}BaseLoss{% /link %}, such as `final_loss_weight` and `node`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `n_warmup_epochs` | `int` | The number of epochs, counted from epoch `0`, that use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.atss_assigner" scroll-to="atss_assigner-Classes-ATSSAssigner" %}ATSSAssigner{% /link %} with `topk=9`. The later epochs use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner" %}TaskAlignedAssigner{% /link %} with `topk=13`, `alpha=1.0`, and `beta=6.0`. | `0` |
+| `iou_type` | `IoUType` | The IoU variant of the box term: `"none"` for the plain IoU, `"giou"`, `"diou"`, `"ciou"`, or `"siou"`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-bbox_iou" %}luxonis_train.utils.bbox_iou{% /link %} describes the variants. | `'giou'` |
+| `reduction` | `Literal['sum', 'mean']` | The loss does not read it. Both terms always use the normalized sum of the class formula. | `'mean'` |
+| `class_loss_weight` | `float` | The factor *λ*cls of the classification term. | `1.0` |
+| `iou_loss_weight` | `float` | The factor *λ*iou of the box term. | `2.5` |
+| `per_class_weights` | `list[float] \| None` | One factor for each class. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-VarifocalLoss" %}VarifocalLoss{% /link %} multiplies the weight of each class by its factor. A list with a length other than the number of classes logs a warning, and the loss then uses no factors. `None` uses no factors. | `None` |
+| `skip_stal` | `bool` | `True` turns off the Small-Target-Aware Label Assignment of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner" %}TaskAlignedAssigner{% /link %}. | `False` |
+| `**kwargs` |  | Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.base_loss" scroll-to="base_loss-Classes-BaseLoss" %}BaseLoss{% /link %}, such as `final_loss_weight` and `node`. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(features: list[Tensor], class_scores: Tensor, distributions: Tensor, target: Tensor) -> tuple[Tensor, dict[str, Tensor]]:
+def forward(
+    features: list[Tensor],
+    class_scores: Tensor,
+    distributions: Tensor,
+    target: Tensor,
+) -> tuple[Tensor, dict[str, Tensor]]
 ```
 
 Assign the anchors to the target boxes and compute the loss.
 
 The method converts `target` to `xyxy` boxes in pixels of the input image. It pads the boxes of each image to the largest number of boxes in one image. It decodes `distributions` to predicted boxes around the anchor points. The assigner of the current epoch then matches the anchors to the target boxes, and the method computes the two terms of the class formula.
 
-**Parameters**
+**Args**
 
-- `features` (`list[Tensor]`): The feature maps of the head, one of shape `[B, C_i, H_i, W_i]` for each scale. Only the first call uses them, to build the anchors.
-- `class_scores` (`Tensor`): Sigmoid class scores of shape `[B, N, n_classes]`, for the `N` anchors of all scales.
-- `distributions` (`Tensor`): The distances from each anchor point to the left, top, right, and bottom side of its box, of shape `[B, N, 4]`, in stride units.
-- `target` (`Tensor`): The `boundingbox` label of shape `[M, 6]`. Each row holds the batch index, the class, and the normalized `x`, `y`, `w`, and `h` of one box. `x` and `y` give the top-left corner.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `features` | `list[Tensor]` | The feature maps of the head, one of shape `[B, C_i, H_i, W_i]` for each scale. Only the first call uses them, to build the anchors. | _required_ |
+| `class_scores` | `Tensor` | Sigmoid class scores of shape `[B, N, n_classes]`, for the `N` anchors of all scales. | _required_ |
+| `distributions` | `Tensor` | The distances from each anchor point to the left, top, right, and bottom side of its box, of shape `[B, N, 4]`, in stride units. | _required_ |
+| `target` | `Tensor` | The `boundingbox` label of shape `[M, 6]`. Each row holds the batch index, the class, and the normalized `x`, `y`, `w`, and `h` of one box. `x` and `y` give the top-left corner. | _required_ |
 
 **Returns**
 
-- `tuple[Tensor, dict[str, Tensor]]`: The total loss as a scalar, and the sub-losses `"class"` and `"iou"`. The sub-losses are the detached terms without the factors `class_loss_weight` and `iou_loss_weight`.
+| Type | Description |
+| --- | --- |
+| `tuple[Tensor, dict[str, Tensor]]` | The total loss as a scalar, and the sub-losses `"class"` and `"iou"`. The sub-losses are the detached terms without the factors `class_loss_weight` and `iou_loss_weight`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `VarifocalLoss`
 
-##### anchor_points
-
-
-
-##### anchor_points_strided
-
-
-
-##### anchors
-
-
-
-##### atss_assigner
-
-
-
-##### gt_bboxes_scale
-
-
-
-##### n_anchors_list
-
-
-
-##### node
-
-
-
-##### stride_tensor
-
-
-
-##### supported_tasks
-
-
-
-##### tal_assigner
-
-
-
-##### varifocal_loss
-
-
-
-### VarifocalLoss
+```python
+class VarifocalLoss(nn.Module)
+```
 
 Varifocal loss, which trains IoU-aware class scores.
 
@@ -172,38 +180,53 @@ The example has one anchor with two classes. The first class is positive with th
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-VarifocalLoss-__init__" %}`__init__`{% /link %} | Initialize the varifocal loss. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.adaptive_detection_loss" scroll-to="adaptive_detection_loss-Classes-VarifocalLoss-forward" %}`forward`{% /link %} | Compute the varifocal loss, summed over all elements. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(alpha: float = 0.75, gamma: float = 2.0, per_class_weights: Tensor | None = None):
+def __init__(
+    alpha: float = 0.75,
+    gamma: float = 2.0,
+    per_class_weights: Tensor | None = None,
+)
 ```
 
 Initialize the varifocal loss.
 
-**Parameters**
+**Args**
 
-- `alpha` (`float`): The factor *α* of the weight of a negative element.
-- `gamma` (`float`): The exponent *γ* of the predicted score in the weight of a negative element.
-- `per_class_weights` (`Tensor | None`): One factor for each class, of shape `[n_classes]`. `None` uses no factors.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `alpha` | `float` | The factor *α* of the weight of a negative element. | `0.75` |
+| `gamma` | `float` | The exponent *γ* of the predicted score in the weight of a negative element. | `2.0` |
+| `per_class_weights` | `Tensor \| None` | One factor for each class, of shape `[n_classes]`. `None` uses no factors. | `None` |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(pred_score: Tensor, target_score: Tensor, label: Tensor) -> Tensor:
+def forward(pred_score: Tensor, target_score: Tensor, label: Tensor) -> Tensor
 ```
 
 Compute the varifocal loss, summed over all elements.
 
 The binary cross entropy runs in `float32`, with autocast off. When `per_class_weights` and `pred_score` are on different devices, the method replaces `per_class_weights` with a copy on the device of `pred_score`.
 
-**Parameters**
+**Args**
 
-- `pred_score` (`Tensor`): Predicted class scores in `[0, 1]`, of shape `[B, N, n_classes]`.
-- `target_score` (`Tensor`): Target scores in `[0, 1]`, of the same shape. An assigner gives a soft score to the assigned class, and `0` to the other classes.
-- `label` (`Tensor`): One-hot labels of the same shape. A background anchor has only zeros.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `pred_score` | `Tensor` | Predicted class scores in `[0, 1]`, of shape `[B, N, n_classes]`. | _required_ |
+| `target_score` | `Tensor` | Target scores in `[0, 1]`, of the same shape. An assigner gives a soft score to the assigned class, and `0` to the other classes. | _required_ |
+| `label` | `Tensor` | One-hot labels of the same shape. A background anchor has only zeros. | _required_ |
 
 **Returns**
 
-- `Tensor`: The loss summed over all elements, as a scalar.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The loss summed over all elements, as a scalar. |

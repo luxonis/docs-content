@@ -14,51 +14,101 @@ Validation during a fit runs with the average weights, so its visualizations als
 
 ## Classes
 
-### EMACallback
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback" %}`EMACallback`{% /link %} | Callback that keeps an exponential moving average of the weights. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}`ModelEma`{% /link %} | Exponential moving average of the state dictionary of a model. |
+
+### {% badge kind="class" %}class{% /badge %} `EMACallback`
+
+```python
+class EMACallback(pl.Callback)
+```
 
 Callback that keeps an exponential moving average of the weights.
 
 The callback keeps the average in a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %}. It changes the model at these points of a run:
 
-- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_fit_start" %}on_fit_start{% /link %} creates the average from the current weights.
-- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_train_batch_end" %}on_train_batch_end{% /link %} moves the average toward the trained weights once in each gradient accumulation window.
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}on_fit_start{% /link %} creates the average from the current weights.
+- {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_train_batch_end" %}on_train_batch_end{% /link %} moves the average toward the trained weights once in each gradient accumulation window.
 - Validation and test run with the average weights, when the average exists. The callback keeps a copy of the model weights when the loop starts, and loads the copy back when the loop ends.
 - When training ends, the model keeps the average weights.
 - Each checkpoint that is not weights-only holds the average weights as the model weights. The state of the callback in the checkpoint also holds the average and the update count, so a resumed fit continues the average.
 
 While {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model, the callback does not swap any weights.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-configure_callbacks" %}LuxonisLightningModule.configure_callbacks{% /link %} builds a new instance of this callback for each call of the trainer, such as `trainer.fit` or `trainer.test`. Thus a `trainer.test` call after the fit has no average, and the test runs with the current weights of the model.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-configure_callbacks" %}LuxonisLightningModule.configure_callbacks{% /link %} builds a new instance of this callback for each call of the trainer, such as `trainer.fit` or `trainer.test`. Thus a `trainer.test` call after the fit has no average, and the test runs with the current weights of the model.
 
 The config moves this callback to the front of `trainer.callbacks`, so that it runs before the other callbacks of the config.
 
-#### Methods
+**Properties**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-ema" %}`ema`{% /link %} | `ModelEma` | The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %} that holds the average. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-__init__" %}`__init__`{% /link %} | Initialize the callback with the options of the average. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-load_state_dict" %}`load_state_dict`{% /link %} | Store a checkpoint average for the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}on_fit_start{% /link %}. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}`on_fit_start`{% /link %} | Create the average from the current weights of the model. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_load_checkpoint" %}`on_load_checkpoint`{% /link %} | Store the checkpoint weights for the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}on_fit_start{% /link %}. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_save_checkpoint" %}`on_save_checkpoint`{% /link %} | Store the average as the model weights of the checkpoint. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_test_end" %}`on_test_end`{% /link %} | Load the kept weights back into the model after the test. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_test_epoch_start" %}`on_test_epoch_start`{% /link %} | Load the average weights into the model for the test. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_train_batch_end" %}`on_train_batch_end`{% /link %} | Move the average one step toward the trained weights. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_train_end" %}`on_train_end`{% /link %} | Load the average weights into the model when training ends. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_validation_end" %}`on_validation_end`{% /link %} | Load the kept weights back into the model after validation. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_validation_epoch_start" %}`on_validation_epoch_start`{% /link %} | Load the average weights into the model for validation. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-state_dict" %}`state_dict`{% /link %} | Return the state of the callback for a checkpoint. |
+
+#### {% badge kind="data" %}property{% /badge %} `ema`
 
 ```python
-def __init__(decay: float = 0.5, use_dynamic_decay: bool = True, decay_tau: float = 2000):
+ema: ModelEma
+```
+
+The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %} that holds the average.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `ValueError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}on_fit_start{% /link %} has not created the average yet. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
+
+```python
+def __init__(
+    decay: float = 0.5,
+    use_dynamic_decay: bool = True,
+    decay_tau: float = 2000,
+)
 ```
 
 Initialize the callback with the options of the average.
 
-The callback creates the average in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_fit_start" %}on_fit_start{% /link %}, not here.
+The callback creates the average in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}on_fit_start{% /link %}, not here.
 
-**Parameters**
+**Args**
 
-- `decay` (`float`): The largest decay of the average. A value near `1` moves the average slowly. The default `0.5` is far lower than the `0.9999` default of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %}.
-- `use_dynamic_decay` (`bool`): When `True`, the decay grows from `0` toward `decay` as the updates add up. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-Methods-update" %}ModelEma.update{% /link %}.
-- `decay_tau` (`float`): The time constant of the dynamic decay, in updates.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `decay` | `float` | The largest decay of the average. A value near `1` moves the average slowly. The default `0.5` is far lower than the `0.9999` default of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %}. | `0.5` |
+| `use_dynamic_decay` | `bool` | When `True`, the decay grows from `0` toward `decay` as the updates add up. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-update" %}ModelEma.update{% /link %}. | `True` |
+| `decay_tau` | `float` | The time constant of the dynamic decay, in updates. | `2000` |
 
-##### load_state_dict
+#### {% badge kind="function" %}method{% /badge %} `load_state_dict`
 
 ```python
-def load_state_dict(state_dict: dict[str, Any]):
+def load_state_dict(state_dict: dict[str, Any])
 ```
 
-Store a checkpoint average for the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_fit_start" %}on_fit_start{% /link %}.
+Store a checkpoint average for the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}on_fit_start{% /link %}.
 
-Lightning calls this method when it restores a checkpoint, with the dictionary that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-state_dict" %}state_dict{% /link %} returned. The method reads the value under `"ema_state_dict"`, or under `"state_dict"` when that key is missing. It keeps that value when the value is a mapping. It also keeps the value under `"updates"` when that value is an `int`. It ignores a value of another type and an empty `state_dict`. The current average does not change.
+Lightning calls this method when it restores a checkpoint, with the dictionary that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-state_dict" %}state_dict{% /link %} returned. The method reads the value under `"ema_state_dict"`, or under `"state_dict"` when that key is missing. It keeps that value when the value is a mapping. It also keeps the value under `"updates"` when that value is an `int`. It ignores a value of another type and an empty `state_dict`. The current average does not change.
 
 {% alert status="info" title="Example" %}
 Before a fit, the callback has no average, so its state stays empty:
@@ -74,19 +124,21 @@ Before a fit, the callback has no average, so its state stays empty:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `state_dict` (`dict[str, Any]`): The state of the callback.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `state_dict` | `dict[str, Any]` | The state of the callback. | _required_ |
 
-##### on_fit_start
+#### {% badge kind="function" %}method{% /badge %} `on_fit_start`
 
 ```python
-def on_fit_start(trainer: pl.Trainer, pl_module: pl.LightningModule):
+def on_fit_start(trainer: pl.Trainer, pl_module: pl.LightningModule)
 ```
 
 Create the average from the current weights of the model.
 
-Lightning calls this hook at the start of `trainer.fit`. The hook builds a new {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %} from `pl_module` with the options of the callback. When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-load_state_dict" %}load_state_dict{% /link %} or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_load_checkpoint" %}on_load_checkpoint{% /link %} stored an average before, the hook copies it into the new average:
+Lightning calls this hook at the start of `trainer.fit`. The hook builds a new {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %} from `pl_module` with the options of the callback. When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-load_state_dict" %}load_state_dict{% /link %} or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_load_checkpoint" %}on_load_checkpoint{% /link %} stored an average before, the hook copies it into the new average:
 
 - It ignores the entries that losses, metrics, and visualizers keep for their node, in both averages.
 - It logs a warning for the keys that the stored average misses, the keys it has in excess, and the keys with another shape.
@@ -96,140 +148,172 @@ Lightning calls this hook at the start of `trainer.fit`. The hook builds a new {
 
 It then clears the stored average and count.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The model to average. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %} leaves it in training mode.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model to average. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %} leaves it in training mode. | _required_ |
 
-##### on_load_checkpoint
+#### {% badge kind="function" %}method{% /badge %} `on_load_checkpoint`
 
 ```python
-def on_load_checkpoint(trainer: pl.Trainer, pl_module: pl.LightningModule, callback_state: dict):
+def on_load_checkpoint(
+    trainer: pl.Trainer,
+    pl_module: pl.LightningModule,
+    callback_state: dict,
+)
 ```
 
-Store the checkpoint weights for the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_fit_start" %}on_fit_start{% /link %}.
+Store the checkpoint weights for the next {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}on_fit_start{% /link %}.
 
-Lightning calls this hook when it restores a checkpoint that has a `callbacks` key, before it calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-load_state_dict" %}load_state_dict{% /link %}. Lightning passes the whole checkpoint, not the state of the callback. The hook reads it like {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-load_state_dict" %}load_state_dict{% /link %}. The checkpoint has no `"ema_state_dict"` key at the top level, so the hook stores its `"state_dict"`: the average weights, when this callback saved the checkpoint. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-load_state_dict" %}load_state_dict{% /link %} then replaces that value with the `"ema_state_dict"` of the callback state, when the checkpoint has one.
+Lightning calls this hook when it restores a checkpoint that has a `callbacks` key, before it calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-load_state_dict" %}load_state_dict{% /link %}. Lightning passes the whole checkpoint, not the state of the callback. The hook reads it like {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-load_state_dict" %}load_state_dict{% /link %}. The checkpoint has no `"ema_state_dict"` key at the top level, so the hook stores its `"state_dict"`: the average weights, when this callback saved the checkpoint. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-load_state_dict" %}load_state_dict{% /link %} then replaces that value with the `"ema_state_dict"` of the callback state, when the checkpoint has one.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The model. Unused.
-- `callback_state` (`dict`): The whole checkpoint, despite the name.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model. Unused. | _required_ |
+| `callback_state` | `dict` | The whole checkpoint, despite the name. | _required_ |
 
-##### on_save_checkpoint
+#### {% badge kind="function" %}method{% /badge %} `on_save_checkpoint`
 
 ```python
-def on_save_checkpoint(trainer: pl.Trainer, pl_module: pl.LightningModule, checkpoint: dict):
+def on_save_checkpoint(
+    trainer: pl.Trainer,
+    pl_module: pl.LightningModule,
+    checkpoint: dict,
+)
 ```
 
 Store the average as the model weights of the checkpoint.
 
-Lightning calls this hook when it saves a checkpoint that is not weights-only, after it collects the output of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-state_dict" %}state_dict{% /link %}. When the average exists, the hook replaces `checkpoint["state_dict"]` with the average. A model that loads the checkpoint thus gets the average weights.
+Lightning calls this hook when it saves a checkpoint that is not weights-only, after it collects the output of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-state_dict" %}state_dict{% /link %}. When the average exists, the hook replaces `checkpoint["state_dict"]` with the average. A model that loads the checkpoint thus gets the average weights.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The model. Unused.
-- `checkpoint` (`dict`): The checkpoint that Lightning saves. The hook changes it in place.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model. Unused. | _required_ |
+| `checkpoint` | `dict` | The checkpoint that Lightning saves. The hook changes it in place. | _required_ |
 
-##### on_test_end
+#### {% badge kind="function" %}method{% /badge %} `on_test_end`
 
 ```python
-def on_test_end(trainer: pl.Trainer, pl_module: pl.LightningModule):
+def on_test_end(trainer: pl.Trainer, pl_module: pl.LightningModule)
 ```
 
 Load the kept weights back into the model after the test.
 
-Lightning calls this hook when the test loop ends. The hook loads the kept weights into `pl_module`, like {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_validation_end" %}on_validation_end{% /link %}. It does nothing when no copy exists, or while {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model.
+Lightning calls this hook when the test loop ends. The hook loads the kept weights into `pl_module`, like {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_validation_end" %}on_validation_end{% /link %}. It does nothing when no copy exists, or while {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The tested model.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The tested model. | _required_ |
 
-##### on_test_epoch_start
+#### {% badge kind="function" %}method{% /badge %} `on_test_epoch_start`
 
 ```python
-def on_test_epoch_start(trainer: pl.Trainer, pl_module: pl.LightningModule):
+def on_test_epoch_start(trainer: pl.Trainer, pl_module: pl.LightningModule)
 ```
 
 Load the average weights into the model for the test.
 
-Lightning calls this hook at the start of each test epoch. The hook swaps the weights like {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_validation_epoch_start" %}on_validation_epoch_start{% /link %}: it keeps a deep copy of the weights of `pl_module`, then loads the average when it exists. While {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model, the hook does nothing.
+Lightning calls this hook at the start of each test epoch. The hook swaps the weights like {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_validation_epoch_start" %}on_validation_epoch_start{% /link %}: it keeps a deep copy of the weights of `pl_module`, then loads the average when it exists. While {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model, the hook does nothing.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The model to test.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model to test. | _required_ |
 
-##### on_train_batch_end
+#### {% badge kind="function" %}method{% /badge %} `on_train_batch_end`
 
 ```python
-def on_train_batch_end(trainer: pl.Trainer, pl_module: pl.LightningModule, outputs: STEP_OUTPUT, batch: Any, batch_idx: int):
+def on_train_batch_end(
+    trainer: pl.Trainer,
+    pl_module: pl.LightningModule,
+    outputs: STEP_OUTPUT,
+    batch: Any,
+    batch_idx: int,
+)
 ```
 
 Move the average one step toward the trained weights.
 
-Lightning calls this hook after each training batch. The hook calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-Methods-update" %}ModelEma.update{% /link %} when the average exists and `batch_idx` is a multiple of `trainer.accumulate_grad_batches`. Thus the average moves once in each gradient accumulation window, on the first batch of the window.
+Lightning calls this hook after each training batch. The hook calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-update" %}ModelEma.update{% /link %} when the average exists and `batch_idx` is a multiple of `trainer.accumulate_grad_batches`. Thus the average moves once in each gradient accumulation window, on the first batch of the window.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. The hook reads its `accumulate_grad_batches`.
-- `pl_module` (`pl.LightningModule`): The model whose weights the average moves toward.
-- `outputs` (`STEP_OUTPUT`): The output of the training step. Unused.
-- `batch` (`Any`): The batch. Unused.
-- `batch_idx` (`int`): The index of the batch in the epoch.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. The hook reads its `accumulate_grad_batches`. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model whose weights the average moves toward. | _required_ |
+| `outputs` | `STEP_OUTPUT` | The output of the training step. Unused. | _required_ |
+| `batch` | `Any` | The batch. Unused. | _required_ |
+| `batch_idx` | `int` | The index of the batch in the epoch. | _required_ |
 
-##### on_train_end
+#### {% badge kind="function" %}method{% /badge %} `on_train_end`
 
 ```python
-def on_train_end(trainer: pl.Trainer, pl_module: pl.LightningModule):
+def on_train_end(trainer: pl.Trainer, pl_module: pl.LightningModule)
 ```
 
 Load the average weights into the model when training ends.
 
-Lightning calls this hook once when `trainer.fit` ends. The hook swaps the weights like {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_validation_epoch_start" %}on_validation_epoch_start{% /link %}, but it does not load the trained weights back. Thus the model keeps the average weights after the fit. While {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model, the hook does nothing.
+Lightning calls this hook once when `trainer.fit` ends. The hook swaps the weights like {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_validation_epoch_start" %}on_validation_epoch_start{% /link %}, but it does not load the trained weights back. Thus the model keeps the average weights after the fit. While {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model, the hook does nothing.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The trained model.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The trained model. | _required_ |
 
-##### on_validation_end
+#### {% badge kind="function" %}method{% /badge %} `on_validation_end`
 
 ```python
-def on_validation_end(trainer: pl.Trainer, pl_module: pl.LightningModule):
+def on_validation_end(trainer: pl.Trainer, pl_module: pl.LightningModule)
 ```
 
 Load the kept weights back into the model after validation.
 
 Lightning calls this hook when the validation loop ends. The hook loads the kept weights into `pl_module`. During a fit, these are the trained weights. The hook does nothing when no copy exists, or while {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model. The copy stays in the callback.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The validated model.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The validated model. | _required_ |
 
-##### on_validation_epoch_start
+#### {% badge kind="function" %}method{% /badge %} `on_validation_epoch_start`
 
 ```python
-def on_validation_epoch_start(trainer: pl.Trainer, pl_module: pl.LightningModule):
+def on_validation_epoch_start(trainer: pl.Trainer, pl_module: pl.LightningModule)
 ```
 
 Load the average weights into the model for validation.
 
 Lightning calls this hook at the start of each validation epoch. The hook keeps a deep copy of the state dictionary of `pl_module`. It then loads the average into `pl_module` when the average exists. While {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.core.utils.export_utils" scroll-to="export_utils-Functions-replace_weights" %}replace_weights{% /link %} holds explicit weights in the model, the hook does nothing.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`pl.LightningModule`): The model to validate.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `pl.LightningModule` | The model to validate. | _required_ |
 
-##### state_dict
+#### {% badge kind="function" %}method{% /badge %} `state_dict`
 
 ```python
-def state_dict(self) -> dict[str, Any]:
+def state_dict() -> dict[str, Any]
 ```
 
 Return the state of the callback for a checkpoint.
@@ -243,45 +327,58 @@ Lightning calls this method when it saves a checkpoint that is not weights-only.
   - `"ema_state_dict"` holds the average, without the entries that losses, metrics, and visualizers keep for their node.
   - `"updates"` holds the number of updates of the average.
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `ModelEma`
 
-##### ema
-
-The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma" %}ModelEma{% /link %} that holds the average.
-
-**Raises**
-
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_fit_start" %}on_fit_start{% /link %} has not created the average yet.
-
-### ModelEma
+```python
+class ModelEma(nn.Module)
+```
 
 Exponential moving average of the state dictionary of a model.
 
 The average covers every entry of `model.state_dict()`: the parameters and the persistent buffers. It lives in a plain dictionary, not in registered buffers, so `ModelEma.state_dict()` does not return it. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback" %}EMACallback{% /link %} creates and updates it.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `state_dict_ema` |  | The average, with the keys of `model.state_dict()`. |
+| `updates` | `int` | The number of updates of the average. Each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-update" %}update{% /link %} call adds `1`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-on_fit_start" %}EMACallback.on_fit_start{% /link %} sets it from a checkpoint that holds a count. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-__init__" %}`__init__`{% /link %} | Copy the state dictionary of `model` as the first average. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-update" %}`update`{% /link %} | Move the average one step toward the state of `model`. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(model: pl.LightningModule, decay: float = 0.9999, use_dynamic_decay: bool = True, decay_tau: float = 2000):
+def __init__(
+    model: pl.LightningModule,
+    decay: float = 0.9999,
+    use_dynamic_decay: bool = True,
+    decay_tau: float = 2000,
+)
 ```
 
 Copy the state dictionary of `model` as the first average.
 
 The method calls `model.eval()`, makes a deep copy of `model.state_dict()`, and then calls `model.train()`. Thus `model` is in training mode afterwards, whatever its mode was before. The copy does not require gradients.
 
-**Parameters**
+**Args**
 
-- `model` (`pl.LightningModule`): The model to average.
-- `decay` (`float`): The largest decay *d*. A value near `1` moves the average slowly.
-- `use_dynamic_decay` (`bool`): When `True`, the decay grows from `0` toward `decay` as the updates add up. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-Methods-update" %}update{% /link %}.
-- `decay_tau` (`float`): The time constant *τ* of the dynamic decay, in updates. A larger value makes the decay grow more slowly.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `model` | `pl.LightningModule` | The model to average. | _required_ |
+| `decay` | `float` | The largest decay *d*. A value near `1` moves the average slowly. | `0.9999` |
+| `use_dynamic_decay` | `bool` | When `True`, the decay grows from `0` toward `decay` as the updates add up. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-update" %}update{% /link %}. | `True` |
+| `decay_tau` | `float` | The time constant *τ* of the dynamic decay, in updates. A larger value makes the decay grow more slowly. | `2000` |
 
-##### update
+#### {% badge kind="function" %}method{% /badge %} `update`
 
 ```python
-def update(model: pl.LightningModule):
+def update(model: pl.LightningModule)
 ```
 
 Move the average one step toward the state of `model`.
@@ -329,16 +426,8 @@ The dynamic decay is smaller for the first updates, so the average moves farther
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `model` (`pl.LightningModule`): The model whose current state the average moves toward.
-
-#### Attributes
-
-##### state_dict_ema
-
-The average, with the keys of `model.state_dict()`.
-
-##### updates
-
-The number of updates of the average. Each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-ModelEma-Methods-update" %}update{% /link %} call adds `1`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.ema" scroll-to="ema-Classes-EMACallback-Methods-on_fit_start" %}EMACallback.on_fit_start{% /link %} sets it from a checkpoint that holds a count.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `model` | `pl.LightningModule` | The model whose current state the average moves toward. | _required_ |

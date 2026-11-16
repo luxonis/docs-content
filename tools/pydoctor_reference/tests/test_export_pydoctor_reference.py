@@ -8,8 +8,17 @@ from tools.pydoctor_reference.export_pydoctor_reference import (
     HtmlTreeBuilder,
     PageTarget,
     field_label_and_type,
+    badge_kind,
+    format_attribute_signature,
+    format_class_signature,
     format_function_signature,
     html_cells,
+    inline_code,
+    is_simple_block,
+    signature_parameter_defaults,
+    split_annotated,
+    table_cell_from_blocks,
+    wrap_bracketed,
     html_rows,
     render_docstring_html,
     should_render_empty_page_placeholder,
@@ -311,7 +320,9 @@ def test_render_docstring_html_omits_undocumented_placeholders() -> None:
     )
 
     assert "No docstring provided." not in result.content
-    assert result.content == "**Returns**\n\n- `Self`"
+    assert result.content == (
+        "**Returns**\n\n| Type | Description |\n| --- | --- |\n| `Self` |  |"
+    )
 
 
 def test_should_render_empty_page_placeholder_only_for_truly_empty_pages() -> None:
@@ -344,8 +355,107 @@ def test_format_function_signature_renders_python_def() -> None:
             full_name="pkg.mod.Class.__init__",
             signature="__init__(self, value: int) -> None",
         )
-        == "def __init__(value: int) -> None:"
+        == "def __init__(value: int) -> None"
     )
+
+
+def test_format_function_signature_drops_lone_self() -> None:
+    assert (
+        format_function_signature(
+            name="__init__",
+            full_name="pkg.mod.Class.__init__",
+            signature="__init__(self)",
+        )
+        == "def __init__()"
+    )
+
+
+def test_format_function_signature_wraps_long_parameter_lists() -> None:
+    assert format_function_signature(
+        name="build",
+        full_name="pkg.mod.Node.build",
+        signature=(
+            "build(self, tracklets: dai.Node.Output, detections: dai.Node.Output, "
+            "maskSize: tuple[int, int]) -> Node"
+        ),
+    ) == (
+        "def build(\n"
+        "    tracklets: dai.Node.Output,\n"
+        "    detections: dai.Node.Output,\n"
+        "    maskSize: tuple[int, int],\n"
+        ") -> Node"
+    )
+
+
+def test_wrap_bracketed_ignores_commas_in_strings_and_nested_brackets() -> None:
+    code = "def f(a: dict[str, int] = {'x': 1}, b: str = 'a, (b', c: int = 0) -> None:"
+    assert wrap_bracketed(code, max_width=40) == (
+        "def f(\n"
+        "    a: dict[str, int] = {'x': 1},\n"
+        "    b: str = 'a, (b',\n"
+        "    c: int = 0,\n"
+        ") -> None:"
+    )
+    assert wrap_bracketed("short(a, b)") == "short(a, b)"
+
+
+def test_signature_parameter_defaults() -> None:
+    assert signature_parameter_defaults(
+        "def f(a: int, b: str = 'x=1', *args, c: dict[str, int] = {}, **kw) -> None"
+    ) == {"a": None, "b": "'x=1'", "args": "", "c": "{}", "kw": ""}
+    assert signature_parameter_defaults("def f(x: int == 1)") == {"x": None}
+    assert signature_parameter_defaults("") is None
+
+
+def test_class_and_attribute_signatures() -> None:
+    assert format_class_signature("Node", []) == "class Node"
+    assert format_class_signature("Node", ["dai.node.HostNode"]) == (
+        "class Node(dai.node.HostNode)"
+    )
+    assert format_attribute_signature("x", "int", None) == "x: int"
+    assert format_attribute_signature("x", None, None) == ""
+    assert format_attribute_signature("X", None, "(" + ", ".join(["1"] * 40) + ")") == (
+        "X = ..."
+    )
+
+
+def test_table_cells_reject_block_content() -> None:
+    assert table_cell_from_blocks(["Uses a | pipe", "and more"]) == (
+        r"Uses a \| pipe and more"
+    )
+    assert table_cell_from_blocks(["- a list"]) is None
+    assert table_cell_from_blocks(["```python\nx\n```"]) is None
+    assert is_simple_block('{% link href="article://x" %}X{% /link %} text')
+    assert not is_simple_block('{% alert status="info" %}')
+
+
+def test_badge_kind_groups_member_kinds() -> None:
+    assert badge_kind("class") == "class"
+    assert badge_kind("exception") == "class"
+    assert badge_kind("method") == "function"
+    assert badge_kind("class method") == "function"
+    assert badge_kind("function") == "function"
+    assert badge_kind("constant") == "data"
+    assert badge_kind("property") == "data"
+
+
+def test_split_annotated_unwraps_pydantic_fields() -> None:
+    import ast
+
+    node = ast.parse(
+        "Annotated[Name | None, Field(description='Name of it.', title='Name')]",
+        mode="eval",
+    ).body
+    assert split_annotated(node) == ("Name | None", "Name of it.")
+    assert split_annotated(ast.parse("int | None", mode="eval").body) == (
+        "int | None",
+        "",
+    )
+    assert split_annotated(None) == ("", "")
+
+
+def test_inline_code_wraps_member_names() -> None:
+    assert inline_code("__init__") == "`__init__`"
 
 
 def test_export_includes_explicit_private_module_and_annotated_metadata(
@@ -356,6 +466,36 @@ def test_export_includes_explicit_private_module_and_annotated_metadata(
     package_dir.mkdir()
     (package_dir / "__init__.py").write_text(
         '''"""Public package docs."""
+
+DEFAULTS: tuple[int, ...] = (1, 2)
+"""Default values."""
+
+
+class Base:
+    """Base class."""
+
+
+class Widget(Base):
+    """A widget.
+
+    Attributes:
+        size: Size in pixels.
+    """
+
+    size: int
+
+    def run(self, count: int, label: str = "x") -> bool:
+        """Run the widget.
+
+        Args:
+            count: How many times.
+            label: Display label.
+
+        Returns:
+            Whether it ran.
+        """
+        return True
+
 
 def public_function(value: int) -> int:
     """Return the supplied value."""
@@ -427,6 +567,16 @@ def command(
     assert "public_function" in package_page
     assert "# CLI reference" in cli_page
     assert "def command(" in cli_page
+    assert '### {% badge kind="function" %}function{% /badge %} `command`' in cli_page
+    assert "| Name | Type | Description | Default |" in cli_page
+    assert "## Module Attributes" in package_page
+    assert "`DEFAULTS`" in package_page
+    assert "DEFAULTS: tuple[int, ...] = (1, 2)" in package_page
+    assert "## Classes" in package_page
+    assert "class Widget(Base)" in package_page
+    assert '#### {% badge kind="function" %}method{% /badge %} `run`' in package_page
+    assert "**Methods**" in package_page
+    assert "| `size` | `int` | Size in pixels. |" in package_page
     assert "Run even when the destination exists." in cli_page
     assert '"__main__"' in navigation
     assert '"data"' in navigation

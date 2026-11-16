@@ -18,20 +18,37 @@ The module holds:
 - the anchors of the feature maps of a feature pyramid;
 - the removal of the mask pixels outside of boxes, and the conversion of keypoints to boxes.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Attributes-BBoxFormatType" %}BBoxFormatType{% /link %} names the box formats:
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Module%20Attributes-BBoxFormatType" %}BBoxFormatType{% /link %} names the box formats:
 
 - `"xyxy"`: the top-left corner and the bottom-right corner, `(x1, y1, x2, y2)`.
 - `"xywh"`: the top-left corner, the width, and the height, `(x, y, w, h)`.
 - `"cxcywh"`: the center, the width, and the height, `(cx, cy, w, h)`.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Attributes-IoUType" %}IoUType{% /link %} names the IoU variants of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-bbox_iou" %}bbox_iou{% /link %}: `"none"`, `"giou"`, `"diou"`, `"ciou"`, and `"siou"`.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Module%20Attributes-IoUType" %}IoUType{% /link %} names the IoU variants of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-bbox_iou" %}bbox_iou{% /link %}: `"none"`, `"giou"`, `"diou"`, `"ciou"`, and `"siou"`.
 
 ## Functions
 
-### anchors_for_fpn_features
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-anchors_for_fpn_features" %}`anchors_for_fpn_features`{% /link %} | Generate the anchors of the feature maps of a feature pyramid. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-apply_bounding_box_to_masks" %}`apply_bounding_box_to_masks`{% /link %} | Return the masks with zeros outside of their boxes. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-bbox2dist" %}`bbox2dist`{% /link %} | Convert `xyxy` boxes to distances from anchor points. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-bbox_iou" %}`bbox_iou`{% /link %} | Compute the IoU between two sets of bounding boxes. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-compute_iou_loss" %}`compute_iou_loss`{% /link %} | Compute the IoU loss between predicted boxes and target boxes. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-dist2bbox" %}`dist2bbox`{% /link %} | Convert distances from anchor points to boxes. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-keypoints_to_bboxes" %}`keypoints_to_bboxes`{% /link %} | Convert keypoints to square boxes in `xyxy` format. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-non_max_suppression" %}`non_max_suppression`{% /link %} | Run non-maximum suppression on the box predictions of a batch. |
+
+### {% badge kind="function" %}function{% /badge %} `anchors_for_fpn_features`
 
 ```python
-def anchors_for_fpn_features(features: list[Tensor], strides: Tensor, grid_cell_size: float = 5.0, grid_cell_offset: float = 0.5, multiply_with_stride: bool = False) -> tuple[Tensor, Tensor, list[int], Tensor]:
+def anchors_for_fpn_features(
+    features: list[Tensor],
+    strides: Tensor,
+    grid_cell_size: float = 5.0,
+    grid_cell_offset: float = 0.5,
+    multiply_with_stride: bool = False,
+) -> tuple[Tensor, Tensor, list[int], Tensor]
 ```
 
 Generate the anchors of the feature maps of a feature pyramid.
@@ -58,13 +75,15 @@ The function pairs `features` with `strides` in order, and ignores the extra ite
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `features` (`list[Tensor]`): The feature maps, each of shape `[B, C, H, W]`. The function reads only their shapes and dtypes, and the device of the first map.
-- `strides` (`Tensor`): One stride for each feature map, as a 1D tensor.
-- `grid_cell_size` (`float`): The side of an anchor box, in strides.
-- `grid_cell_offset` (`float`): The offset of an anchor point from the top-left corner of its cell, in cells.
-- `multiply_with_stride` (`bool`): Whether to multiply the anchor points by the stride. The points are then in input image pixels.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `features` | `list[Tensor]` | The feature maps, each of shape `[B, C, H, W]`. The function reads only their shapes and dtypes, and the device of the first map. | _required_ |
+| `strides` | `Tensor` | One stride for each feature map, as a 1D tensor. | _required_ |
+| `grid_cell_size` | `float` | The side of an anchor box, in strides. | `5.0` |
+| `grid_cell_offset` | `float` | The offset of an anchor point from the top-left corner of its cell, in cells. | `0.5` |
+| `multiply_with_stride` | `bool` | Whether to multiply the anchor points by the stride. The points are then in input image pixels. | `False` |
 
 **Returns**
 
@@ -75,10 +94,10 @@ The function pairs `features` with `strides` in order, and ignores the extra ite
   - the number of anchors `H * W` of each feature map;
   - the stride of each anchor, of shape `[A, 1]`.
 
-### apply_bounding_box_to_masks
+### {% badge kind="function" %}function{% /badge %} `apply_bounding_box_to_masks`
 
 ```python
-def apply_bounding_box_to_masks(masks: Tensor, bounding_boxes: Tensor) -> Tensor:
+def apply_bounding_box_to_masks(masks: Tensor, bounding_boxes: Tensor) -> Tensor
 ```
 
 Return the masks with zeros outside of their boxes.
@@ -95,19 +114,23 @@ Mask `i` keeps the pixel in column *x* and row *y* when *x*1 ≤ *x* < *x*2 and 
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `masks` (`Tensor`): The masks, of shape `[N, H, W]`.
-- `bounding_boxes` (`Tensor`): One `xyxy` box for each mask, in mask pixels, of shape `[N, 4]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `masks` | `Tensor` | The masks, of shape `[N, H, W]`. | _required_ |
+| `bounding_boxes` | `Tensor` | One `xyxy` box for each mask, in mask pixels, of shape `[N, 4]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The masks multiplied by the box regions, of shape `[N, H, W]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The masks multiplied by the box regions, of shape `[N, H, W]`. |
 
-### bbox2dist
+### {% badge kind="function" %}function{% /badge %} `bbox2dist`
 
 ```python
-def bbox2dist(bbox: Tensor, anchor_points: Tensor, reg_max: float) -> Tensor:
+def bbox2dist(bbox: Tensor, anchor_points: Tensor, reg_max: float) -> Tensor
 ```
 
 Convert `xyxy` boxes to distances from anchor points.
@@ -127,20 +150,30 @@ The function computes the distances `(l, t, r, b)` from each anchor point to the
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `bbox` (`Tensor`): The boxes in `xyxy` format, of shape `[..., 4]`.
-- `anchor_points` (`Tensor`): The anchor points `(x, y)`, of shape `[..., 2]`. The shape must broadcast with the shape of the box corners.
-- `reg_max` (`float`): The limit of a distance. The largest returned distance is `reg_max - 0.01`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `bbox` | `Tensor` | The boxes in `xyxy` format, of shape `[..., 4]`. | _required_ |
+| `anchor_points` | `Tensor` | The anchor points `(x, y)`, of shape `[..., 2]`. The shape must broadcast with the shape of the box corners. | _required_ |
+| `reg_max` | `float` | The limit of a distance. The largest returned distance is `reg_max - 0.01`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The distances `(l, t, r, b)`, of shape `[..., 4]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The distances `(l, t, r, b)`, of shape `[..., 4]`. |
 
-### bbox_iou
+### {% badge kind="function" %}function{% /badge %} `bbox_iou`
 
 ```python
-def bbox_iou(bbox1: Tensor, bbox2: Tensor, bbox_format: BBoxFormatType = 'xyxy', iou_type: IoUType = 'none', element_wise: bool = False) -> Tensor:
+def bbox_iou(
+    bbox1: Tensor,
+    bbox2: Tensor,
+    bbox_format: BBoxFormatType = 'xyxy',
+    iou_type: IoUType = 'none',
+    element_wise: bool = False,
+) -> Tensor
 ```
 
 Compute the IoU between two sets of bounding boxes.
@@ -184,26 +217,41 @@ The generalized IoU of two separate boxes is below `0`:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `bbox1` (`Tensor`): The first set of boxes, of shape `[N, 4]`.
-- `bbox2` (`Tensor`): The second set of boxes, of shape `[M, 4]`.
-- `bbox_format` (`BBoxFormatType`): The format of both sets of boxes.
-- `iou_type` (`IoUType`): The IoU variant.
-- `element_wise` (`bool`): Whether to return only the diagonal of the IoU matrix, the IoU of `bbox1[i]` and `bbox2[i]`. The function computes the full matrix in both cases.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `bbox1` | `Tensor` | The first set of boxes, of shape `[N, 4]`. | _required_ |
+| `bbox2` | `Tensor` | The second set of boxes, of shape `[M, 4]`. | _required_ |
+| `bbox_format` | `BBoxFormatType` | The format of both sets of boxes. | `'xyxy'` |
+| `iou_type` | `IoUType` | The IoU variant. | `'none'` |
+| `element_wise` | `bool` | Whether to return only the diagonal of the IoU matrix, the IoU of `bbox1[i]` and `bbox2[i]`. The function computes the full matrix in both cases. | `False` |
 
 **Returns**
 
-- `Tensor`: The IoU matrix of shape `[N, M]`. With `element_wise`, its diagonal, of shape `[min(N, M)]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The IoU matrix of shape `[N, M]`. With `element_wise`, its diagonal, of shape `[min(N, M)]`. |
 
 **Raises**
 
-- `ValueError`: When `iou_type` is not a supported variant.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `iou_type` is not a supported variant. |
 
-### compute_iou_loss
+### {% badge kind="function" %}function{% /badge %} `compute_iou_loss`
 
 ```python
-def compute_iou_loss(pred_bboxes: Tensor, target_bboxes: Tensor, target_scores: Tensor | None = None, mask_positive: Tensor | None = None, *, iou_type: IoUType = 'giou', bbox_format: BBoxFormatType = 'xyxy', reduction: Literal['sum', 'mean'] = 'mean') -> tuple[Tensor, Tensor]:
+def compute_iou_loss(
+    pred_bboxes: Tensor,
+    target_bboxes: Tensor,
+    target_scores: Tensor | None = None,
+    mask_positive: Tensor | None = None,
+    *,
+    iou_type: IoUType = 'giou',
+    bbox_format: BBoxFormatType = 'xyxy',
+    reduction: Literal['sum', 'mean'] = 'mean',
+) -> tuple[Tensor, Tensor]
 ```
 
 Compute the IoU loss between predicted boxes and target boxes.
@@ -237,29 +285,40 @@ Without a positive pair, the loss is zero:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `pred_bboxes` (`Tensor`): The predicted boxes, of shape `[B, N, 4]`. Without `mask_positive`, any shape `[..., 4]` works.
-- `target_bboxes` (`Tensor`): The target boxes, of the same shape as `pred_bboxes`. The function moves them to the device of `pred_bboxes`.
-- `target_scores` (`Tensor | None`): The target class scores, of shape `[B, N, n_classes]`. `None` gives each pair the weight `1`.
-- `mask_positive` (`Tensor | None`): The boolean mask of the positive pairs, of shape `[B, N]`. `None` uses all pairs.
-- `iou_type` (`IoUType`): The IoU variant. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-bbox_iou" %}bbox_iou{% /link %}.
-- `bbox_format` (`BBoxFormatType`): The format of both sets of boxes.
-- `reduction` (`Literal['sum', 'mean']`): The reduction of the losses of the pairs.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `pred_bboxes` | `Tensor` | The predicted boxes, of shape `[B, N, 4]`. Without `mask_positive`, any shape `[..., 4]` works. | _required_ |
+| `target_bboxes` | `Tensor` | The target boxes, of the same shape as `pred_bboxes`. The function moves them to the device of `pred_bboxes`. | _required_ |
+| `target_scores` | `Tensor \| None` | The target class scores, of shape `[B, N, n_classes]`. `None` gives each pair the weight `1`. | `None` |
+| `mask_positive` | `Tensor \| None` | The boolean mask of the positive pairs, of shape `[B, N]`. `None` uses all pairs. | `None` |
+| `iou_type` | `IoUType` | The IoU variant. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Functions-bbox_iou" %}bbox_iou{% /link %}. | `'giou'` |
+| `bbox_format` | `BBoxFormatType` | The format of both sets of boxes. | `'xyxy'` |
+| `reduction` | `Literal['sum', 'mean']` | The reduction of the losses of the pairs. | `'mean'` |
 
 **Returns**
 
-- `tuple[Tensor, Tensor]`: The scalar loss, and the detached IoU of each used pair, clamped to at least `0`, of shape `[K, 1]`. `K` is the number of used pairs. Without a positive pair, the IoU values are zeros of shape `[B]`.
+| Type | Description |
+| --- | --- |
+| `tuple[Tensor, Tensor]` | The scalar loss, and the detached IoU of each used pair, clamped to at least `0`, of shape `[K, 1]`. `K` is the number of used pairs. Without a positive pair, the IoU values are zeros of shape `[B]`. |
 
 **Raises**
 
-- `ValueError`: When `reduction` is not `"sum"` or `"mean"`, or when `iou_type` is not a supported variant.
-- `NotImplementedError`: When `reduction` is `"sum"` and `target_scores` is `None`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `reduction` is not `"sum"` or `"mean"`, or when `iou_type` is not a supported variant. |
+| `NotImplementedError` | When `reduction` is `"sum"` and `target_scores` is `None`. |
 
-### dist2bbox
+### {% badge kind="function" %}function{% /badge %} `dist2bbox`
 
 ```python
-def dist2bbox(distance: Tensor, anchor_points: Tensor, out_format: BBoxFormatType = 'xyxy', dim: int = -1) -> Tensor:
+def dist2bbox(
+    distance: Tensor,
+    anchor_points: Tensor,
+    out_format: BBoxFormatType = 'xyxy',
+    dim: int = -1,
+) -> Tensor
 ```
 
 Convert distances from anchor points to boxes.
@@ -278,25 +337,37 @@ The distances `(l, t, r, b)` go from an anchor point (*x*, *y*) to the left, top
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `distance` (`Tensor`): The distances `(l, t, r, b)`, with size `4` on dimension `dim`.
-- `anchor_points` (`Tensor`): The anchor points `(x, y)`. The shape must broadcast with one half of `distance`, which has size `2` on dimension `dim`.
-- `out_format` (`BBoxFormatType`): The format of the returned boxes.
-- `dim` (`int`): The dimension that holds the coordinates. Only the `"xyxy"` format supports a dimension other than the last one, because the format conversion reads the last dimension.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `distance` | `Tensor` | The distances `(l, t, r, b)`, with size `4` on dimension `dim`. | _required_ |
+| `anchor_points` | `Tensor` | The anchor points `(x, y)`. The shape must broadcast with one half of `distance`, which has size `2` on dimension `dim`. | _required_ |
+| `out_format` | `BBoxFormatType` | The format of the returned boxes. | `'xyxy'` |
+| `dim` | `int` | The dimension that holds the coordinates. Only the `"xyxy"` format supports a dimension other than the last one, because the format conversion reads the last dimension. | `-1` |
 
 **Returns**
 
-- `Tensor`: The boxes in `out_format`, with size `4` on dimension `dim`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The boxes in `out_format`, with size `4` on dimension `dim`. |
 
 **Raises**
 
-- `ValueError`: When `out_format` is not `"xyxy"`, `"xywh"`, or `"cxcywh"`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `out_format` is not `"xyxy"`, `"xywh"`, or `"cxcywh"`. |
 
-### keypoints_to_bboxes
+### {% badge kind="function" %}function{% /badge %} `keypoints_to_bboxes`
 
 ```python
-def keypoints_to_bboxes(keypoints: list[Tensor], img_height: int, img_width: int, box_width: int = 5, visibility_threshold: float = 0.5) -> list[Tensor]:
+def keypoints_to_bboxes(
+    keypoints: list[Tensor],
+    img_height: int,
+    img_width: int,
+    box_width: int = 5,
+    visibility_threshold: float = 0.5,
+) -> list[Tensor]
 ```
 
 Convert keypoints to square boxes in `xyxy` format.
@@ -324,22 +395,37 @@ The function clips the box of the second keypoint at the image border. It drops 
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `keypoints` (`list[Tensor]`): The keypoints of each image, each of shape `[N, 1, 4]`. The values of a keypoint are `(x, y, visibility, class_id)`.
-- `img_height` (`int`): The image height, in pixels.
-- `img_width` (`int`): The image width, in pixels.
-- `box_width` (`int`): The side of a box, in pixels.
-- `visibility_threshold` (`float`): The minimum visibility of a kept keypoint.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `keypoints` | `list[Tensor]` | The keypoints of each image, each of shape `[N, 1, 4]`. The values of a keypoint are `(x, y, visibility, class_id)`. | _required_ |
+| `img_height` | `int` | The image height, in pixels. | _required_ |
+| `img_width` | `int` | The image width, in pixels. | _required_ |
+| `box_width` | `int` | The side of a box, in pixels. | `5` |
+| `visibility_threshold` | `float` | The minimum visibility of a kept keypoint. | `0.5` |
 
 **Returns**
 
-- `list[Tensor]`: The boxes of each image, each of shape `[K, 6]`, where `K` is the number of kept keypoints of the image. The values of a box are `(x_min, y_min, x_max, y_max, visibility, class_id)`. An image without kept keypoints gets a tensor of shape `[0, 6]`.
+| Type | Description |
+| --- | --- |
+| `list[Tensor]` | The boxes of each image, each of shape `[K, 6]`, where `K` is the number of kept keypoints of the image. The values of a box are `(x_min, y_min, x_max, y_max, visibility, class_id)`. An image without kept keypoints gets a tensor of shape `[0, 6]`. |
 
-### non_max_suppression
+### {% badge kind="function" %}function{% /badge %} `non_max_suppression`
 
 ```python
-def non_max_suppression(preds: Tensor, n_classes: int, conf_thres: float = 0.25, iou_thres: float = 0.45, keep_classes: list[int] | None = None, agnostic: bool = False, multi_label: bool = False, bbox_format: BBoxFormatType = 'xyxy', max_det: int = 300, predicts_objectness: bool = True) -> list[Tensor]:
+def non_max_suppression(
+    preds: Tensor,
+    n_classes: int,
+    conf_thres: float = 0.25,
+    iou_thres: float = 0.45,
+    keep_classes: list[int] | None = None,
+    agnostic: bool = False,
+    multi_label: bool = False,
+    bbox_format: BBoxFormatType = 'xyxy',
+    max_det: int = 300,
+    predicts_objectness: bool = True,
+) -> list[Tensor]
 ```
 
 Run non-maximum suppression on the box predictions of a batch.
@@ -372,31 +458,50 @@ The IoU of the first two boxes is `0.81`, so NMS drops the box with the lower sc
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `preds` (`Tensor`): The predictions, of shape `[B, N, M]`. The columns of a row are the box in `bbox_format`, the confidence, `n_classes` class scores, and `E = M - 5 - n_classes` extra values.
-- `n_classes` (`int`): The number of class score columns in `preds`.
-- `conf_thres` (`float`): The score threshold, in `[0, 1]`. A kept score is strictly above it.
-- `iou_thres` (`float`): The IoU threshold of NMS, in `[0, 1]`. NMS drops a box when its IoU with a box of higher score is above this value.
-- `keep_classes` (`list[int] | None`): The indices of the classes to keep. `None` keeps all classes.
-- `agnostic` (`bool`): Whether NMS compares the boxes of different classes.
-- `multi_label` (`bool`): Whether a box can get more than one class. The function ignores it when `n_classes` is `1`.
-- `bbox_format` (`BBoxFormatType`): The format of the boxes in `preds`.
-- `max_det` (`int`): The maximum number of detections for each image.
-- `predicts_objectness` (`bool`): Whether the confidence column holds a predicted objectness.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `preds` | `Tensor` | The predictions, of shape `[B, N, M]`. The columns of a row are the box in `bbox_format`, the confidence, `n_classes` class scores, and `E = M - 5 - n_classes` extra values. | _required_ |
+| `n_classes` | `int` | The number of class score columns in `preds`. | _required_ |
+| `conf_thres` | `float` | The score threshold, in `[0, 1]`. A kept score is strictly above it. | `0.25` |
+| `iou_thres` | `float` | The IoU threshold of NMS, in `[0, 1]`. NMS drops a box when its IoU with a box of higher score is above this value. | `0.45` |
+| `keep_classes` | `list[int] \| None` | The indices of the classes to keep. `None` keeps all classes. | `None` |
+| `agnostic` | `bool` | Whether NMS compares the boxes of different classes. | `False` |
+| `multi_label` | `bool` | Whether a box can get more than one class. The function ignores it when `n_classes` is `1`. | `False` |
+| `bbox_format` | `BBoxFormatType` | The format of the boxes in `preds`. | `'xyxy'` |
+| `max_det` | `int` | The maximum number of detections for each image. | `300` |
+| `predicts_objectness` | `bool` | Whether the confidence column holds a predicted objectness. | `True` |
 
 **Returns**
 
-- `list[Tensor]`: One tensor for each image, of shape `[K, 6 + E]`, where `K` is the number of kept detections. A row holds the `xyxy` box, the score, the class index as a float, and the extra values. The rows go from the highest score to the lowest. An image without detections gets a tensor of shape `[0, M]`.
+| Type | Description |
+| --- | --- |
+| `list[Tensor]` | One tensor for each image, of shape `[K, 6 + E]`, where `K` is the number of kept detections. A row holds the `xyxy` box, the score, the class index as a float, and the extra values. The rows go from the highest score to the lowest. An image without detections gets a tensor of shape `[0, M]`. |
 
 **Raises**
 
-- `ValueError`: When `conf_thres` or `iou_thres` is outside `[0, 1]`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `conf_thres` or `iou_thres` is outside `[0, 1]`. |
 
-## Attributes
+## Module Attributes
 
-### BBoxFormatType
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Module%20Attributes-BBoxFormatType" %}`BBoxFormatType`{% /link %} | `TypeAlias` |  |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.boundingbox" scroll-to="boundingbox-Module%20Attributes-IoUType" %}`IoUType`{% /link %} | `TypeAlias` |  |
+
+### {% badge kind="data" %}type alias{% /badge %} `BBoxFormatType`
+
+```python
+BBoxFormatType: TypeAlias = Literal['xyxy', 'xywh', 'cxcywh']
+```
 
 
 
-### IoUType
+### {% badge kind="data" %}type alias{% /badge %} `IoUType`
+
+```python
+IoUType: TypeAlias = Literal['none', 'giou', 'diou', 'ciou', 'siou']
+```

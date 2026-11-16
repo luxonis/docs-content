@@ -12,7 +12,17 @@ The MicroNet backbone for very low compute budgets.
 
 ## Classes
 
-### LayerParamsDict
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-LayerParamsDict" %}`LayerParamsDict`{% /link %} | The parameters of one MicroBlock in `layer_params`. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet" %}`MicroNet`{% /link %} | MicroNet backbone for very low compute budgets. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNetVariantDict" %}`MicroNetVariantDict`{% /link %} | The constructor arguments of one MicroNet variant. |
+
+### {% badge kind="class" %}class{% /badge %} `LayerParamsDict`
+
+```python
+class LayerParamsDict(TypedDict)
+```
 
 The parameters of one MicroBlock in `layer_params`.
 
@@ -24,41 +34,24 @@ The parameters of one MicroBlock in `layer_params`.
 
 The block adds its input to its output when `stride` is `1` and `out_channels` is equal to the input channels.
 
-#### Attributes
+**Attributes**
 
-##### dy_shift
+| Name | Type | Description |
+| --- | --- | --- |
+| `dy_shift` | `tuple[int, int, int]` | The activations after the expansion 1×1 convolution, after the depthwise convolution, and after the last convolution. In the first two positions, `0` or a negative value selects `ReLU6`. `2` selects Dynamic Shift-Max with the maximum of two branches. Another positive value selects Dynamic Shift-Max with one branch. In the last position, a positive value selects Dynamic Shift-Max with one branch. Other values select no activation. A lite block ignores the first value. A transition block reads only the last value. Values other than `0` also add channel shuffles to a lite or a full block. In a lite block, the last value adds its shuffle only when `out_channels` is even. |
+| `expand_ratio` | `tuple[int, int]` | The two channel multipliers of the expansion. A lite block applies one multiplier in each half of its depthwise convolution. The other blocks apply the product in the expansion 1×1 convolution. |
+| `groups_1` | `tuple[int, int]` | The groups before the projection. The first value is the number of groups of the expansion 1×1 convolution. `0` selects a lite block. The second value is the number of groups of the Dynamic Shift-Max activations before the projection. The activation after the depthwise convolution of a full block is an exception. When the value is not `1`, the groups of that activation are the expanded channels divided by the value. In a lite or a full block, the value also sets the groups of one channel shuffle before the projection. In a transition block, it sets the groups of the only Dynamic Shift-Max. |
+| `groups_2` | `tuple[int, int]` | The groups of the projection and of the layers after it. The first value is the number of groups of the projection 1×1 convolution. The second value sets the groups of the last Dynamic Shift-Max and of one channel shuffle after the projection. `0` selects a transition block when `groups_1[0]` is not `0`. |
+| `kernel_size` | `int` | The kernel size *k* of the depthwise convolution. The block splits the convolution into a *k*×1 and a 1×*k* convolution. |
+| `out_channels` | `int` | The number of channels after the projection. The next block takes this value as its input channels. For a transition block, the value must be equal to the expanded number of channels. |
+| `reduction_factor` | `int` | The reduction of the squeeze network in Dynamic Shift-Max. Its hidden layer has `channels // (8 * reduction_factor)` units, where `channels` is the number of input channels of the activation. Dynamic Shift-Max rounds this number to a multiple of `4`, with a minimum of `4`. After the projection of a lite block, the activation divides by `4 * reduction_factor` instead. After the projection of a full block, it does so only when `out_channels` is smaller than the expanded channels. |
+| `stride` | `int` | The stride of the depthwise convolution. `2` halves the height and the width. |
 
-The activations after the expansion 1×1 convolution, after the depthwise convolution, and after the last convolution. In the first two positions, `0` or a negative value selects `ReLU6`. `2` selects Dynamic Shift-Max with the maximum of two branches. Another positive value selects Dynamic Shift-Max with one branch. In the last position, a positive value selects Dynamic Shift-Max with one branch. Other values select no activation. A lite block ignores the first value. A transition block reads only the last value. Values other than `0` also add channel shuffles to a lite or a full block. In a lite block, the last value adds its shuffle only when `out_channels` is even.
+### {% badge kind="class" %}class{% /badge %} `MicroNet`
 
-##### expand_ratio
-
-The two channel multipliers of the expansion. A lite block applies one multiplier in each half of its depthwise convolution. The other blocks apply the product in the expansion 1×1 convolution.
-
-##### groups_1
-
-The groups before the projection. The first value is the number of groups of the expansion 1×1 convolution. `0` selects a lite block. The second value is the number of groups of the Dynamic Shift-Max activations before the projection. The activation after the depthwise convolution of a full block is an exception. When the value is not `1`, the groups of that activation are the expanded channels divided by the value. In a lite or a full block, the value also sets the groups of one channel shuffle before the projection. In a transition block, it sets the groups of the only Dynamic Shift-Max.
-
-##### groups_2
-
-The groups of the projection and of the layers after it. The first value is the number of groups of the projection 1×1 convolution. The second value sets the groups of the last Dynamic Shift-Max and of one channel shuffle after the projection. `0` selects a transition block when `groups_1[0]` is not `0`.
-
-##### kernel_size
-
-The kernel size *k* of the depthwise convolution. The block splits the convolution into a *k*×1 and a 1×*k* convolution.
-
-##### out_channels
-
-The number of channels after the projection. The next block takes this value as its input channels. For a transition block, the value must be equal to the expanded number of channels.
-
-##### reduction_factor
-
-The reduction of the squeeze network in Dynamic Shift-Max. Its hidden layer has `channels // (8 * reduction_factor)` units, where `channels` is the number of input channels of the activation. Dynamic Shift-Max rounds this number to a multiple of `4`, with a minimum of `4`. After the projection of a lite block, the activation divides by `4 * reduction_factor` instead. After the projection of a full block, it does so only when `out_channels` is smaller than the expanded channels.
-
-##### stride
-
-The stride of the depthwise convolution. `2` halves the height and the width.
-
-### MicroNet
+```python
+class MicroNet(BaseNode)
+```
 
 MicroNet backbone for very low compute budgets.
 
@@ -411,32 +404,54 @@ A node entry in the `model.nodes` section of a config:
 - `Compatible with:`:
   - Attach index: `-1`, the last output of the input node
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `layers` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-__init__" %}`__init__`{% /link %} | Initialize the MicroNet backbone. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-forward" %}`forward`{% /link %} | Run the stem and the MicroBlocks on a batch of images. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-get_variants" %}`get_variants`{% /link %} | Return the default variant name and the three MicroNet variants. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__`
 
 ```python
-def __init__(stem_channels: int = 6, stem_groups: tuple[int, int] = (3, 2), init_a: tuple[float, float] = (1.0, 1.0), init_b: tuple[float, float] = (0.0, 0.0), out_indices: list[int] | None = None, layer_params: list[LayerParamsDict] | None = None, **kwargs):
+def __init__(
+    stem_channels: int = 6,
+    stem_groups: tuple[int, int] = (3, 2),
+    init_a: tuple[float, float] = (1.0, 1.0),
+    init_b: tuple[float, float] = (0.0, 0.0),
+    out_indices: list[int] | None = None,
+    layer_params: list[LayerParamsDict] | None = None,
+    **kwargs,
+)
 ```
 
 Initialize the MicroNet backbone.
 
 The constructor builds the stem, then one {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-MicroBlock" %}MicroBlock{% /link %} for each entry of `layer_params`. Each block takes the `out_channels` of the previous block as its input channels. The first block takes `stem_channels`. The default values of the arguments are the values of the `"M1"` variant.
 
-**Parameters**
+**Args**
 
-- `stem_channels` (`int`): The number of input channels of the first MicroBlock. The stem does not read this value. The value must be equal to `stem_groups[0] * stem_groups[1]`, the output channels of the stem. Otherwise, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-Methods-forward" %}forward{% /link %} raises `RuntimeError`.
-- `stem_groups` (`tuple[int, int]`): The channel layout of the stem. The first value is the number of output channels of the 3×1 convolution. It is also the number of groups of the 1×3 convolution and of the channel shuffle. The second value is the channel multiplier of the 1×3 convolution.
-- `init_a` (`tuple[float, float]`): The offsets that Dynamic Shift-Max adds to the weights of the input features, one for each of its two branches. The MicroBlocks use them in the activations that the first two values of `dy_shift` select. Only `init_a[0]` has an effect, because {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %} adds `init_b[1]` to the input weights of the second branch.
-- `init_b` (`tuple[float, float]`): The offsets that Dynamic Shift-Max adds to the weights of the channel-shifted features, one for each of its two branches. The activations that use `init_a` also use them. `init_b[1]` also goes to the input weights of the second branch.
-- `out_indices` (`list[int] | None`): The indices of the layers whose outputs {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-Methods-forward" %}forward{% /link %} returns. Index `0` is the stem. Index `i` is the MicroBlock of `layer_params[i - 1]`. The node ignores negative indices and indices without a layer. `None` or an empty list selects `[1, 2, 4, 7]`. This default does not change with `layer_params`.
-- `layer_params` (`list[LayerParamsDict] | None`): The parameters of the MicroBlocks, one dictionary for each block, in order. `None` or an empty list selects the seven MicroBlocks of the `"M1"` variant.
-- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `stem_channels` | `int` | The number of input channels of the first MicroBlock. The stem does not read this value. The value must be equal to `stem_groups[0] * stem_groups[1]`, the output channels of the stem. Otherwise, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-forward" %}forward{% /link %} raises `RuntimeError`. | `6` |
+| `stem_groups` | `tuple[int, int]` | The channel layout of the stem. The first value is the number of output channels of the 3×1 convolution. It is also the number of groups of the 1×3 convolution and of the channel shuffle. The second value is the channel multiplier of the 1×3 convolution. | `(3, 2)` |
+| `init_a` | `tuple[float, float]` | The offsets that Dynamic Shift-Max adds to the weights of the input features, one for each of its two branches. The MicroBlocks use them in the activations that the first two values of `dy_shift` select. Only `init_a[0]` has an effect, because {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.blocks" scroll-to="blocks-Classes-DYShiftMax" %}DYShiftMax{% /link %} adds `init_b[1]` to the input weights of the second branch. | `(1.0, 1.0)` |
+| `init_b` | `tuple[float, float]` | The offsets that Dynamic Shift-Max adds to the weights of the channel-shifted features, one for each of its two branches. The activations that use `init_a` also use them. `init_b[1]` also goes to the input weights of the second branch. | `(0.0, 0.0)` |
+| `out_indices` | `list[int] \| None` | The indices of the layers whose outputs {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-forward" %}forward{% /link %} returns. Index `0` is the stem. Index `i` is the MicroBlock of `layer_params[i - 1]`. The node ignores negative indices and indices without a layer. `None` or an empty list selects `[1, 2, 4, 7]`. This default does not change with `layer_params`. | `None` |
+| `layer_params` | `list[LayerParamsDict] \| None` | The parameters of the MicroBlocks, one dictionary for each block, in order. `None` or an empty list selects the seven MicroBlocks of the `"M1"` variant. | `None` |
+| `**kwargs` |  | Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward`
 
 ```python
-def forward(inputs: Tensor) -> list[Tensor]:
+def forward(inputs: Tensor) -> list[Tensor]
 ```
 
 Run the stem and the MicroBlocks on a batch of images.
@@ -467,18 +482,22 @@ Index `0` selects the output of the stem. The order of the indices does not chan
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `inputs` (`Tensor`): The input images, of shape `[B, 3, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `Tensor` | The input images, of shape `[B, 3, H, W]`. | _required_ |
 
 **Returns**
 
-- `list[Tensor]`: The outputs of the layers whose indices are in `out_indices`, in layer order. The order of the indices and repeated indices do not change the result.
+| Type | Description |
+| --- | --- |
+| `list[Tensor]` | The outputs of the layers whose indices are in `out_indices`, in layer order. The order of the indices and repeated indices do not change the result. |
 
-##### get_variants
+#### {% badge kind="function" %}static method{% /badge %} `get_variants`
 
 ```python
-def get_variants() -> tuple[str, dict[str, MicroNetVariantDict]]:
+def get_variants() -> tuple[str, dict[str, MicroNetVariantDict]]
 ```
 
 Return the default variant name and the three MicroNet variants.
@@ -498,42 +517,27 @@ Each variant sets `stem_channels`, `stem_groups`, `init_a`, `init_b`, `out_indic
 
 **Returns**
 
-- `tuple[str, dict[str, MicroNetVariantDict]]`: The name of the default variant, `"M1"`, and a dictionary that maps `"M1"`, `"M2"`, and `"M3"` to their constructor arguments.
+| Type | Description |
+| --- | --- |
+| `tuple[str, dict[str, MicroNetVariantDict]]` | The name of the default variant, `"M1"`, and a dictionary that maps `"M1"`, `"M2"`, and `"M3"` to their constructor arguments. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `MicroNetVariantDict`
 
-##### layers
-
-
-
-### MicroNetVariantDict
+```python
+class MicroNetVariantDict(TypedDict)
+```
 
 The constructor arguments of one MicroNet variant.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-Methods-get_variants" %}MicroNet.get_variants{% /link %} maps each variant name to one of these dictionaries. The keys are parameters of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet" %}MicroNet{% /link %} constructor. The `__init__` docstring of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet" %}MicroNet{% /link %} describes them in full.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet-get_variants" %}MicroNet.get_variants{% /link %} maps each variant name to one of these dictionaries. The keys are parameters of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet" %}MicroNet{% /link %} constructor. The `__init__` docstring of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.micronet.micronet" scroll-to="micronet-Classes-MicroNet" %}MicroNet{% /link %} describes them in full.
 
-#### Attributes
+**Attributes**
 
-##### init_a
-
-The Dynamic Shift-Max offsets for the weights of the input features.
-
-##### init_b
-
-The Dynamic Shift-Max offsets for the weights of the channel-shifted features.
-
-##### layer_params
-
-The parameters of the MicroBlocks, in order.
-
-##### out_indices
-
-The indices of the layers whose outputs the node returns. Index `0` is the stem.
-
-##### stem_channels
-
-The number of input channels of the first MicroBlock. It must be equal to the output channels of the stem, `stem_groups[0] * stem_groups[1]`.
-
-##### stem_groups
-
-The channel layout of the stem.
+| Name | Type | Description |
+| --- | --- | --- |
+| `init_a` | `tuple[float, float]` | The Dynamic Shift-Max offsets for the weights of the input features. |
+| `init_b` | `tuple[float, float]` | The Dynamic Shift-Max offsets for the weights of the channel-shifted features. |
+| `layer_params` | `list[LayerParamsDict]` | The parameters of the MicroBlocks, in order. |
+| `out_indices` | `list[int]` | The indices of the layers whose outputs the node returns. Index `0` is the stem. |
+| `stem_channels` | `int` | The number of input channels of the first MicroBlock. It must be equal to the output channels of the stem, `stem_groups[0] * stem_groups[1]`. |
+| `stem_groups` | `tuple[int, int]` | The channel layout of the stem. |

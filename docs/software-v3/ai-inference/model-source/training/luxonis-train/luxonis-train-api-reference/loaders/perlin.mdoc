@@ -14,10 +14,26 @@ Perlin noise masks, and the blend that turns a texture into an anomaly.
 
 ## Functions
 
-### apply_anomaly_to_img
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-apply_anomaly_to_img" %}`apply_anomaly_to_img`{% /link %} | Blend a texture into an image inside a random Perlin noise mask. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-compute_gradients" %}`compute_gradients`{% /link %} | Draw a random unit gradient at each point of the lattice. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-dot" %}`dot`{% /link %} | Compute the dot product of each pixel offset and its corner gradient. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-fade_function" %}`fade_function`{% /link %} | Apply the quintic fade curve of Perlin noise. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-generate_perlin_noise" %}`generate_perlin_noise`{% /link %} | Generate a random binary mask from thresholded Perlin noise. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-lerp_torch" %}`lerp_torch`{% /link %} | Interpolate linearly from `x` to `y` with the weight `w`. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-rand_perlin_2d" %}`rand_perlin_2d`{% /link %} | Generate 2D Perlin noise with random gradients. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-rotate_noise" %}`rotate_noise`{% /link %} | Rotate a 2D tensor by a random angle around its center. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-tile_grads" %}`tile_grads`{% /link %} | Repeat one corner of the gradient lattice over the pixels of each cell. |
+
+### {% badge kind="function" %}function{% /badge %} `apply_anomaly_to_img`
 
 ```python
-def apply_anomaly_to_img(img: Tensor, anomaly_img: Tensor, beta: float | None = None) -> tuple[Tensor, Tensor]:
+def apply_anomaly_to_img(
+    img: Tensor,
+    anomaly_img: Tensor,
+    beta: float | None = None,
+) -> tuple[Tensor, Tensor]
 ```
 
 Blend a texture into an image inside a random Perlin noise mask.
@@ -44,20 +60,24 @@ True
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `img` (`Tensor`): The clean image of shape `[C, H, W]`.
-- `anomaly_img` (`Tensor`): The texture image of shape `[C, H, W]`.
-- `beta` (`float | None`): The weight of the image inside the mask. `None` draws a value from `[0, 0.8)`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `img` | `Tensor` | The clean image of shape `[C, H, W]`. | _required_ |
+| `anomaly_img` | `Tensor` | The texture image of shape `[C, H, W]`. | _required_ |
+| `beta` | `float \| None` | The weight of the image inside the mask. `None` draws a value from `[0, 0.8)`. | `None` |
 
 **Returns**
 
-- `tuple[Tensor, Tensor]`: The image with the anomaly, of shape `[C, H, W]`, and the mask of shape `[H, W]`. The mask is `1.0` inside the anomaly and `0.0` outside.
+| Type | Description |
+| --- | --- |
+| `tuple[Tensor, Tensor]` | The image with the anomaly, of shape `[C, H, W]`, and the mask of shape `[H, W]`. The mask is `1.0` inside the anomaly and `0.0` outside. |
 
-### compute_gradients
+### {% badge kind="function" %}function{% /badge %} `compute_gradients`
 
 ```python
-def compute_gradients(res: tuple[int, int]) -> Tensor:
+def compute_gradients(res: tuple[int, int]) -> Tensor
 ```
 
 Draw a random unit gradient at each point of the lattice.
@@ -75,18 +95,27 @@ True
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `res` (`tuple[int, int]`): The number of lattice cells along each dimension.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `res` | `tuple[int, int]` | The number of lattice cells along each dimension. | _required_ |
 
 **Returns**
 
-- `Tensor`: The gradients `(cos, sin)` of shape `[res[0] + 1, res[1] + 1, 2]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The gradients `(cos, sin)` of shape `[res[0] + 1, res[1] + 1, 2]`. |
 
-### dot
+### {% badge kind="function" %}function{% /badge %} `dot`
 
 ```python
-def dot(grad: Tensor, shift: tuple[int, int], grid: Tensor, shape: tuple[int, int]) -> Tensor:
+def dot(
+    grad: Tensor,
+    shift: tuple[int, int],
+    grid: Tensor,
+    shape: tuple[int, int],
+) -> Tensor
 ```
 
 Compute the dot product of each pixel offset and its corner gradient.
@@ -105,21 +134,25 @@ A pixel at `(0.25, 0.75)` in its cell, and the corner `(1, 0)` with the gradient
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `grad` (`Tensor`): The gradient of the corner for each pixel, of shape `[H', W', 2]`, where `H' >= H` and `W' >= W`.
-- `shift` (`tuple[int, int]`): The negative position of the corner in the cell: `(0, 0)`, `(-1, 0)`, `(0, -1)`, or `(-1, -1)`.
-- `grid` (`Tensor`): The position of each pixel inside its cell, in `[0, 1)`, of shape `[H'', W'', 2]`, where `H'' >= H` and `W'' >= W`.
-- `shape` (`tuple[int, int]`): The output shape `(H, W)`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `grad` | `Tensor` | The gradient of the corner for each pixel, of shape `[H', W', 2]`, where `H' >= H` and `W' >= W`. | _required_ |
+| `shift` | `tuple[int, int]` | The negative position of the corner in the cell: `(0, 0)`, `(-1, 0)`, `(0, -1)`, or `(-1, -1)`. | _required_ |
+| `grid` | `Tensor` | The position of each pixel inside its cell, in `[0, 1)`, of shape `[H'', W'', 2]`, where `H'' >= H` and `W'' >= W`. | _required_ |
+| `shape` | `tuple[int, int]` | The output shape `(H, W)`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The dot products of shape `[H, W]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The dot products of shape `[H, W]`. |
 
-### fade_function
+### {% badge kind="function" %}function{% /badge %} `fade_function`
 
 ```python
-def fade_function(t: Tensor) -> Tensor:
+def fade_function(t: Tensor) -> Tensor
 ```
 
 Apply the quintic fade curve of Perlin noise.
@@ -136,18 +169,27 @@ The curve maps `0` to `0` and `1` to `1`. Its first and second derivatives are z
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `t` (`Tensor`): The positions inside a cell, in `[0, 1]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `t` | `Tensor` | The positions inside a cell, in `[0, 1]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The faded positions, with the shape of `t`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The faded positions, with the shape of `t`. |
 
-### generate_perlin_noise
+### {% badge kind="function" %}function{% /badge %} `generate_perlin_noise`
 
 ```python
-def generate_perlin_noise(shape: tuple[int, int], min_perlin_scale: int = 0, perlin_scale: int = 6, threshold: float = 0.5) -> Tensor:
+def generate_perlin_noise(
+    shape: tuple[int, int],
+    min_perlin_scale: int = 0,
+    perlin_scale: int = 6,
+    threshold: float = 0.5,
+) -> Tensor
 ```
 
 Generate a random binary mask from thresholded Perlin noise.
@@ -168,21 +210,25 @@ True
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `shape` (`tuple[int, int]`): The mask shape `(H, W)`.
-- `min_perlin_scale` (`int`): The smallest exponent.
-- `perlin_scale` (`int`): The upper bound of the exponent, exclusive. A larger exponent gives smaller noise blobs. A value that is not greater than `min_perlin_scale` makes `torch.randint` raise `RuntimeError`.
-- `threshold` (`float`): The noise value that a pixel must exceed to get `1.0`. The noise is in `[-1, 1]`, so a higher threshold gives a smaller mask area.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `shape` | `tuple[int, int]` | The mask shape `(H, W)`. | _required_ |
+| `min_perlin_scale` | `int` | The smallest exponent. | `0` |
+| `perlin_scale` | `int` | The upper bound of the exponent, exclusive. A larger exponent gives smaller noise blobs. A value that is not greater than `min_perlin_scale` makes `torch.randint` raise `RuntimeError`. | `6` |
+| `threshold` | `float` | The noise value that a pixel must exceed to get `1.0`. The noise is in `[-1, 1]`, so a higher threshold gives a smaller mask area. | `0.5` |
 
 **Returns**
 
-- `Tensor`: The `torch.float32` mask of shape `[H, W]`, with the values `0.0` and `1.0`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The `torch.float32` mask of shape `[H, W]`, with the values `0.0` and `1.0`. |
 
-### lerp_torch
+### {% badge kind="function" %}function{% /badge %} `lerp_torch`
 
 ```python
-def lerp_torch(x: Tensor, y: Tensor, w: Tensor) -> Tensor:
+def lerp_torch(x: Tensor, y: Tensor, w: Tensor) -> Tensor
 ```
 
 Interpolate linearly from `x` to `y` with the weight `w`.
@@ -191,20 +237,28 @@ lerp(*x*, *y*, *w*) = *x* + *w*(*y* − *x*)
 
 TorchScript compiles the function.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The values at `w = 0`.
-- `y` (`Tensor`): The values at `w = 1`.
-- `w` (`Tensor`): The weights. They broadcast with `x` and `y`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The values at `w = 0`. | _required_ |
+| `y` | `Tensor` | The values at `w = 1`. | _required_ |
+| `w` | `Tensor` | The weights. They broadcast with `x` and `y`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The interpolated values, with the broadcast shape of `x`, `y`, and `w`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The interpolated values, with the broadcast shape of `x`, `y`, and `w`. |
 
-### rand_perlin_2d
+### {% badge kind="function" %}function{% /badge %} `rand_perlin_2d`
 
 ```python
-def rand_perlin_2d(shape: tuple[int, int], res: tuple[int, int], fade: Callable[[Tensor], Tensor] = fade_function) -> Tensor:
+def rand_perlin_2d(
+    shape: tuple[int, int],
+    res: tuple[int, int],
+    fade: Callable[[Tensor], Tensor] = fade_function,
+) -> Tensor
 ```
 
 Generate 2D Perlin noise with random gradients.
@@ -227,38 +281,51 @@ True
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `shape` (`tuple[int, int]`): The output shape `(H, W)`.
-- `res` (`tuple[int, int]`): The number of lattice cells along each dimension. More cells give smaller noise features.
-- `fade` (`Callable[[Tensor], Tensor]`): The interpolation curve. It gets the position of each pixel inside its cell.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `shape` | `tuple[int, int]` | The output shape `(H, W)`. | _required_ |
+| `res` | `tuple[int, int]` | The number of lattice cells along each dimension. More cells give smaller noise features. | _required_ |
+| `fade` | `Callable[[Tensor], Tensor]` | The interpolation curve. It gets the position of each pixel inside its cell. | `fade_function` |
 
 **Returns**
 
-- `Tensor`: The noise of shape `[H, W]`, with values in `[-1, 1]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The noise of shape `[H, W]`, with values in `[-1, 1]`. |
 
-### rotate_noise
+### {% badge kind="function" %}function{% /badge %} `rotate_noise`
 
 ```python
-def rotate_noise(noise: Tensor) -> Tensor:
+def rotate_noise(noise: Tensor) -> Tensor
 ```
 
 Rotate a 2D tensor by a random angle around its center.
 
 The angle is uniform in [0, 2*π*) and uses the global `torch` random state. The center is `(H // 2, W // 2)`. Each output pixel takes the value of the input pixel at the rotated position, with the coordinates rounded down. A position outside the input moves to the nearest border. TorchScript compiles the function.
 
-**Parameters**
+**Args**
 
-- `noise` (`Tensor`): The tensor of shape `[H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `noise` | `Tensor` | The tensor of shape `[H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The rotated tensor of shape `[H, W]`. It holds only values from `noise`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The rotated tensor of shape `[H, W]`. It holds only values from `noise`. |
 
-### tile_grads
+### {% badge kind="function" %}function{% /badge %} `tile_grads`
 
 ```python
-def tile_grads(slice1: tuple[int, int | None], slice2: tuple[int, int | None], gradients: Tensor, d: tuple[int, int]) -> Tensor:
+def tile_grads(
+    slice1: tuple[int, int | None],
+    slice2: tuple[int, int | None],
+    gradients: Tensor,
+    d: tuple[int, int],
+) -> Tensor
 ```
 
 Repeat one corner of the gradient lattice over the pixels of each cell.
@@ -276,13 +343,17 @@ A 2D tensor shows the pattern of the indices:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `slice1` (`tuple[int, int | None]`): The start and the stop of the slice along dimension `0`.
-- `slice2` (`tuple[int, int | None]`): The start and the stop of the slice along dimension `1`.
-- `gradients` (`Tensor`): The lattice gradients. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-rand_perlin_2d" %}rand_perlin_2d{% /link %} gives the shape `[res[0] + 1, res[1] + 1, 2]`.
-- `d` (`tuple[int, int]`): The number of pixels in a cell along each dimension.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `slice1` | `tuple[int, int \| None]` | The start and the stop of the slice along dimension `0`. | _required_ |
+| `slice2` | `tuple[int, int \| None]` | The start and the stop of the slice along dimension `1`. | _required_ |
+| `gradients` | `Tensor` | The lattice gradients. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-rand_perlin_2d" %}rand_perlin_2d{% /link %} gives the shape `[res[0] + 1, res[1] + 1, 2]`. | _required_ |
+| `d` | `tuple[int, int]` | The number of pixels in a cell along each dimension. | _required_ |
 
 **Returns**
 
-- `Tensor`: The repeated gradients. For the slices of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-rand_perlin_2d" %}rand_perlin_2d{% /link %}, the shape is `[res[0] * d[0], res[1] * d[1], 2]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The repeated gradients. For the slices of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.loaders.perlin" scroll-to="perlin-Functions-rand_perlin_2d" %}rand_perlin_2d{% /link %}, the shape is `[res[0] * d[0], res[1] * d[1], 2]`. |

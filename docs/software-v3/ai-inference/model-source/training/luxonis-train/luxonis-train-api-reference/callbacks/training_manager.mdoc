@@ -12,64 +12,84 @@ Applies the node freeze schedule and the training strategy hook.
 
 ## Classes
 
-### TrainingManager
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager" %}`TrainingManager`{% /link %} | Callback that applies the freeze schedule and the strategy hook. |
+
+### {% badge kind="class" %}class{% /badge %} `TrainingManager`
+
+```python
+class TrainingManager(pl.Callback)
+```
 
 Callback that applies the freeze schedule and the strategy hook.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-Methods-build_callbacks" %}Nodes.build_callbacks{% /link %} adds this callback to every run, before the callbacks of the config. The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Attributes-CALLBACKS" %}CALLBACKS{% /link %} registry also holds it. An entry in `trainer.callbacks` adds a second instance, and each hook then runs twice.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-build_callbacks" %}Nodes.build_callbacks{% /link %} adds this callback to every run, before the callbacks of the config. The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Module%20Attributes-CALLBACKS" %}CALLBACKS{% /link %} registry also holds it. An entry in `trainer.callbacks` adds a second instance, and each hook then runs twice.
 
-The `freezing` section of each node config defines the freeze schedule. A node with `freezing.active` stays frozen before its unfreeze epoch, and trains from that epoch on. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-Methods-apply" %}FreezeSchedule.apply{% /link %} derives `requires_grad` and the batch normalization state from the epoch number and the original values of the node. A repeated call for the same epoch gives the same state. Thus the callback keeps no state in the checkpoint:
+The `freezing` section of each node config defines the freeze schedule. A node with `freezing.active` stays frozen before its unfreeze epoch, and trains from that epoch on. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-apply" %}FreezeSchedule.apply{% /link %} derives `requires_grad` and the batch normalization state from the epoch number and the original values of the node. A repeated call for the same epoch gives the same state. Thus the callback keeps no state in the checkpoint:
 
 - A resumed run gets the scheduled state at the start of its first epoch.
 - A frozen parameter stays in its parameter group, so the groups never change.
 - The optimizer and scheduler state dicts of the Lightning checkpoint restore the learning rates of the groups.
 
-#### Methods
+**Methods**
 
-##### on_after_backward
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager-on_after_backward" %}`on_after_backward`{% /link %} | Call the per-step hook of the training strategy. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager-on_train_epoch_start" %}`on_train_epoch_start`{% /link %} | Apply the freeze schedule for the epoch that starts. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager-setup" %}`setup`{% /link %} | Apply the freeze schedule for epoch 0 when a fit starts. |
+
+#### {% badge kind="function" %}method{% /badge %} `on_after_backward`
 
 ```python
-def on_after_backward(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule):
+def on_after_backward(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule)
 ```
 
 Call the per-step hook of the training strategy.
 
-Lightning calls this hook after each backward pass, before the optimizer updates the parameters. With gradient accumulation, several backward passes come before one optimizer step. When `pl_module.training_strategy` is set, the hook calls its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-Methods-update_parameters" %}BaseTrainingStrategy.update_parameters{% /link %}. For example, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.triple_lr_sgd" scroll-to="triple_lr_sgd-Classes-TripleLRSGDStrategy" %}TripleLRSGDStrategy{% /link %} sets the warmup learning rates of its parameter groups there. Without a strategy, the hook does nothing.
+Lightning calls this hook after each backward pass, before the optimizer updates the parameters. With gradient accumulation, several backward passes come before one optimizer step. When `pl_module.training_strategy` is set, the hook calls its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-update_parameters" %}BaseTrainingStrategy.update_parameters{% /link %}. For example, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.triple_lr_sgd" scroll-to="triple_lr_sgd-Classes-TripleLRSGDStrategy" %}TripleLRSGDStrategy{% /link %} sets the warmup learning rates of its parameter groups there. Without a strategy, the hook does nothing.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`lxt.LuxonisLightningModule`): The module that holds the training strategy.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The module that holds the training strategy. | _required_ |
 
-##### on_train_epoch_start
+#### {% badge kind="function" %}method{% /badge %} `on_train_epoch_start`
 
 ```python
-def on_train_epoch_start(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule):
+def on_train_epoch_start(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule)
 ```
 
 Apply the freeze schedule for the epoch that starts.
 
-Lightning calls this hook at the start of every training epoch. The hook calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-Methods-apply" %}FreezeSchedule.apply{% /link %} with `trainer.current_epoch` and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Attributes-training_plan" %}LuxonisLightningModule.training_plan{% /link %}. A node before its unfreeze epoch stays frozen. A node that reaches its unfreeze epoch gets back its original `requires_grad` and `track_running_stats` values. When the node config sets `freezing.lr_after_unfreeze`, the call uses that value on the exact unfreeze epoch only. It sets the value as the base learning rate of each parameter group of the node. The call logs a message each time a node freezes or unfreezes.
+Lightning calls this hook at the start of every training epoch. The hook calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-apply" %}FreezeSchedule.apply{% /link %} with `trainer.current_epoch` and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-training_plan" %}LuxonisLightningModule.training_plan{% /link %}. A node before its unfreeze epoch stays frozen. A node that reaches its unfreeze epoch gets back its original `requires_grad` and `track_running_stats` values. When the node config sets `freezing.lr_after_unfreeze`, the call uses that value on the exact unfreeze epoch only. It sets the value as the base learning rate of each parameter group of the node. The call logs a message each time a node freezes or unfreezes.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. The hook reads its `current_epoch`.
-- `pl_module` (`lxt.LuxonisLightningModule`): The module that holds the freeze schedule and the training plan.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. The hook reads its `current_epoch`. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The module that holds the freeze schedule and the training plan. | _required_ |
 
-##### setup
+#### {% badge kind="function" %}method{% /badge %} `setup`
 
 ```python
-def setup(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule, stage: str):
+def setup(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule, stage: str)
 ```
 
 Apply the freeze schedule for epoch 0 when a fit starts.
 
-Lightning calls this hook at the start of every `fit`, `validate`, `test`, or `predict` call. The hook acts only for `fit`. It calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-Methods-apply" %}FreezeSchedule.apply{% /link %} with epoch 0 and without the training plan, so it changes no learning rate. For each node whose unfreeze epoch is above 0, the call turns off `requires_grad` of the parameters. It also turns off `track_running_stats` of the batch normalization layers of that node. It logs a message for each node that it freezes.
+Lightning calls this hook at the start of every `fit`, `validate`, `test`, or `predict` call. The hook acts only for `fit`. It calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-apply" %}FreezeSchedule.apply{% /link %} with epoch 0 and without the training plan, so it changes no learning rate. For each node whose unfreeze epoch is above 0, the call turns off `requires_grad` of the parameters. It also turns off `track_running_stats` of the batch normalization layers of that node. It logs a message for each node that it freezes.
 
-The hook always uses epoch 0. On a resumed run, `trainer.current_epoch` is still 0 here, because Lightning restores the loop state later. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager-Methods-on_train_epoch_start" %}on_train_epoch_start{% /link %} then applies the real epoch.
+The hook always uses epoch 0. On a resumed run, `trainer.current_epoch` is still 0 here, because Lightning restores the loop state later. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager-on_train_epoch_start" %}on_train_epoch_start{% /link %} then applies the real epoch.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`lxt.LuxonisLightningModule`): The module that holds the freeze schedule in `nodes.freeze_schedule`.
-- `stage` (`str`): The stage that starts: `"fit"`, `"validate"`, `"test"`, or `"predict"`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The module that holds the freeze schedule in `nodes.freeze_schedule`. | _required_ |
+| `stage` | `str` | The stage that starts: `"fit"`, `"validate"`, `"test"`, or `"predict"`. | _required_ |
