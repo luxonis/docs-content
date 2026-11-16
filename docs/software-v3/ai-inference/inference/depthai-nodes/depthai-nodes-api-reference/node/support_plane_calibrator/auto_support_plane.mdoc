@@ -1,0 +1,91 @@
+---
+title = "auto_support_plane"
+description = "Generated API reference for depthai_nodes.node.support_plane_calibrator.auto_support_plane."
+layout = "article"
+---
+
+# auto_support_plane
+
+Python API: `depthai_nodes.node.support_plane_calibrator.auto_support_plane`
+
+## Classes
+
+### AutoSupportPlane
+
+Find and hold the support plane from a point cloud and IMU.
+
+Wraps a {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator.support_plane_calibrator" scroll-to="support_plane_calibrator-Classes-SupportPlaneCalibrator" %}SupportPlaneCalibrator{% /link %}. `ON_START` finds a plane once and holds it; `CONTINUOUS` also checks it about every `check_interval_sec` and refits after repeated failed checks, keeping the old plane meanwhile. Pass the plane held before a pipeline rebuild as `initialPlane`.
+
+#### Methods
+
+##### __init__
+
+```python
+def __init__(self):
+```
+
+Create the inner calibrator, its internal links and the output.
+
+##### build
+
+```python
+def build(pointCloud: dai.Node.Output, imu: dai.Node.Output, pointCloudSize: tuple[int, int], config: AutoSupportPlaneConfig | None = None, initialPlane: SupportPlane | None = None, selectCandidate: CandidateSelector | None = None) -> AutoSupportPlane:
+```
+
+Build the inner calibrator on the point cloud and IMU.
+
+**Parameters**
+
+- `pointCloud` (`dai.Node.Output`): Output emitting organized `dai.PointCloudData` in millimeters.
+- `imu` (`dai.Node.Output`): Output emitting `dai.IMUData` with accelerometer packets.
+- `pointCloudSize` (`tuple[int, int]`): Cloud `(width, height)` in points.
+- `config` (`AutoSupportPlaneConfig | None`): Mode and calibrator settings; `None` uses the defaults.
+- `initialPlane` (`SupportPlane | None`): Held at once, then verified on the first cloud with fresh IMU; dropped for a search if rejected.
+- `selectCandidate` (`CandidateSelector | None`): Picks the plane from a successful attempt's result, which carries the candidates and the stamps of the cloud they came from, or returns `None` to keep searching; runs on the node's thread. `None` picks the most inliers.
+
+**Returns**
+
+- `AutoSupportPlane`: The configured node instance.
+
+**Raises**
+
+- `ImportError`: If open3d is not installed.
+- `RuntimeError`: If the node is already built.
+- `TypeError`: If `config` is not an `AutoSupportPlaneConfig`, `initialPlane` is neither `None` nor a `SupportPlane`, `selectCandidate` is neither `None` nor callable, or `pointCloudSize` is not a pair of integers.
+- `ValueError`: If `pointCloudSize` does not have two positive values.
+
+##### run
+
+```python
+def run(self):
+```
+
+Drive the calibrator and send results until stopped.
+
+#### Attributes
+
+##### out
+
+One {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.auto_support_plane_result" scroll-to="auto_support_plane_result-Classes-AutoSupportPlaneResult" %}depthai_nodes.message.AutoSupportPlaneResult{% /link %} per finished cycle.
+
+**Returns**
+
+- `dai.Node.Output`: The result output.
+
+##### verificationOutput
+
+The inner calibrator's plane verifications, one per gate or plane check.
+
+Use it to watch the angle and on-plane ratio of the held plane, including failed plane checks, which send nothing on `out`.
+
+**Returns**
+
+- `dai.Node.Output`: The verification result output.
+
+## Attributes
+
+### CandidateSelector
+
+
+
+### CONTROL_QUEUE_SIZE
