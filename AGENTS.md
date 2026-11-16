@@ -231,5 +231,5 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
  - For feature/main section pages, use `layout = "page"` in the frontmatter. Use grid and large-card components for the content.
 
 ## Important notes
- - Our cloud product is called Luxonis Hub (not Luxonis Cloud, HubAI, or Hub AI). Its model, dataset, and training features are the AI & Models area of Luxonis Hub, and prose calls them Luxonis Hub too. The SDK is the Luxonis Hub AI SDK. Keep `hubai` only where it is code, an identifier, a package, a CLI, an environment variable, a URL path, an `article://` ID, or a file or folder name.
+ - Our cloud product is called Luxonis Hub (not Luxonis Cloud, HubAI, or Hub AI), and its SDK is the Luxonis Hub AI SDK.
  - This repository uses Conventional Commits for commit messages.
