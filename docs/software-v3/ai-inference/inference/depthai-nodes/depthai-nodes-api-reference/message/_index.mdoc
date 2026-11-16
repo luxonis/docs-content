@@ -10,7 +10,7 @@ Python API: `depthai_nodes.message`
 
 Native parser messages and custom messages for DepthAI v3.
 
-Parser creators return native DepthAI messages. The package requires DepthAI 3.9 or newer, which provides the beta message types used by the host parsers. Use {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.creators" %}depthai_nodes.message.creators{% /link %} to construct messages from arrays and {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.utils" %}depthai_nodes.message.utils{% /link %} for copying and detection geometry.
+Parser creators return native DepthAI messages. The package requires DepthAI 3.11 or newer. Use {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.creators" %}depthai_nodes.message.creators{% /link %} to construct messages from arrays and {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.utils" %}depthai_nodes.message.utils{% /link %} for copying and detection geometry.
 
 Table of Contents
 
@@ -18,6 +18,8 @@ Contents
 
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" scroll-to="message-Native%20parser%20messages" %}Native parser messages{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" scroll-to="message-Custom%20messages" %}Custom messages{% /link %}
+  - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" scroll-to="message-Custom%20messages-Support%20plane" %}Support plane{% /link %}
+  - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" scroll-to="message-Custom%20messages-Box%20measurement" %}Box measurement{% /link %}
 
 ## Native parser messages
 
@@ -60,10 +62,38 @@ assert batch.reference_data is frame
 Creator functions populate payloads. Callers that emit messages from a pipeline must also set the appropriate timestamps, sequence number, and image transformation. Native message copies may share pixel storage; see {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.utils" scroll-to="utils-Functions-copy_message" %}depthai_nodes.message.utils.copy_message{% /link %} before modifying copied buffers.
 {% /alert %}
 
+### Support plane
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane" scroll-to="support_plane-Classes-SupportPlane" %}SupportPlane{% /link %} is the support plane equation `normal · point + offset_mm = 0` in millimeters, normalized on construction. `toJson()`, `fromJson()`, `toJsonFile()`, and `fromJsonFile()` save and load exactly its `normal` and `offset_mm`.
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator.support_plane_calibrator" scroll-to="support_plane_calibrator-Classes-SupportPlaneCalibrator" %}depthai_nodes.node.SupportPlaneCalibrator{% /link %} exchanges these messages:
+
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" scroll-to="support_plane_calibration-Classes-SupportPlaneCalibrationControl" %}SupportPlaneCalibrationControl{% /link %} starts, stops, or resets calibration, or asks for a plane verification of a given support plane.
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" scroll-to="support_plane_calibration-Classes-SupportPlaneCalibrationResult" %}SupportPlaneCalibrationResult{% /link %} ends a calibration attempt with a {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" scroll-to="support_plane_calibration-Classes-CalibrationOutcome" %}CalibrationOutcome{% /link %} and, only when it succeeded, its support plane candidates.
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane" scroll-to="support_plane-Classes-SupportPlaneCandidate" %}SupportPlaneCandidate{% /link %} holds a `plane` with its `inlier_count` and `inlier_ratio`.
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" scroll-to="support_plane_calibration-Classes-SupportPlaneVerificationResult" %}SupportPlaneVerificationResult{% /link %} reports the result of a plane verification: the plane's angle to gravity, its on-plane ratio, the share of the checked point cloud's sampled points that lie on the plane (`None` when not measured), and whether it was accepted: level, below the camera, and with enough of the point cloud on it. The on-plane ratio is not a candidate's inlier ratio.
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator.auto_support_plane" scroll-to="auto_support_plane-Classes-AutoSupportPlane" %}depthai_nodes.node.AutoSupportPlane{% /link %} sends an {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.auto_support_plane_result" scroll-to="auto_support_plane_result-Classes-AutoSupportPlaneResult" %}AutoSupportPlaneResult{% /link %} for each finished cycle: `passed` tells whether it found or confirmed a support plane, and `plane` is the support plane in use, or `None` when there is none. It is a Python `Buffer` subclass, so it travels between host nodes only; over XLink or a `RemoteConnection` it arrives as a bare `Buffer`.
+
+The fields of these messages are read-only. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane" scroll-to="support_plane-Classes-SupportPlane" %}SupportPlane{% /link %} and {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane" scroll-to="support_plane-Classes-SupportPlaneCandidate" %}SupportPlaneCandidate{% /link %} are frozen dataclasses that take keyword arguments and raise `TypeError` for a wrong type or `ValueError` for an invalid value.
+
+### Box measurement
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_detections" scroll-to="box_detections-Classes-BoxDetections" %}BoxDetections{% /link %} is a {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.collection" scroll-to="collection-Classes-Collection" %}Collection{% /link %} of {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_detections" scroll-to="box_detections-Classes-BoxDetection" %}BoxDetection{% /link %} items, one box detection per tracked box: its track ID, normalized bounding box, confidence, and tracking status. A shared `uint8` segmentation mask covers the whole frame; a pixel holds the index of the item it belongs to, and 255 marks background. `getMask()` returns one item's boolean mask.
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" scroll-to="box_measurements-Classes-BoxMeasurements" %}BoxMeasurements{% /link %} is a {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.collection" scroll-to="collection-Classes-Collection" %}Collection{% /link %} of {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" scroll-to="box_measurements-Classes-BoxMeasurementResult" %}BoxMeasurementResult{% /link %} items. Each result repeats the box detection fields and adds a {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" scroll-to="box_measurements-Classes-MeasurementStatus" %}MeasurementStatus{% /link %} and, when the box has any, its {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" scroll-to="box_measurements-Classes-BoxDimensions" %}BoxDimensions{% /link %}: length, width, and height in millimeters. A measured result always has dimensions. Both messages draw labelled box outlines through `getVisualizationMessage()`. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_detections" scroll-to="box_detections-Classes-BoxDetection" %}BoxDetection{% /link %}, {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" scroll-to="box_measurements-Classes-BoxMeasurementResult" %}BoxMeasurementResult{% /link %}, and {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" scroll-to="box_measurements-Classes-BoxDimensions" %}BoxDimensions{% /link %} are frozen dataclasses that take keyword arguments and raise the same errors as the support plane value types.
+
+Boxes are measured against a support plane; see "Support plane" above.
+
 ## Child Pages
 
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.creators" %}creators{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.utils" %}utils{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.auto_support_plane_result" %}auto_support_plane_result{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_detections" %}box_detections{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" %}box_measurements{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.collection" %}collection{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.gathered_data" %}gathered_data{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.snap_data" %}snap_data{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane" %}support_plane{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" %}support_plane_calibration{% /link %}

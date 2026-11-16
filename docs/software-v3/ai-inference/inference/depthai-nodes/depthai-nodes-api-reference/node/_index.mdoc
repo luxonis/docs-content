@@ -26,6 +26,8 @@ Contents
   - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Utility%20nodes-Image%20and%20depth%20processing" %}Image and depth processing{% /link %}
   - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Utility%20nodes-Detection%20processing" %}Detection processing{% /link %}
   - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Utility%20nodes-Message%20handling%20and%20uploads" %}Message handling and uploads{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Support%20plane" %}Support plane{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Box%20measurement" %}Box measurement{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Extending%20the%20package" %}Extending the package{% /link %}
 
 ## Inference and parser selection
@@ -133,6 +135,96 @@ This keeps class 0 detections, orders them by descending confidence, and retains
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.message_collector" scroll-to="message_collector-Classes-MessageCollector" %}MessageCollector{% /link %}: batches messages within half a frame interval into {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.collection" scroll-to="collection-Classes-Collection" %}depthai_nodes.message.Collection{% /link %}, emitting when a newer timestamp falls outside the matching window.
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.snaps_uploader" scroll-to="snaps_uploader-Classes-SnapsUploader" %}SnapsUploader{% /link %}: accepts {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.snap_data" scroll-to="snap_data-Classes-SnapData" %}depthai_nodes.message.SnapData{% /link %} and delegates uploads and optional offline caching to the native EventsManager.
 
+## Support plane
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator.support_plane_calibrator" scroll-to="support_plane_calibrator-Classes-SupportPlaneCalibrator" %}SupportPlaneCalibrator{% /link %} finds the support plane in a point cloud, checked against gravity from IMU data. Each Start control begins a calibration attempt, which ends with one {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" scroll-to="support_plane_calibration-Classes-SupportPlaneCalibrationResult" %}depthai_nodes.message.SupportPlaneCalibrationResult{% /link %} on `out`; a succeeded result holds support plane candidates. A verify control asks for a plane verification of a given support plane, answered with a {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" scroll-to="support_plane_calibration-Classes-SupportPlaneVerificationResult" %}depthai_nodes.message.SupportPlaneVerificationResult{% /link %} on `verificationOutput`. It carries the plane's angle to gravity, its on-plane ratio (the share of the next point cloud on the plane within `check_distance_mm`), and whether it was accepted: within `max_gravity_angle_deg` of level, below the camera within any range set by `min_camera_height_mm` and `max_camera_height_mm`, and with an on-plane ratio of at least `min_on_plane_ratio`. Candidates pass the same level test and hold at least `min_inlier_count` points and `min_inlier_ratio` of the cloud. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator.plane_calibration_config" scroll-to="plane_calibration_config-Classes-PlaneCalibrationConfig" %}PlaneCalibrationConfig{% /link %} holds the plane-fitting and attempt settings, fixed at `build`.
+
+`SupportPlaneCalibrator` needs open3d, installed with `pip install "depthai-nodes[box-measurement]"`; without it `build` raises `ImportError`.
+
+{% alert status="info" title="Example" %}
+With existing `pointCloud` and `imu` outputs and a point cloud of `width` by `height` points, calibrate once and save the best support plane:
+
+```text
+from depthai_nodes.message import SupportPlaneCalibrationControl
+from depthai_nodes.node import SupportPlaneCalibrator
+
+calibrator = pipeline.create(SupportPlaneCalibrator).build(
+    pointCloud, imu, (width, height)
+)
+control = calibrator.inputControl.createInputQueue()
+results = calibrator.out.createOutputQueue()
+pipeline.start()
+
+control.send(SupportPlaneCalibrationControl.start())
+result = results.get()
+if result.candidates:
+    best = max(result.candidates, key=lambda c: c.inlier_count)
+    best.plane.toJsonFile("support_plane.json")
+```
+
+`result.outcome` tells whether the attempt succeeded, failed at the attempt cap, or was cancelled; only a succeeded result has candidates.
+{% /alert %}
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator.auto_support_plane" scroll-to="auto_support_plane-Classes-AutoSupportPlane" %}AutoSupportPlane{% /link %} wraps a `SupportPlaneCalibrator` to find and hold the support plane, sending a {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.auto_support_plane_result" scroll-to="auto_support_plane_result-Classes-AutoSupportPlaneResult" %}depthai_nodes.message.AutoSupportPlaneResult{% /link %} on `out`. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator.auto_support_plane_config" scroll-to="auto_support_plane_config-Classes-AutoSupportPlaneConfig" %}AutoSupportPlaneConfig{% /link %} sets the mode: `ON_START` finds a plane once and holds it; `CONTINUOUS` also checks it about every `check_interval_sec` and refits after repeated failed checks, keeping the old plane meanwhile. Its `verificationOutput` passes on the inner calibrator's plane verifications, one per `initialPlane` gate or plane check, to watch the plane's angle and on-plane ratio. A `selectCandidate` given to `build` picks the plane from a successful attempt's `SupportPlaneCalibrationResult`. It needs open3d, like the calibrator.
+
+Drive `SupportPlaneCalibrator` directly instead when a person picks among the support plane candidates, or for any custom flow.
+
+{% alert status="info" title="Example" %}
+With existing `pointCloud` and `imu` outputs and a point cloud of `width` by `height` points, keep the support plane up to date:
+
+```text
+from depthai_nodes.node import (
+    AutoSupportPlane,
+    AutoSupportPlaneConfig,
+    PlaneCalibrationConfig,
+)
+
+config = AutoSupportPlaneConfig(
+    mode=AutoSupportPlaneConfig.Mode.CONTINUOUS,
+    calibration=PlaneCalibrationConfig(max_calibration_attempts=10),
+)
+node = pipeline.create(AutoSupportPlane).build(
+    pointCloud, imu, (width, height), config
+)
+results = node.out.createOutputQueue()
+pipeline.start()
+
+while pipeline.isRunning():
+    result = results.get()
+    if result.plane is not None:
+        result.plane.toJsonFile("support_plane.json")
+```
+
+`result.passed` is `False` when a calibration attempt ended at the attempt cap; the plane is then the old one kept after a failed refit, or `None` when there is none yet.
+{% /alert %}
+
+## Box measurement
+
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_detector.box_detector" scroll-to="box_detector-Classes-BoxDetector" %}BoxDetector{% /link %}: detects, segments, and tracks boxes in a color stream and emits {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_detections" scroll-to="box_detections-Classes-BoxDetections" %}depthai_nodes.message.BoxDetections{% /link %}.
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_dimensioner.box_dimensioner" scroll-to="box_dimensioner-Classes-BoxDimensioner" %}BoxDimensioner{% /link %}: measures box detections in an organized point cloud and emits {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" scroll-to="box_measurements-Classes-BoxMeasurements" %}depthai_nodes.message.BoxMeasurements{% /link %}.
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_measurer" scroll-to="box_measurer-Classes-BoxMeasurer" %}BoxMeasurer{% /link %}: wires `BoxDetector` into `BoxDimensioner` behind one `build`.
+
+Boxes are measured against a support plane; see "Support plane" above. It comes from the `plane` of a support plane candidate in a {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" scroll-to="support_plane_calibration-Classes-SupportPlaneCalibrationResult" %}depthai_nodes.message.SupportPlaneCalibrationResult{% /link %} or from a saved file through `SupportPlane.fromJsonFile`, and is passed to `build` or through `setSupportPlane`. The confidence threshold and the support plane can both change while the pipeline runs.
+
+`BoxDetector` and `BoxMeasurer` run on RVC4 only and download the `luxonis/box-instance-segmentation` model from the Model Zoo at build. `BoxDimensioner` and `BoxMeasurer` need open3d, installed with `pip install "depthai-nodes[box-measurement]"`; without it their `build` raises `ImportError`.
+
+{% alert status="info" title="Example" %}
+With existing `color` and `pointCloud` outputs and a point cloud of `width` by `height` points:
+
+```text
+from depthai_nodes.message import SupportPlane
+from depthai_nodes.node import BoxMeasurer
+
+plane = SupportPlane.fromJsonFile("support_plane.json")
+measurer = pipeline.create(BoxMeasurer).build(
+    color, pointCloud, (width, height), supportPlane=plane
+)
+measurements = measurer.out.createOutputQueue()
+```
+
+Each `BoxMeasurements` message read from `measurements` holds one result per box detection, with its box dimensions once measured.
+{% /alert %}
+
 ## Extending the package
 
 {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_host_node" scroll-to="base_host_node-Classes-BaseHostNode" %}BaseHostNode{% /link %} supplies platform-specific image formats and logging for synchronized `process()` callbacks. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_threaded_host_node" scroll-to="base_threaded_host_node-Classes-BaseThreadedHostNode" %}BaseThreadedHostNode{% /link %} provides the same setup for nodes with their own `run()` loop. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser" %}BaseParser{% /link %} defines the common NNData input and parsed-message output interface.
@@ -141,12 +233,16 @@ Parser implementations separate tensor extraction, array computation, and messag
 
 ## Child Pages
 
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_detector" %}box_detector{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_dimensioner" %}box_dimensioner{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers" %}parsers{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator" %}support_plane_calibrator{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.utils" %}utils{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.apply_colormap" %}apply_colormap{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.apply_depth_colormap" %}apply_depth_colormap{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_host_node" %}base_host_node{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_threaded_host_node" %}base_threaded_host_node{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_measurer" %}box_measurer{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.coordinates_mapper" %}coordinates_mapper{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.depth_merger" %}depth_merger{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.extended_neural_network" %}extended_neural_network{% /link %}
