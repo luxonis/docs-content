@@ -68,6 +68,8 @@ with dai.Pipeline() as pipeline:
         coverage = coverage_output.tryGet()
         if coverage is not None:
             print(f"Coverage = {coverage.meanCoverage:.1f} %")
+            if coverage.markers is not None:
+                print(f"Markers = {coverage.markers.markersAcquired * 100:.0f} %, missing {coverage.markers.missingMarkers}")
         result = calibration_output.tryGet()
         if result is None:
             time.sleep(0.1)
@@ -111,6 +113,9 @@ int main() {
     while(pipeline.isRunning()) {
         if(auto coverage = coverageOutput->tryGet<dai::CoverageData>()) {
             std::cout << "Coverage = " << coverage->meanCoverage << " %\n";
+            if(coverage->markers) {
+                std::cout << "Markers = " << coverage->markers->markersAcquired * 100 << " %, missing " << coverage->markers->missingMarkers.size() << "\n";
+            }
         }
         auto result = calibrationOutput->tryGet<dai::DynamicCalibrationResult>();
         if(!result) {
@@ -143,6 +148,20 @@ DEPTHAI_LEVEL=info python3 calibration_dynamic_world_constraints.py
 ```
 
 The startup log confirms that the configuration was loaded. For the single-marker file above, it reports one marker and one marker size constraint. **Loading a configuration does not confirm a usable marker observation.**
+
+The `CoverageData` message on `coverageOutput` carries the marker status of every frame set in its `markers` block, next to the spatial coverage. A frame set is loaded into the calibration only when **every marker the constraints refer to is seen by two cameras**; otherwise it is skipped and the block says why:
+
+| Field | Meaning |
+| --- | --- |
+| `requiredMarkers` | Marker IDs the constraints refer to. |
+| `seenBy` | For each marker, the camera sockets that saw it large enough to be used. |
+| `missingMarkers` | Required markers not seen by two cameras. Empty when the set was accepted. |
+| `tooSmallPx` | Required markers seen below the 25 px minimum, with the largest size seen. |
+| `markersAcquired` | Required markers seen by two cameras, divided by their number, 0 to 1. |
+| `accepted` | True when the set was loaded into the calibration. |
+| `observationSets` | Frame sets with markers kept so far, at most 50. |
+
+A skipped set also produces a `DynamicCalibrationResult` whose `info` names the missing markers, so a loop that waits for one result per image keeps running.
 
 During calibration, look for collected frame sets and applied constraints. For example, a configuration with several measurements can produce:
 
@@ -260,7 +279,7 @@ Set world constraints before the pipeline starts. They cannot be changed while i
 
 ## Runtime behavior
 
-- The node detects markers in each image set it loads and retains the **50 most recent sets with marker detections**.
+- The node detects markers in each image set. A set is loaded only when every marker the constraints refer to is seen by two cameras; skipped sets are reported in `CoverageData.markers` and in the result's `info`. The node retains the **50 most recent accepted sets**.
 - Calibration first uses image correspondences, then refines the result with the available marker measurements.
 - The marker refinement changes camera orientations while keeping camera centers and baseline lengths fixed.
 - `ResetData()` clears the collected marker observations as well as the image-based data.
