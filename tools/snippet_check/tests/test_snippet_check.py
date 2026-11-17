@@ -159,3 +159,20 @@ def test_fail_on_findings_exits_and_annotates(capsys, monkeypatch):
     del clean[("release", "cpp")]
     with pytest.raises(SystemExit):
         fail_on_findings(clean)
+
+
+def test_stub_gaps_filter_by_receiver_class():
+    from tools.snippet_check.check_python import StubGaps
+
+    gaps = object.__new__(StubGaps)
+    gaps.incomplete = {("NeuralNetwork", "build")}
+    gaps.classes = {}
+    code = (
+        "cam = pipeline.create(dai.node.Camera).build()\n"
+        "nn = pipeline.create(dai.node.NeuralNetwork)\n"
+    )
+    assert gaps.calls_incomplete_method("nn.build(cam, model)", code)
+    assert gaps.calls_incomplete_method("x = pipeline.create(dai.node.NeuralNetwork).build(cam, m)", code)
+    assert not gaps.calls_incomplete_method("cam.build(1, 2)", code)  # Camera.build is complete here
+    assert not gaps.calls_incomplete_method("dai.node.NeuralNetwork.build(a, b)", code)  # called on the class
+    assert gaps.calls_incomplete_method("unknown.build(a)", code)  # unknown receiver: by method name

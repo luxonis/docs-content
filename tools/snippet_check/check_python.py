@@ -132,7 +132,81 @@ def prelude_for(tree: ast.AST, config: dict) -> list[str]:
     return lines
 
 
-def run_pyright(files: dict[str, tuple[Snippet, list[int], int]], workdir: Path, config: dict) -> list[Finding]:
+class StubGaps:
+    """Where the wheel's stubs are less complete than the runtime module.
+
+    pybind11 stub generation drops overloads it cannot render (for example
+    `NeuralNetwork.build(camera, modelDesc, fps)` is missing, only the
+    `build(output, nnArchive)` overload is declared) and occasionally whole
+    members. pyright then flags correct code, so its findings are checked
+    against the runtime before they are reported.
+    """
+
+    _OVERLOAD_DOC = r"^\s*\d+\. {name}\("
+
+    def __init__(self, dai_module) -> None:
+        stub_defs: dict[tuple[str, str], int] = {}
+        for pyi in Path(dai_module.__file__).parent.rglob("*.pyi"):
+            for node in ast.walk(ast.parse(pyi.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ClassDef):
+                    for item in node.body:
+                        if isinstance(item, ast.FunctionDef):
+                            key = (node.name, item.name)
+                            stub_defs[key] = stub_defs.get(key, 0) + 1
+
+        self.classes: dict[str, list[type]] = {}
+        self.incomplete: set[tuple[str, str]] = set()  # (class, method)
+        seen: set[int] = set()
+        pending = [dai_module]
+        while pending:  # walk modules and (nested) classes of the wheel
+            obj = pending.pop()
+            for value in list(vars(obj).values()):
+                if id(value) in seen or not (isinstance(value, type) or type(value).__name__ == "module"):
+                    continue
+                if type(value).__name__ == "module" and not value.__name__.startswith("depthai"):
+                    continue
+                seen.add(id(value))
+                pending.append(value)
+                if not isinstance(value, type):
+                    continue
+                self.classes.setdefault(value.__name__, []).append(value)
+                for name, member in list(vars(value).items()):
+                    doc = getattr(member, "__doc__", None)
+                    if not isinstance(doc, str):
+                        continue
+                    runtime = len(re.findall(self._OVERLOAD_DOC.format(name=re.escape(name)), doc, re.M))
+                    if runtime > stub_defs.get((value.__name__, name), 0):
+                        self.incomplete.add((value.__name__, name))
+
+    def attribute_exists(self, cls_name: str, attr: str) -> bool:
+        return any(hasattr(cls, attr) for cls in self.classes.get(cls_name, []))
+
+    def calls_incomplete_method(self, code_line: str, snippet_code: str) -> bool:
+        """True if the line calls a method whose stub lacks runtime overloads.
+
+        The receiver's class is taken from `pipeline.create(dai.node.X)`
+        (inline or assigned to a variable earlier in the snippet). When it is
+        unknown, any class with an incomplete method of that name counts.
+        """
+        var_types = dict(re.findall(r"(\w+)\s*=\s*\w+\.create\(\s*dai\.node\.(\w+)\s*\)", snippet_code))
+        for receiver, method in re.findall(r"([\w.]+|\))\.(\w+)\s*\(", code_line):
+            if receiver.startswith("dai."):
+                continue  # called on the class itself (`dai.node.X.build(...)`), a real error
+            inline = re.search(r"create\(\s*dai\.node\.(\w+)\s*\)\." + re.escape(method) + r"\s*\(", code_line)
+            cls = inline.group(1) if inline else var_types.get(receiver)
+            if cls is not None:
+                if (cls, method) in self.incomplete:
+                    return True
+            elif any(m == method for _, m in self.incomplete):
+                return True
+        return False
+
+
+_MISSING_ATTR = re.compile(r'Cannot access attribute "(\w+)" for class "(?:type\[)?(\w+)\]?"')
+
+
+def run_pyright(files: dict[str, tuple[Snippet, list[int], int]], workdir: Path, config: dict,
+                gaps: StubGaps) -> list[Finding]:
     rules = {rule: "error" for rule in config["python"]["pyright_rules"]}
     pyright_config = {"typeCheckingMode": "off", **rules}
     (workdir / "pyrightconfig.json").write_text(json.dumps(pyright_config))
@@ -162,11 +236,18 @@ def run_pyright(files: dict[str, tuple[Snippet, list[int], int]], workdir: Path,
     for (name, fixed_line), messages in by_line.items():
         snippet, line_map, _ = files[name]
         snippet_line = line_map[min(fixed_line, len(line_map) - 1)]
+        code_lines = snippet.code.splitlines()
+        code_line = code_lines[snippet_line - 1] if 0 < snippet_line <= len(code_lines) else ""
         for message in messages:
             if any(s in message for s in ignore):
                 continue
             if _GENERIC_OVERLOAD.match(message) and len(messages) > 1:
                 continue
+            missing = _MISSING_ATTR.search(message)
+            if missing and gaps.attribute_exists(missing.group(2), missing.group(1)):
+                continue  # exists at runtime, the stub is incomplete
+            if not missing and gaps.calls_incomplete_method(code_line, snippet.code):
+                continue  # call/argument error on a method whose stub lacks overloads
             findings.append(_finding(snippet, snippet_line, "types", message))
     return findings
 
@@ -211,7 +292,7 @@ def run(target: str, core_sha: str) -> Result:
             name = f"s{n:04d}.py"
             (workdir / name).write_text("\n".join(prelude) + "\n" + code + "\n")
             files[name] = (snippet, line_map, len(prelude))
-        result.findings.extend(run_pyright(files, workdir, config))
+        result.findings.extend(run_pyright(files, workdir, config, StubGaps(dai)))
 
     result.findings.sort(key=lambda f: (f.file, f.line, f.check))
     return result

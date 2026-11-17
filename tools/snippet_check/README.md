@@ -48,6 +48,12 @@ not checked.
    signatures on variables (`imu.setFoo(...)`). Fragments that use `pipeline`
    or `device` without defining them get a typed declaration prepended. Known
    stub limitations are filtered (see `ignore_messages` in `config.toml`).
+   Findings are also cross-checked against the runtime module: the stubs miss
+   some pybind11 overloads (e.g. `NeuralNetwork.build(camera, modelDesc, fps)`,
+   `RGBD.build(camera, depth)`, most parsers' `build`), so a call or argument
+   error on a method whose stub has fewer overloads than the runtime is
+   dropped, as is a "missing" attribute that exists at runtime. This trades a
+   few missed argument errors on those methods for no false alarms.
 
 **C++** (`check_cpp.py`): depthai-core is only *configured* (dependencies and
 generated headers), not built. Each snippet is wrapped into a translation unit
