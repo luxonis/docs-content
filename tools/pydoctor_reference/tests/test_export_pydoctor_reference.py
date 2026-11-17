@@ -15,6 +15,8 @@ from tools.pydoctor_reference.export_pydoctor_reference import (
     html_cells,
     inline_code,
     is_simple_block,
+    build_heading_id,
+    heading_anchor,
     signature_parameter_defaults,
     split_annotated,
     table_cell_from_blocks,
@@ -165,8 +167,8 @@ def test_contents_links_preserve_nested_heading_hierarchy() -> None:
         current_heading_level=1,
     )
 
-    assert 'scroll-to="node-Host%20parsers-Object%20detection"' in result.content
-    assert 'scroll-to="node-Utility%20nodes-Image%20processing"' in result.content
+    assert 'scroll-to="node-Host-parsers-Object-detection"' in result.content
+    assert 'scroll-to="node-Utility-nodes-Image-processing"' in result.content
     assert not result.unresolved_targets
 
 
@@ -452,6 +454,19 @@ def test_split_annotated_unwraps_pydantic_fields() -> None:
         "",
     )
     assert split_annotated(None) == ("", "")
+
+
+def test_heading_ids_survive_url_encoding() -> None:
+    from urllib.parse import quote
+
+    anchor = build_heading_id("box", "Module Attributes", "CURRENT_STATUSES")
+    assert anchor == "box-Module-Attributes-CURRENT_STATUSES"
+    assert quote(anchor, safe="") == anchor
+    assert build_heading_id("mod", "Classes", "Foo", "__init__") == (
+        "mod-Classes-Foo-__init__"
+    )
+    assert heading_anchor("a-b") == ' {% id="a-b" %}'
+    assert heading_anchor("") == ""
 
 
 def test_inline_code_wraps_member_names() -> None:

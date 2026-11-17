@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
-from urllib.parse import quote
 
 try:
     from pydoctor import astutils, driver, epydoc2stan, model, options
@@ -876,8 +875,18 @@ def render_member_sections(
         return sections
 
     for heading, group_members in groups:
+        anchor = build_heading_id(
+            page_title(page_obj, config),
+            *heading_path_for_object(page_obj, owner, page_lookup),
+            heading,
+        )
         sections.extend(
-            [f"{'#' * heading_level} {heading}", "", summary(group_members), ""]
+            [
+                f"{'#' * heading_level} {heading}{heading_anchor(anchor)}",
+                "",
+                summary(group_members),
+                "",
+            ]
         )
         for member in group_members:
             sections.extend(detail(member, heading_level + 1))
@@ -896,7 +905,11 @@ def render_member_section(
     heading_level: int,
 ) -> list[str]:
     sections = [
-        member_heading_markdown(member, heading_level),
+        member_heading_markdown(
+            member,
+            heading_level,
+            anchor=scroll_id_for_object(page_obj, member, page_lookup, config),
+        ),
         "",
     ]
 
@@ -943,15 +956,20 @@ def render_member_section(
 def member_heading_markdown(
     member: pydoctor_model.Documentable,
     heading_level: int,
+    *,
+    anchor: str = "",
 ) -> str:
     """Return ``### {% badge kind="function" %}method{% /badge %} `name` ``.
 
-    The runtime derives the heading's anchor and TOC title from the inline
-    code, so anchors stay ``...-<name>`` as for plain-text headings.
+    ``anchor`` pins the heading id to the target that generated links use;
+    without it the runtime would derive a flat id from the heading text.
     """
     label = member_kind_label(member)
     badge = f'{{% badge kind="{badge_kind(label)}" %}}{label}{{% /badge %}}'
-    return f"{'#' * heading_level} {badge} {inline_code(member.name)}"
+    return (
+        f"{'#' * heading_level} {badge} {inline_code(member.name)}"
+        f"{heading_anchor(anchor)}"
+    )
 
 
 def badge_kind(label: str) -> str:
@@ -1530,7 +1548,23 @@ def article_path_for_object(
 
 
 def build_heading_id(*titles: str) -> str:
-    return "-".join(quote(title, safe="") for title in titles if title)
+    """Build a heading anchor from its title path, e.g. ``mod-Classes-Foo-run``.
+
+    Only ``[A-Za-z0-9_.-]`` is kept: the runtime appends the id to links with
+    ``encodeURIComponent`` and matches the raw hash against the DOM id, so any
+    character that encoding changes would make the link miss its heading.
+    """
+    slugs = (heading_id_slug(title) for title in titles if title)
+    return "-".join(slug for slug in slugs if slug)
+
+
+def heading_id_slug(title: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "-", title).strip("-")
+
+
+def heading_anchor(anchor_id: str) -> str:
+    """Markdoc annotation that pins a heading's id to ``anchor_id``."""
+    return f' {{% id="{escape_markdoc_attr(anchor_id)}" %}}' if anchor_id else ""
 
 
 def heading_path_for_object(
@@ -1792,6 +1826,9 @@ class MarkdownRenderer:
         self.current_heading_level = current_heading_level
         self.unresolved_targets: list[str] = []
         self.docstring_heading_targets: dict[str, str] = {}
+        # (level, title) of the docstring headings rendered so far, mirroring
+        # index_docstring_headings so each heading gets the id links target.
+        self.rendered_heading_stack: list[tuple[int, str]] = []
 
     def render(self, source: str) -> RenderResult:
         parser = HtmlTreeBuilder()
@@ -1821,6 +1858,8 @@ class MarkdownRenderer:
                     continue
                 if node.tag in {"h2", "h3", "h4"}:
                     title = normalize_text(self.plain_text(node.children))
+                    if not title:
+                        continue
                     level = min(
                         4, max(2, self.current_heading_level + int(node.tag[1]) - 1)
                     )
@@ -1924,7 +1963,16 @@ class MarkdownRenderer:
             if not title:
                 return []
             level = min(4, max(2, heading_base + int(tag[1]) - 1))
-            return [f"{'#' * level} {title}"]
+            stack = self.rendered_heading_stack
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            stack.append((level, title))
+            anchor = build_heading_id(
+                self.current_page_title,
+                *self.current_heading_path,
+                *(text for _, text in stack),
+            )
+            return [f"{'#' * level} {title}{heading_anchor(anchor)}"]
 
         if tag == "pre":
             return [render_code_block(node)]
