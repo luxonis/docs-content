@@ -99,6 +99,8 @@ oakctl list
 
 ```
 
+When oakctl asks you to choose between several devices, the highlighted device's status LED turns white so you can tell which camera is which. To stop others on the network from lighting the LED, add `dl=n` to the agent configuration during {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Local Setup" %}setup{% /link %}, for example `oakctl device setup apply --agent-config "dl=n"`.
+
 ### App Development
 
 You can run the app with the command below:
@@ -119,6 +121,9 @@ Use `--oakapp-file` to select an alternative config file (for example `oakapp.de
 | `--env-file <FILE>` | Export runtime environment variables from a `.env` file. |
 | `--oakapp-file [<PATH>]` | Use an alternative `oakapp.toml` file (for example dev/prod variants) from inside the provided app directory tree. |
 | `--preserve-line-endings` | Disable automatic CRLF to LF conversion before uploading files to device. |
+
+#### Exit code
+Unless run with `--detach`, `oakctl app run` exits with the app's exit code. If the app is killed by a signal, the exit code is `128 + signal` (for example `137` for `SIGKILL`). Stopping the app yourself, for example with Ctrl+C, exits successfully regardless of the app's exit code.
 
 #### Example apps
 We prepared [example apps](https://github.com/luxonis/oak-examples/tree/main/neural-networks) that you can run on your OAK4 device. Below we'll use [Human pose detection](https://github.com/luxonis/oak-examples/tree/main/neural-networks/pose-estimation/human-pose)
@@ -316,7 +321,16 @@ Installed app has ID: ddb8a884-d9e1-4779-a88b-c30d5d1e265f
 Start the app:  oakctl app start ddb8a884-d9e1-4779-a88b-c30d5d1e265f
 ```
 
-App can be installed from an `*.oakapp` file, from Hub (by identifier) or from URL. 
+App can be installed from a source directory, an `*.oakapp` file, from Hub (by identifier) or from URL.
+
+To build an app from its source directory on the device and install it in one step, pass the directory:
+```bash
+# Build and install from a source directory
+oakctl app install .
+
+# Use a different app configuration within the source directory
+oakctl app install . --oakapp-file configs/oakapp.toml
+```
 
 If you want to install app from Hub, do this:
 ```bash 
@@ -480,7 +494,54 @@ Use `oakctl device stats` to monitor resource usage while developing, deploying,
 oakctl device stats
 ```
 
-The report brings CPU usage, DSP utilization, SoC temperature, memory, power, filesystem usage, and network activity into one view. Use `--watch [<interval>]` for continuous monitoring, `--all` to include every filesystem in the default output, or `--format json` for machine-readable output. Running `--watch` without an interval refreshes every two seconds. Some metrics, such as power and DSP data, may not be available on every platform.
+The report brings CPU usage, DSP utilization, SoC temperature, memory, power, filesystem usage, and network activity into one view. The power section shows the available input and reserved output power of each port (USB PD, PoE, M8), with voltage and current. When the device is connected over USB, the report also shows the negotiated USB link speed, for example `super-speed` (`usb_link_speed` in JSON output). Use `--watch [<interval>]` for continuous monitoring, `--all` to include every filesystem in the default output, or `--format json` for machine-readable output. Running `--watch` without an interval refreshes every two seconds. Some metrics, such as power and DSP data, may not be available on every platform.
+
+#### Aux Connector
+
+On devices with an M8 or M16 aux connector, `oakctl device aux` shows what each pin of the connector carries and switches pins between their functions, such as GPIO, UART, I2C or FSYNC.
+
+Show the connector type, each pin's available functions and default, and the switches the board offers:
+
+```bash
+oakctl device aux info
+```
+
+Show each pin's current function and direction, and who holds it (a process on the device or a kernel driver):
+
+```bash
+oakctl device aux status
+```
+
+Change a pin's function with `set <PIN> <FUNCTION>`. Pin labels and functions come from `info`:
+
+```bash
+# Make pin 1 a GPIO
+oakctl device aux set 1 gpio
+
+# Make pins 1 and 6 a UART
+oakctl device aux set 1 uart
+```
+
+UART and I2C use a pair of pins. If `set` moves a pin into or out of a pair, its partner moves too, and the output lists every pin that changed. The change lasts until the next change or reboot. `set` doesn't lock the pin; it fails if the pin is busy, for example because a program or kernel driver holds it or something is plugged in, and the error says why.
+
+On boards that can route USB2 to the connector, switch the route between the USB-C port and the connector:
+
+```bash
+oakctl device aux usb set connector
+oakctl device aux usb set usb-c
+```
+
+`usb set <ROUTE>` is short for `switch set usb <ROUTE>`.
+
+A pin set to `gpio` is a line of the `aux-connector` gpiochip, named `aux-<PIN>`. Control it on the device with libgpiod, for example:
+
+```bash
+gpioset $(gpiofind aux-1)=1
+```
+
+While a program holds the line, the pin's function can't be changed.
+
+Use `-f json` in scripts: each command prints one JSON document. If the agent refuses a request, oakctl prints an `error` document with a `kind` (`busy`, `invalid`, `unavailable` or `failed`) and exits with code 1. A `busy` error also names the holder.
 
 #### Device Diagnostics
 
@@ -523,6 +584,11 @@ This command will check the latest available version and update the device if th
 You can select the specific version to update to using `--select` flag:
 ```bash
 oakctl device update --select --channel=[CHANNEL]
+```
+
+To update to an exact version without prompting, use `--version`. Add `--channel` for versions outside `stable`; a version that isn't available fails.
+```bash
+oakctl device update --version 1.45.0 --yes
 ```
 
 Alternatively, you can directly provide an update URL or a path to a local file using either `--url` or `--path` flags:
@@ -574,6 +640,8 @@ oakctl device unlock -d <DEVICE> -y --password '<new-root-password>'
 
 Empty passwords are accepted.
 
+Run `oakctl device unlock` again to change the root password or reapply SSH password login. On a device that is already unlocked, oakctl asks for confirmation first; `-y` skips it.
+
 #### Device Flash
 You can flash the device (USB only) with a new Luxonis OS image using the following command:
 ```bash
@@ -584,11 +652,19 @@ Path to the `*.tar.xz` image is optional; if not specified, the latest stable im
 
 Add `-y` (or `--yes`) to skip interactive confirmation in an automated flashing workflow. Select the intended device with `-d <DEVICE>`.
 
+To flash an exact OS version, use `--version`; add `--channel` for versions outside `stable`:
+
+```bash
+oakctl device reflash --version 1.45.0 --yes
+```
+
 To download the full OS image without flashing the device, run:
 
 ```bash
 oakctl device reflash --download <DIR>
 ```
+
+Combine it with `--version` to download a specific version.
 
 ### Access the device over USB with ADB
 
@@ -629,6 +705,65 @@ Use `oakctl adb --help` for wrapper usage and `oakctl adb help` for the bundled 
 We opted-in for `runc` because it's lightweight and gives us full control over the container lifecycle.
 
 ## Release Notes for oakctl and oak-agent
+
+### oakctl v0.32.0 (November 12, 2026)
+
+#### Added
+
+- `oakctl device aux` to configure and query the M8/M16 aux connector.
+- `oakctl app install <source-directory>` builds and installs an app from source.
+- `oakctl app status <app-id>` shows app status and health. Use `--watchdogs` to list the app's watchdogs, `--history [NUMBER]` to show recent watchdog events, and `-f json` for JSON output.
+- `oakctl device stats` shows input and output power contracts (USB PD, PoE, M8) and the negotiated USB link speed. The speed is also available as `usb_link_speed` in its JSON output and as `usb.usb_link_speed` in `oakctl list -f json`.
+- `oakctl device reflash --cdt <BOARD>` also flashes the board's CDT (Configuration Data Table) from the OS build.
+- `oakctl device reflash` reuses the last extracted OS when the same archive or URL is flashed again, for example when flashing many devices in a row.
+- `--version <VERSION>` for `oakctl device update` and `oakctl device reflash` to pick an exact OS version from the selected channel.
+- `--yes` for `oakctl device reboot`, `oakctl viewer` and `oakctl registry login` to skip confirmations.
+- oakctl can run without a terminal: commands that need input fail with a hint instead of waiting for it.
+
+#### Changed
+
+- When oakctl asks you to choose a device, you can move through the list with the Up/Down arrow keys. When possible, the highlighted device's status LED turns white so you can tell which camera is which.
+- `oakctl list` shows the device's product name instead of the DTS model when available.
+- `oakctl app list` includes a Health column and a `health` field in JSON output. Agents without healthcheck support report `not configured`.
+- `oakctl device unlock` can be repeated to change the root password and reapply SSH password login settings. Already unlocked devices show a warning instead of failing with "Device is already unlocked".
+- `oakctl device update --yes` now also confirms a full reflash, which erases device data, on devices too old for OTA updates.
+- App installation checks the device's free storage before uploading the package, so oversized apps fail early instead of filling the device.
+
+#### Fixed
+
+- USB internet sharing on Windows is more reliable: oakctl retries ICS failures, checks the sharing setup before using it, and clears stale ICS settings left on unplugged OAK adapters, which left the device without internet after a host reboot.
+- On Linux, `oakctl usbd enable`, installation and self-update check that `cdc_ncm` can be loaded before setting up USB internet sharing.
+- On Windows, oakctl commands no longer fail with "Access is denied" when several oakctl processes run at once.
+- `oakctl device reflash` failed with `unable to open <BOARD>_CDT.bin` on build folders modified to flash a CDT. oakctl now flashes a CDT only when `--cdt` is given.
+- Stopping an app with Ctrl+C no longer cuts off its shutdown logs in `oakctl app run`, attached `oakctl app logs` and Hub live logs.
+- `oakctl app run` no longer reports `App output stream ended` when the app exits normally. It exits with the app's exit code, or `128 + signal` if the app was killed by a signal.
+- On Windows, oakctl honors `RUST_LOG` for diagnostic logging, as on Linux and macOS.
+- Updated dependencies to address security advisories.
+
+### agent v0.29.0 (November 12, 2026)
+
+#### Added
+
+- {% link href="article://software-v3.oak-apps.internal-api" %}App healthchecks{% /link %} with watchdogs. Missed heartbeats can mark an app as degraded or restart it automatically; watchdog events are kept for inspection through `oakctl app status`.
+- {% link href="article://software-v3.oak-apps.internal-api" %}Hub connectivity checks{% /link %} for apps through the internal API (`GET /v1/network/health`). They probe Hub services, Events API access, and app and OS downloads.
+- App installation checks the device's free storage before downloading or writing a package, so oversized apps fail early instead of filling the device. Hub installs are rejected before the download. Newly built `.oakapp` packages record their uncompressed size for this check.
+- Support for `oakctl device aux`, installing apps from source, power contracts and USB link speed in `oakctl device stats`, and the product name in `oakctl list`.
+- Clients can light the status LED white to identify a device while it shows its idle color. Setup can disable this with `dl=n` in the agent setup configuration.
+
+#### Fixed
+
+- Apps that mount `devtmpfs` over `/dev` in `additional_mounts` start again; since agent v0.28.0 they failed with `error setting up /dev symlinks`. New apps should still use a bind mount; see {% link href="article://software-v3.oak-apps.configuration" %}Device access in the app configuration{% /link %}.
+- USB internet sharing (`oakctl usbd`) sometimes didn't work after the device booted with USB connected, until the cable was replugged. The usbd log showed `USB bootstrap API did not become available within 30 seconds`.
+- Stopping an app during a build interrupts the build and cleans up its containers instead of waiting for the build to finish, including with `oakctl app stop --all`.
+- Fixed app updates occasionally deleting the newly installed version.
+- An interrupted base image download no longer makes later retries fail with `File exists`.
+- Apps are no longer reported as ready when packaging fails, and leftover installation files are cleaned up.
+- Closed the remaining causes of apps failing with `stat /bin/sh: no such file or directory` after an agent crash.
+- `oakctl app stop` and `restart` no longer fail with a runc error when the app exits on its own right at its `stop_grace_period` deadline.
+- Changing the app version in `oakapp.toml` is now reflected across `oakctl app run` invocations.
+- Shutdown logs of an app stopped with Ctrl+C are kept until the app has stopped, including during a force kill.
+- Self-hosted oak-agent: devices plugged in after the agent starts are visible to the agent and to apps that mount `/dev`. Re-run the installation script to apply this to existing installations.
+- Updated dependencies to address security advisories.
 
 ### oakctl v0.31.1 (October 21, 2026)
 
