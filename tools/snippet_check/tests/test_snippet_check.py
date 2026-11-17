@@ -176,3 +176,17 @@ def test_stub_gaps_filter_by_receiver_class():
     assert not gaps.calls_incomplete_method("cam.build(1, 2)", code)  # Camera.build is complete here
     assert not gaps.calls_incomplete_method("dai.node.NeuralNetwork.build(a, b)", code)  # called on the class
     assert gaps.calls_incomplete_method("unknown.build(a)", code)  # unknown receiver: by method name
+
+
+def test_tainted_names_follow_undeclared_context():
+    from tools.snippet_check.check_cpp import _tainted_names
+
+    lines = [
+        "auto* outB = camB->requestOutput(size);",       # 1: camB undeclared (context line)
+        "auto* outC = outB;",                             # 2: derived from outB
+        "auto stitching = pipeline.create<X>()->build({outB, outC});",  # 3: uses tainted vars
+        "auto other = pipeline.create<Y>();",             # 4: unrelated
+    ]
+    tainted = _tainted_names(lines, context_lines={1})
+    assert {"outB", "outC", "stitching"} <= tainted
+    assert "other" not in tainted

@@ -61,8 +61,15 @@ generated headers), not built. Each snippet is wrapped into a translation unit
 `main()` with `pipeline` and `device` predeclared) and compiled with
 `-fsyntax-only` using the compile flags of a depthai-core source file.
 Errors about unqualified names the fragment never declares are dropped, since
-the fragment relies on the surrounding text. Errors about `dai::` names,
-members and signatures are kept.
+the fragment relies on the surrounding text, and so are errors on lines that
+use variables derived from such names. Errors about `dai::` names, members and
+signatures are kept. A compiler that dies without a diagnostic (e.g. killed
+when out of memory) is retried once; if it fails again the C++ check is marked
+incomplete instead of reporting the snippet as broken.
+
+When reusing your own build with `--build-dir`, it must be configured by the
+depthai-core version you check; an older configuration may hide `dai::beta`
+APIs (the checker warns). `SNIPPET_CHECK_EXTRA_CXXFLAGS` adds compiler flags.
 
 ## Excluding content
 

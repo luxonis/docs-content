@@ -30,7 +30,9 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -174,14 +176,38 @@ def compiler_command(build_dir: Path) -> list[str]:
         if arg in ("-c", "-MD", "-MMD", "-Winvalid-pch") or arg == entry["file"] or arg.startswith("-Werror"):
             continue
         cmd.append(arg)
-    return cmd + ["-fsyntax-only", "-w", "-fmax-errors=50", "-x", "c++"]
+    extra = shlex.split(os.environ.get("SNIPPET_CHECK_EXTRA_CXXFLAGS", ""))
+    cache = build_dir / "CMakeCache.txt"
+    if "-DDEPTHAI_HAVE_BETA" not in cmd + extra and cache.exists() and "DEPTHAI_BUILD_BETA:" not in cache.read_text(errors="replace"):
+        print(f"warning: {build_dir} looks configured by an older depthai-core (no DEPTHAI_BUILD_BETA in its cache): "
+              "dai::beta APIs will be reported as missing. Re-run cmake on it, or set "
+              "SNIPPET_CHECK_EXTRA_CXXFLAGS=-DDEPTHAI_HAVE_BETA.", file=sys.stderr)
+    return cmd + extra + ["-fsyntax-only", "-w", "-fmax-errors=50", "-x", "c++"]
+
+
+class CompilerCrash(Exception):
+    """The compiler died without a diagnostic (e.g. killed when out of memory)."""
+
+
+_RETRY_LOCK = threading.Lock()
+
+
+def _compile(cmd: list[str], path: Path, workdir: Path) -> subprocess.CompletedProcess:
+    return subprocess.run([*cmd, str(path)], capture_output=True, text=True, cwd=workdir, env=_ENV)
 
 
 def check_one(snippet: Snippet, cmd: list[str], workdir: Path, name: str, config: dict) -> list[Finding]:
     source, line_map = wrap(snippet, config)
     path = workdir / name
     path.write_text(source)
-    proc = subprocess.run([*cmd, str(path)], capture_output=True, text=True, cwd=workdir, env=_ENV)
+    proc = _compile(cmd, path, workdir)
+    if proc.returncode != 0 and not any(_DIAG.match(l) for l in proc.stderr.splitlines()):
+        # No diagnostic at all: the compiler was killed or crashed, which says
+        # nothing about the snippet. Retry once, alone, before giving up.
+        with _RETRY_LOCK:
+            proc = _compile(cmd, path, workdir)
+        if proc.returncode != 0 and not any(_DIAG.match(l) for l in proc.stderr.splitlines()):
+            raise CompilerCrash(f"{snippet.id}: exit {proc.returncode}: {proc.stderr.strip()[-300:] or 'no output'}")
     if proc.returncode == 0:
         return []
 
@@ -202,10 +228,12 @@ def check_one(snippet: Snippet, cmd: list[str], workdir: Path, name: str, config
     # such a line (`queue->get<dai::ImgFrame>()` with an undeclared `queue`
     # parses as a comparison) are follow-ons, not API breakage.
     context_lines = {line for line, msg in own if any(p.search(msg) for p in ignore)}
+    tainted = _tainted_names(source.splitlines(), context_lines)
     kept = [
         (line, msg) for line, msg in own
         if not any(p.search(msg) for p in ignore)
         and not (line in context_lines and _PARSE_FOLLOW_ON.match(msg))
+        and not _uses(source.splitlines()[line - 1], tainted)
         and line in line_map  # errors on wrapper/prelude lines are not the snippet's
     ]
     root_lines = {line for line, msg in kept if not _CASCADE.search(msg)}
@@ -234,6 +262,36 @@ def check_one(snippet: Snippet, cmd: list[str], workdir: Path, name: str, config
     return list(findings.values())
 
 
+_DECL = re.compile(r"^\s*(?:const\s+)?(?:auto|[\w:<>,]+)\s*[*&]*\s+([A-Za-z_]\w*)\s*=")
+
+
+def _uses(text: str, names: set[str]) -> bool:
+    return bool(names) and any(re.search(rf"\b{re.escape(n)}\b", text) for n in names)
+
+
+def _tainted_names(lines: list[str], context_lines: set[int]) -> set[str]:
+    """Variables whose value depends on a name the fragment never declares.
+
+    `auto* outB = camB->requestOutput(...)` with an undeclared `camB` gives
+    `outB` an error type, so `build({outB, outC})` fails to resolve even though
+    the call is correct. Errors on lines using such variables are follow-ons.
+    """
+    tainted: set[str] = set()
+    for n in context_lines:
+        m = _DECL.match(lines[n - 1])
+        if m:
+            tainted.add(m.group(1))
+    changed = True
+    while changed:
+        changed = False
+        for text in lines:
+            m = _DECL.match(text)
+            if m and m.group(1) not in tainted and _uses(text.split("=", 1)[1], tainted):
+                tainted.add(m.group(1))
+                changed = True
+    return tainted
+
+
 def sanity_check(cmd: list[str], workdir: Path) -> None:
     """Fail loudly if the build tree cannot compile a bare depthai include."""
     path = workdir / "sanity.cpp"
@@ -254,8 +312,16 @@ def run(target: str, build_dir: Path, core_sha: str, version: str, jobs: int) ->
         sanity_check(cmd, workdir)
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             futures = [pool.submit(check_one, s, cmd, workdir, f"s{n:04d}.cpp", config) for n, s in enumerate(snippets)]
+            crashes = []
             for fut in futures:
-                result.findings.extend(fut.result())
+                try:
+                    result.findings.extend(fut.result())
+                except CompilerCrash as e:
+                    crashes.append(str(e))
+    if crashes:
+        # Not a docs problem: the report shows this check as incomplete.
+        result.error = f"compiler crashed on {len(crashes)} snippet(s), first: {crashes[0]}"
+        print(f"error: {result.error}", file=sys.stderr)
     result.findings.sort(key=lambda f: (f.file, f.line))
     return result
 
