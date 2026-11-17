@@ -1,0 +1,170 @@
+name: CRON - Docs snippet check
+
+# Weekly, non-blocking check that the inline Python and C++ snippets in the docs
+# still match the DepthAI API, both for the latest release and for
+# depthai-core `develop`. Nothing runs on a device: Python snippets are checked
+# statically against the installed wheel and its stubs, C++ snippets are
+# compiled with -fsyntax-only against the depthai-core headers.
+# Results are posted to one rolling GitHub issue labelled `docs-snippets`.
+# All logic lives in tools/snippet_check/run.sh, which also runs locally.
+# See tools/snippet_check/README.md.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 * * 1' # Mondays at 05:00 UTC
+
+concurrency:
+  group: docs-snippet-check
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve DepthAI versions
+    runs-on: ubuntu-24.04
+    outputs:
+      release_version: ${{ steps.resolve.outputs.release_version }}
+      release_ref: ${{ steps.resolve.outputs.release_ref }}
+      develop_version: ${{ steps.resolve.outputs.develop_version }}
+      develop_sha: ${{ steps.resolve.outputs.develop_sha }}
+      develop_behind: ${{ steps.resolve.outputs.develop_behind }}
+      snapshot_index: ${{ steps.resolve.outputs.snapshot_index }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: resolve
+        # Write to a file first: with `| tee` a failing resolve would be masked.
+        run: |
+          tools/snippet_check/run.sh resolve > resolved.txt
+          cat resolved.txt | tee -a "$GITHUB_OUTPUT"
+
+  python:
+    name: Python snippets (${{ matrix.target }})
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [release, develop]
+    env:
+      RELEASE_VERSION: ${{ needs.resolve.outputs.release_version }}
+      RELEASE_REF: ${{ needs.resolve.outputs.release_ref }}
+      DEVELOP_VERSION: ${{ needs.resolve.outputs.develop_version }}
+      DEVELOP_SHA: ${{ needs.resolve.outputs.develop_sha }}
+      DEVELOP_BEHIND: ${{ needs.resolve.outputs.develop_behind }}
+      SNAPSHOT_INDEX: ${{ needs.resolve.outputs.snapshot_index }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check snippets
+        run: tools/snippet_check/run.sh python --target "${{ matrix.target }}" --results results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snippet-results-python-${{ matrix.target }}
+          path: results/
+
+  cpp:
+    name: C++ snippets (${{ matrix.target }})
+    needs: resolve
+    runs-on: ubuntu-24.04
+    # A cold vcpkg cache builds all depthai-core dependencies from source.
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [release, develop]
+    env:
+      RELEASE_VERSION: ${{ needs.resolve.outputs.release_version }}
+      RELEASE_REF: ${{ needs.resolve.outputs.release_ref }}
+      DEVELOP_VERSION: ${{ needs.resolve.outputs.develop_version }}
+      DEVELOP_SHA: ${{ needs.resolve.outputs.develop_sha }}
+      DEVELOP_BEHIND: ${{ needs.resolve.outputs.develop_behind }}
+      SNAPSHOT_INDEX: ${{ needs.resolve.outputs.snapshot_index }}
+      CORE_REF: ${{ matrix.target == 'release' && needs.resolve.outputs.release_ref || needs.resolve.outputs.develop_sha }}
+      VCPKG_FORCE_DOWNLOADED_BINARIES: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify ref
+        run: test -n "$CORE_REF" || { echo "::error::No depthai-core ref resolved"; exit 1; }
+      # Checked out here (not by run.sh) so the vcpkg cache key can hash its manifest.
+      - name: Check out depthai-core
+        uses: actions/checkout@v4
+        with:
+          repository: luxonis/depthai-core
+          ref: ${{ env.CORE_REF }}
+          path: depthai-core
+          submodules: recursive
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libopencv-dev libudev-dev libusb-1.0-0-dev ninja-build
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-binary-cache
+          key: snippet-check-vcpkg-${{ hashFiles('depthai-core/vcpkg.json', 'depthai-core/vcpkg-configuration.json') }}
+          restore-keys: snippet-check-vcpkg-
+      - name: Configure depthai-core and check snippets
+        run: |
+          mkdir -p "$RUNNER_TEMP/vcpkg-binary-cache"
+          export VCPKG_BINARY_SOURCES="clear;files,$RUNNER_TEMP/vcpkg-binary-cache,readwrite"
+          tools/snippet_check/run.sh cpp --target "${{ matrix.target }}" \
+            --core-dir depthai-core --build-dir core-build --results results
+      # Saved only when the dependency set changed (exact-key miss), also after a
+      # failed configure so the next run keeps the ports that did build. The
+      # release and develop jobs share entries when their manifests match; if
+      # both miss, the second save is rejected harmlessly.
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-binary-cache
+          key: snippet-check-vcpkg-${{ hashFiles('depthai-core/vcpkg.json', 'depthai-core/vcpkg-configuration.json') }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snippet-results-cpp-${{ matrix.target }}
+          path: results/
+
+  report:
+    name: Report
+    needs: [resolve, python, cpp]
+    # Report whatever finished (a missing result is flagged in the report),
+    # but not on cancelled runs: a newer run is about to report.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    env:
+      DEVELOP_BEHIND: ${{ needs.resolve.outputs.develop_behind }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: snippet-results-*
+          path: results
+          merge-multiple: true
+      # Writes the run summary, then (on main only) the rolling issue, then exits 1
+      # if any snippet is broken or a check did not run: the run stays red until
+      # the docs are fixed. Branch runs are dry runs (summary only).
+      - name: Build report
+        run: |
+          tools/snippet_check/run.sh report --results results \
+            ${{ github.ref == 'refs/heads/main' && '--update-issue' || '' }}

@@ -1,0 +1,161 @@
+import ast
+import types
+
+from tools.snippet_check.check_cpp import split_snippet, wrap
+from tools.snippet_check.check_python import check_symbols, prelude_for, prepare
+from tools.snippet_check.common import Snippet, extract_from_text, load_config
+
+DOC = """\
+Intro
+
+```python
+import depthai as dai
+pipeline = dai.Pipeline()
+```
+
+1. A list item
+
+   ```cpp
+   auto cam = pipeline.create<dai::node::Camera>();
+   ```
+
+```python {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/main/x.py" %}
+```
+
+````bash
+```python
+not a python fence
+```
+````
+"""
+
+
+def test_extract_skips_src_url_and_nested_fences():
+    snippets = extract_from_text(DOC, "page.mdoc")
+    assert [(s.lang, s.line) for s in snippets] == [("python", 4), ("cpp", 11)]
+    assert snippets[1].code.startswith("auto cam")  # list indentation removed
+
+
+def test_prepare_adds_body_to_signatures():
+    code = "def build(self, x: dai.Node.Output) -> 'X':\n\ndef run(self):\n"
+    fixed, line_map, error = prepare(code)
+    assert error is None
+    ast.parse(fixed)
+    assert len(line_map) == len(fixed.splitlines())
+
+
+def test_prepare_reports_real_syntax_errors():
+    _, _, error = prepare("cam.requestOutput(size=(640, 480))\n")
+    assert error is not None
+
+
+def _fake_dai():
+    dai = types.ModuleType("depthai")
+    dai.node = types.ModuleType("depthai.node")
+
+    class IMU:
+        def build(self):
+            pass
+
+    class Type:
+        NV12 = 1
+
+    class ImgFrame:
+        pass
+
+    ImgFrame.Type = Type
+    dai.node.IMU = IMU
+    dai.ImgFrame = ImgFrame
+    return dai
+
+
+def test_check_symbols():
+    tree = ast.parse(
+        "x = pipeline.create(dai.node.IMU)\n"
+        "t = dai.ImgFrame.Type.NV12\n"
+        "y = dai.node.ColorCamera\n"
+        "z = dai.ImgFrame.Type.RGB888\n"
+        "w = dai.node.IMU.build\n"
+    )
+    problems = check_symbols(tree, _fake_dai())
+    assert problems == [
+        (3, "`dai.node` has no attribute `ColorCamera`"),
+        (4, "`dai.ImgFrame.Type` has no attribute `RGB888`"),
+    ]
+
+
+def test_prelude_only_for_unassigned_names():
+    config = load_config()
+    assert any(l.startswith("pipeline:") for l in prelude_for(ast.parse("pipeline.start()"), config))
+    assert not any(l.startswith("pipeline:") for l in prelude_for(ast.parse("pipeline = dai.Pipeline()"), config))
+
+
+def test_split_snippet_globals_and_body():
+    code = """\
+#include <iostream>
+class HostDisplay : public dai::node::HostNode {
+  public:
+    void run() {}
+};
+void helper(int x) {
+    std::cout << x;
+}
+auto cam = pipeline.create<dai::node::Camera>();
+if (cam) {
+    helper(1);
+}
+while(true) {
+}
+"""
+    glob_lines, body_lines = split_snippet(code)
+    glob_text = "\n".join(l for _, l in glob_lines)
+    body_text = "\n".join(l for _, l in body_lines)
+    assert "class HostDisplay" in glob_text and "void helper" in glob_text and "#include" in glob_text
+    assert "auto cam" in body_text and "if (cam)" in body_text and "while(true)" in body_text
+    assert "auto cam" not in glob_text
+
+
+def test_wrap_maps_lines_back_to_snippet():
+    snippet = Snippet(file="a.mdoc", line=10, lang="cpp", code="auto x = 1;\nauto y = 2;\n")
+    source, line_map = wrap(snippet, load_config())
+    lines = source.splitlines()
+    for tu_line, snippet_line in line_map.items():
+        assert lines[tu_line - 1] == snippet.code.splitlines()[snippet_line - 1]
+
+
+def test_wrap_keeps_snippets_with_main_as_is():
+    snippet = Snippet(file="a.mdoc", line=1, lang="cpp", code="int main() {\n  return 0;\n}\n")
+    source, _ = wrap(snippet, load_config())
+    assert source.count("int main") == 1
+
+
+def test_prepare_multiline_signature():
+    code = "def build(\n    self,\n    cam: int,\n) -> None:\n\nclass A:\n    def x(self):\n"
+    fixed, line_map, error = prepare(code)
+    assert error is None
+    ast.parse(fixed)
+    assert len(line_map) == len(fixed.splitlines())
+
+
+def test_fail_on_findings_exits_and_annotates(capsys, monkeypatch):
+    import pytest
+
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    from tools.snippet_check.common import Finding, Result
+    from tools.snippet_check.report import fail_on_findings
+
+    f = Finding("a.mdoc", 3, "python", "types", 'Cannot access attribute "x"')
+    results = {
+        (t, l): Result(target=t, lang=l, depthai_version="v", findings=[f] if l == "python" else [])
+        for t in ("release", "develop") for l in ("python", "cpp")
+    }
+    with pytest.raises(SystemExit):
+        fail_on_findings(results)
+    out = capsys.readouterr().out
+    assert out.count("::error file=a.mdoc,line=3") == 1 and "develop + release" in out
+
+    clean = {k: Result(target=r.target, lang=r.lang, depthai_version="v") for k, r in results.items()}
+    fail_on_findings(clean)  # no exit
+    del clean[("release", "cpp")]
+    with pytest.raises(SystemExit):
+        fail_on_findings(clean)
