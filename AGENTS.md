@@ -90,7 +90,7 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
 - `assumption` → `Assumption`; no children or attributes enforced.
 
 #### [`badge.ts`](src/schema/tags/badge.ts)
-- `badge` → `Badge`; inline children; attributes: `variant` (String, default `default`, allowed `default|secondary|destructive|outline`).
+- `badge` → `Badge`; inline children; attributes: `variant` (String, default `default`, allowed `default|secondary|destructive|outline`), `kind` (String, optional, allowed `class|function|data`; coloured API-reference member badge readable in light and dark themes, overrides `variant`).
 
 #### [`button.ts`](src/schema/tags/button.ts)
 - `link-button` → `LinkButton`; self-closing; attributes: `href` (String, required), `text` (String, required), `colorScheme` (String, default `brand`, Chakra palette options), `isDisabled` (Boolean, default `false`), `newTab` (Boolean, default `false`), `size` (`lg|md|sm|xs`, default `md`), `variant` (`ghost|outline|solid|link|unstyled`, default `solid`).

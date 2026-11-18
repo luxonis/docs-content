@@ -17,144 +17,167 @@ The module turns the node `finetuning` entries, the rules of a training strategy
 
 The partition is static. When a node unfreezes, its parameters stay in their groups. Only `requires_grad` changes, and a torch optimizer skips a parameter whose gradient is `None`. A resume from a checkpoint is therefore a plain `state_dict` round trip.
 
-## Classes
+## Classes {% id="training_plan-Classes" %}
 
-### GroupHandle
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-GroupHandle" %}`GroupHandle`{% /link %} | The stable address of one parameter group. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-GroupSpec" %}`GroupSpec`{% /link %} | One parameter group of the plan. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-InnerSpec" %}`InnerSpec`{% /link %} | One inner optimizer of the plan and its scheduler. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-OptimizerSpec" %}`OptimizerSpec`{% /link %} | The optimizer of one rule. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-Rule" %}`Rule`{% /link %} | A rule that claims parameters into the groups of the plan. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec" %}`SchedulerSpec`{% /link %} | The scheduler of one rule. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-Selector" %}`Selector`{% /link %} | A predicate that decides whether a rule claims a parameter. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-StrategyRule" %}`StrategyRule`{% /link %} | A parameter-group rule that a training strategy contributes. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlan" %}`TrainingPlan`{% /link %} | The static partition of the model parameters into groups. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlanRuntime" %}`TrainingPlanRuntime`{% /link %} | The optimizers and schedulers that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-build_training_plan" %}build_training_plan{% /link %} creates. |
+
+### {% badge kind="class" %}class{% /badge %} `GroupHandle` {% id="training_plan-Classes-GroupHandle" %}
+
+```python
+class GroupHandle(NamedTuple)
+```
 
 The stable address of one parameter group.
 
 The handle holds indices, not the group dictionary. `Optimizer.load_state_dict` replaces the group dictionaries when a checkpoint loads. The partition is static, so the indices stay valid.
 
-#### Attributes
+**Attributes**
 
-##### group_index
+| Name | Type | Description |
+| --- | --- | --- |
+| `group_index` | `int` | The index of the group in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-InnerSpec" %}InnerSpec.groups{% /link %} and in the `param_groups` of the inner optimizer. |
+| `inner_index` | `int` | The index of the inner optimizer in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlan" %}TrainingPlan.inners{% /link %} and in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlanRuntime" %}TrainingPlanRuntime.inner_optimizers{% /link %}. |
 
-The index of the group in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-InnerSpec-Attributes-groups" %}InnerSpec.groups{% /link %} and in the `param_groups` of the inner optimizer.
+### {% badge kind="class" %}class{% /badge %} `GroupSpec` {% id="training_plan-Classes-GroupSpec" %}
 
-##### inner_index
-
-The index of the inner optimizer in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlan-Attributes-inners" %}TrainingPlan.inners{% /link %} and in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlanRuntime-Attributes-inner_optimizers" %}TrainingPlanRuntime.inner_optimizers{% /link %}.
-
-### GroupSpec
+```python
+class GroupSpec
+```
 
 One parameter group of the plan.
 
-#### Attributes
+**Attributes**
 
-##### name
+| Name | Type | Description |
+| --- | --- | --- |
+| `name` | `str` | The name of the group, unique in the whole plan. It is the label of the rule, followed by `/<node>` when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} gives a node its own group of the rule. A repeated name gets the suffix `-2`, `-3`, and so on. |
+| `node_names` | `tuple[str, ...]` | The names of the nodes that have parameters in the group, in the order of the first claim. |
+| `options` | `Params` | The parameter-group options, from the `params` of the optimizer of the rule. |
+| `parameter_names` | `tuple[str, ...]` | The name of each parameter, in the order of `parameters`. A name is the node name, a dot, and the dotted name of the parameter in the node, such as `"backbone.stem.conv.weight"`. |
+| `parameters` | `tuple[nn.Parameter, ...]` | The parameters of the group, in claim order. |
 
-The name of the group, unique in the whole plan. It is the label of the rule, followed by `/<node>` when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} gives a node its own group of the rule. A repeated name gets the suffix `-2`, `-3`, and so on.
+### {% badge kind="class" %}class{% /badge %} `InnerSpec` {% id="training_plan-Classes-InnerSpec" %}
 
-##### node_names
-
-The names of the nodes that have parameters in the group, in the order of the first claim.
-
-##### options
-
-The parameter-group options, from the `params` of the optimizer of the rule.
-
-##### parameter_names
-
-The name of each parameter, in the order of `parameters`. A name is the node name, a dot, and the dotted name of the parameter in the node, such as `"backbone.stem.conv.weight"`.
-
-##### parameters
-
-The parameters of the group, in claim order.
-
-### InnerSpec
+```python
+class InnerSpec
+```
 
 One inner optimizer of the plan and its scheduler.
 
-#### Attributes
+**Attributes**
 
-##### groups
+| Name | Type | Description |
+| --- | --- | --- |
+| `groups` | `tuple[GroupSpec, ...]` | The parameter groups of the optimizer, in creation order. |
+| `optimizer_name` | `str` | The class name of the optimizer in the `OPTIMIZERS` registry. |
+| `scheduler` | `SchedulerSpec` | The scheduler of the optimizer. |
 
-The parameter groups of the optimizer, in creation order.
+### {% badge kind="class" %}class{% /badge %} `OptimizerSpec` {% id="training_plan-Classes-OptimizerSpec" %}
 
-##### optimizer_name
-
-The class name of the optimizer in the `OPTIMIZERS` registry.
-
-##### scheduler
-
-The scheduler of the optimizer.
-
-### OptimizerSpec
+```python
+class OptimizerSpec
+```
 
 The optimizer of one rule.
 
-Rules with the same optimizer name and the same scheduler {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec-Attributes-key" %}SchedulerSpec.key{% /link %} share one inner optimizer. The `params` do not affect that choice, because each group carries them as its own options.
+Rules with the same optimizer name and the same scheduler {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec" %}SchedulerSpec.key{% /link %} share one inner optimizer. The `params` do not affect that choice, because each group carries them as its own options.
 
-#### Methods
+**Attributes**
 
-##### from_config
+| Name | Type | Description |
+| --- | --- | --- |
+| `name` | `str` | The class name of the optimizer in the `OPTIMIZERS` registry. |
+| `params` | `Params` | The optimizer parameters, such as `lr`. Each parameter group of the rule receives them as its options. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-OptimizerSpec-from_config" %}`from_config`{% /link %} | Create the specification from an optimizer config. |
+
+#### {% badge kind="function" %}class method{% /badge %} `from_config` {% id="training_plan-Classes-OptimizerSpec-from_config" %}
 
 ```python
-def from_config(config: OptimizerConfig) -> OptimizerSpec:
+def from_config(config: OptimizerConfig) -> OptimizerSpec
 ```
 
 Create the specification from an optimizer config.
 
-**Parameters**
+**Args**
 
-- `config` (`OptimizerConfig`): The optimizer config.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `config` | `OptimizerConfig` | The optimizer config. | _required_ |
 
 **Returns**
 
-- `OptimizerSpec`: The name of `config` and a shallow copy of its `params`.
+| Type | Description |
+| --- | --- |
+| `OptimizerSpec` | The name of `config` and a shallow copy of its `params`. |
 
 **Raises**
 
-- `KeyError`: When the `OPTIMIZERS` registry has no optimizer with the name of `config`.
+| Type | Description |
+| --- | --- |
+| `KeyError` | When the `OPTIMIZERS` registry has no optimizer with the name of `config`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `Rule` {% id="training_plan-Classes-Rule" %}
 
-##### name
-
-The class name of the optimizer in the `OPTIMIZERS` registry.
-
-##### params
-
-The optimizer parameters, such as `lr`. Each parameter group of the rule receives them as its options.
-
-### Rule
+```python
+class Rule
+```
 
 A rule that claims parameters into the groups of the plan.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} creates one rule for each node `finetuning` entry, one rule for each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-StrategyRule" %}StrategyRule{% /link %}, and one default rule that claims all parameters that are left.
 
-#### Attributes
+**Attributes**
 
-##### label
+| Name | Type | Description |
+| --- | --- | --- |
+| `label` | `str` | The base name of the groups of the rule: `<node>/<index>` for a `finetuning` entry, `strategy/<tag>` for a strategy rule, and `default` for the default rule. |
+| `optimizer` | `OptimizerSpec` | The optimizer of the claimed parameters. |
+| `scheduler` | `SchedulerSpec` | The scheduler of the claimed parameters. |
+| `selector` | `Selector` | The predicate that decides which parameters the rule claims. |
+| `tag` | `str \| None` | The tag of a strategy rule, or `None` for the other rules. |
 
-The base name of the groups of the rule: `<node>/<index>` for a `finetuning` entry, `strategy/<tag>` for a strategy rule, and `default` for the default rule.
+### {% badge kind="class" %}class{% /badge %} `SchedulerSpec` {% id="training_plan-Classes-SchedulerSpec" %}
 
-##### optimizer
-
-The optimizer of the claimed parameters.
-
-##### scheduler
-
-The scheduler of the claimed parameters.
-
-##### selector
-
-The predicate that decides which parameters the rule claims.
-
-##### tag
-
-The tag of a strategy rule, or `None` for the other rules.
-
-### SchedulerSpec
+```python
+class SchedulerSpec
+```
 
 The scheduler of one rule.
 
-#### Methods
+**Attributes**
 
-##### from_config
+| Name | Type | Description |
+| --- | --- | --- |
+| `key` | `str` | A JSON string of `name` and `params` with sorted keys. A value that JSON cannot encode goes into the string as its `repr`. Rules with the same optimizer name and the same `key` share one inner optimizer. The equality check of the dataclass ignores this field. |
+| `name` | `str` | The class name of the scheduler in the `SCHEDULERS` registry. |
+| `params` | `Params` | The scheduler parameters. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec-from_config" %}SchedulerSpec.from_config{% /link %} adds `T_max` when a `CosineAnnealingLR` config has no `T_max`. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec-from_config" %}`from_config`{% /link %} | Create the specification from a scheduler config. |
+
+#### {% badge kind="function" %}class method{% /badge %} `from_config` {% id="training_plan-Classes-SchedulerSpec-from_config" %}
 
 ```python
-def from_config(config: SchedulerConfig, total_epochs: int) -> SchedulerSpec:
+def from_config(config: SchedulerConfig, total_epochs: int) -> SchedulerSpec
 ```
 
 Create the specification from a scheduler config.
@@ -172,168 +195,177 @@ For `CosineAnnealingLR`, the method sets `T_max` to `total_epochs` when `params`
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `config` (`SchedulerConfig`): The scheduler config.
-- `total_epochs` (`int`): The number of training epochs, from `trainer.epochs`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `config` | `SchedulerConfig` | The scheduler config. | _required_ |
+| `total_epochs` | `int` | The number of training epochs, from `trainer.epochs`. | _required_ |
 
 **Returns**
 
-- `SchedulerSpec`: The name of `config`, a shallow copy of its `params` with the `T_max` default when the method adds one, and the `key`.
+| Type | Description |
+| --- | --- |
+| `SchedulerSpec` | The name of `config`, a shallow copy of its `params` with the `T_max` default when the method adds one, and the `key`. |
 
 **Raises**
 
-- `KeyError`: When the `SCHEDULERS` registry has no scheduler with the name of `config`.
+| Type | Description |
+| --- | --- |
+| `KeyError` | When the `SCHEDULERS` registry has no scheduler with the name of `config`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `Selector` {% id="training_plan-Classes-Selector" %}
 
-##### key
-
-A JSON string of `name` and `params` with sorted keys. A value that JSON cannot encode goes into the string as its `repr`. Rules with the same optimizer name and the same `key` share one inner optimizer. The equality check of the dataclass ignores this field.
-
-##### name
-
-The class name of the scheduler in the `SCHEDULERS` registry.
-
-##### params
-
-The scheduler parameters. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec-Methods-from_config" %}SchedulerSpec.from_config{% /link %} adds `T_max` when a `CosineAnnealingLR` config has no `T_max`.
-
-### Selector
+```python
+class Selector(Protocol)
+```
 
 A predicate that decides whether a rule claims a parameter.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-pattern_selector" %}pattern_selector{% /link %} builds a selector from the `parameters` patterns of a node `finetuning` entry. A training strategy gives its own selector in each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-StrategyRule" %}StrategyRule{% /link %}. A selector sees only the parameters that no earlier rule claimed.
 
-### StrategyRule
+### {% badge kind="class" %}class{% /badge %} `StrategyRule` {% id="training_plan-Classes-StrategyRule" %}
+
+```python
+class StrategyRule
+```
 
 A parameter-group rule that a training strategy contributes.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-Methods-rules" %}BaseTrainingStrategy.rules{% /link %} returns these rules. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} evaluates them in order, after the `finetuning` entries of every node and before the default rule. A rule visits every node before the next rule starts. It claims each parameter that its `selector` accepts and that no earlier rule claimed.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-rules" %}BaseTrainingStrategy.rules{% /link %} returns these rules. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} evaluates them in order, after the `finetuning` entries of every node and before the default rule. A rule visits every node before the next rule starts. It claims each parameter that its `selector` accepts and that no earlier rule claimed.
 
 The groups of a rule are named `strategy/<tag>`. A node with `freezing.active` gets its own group `strategy/<tag>/<node>`.
 
-#### Attributes
+**Attributes**
 
-##### optimizer
+| Name | Type | Description |
+| --- | --- | --- |
+| `optimizer` | `OptimizerConfig` | The optimizer of the claimed parameters. The plan uses it as it is and does not merge it with the base optimizer. |
+| `scheduler` | `SchedulerConfig \| None` | The scheduler of the claimed parameters. `None` uses the base scheduler of the strategy, or `trainer.scheduler` when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-get_base_configs" %}BaseTrainingStrategy.get_base_configs{% /link %} raises `NotImplementedError`. |
+| `selector` | `Selector` | The predicate that decides which parameters the rule claims. |
+| `tag` | `str` | The name of the rule. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-attach" %}BaseTrainingStrategy.attach{% /link %} receives the handles of the groups of the rule under this key. When the rule claims no parameter, the mapping has no entry for the tag. |
 
-The optimizer of the claimed parameters. The plan uses it as it is and does not merge it with the base optimizer.
+### {% badge kind="class" %}class{% /badge %} `TrainingPlan` {% id="training_plan-Classes-TrainingPlan" %}
 
-##### scheduler
-
-The scheduler of the claimed parameters. `None` uses the base scheduler of the strategy, or `trainer.scheduler` when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-Methods-get_base_configs" %}BaseTrainingStrategy.get_base_configs{% /link %} raises `NotImplementedError`.
-
-##### selector
-
-The predicate that decides which parameters the rule claims.
-
-##### tag
-
-The name of the rule. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-Methods-attach" %}BaseTrainingStrategy.attach{% /link %} receives the handles of the groups of the rule under this key. When the rule claims no parameter, the mapping has no entry for the tag.
-
-### TrainingPlan
+```python
+class TrainingPlan
+```
 
 The static partition of the model parameters into groups.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %} puts every parameter of every node into exactly one group, frozen parameters included. The only exception is a parameter that a legacy training strategy claims for its own optimizers.
 
-#### Attributes
+**Attributes**
 
-##### handles_by_node
+| Name | Type | Description |
+| --- | --- | --- |
+| `handles_by_node` | `Mapping[str, tuple[GroupHandle, ...]]` | For each node name, the handles of the groups that hold parameters of the node, in plan order. A node without a parameter in the plan has no entry. |
+| `handles_by_tag` | `Mapping[str, tuple[GroupHandle, ...]]` | For each strategy rule tag, the handles of the groups of the rule, in plan order. A tag whose rule claims no parameter has no entry. |
+| `inners` | `tuple[InnerSpec, ...]` | The specifications of the inner optimizers, in creation order. |
 
-For each node name, the handles of the groups that hold parameters of the node, in plan order. A node without a parameter in the plan has no entry.
+### {% badge kind="class" %}class{% /badge %} `TrainingPlanRuntime` {% id="training_plan-Classes-TrainingPlanRuntime" %}
 
-##### handles_by_tag
-
-For each strategy rule tag, the handles of the groups of the rule, in plan order. A tag whose rule claims no parameter has no entry.
-
-##### inners
-
-The specifications of the inner optimizers, in creation order.
-
-### TrainingPlanRuntime
+```python
+class TrainingPlanRuntime
+```
 
 The optimizers and schedulers that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-build_training_plan" %}build_training_plan{% /link %} creates.
 
 The runtime also gives access to a parameter group through its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-GroupHandle" %}GroupHandle{% /link %}. The freeze schedule and the training strategy use this access to change the options of their groups, such as the learning rate.
 
-#### Methods
+**Attributes**
 
-##### group
+| Name | Type | Description |
+| --- | --- | --- |
+| `inner_optimizers` | `tuple[Optimizer, ...]` | One optimizer for each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-InnerSpec" %}InnerSpec{% /link %} of the plan, in plan order. The optimizers of a legacy training strategy follow them. |
+| `members` | `tuple[LRScheduler \| ReduceLROnPlateau \| None, ...]` | The scheduler of each inner optimizer, in the same order. The entry is `None` for a legacy optimizer without a scheduler. |
+| `optimizer` | `Optimizer` | The optimizer that Lightning receives. It is the only inner optimizer, or a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.optimizers.composite_optimizer" scroll-to="composite_optimizer-Classes-CompositeOptimizer" %}CompositeOptimizer{% /link %} over all inner optimizers. |
+| `plan` | `TrainingPlan` | The plan of the runtime. |
+| `scheduler_configs` | `list[Any]` | The schedulers and scheduler configs that Lightning receives. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-build_training_plan" %}build_training_plan{% /link %} describes the entries. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlanRuntime-group" %}`group`{% /link %} | Return the parameter group at a handle. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlanRuntime-handles_for_node" %}`handles_for_node`{% /link %} | Return the handles of the groups of a node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlanRuntime-set_group_base_lr" %}`set_group_base_lr`{% /link %} | Set a new base learning rate for one parameter group. |
+
+#### {% badge kind="function" %}method{% /badge %} `group` {% id="training_plan-Classes-TrainingPlanRuntime-group" %}
 
 ```python
-def group(handle: GroupHandle) -> dict[str, Any]:
+def group(handle: GroupHandle) -> dict[str, Any]
 ```
 
 Return the parameter group at a handle.
 
-**Parameters**
+**Args**
 
-- `handle` (`GroupHandle`): The address of the group.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `handle` | `GroupHandle` | The address of the group. | _required_ |
 
 **Returns**
 
-- `dict[str, Any]`: The entry of `param_groups` in the inner optimizer. It is not a copy, so a change to it changes the optimizer.
+| Type | Description |
+| --- | --- |
+| `dict[str, Any]` | The entry of `param_groups` in the inner optimizer. It is not a copy, so a change to it changes the optimizer. |
 
-##### handles_for_node
+#### {% badge kind="function" %}method{% /badge %} `handles_for_node` {% id="training_plan-Classes-TrainingPlanRuntime-handles_for_node" %}
 
 ```python
-def handles_for_node(node_name: str) -> tuple[GroupHandle, ...]:
+def handles_for_node(node_name: str) -> tuple[GroupHandle, ...]
 ```
 
 Return the handles of the groups of a node.
 
-**Parameters**
+**Args**
 
-- `node_name` (`str`): The name of the node.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `node_name` | `str` | The name of the node. | _required_ |
 
 **Returns**
 
-- `tuple[GroupHandle, ...]`: The handles of the groups that hold parameters of the node, in plan order. The tuple is empty when no group holds a parameter of `node_name`.
+| Type | Description |
+| --- | --- |
+| `tuple[GroupHandle, ...]` | The handles of the groups that hold parameters of the node, in plan order. The tuple is empty when no group holds a parameter of `node_name`. |
 
-##### set_group_base_lr
+#### {% badge kind="function" %}method{% /badge %} `set_group_base_lr` {% id="training_plan-Classes-TrainingPlanRuntime-set_group_base_lr" %}
 
 ```python
-def set_group_base_lr(handle: GroupHandle, lr: float):
+def set_group_base_lr(handle: GroupHandle, lr: float)
 ```
 
 Set a new base learning rate for one parameter group.
 
 The method sets `lr` and `initial_lr` of the group. It also sets the entry of the group in the `base_lrs` of the member scheduler. For a `SequentialLR` or a `ChainedScheduler`, it sets the entry in each child scheduler. The next scheduler steps therefore start from the new rate. The method skips a scheduler without `base_lrs`, such as a `ReduceLROnPlateau`. When the inner optimizer has no scheduler, only the group changes.
 
-**Parameters**
+**Args**
 
-- `handle` (`GroupHandle`): The address of the group.
-- `lr` (`float`): The new base learning rate.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `handle` | `GroupHandle` | The address of the group. | _required_ |
+| `lr` | `float` | The new base learning rate. | _required_ |
 
-#### Attributes
+## Functions {% id="training_plan-Functions" %}
 
-##### inner_optimizers
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-build_training_plan" %}`build_training_plan`{% /link %} | Create the optimizers and the schedulers of a plan. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-merge_config_items" %}`merge_config_items`{% /link %} | Merge a finetuning override into a base optimizer or scheduler. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-pattern_selector" %}`pattern_selector`{% /link %} | Build a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-Selector" %}Selector{% /link %} from the patterns of a `finetuning` entry. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}`resolve_training_plan`{% /link %} | Resolve the parameter rules of a model into a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlan" %}TrainingPlan{% /link %}. |
 
-One optimizer for each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-InnerSpec" %}InnerSpec{% /link %} of the plan, in plan order. The optimizers of a legacy training strategy follow them.
-
-##### members
-
-The scheduler of each inner optimizer, in the same order. The entry is `None` for a legacy optimizer without a scheduler.
-
-##### optimizer
-
-The optimizer that Lightning receives. It is the only inner optimizer, or a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.optimizers.composite_optimizer" scroll-to="composite_optimizer-Classes-CompositeOptimizer" %}CompositeOptimizer{% /link %} over all inner optimizers.
-
-##### plan
-
-The plan of the runtime.
-
-##### scheduler_configs
-
-The schedulers and scheduler configs that Lightning receives. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-build_training_plan" %}build_training_plan{% /link %} describes the entries.
-
-## Functions
-
-### build_training_plan
+### {% badge kind="function" %}function{% /badge %} `build_training_plan` {% id="training_plan-Functions-build_training_plan" %}
 
 ```python
-def build_training_plan(plan: TrainingPlan, cfg: Config, main_metric_monitor: str | None, strategy: BaseTrainingStrategy | None = None) -> TrainingPlanRuntime:
+def build_training_plan(
+    plan: TrainingPlan,
+    cfg: Config,
+    main_metric_monitor: str | None,
+    strategy: BaseTrainingStrategy | None = None,
+) -> TrainingPlanRuntime
 ```
 
 Create the optimizers and the schedulers of a plan.
@@ -342,7 +374,7 @@ For each inner optimizer of the plan, the function creates the optimizer from th
 
 For each of these optimizers, the function also creates the member scheduler from the `SCHEDULERS` registry. A `SequentialLR` is the exception: the function creates it directly from torch. Its `params` give the `milestones`, the `last_epoch`, and the child schedulers, which come from the registry. A `ReduceLROnPlateau` monitors `main_metric_monitor` in `max` mode and `val/loss` in any other mode.
 
-The optimizers of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-Methods-opaque_inners" %}BaseTrainingStrategy.opaque_inners{% /link %} follow the optimizers of the plan. Only a legacy strategy returns such optimizers.
+The optimizers of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-opaque_inners" %}BaseTrainingStrategy.opaque_inners{% /link %} follow the optimizers of the plan. Only a legacy strategy returns such optimizers.
 
 With one optimizer in total, Lightning receives that optimizer and its scheduler:
 
@@ -361,26 +393,35 @@ In this case, the function reads only the `scheduler` and the `monitor` keys of 
 
 Each `frequency` above is `trainer.validation_interval`.
 
-**Parameters**
+**Args**
 
-- `plan` (`TrainingPlan`): The plan from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %}.
-- `cfg` (`Config`): The config. The function reads `trainer.validation_interval`.
-- `main_metric_monitor` (`str | None`): The logged name of the main metric, or `None` when the model has no main metric.
-- `strategy` (`BaseTrainingStrategy | None`): The training strategy, or `None`. The function reads its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-Methods-opaque_inners" %}BaseTrainingStrategy.opaque_inners{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `plan` | `TrainingPlan` | The plan from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Functions-resolve_training_plan" %}resolve_training_plan{% /link %}. | _required_ |
+| `cfg` | `Config` | The config. The function reads `trainer.validation_interval`. | _required_ |
+| `main_metric_monitor` | `str \| None` | The logged name of the main metric, or `None` when the model has no main metric. | _required_ |
+| `strategy` | `BaseTrainingStrategy \| None` | The training strategy, or `None`. The function reads its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-opaque_inners" %}BaseTrainingStrategy.opaque_inners{% /link %}. | `None` |
 
 **Returns**
 
-- `TrainingPlanRuntime`: The optimizers, the schedulers, and the scheduler configs for Lightning.
+| Type | Description |
+| --- | --- |
+| `TrainingPlanRuntime` | The optimizers, the schedulers, and the scheduler configs for Lightning. |
 
 **Raises**
 
-- `TypeError`: When a group option is not a key of the `defaults` of its optimizer.
-- `ValueError`: When a `ReduceLROnPlateau` in `max` mode has no `main_metric_monitor`.
+| Type | Description |
+| --- | --- |
+| `TypeError` | When a group option is not a key of the `defaults` of its optimizer. |
+| `ValueError` | When a `ReduceLROnPlateau` in `max` mode has no `main_metric_monitor`. |
 
-### merge_config_items
+### {% badge kind="function" %}function{% /badge %} `merge_config_items` {% id="training_plan-Functions-merge_config_items" %}
 
 ```python
-def merge_config_items(base: OptimizerConfig | SchedulerConfig, override: FinetuningOptimizerConfig | FinetuningSchedulerConfig | None) -> OptimizerConfig | SchedulerConfig:
+def merge_config_items(
+    base: OptimizerConfig | SchedulerConfig,
+    override: FinetuningOptimizerConfig | FinetuningSchedulerConfig | None,
+) -> OptimizerConfig | SchedulerConfig
 ```
 
 Merge a finetuning override into a base optimizer or scheduler.
@@ -409,19 +450,23 @@ OptimizerConfig(name='Adam', params={'lr': 0.001})
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `base` (`OptimizerConfig | SchedulerConfig`): The base config: `trainer.optimizer`, `trainer.scheduler`, or a base config of the training strategy.
-- `override` (`FinetuningOptimizerConfig | FinetuningSchedulerConfig | None`): The override of a node `finetuning` entry, or `None`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `base` | `OptimizerConfig \| SchedulerConfig` | The base config: `trainer.optimizer`, `trainer.scheduler`, or a base config of the training strategy. | _required_ |
+| `override` | `FinetuningOptimizerConfig \| FinetuningSchedulerConfig \| None` | The override of a node `finetuning` entry, or `None`. | _required_ |
 
 **Returns**
 
-- `OptimizerConfig | SchedulerConfig`: A new config of the type of `base`, so its `name` is never `None`. The arguments do not change.
+| Type | Description |
+| --- | --- |
+| `OptimizerConfig \| SchedulerConfig` | A new config of the type of `base`, so its `name` is never `None`. The arguments do not change. |
 
-### pattern_selector
+### {% badge kind="function" %}function{% /badge %} `pattern_selector` {% id="training_plan-Functions-pattern_selector" %}
 
 ```python
-def pattern_selector(patterns: Sequence[ParameterPattern]) -> Selector:
+def pattern_selector(patterns: Sequence[ParameterPattern]) -> Selector
 ```
 
 Build a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-Selector" %}Selector{% /link %} from the patterns of a `finetuning` entry.
@@ -441,18 +486,26 @@ False
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `patterns` (`Sequence[ParameterPattern]`): The patterns. An empty sequence gives a selector that accepts no parameter.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `patterns` | `Sequence[ParameterPattern]` | The patterns. An empty sequence gives a selector that accepts no parameter. | _required_ |
 
 **Returns**
 
-- `Selector`: A function with the arguments of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-Selector-Methods-__call__" %}Selector.__call__{% /link %}. It returns `True` when a pattern matches the parameter.
+| Type | Description |
+| --- | --- |
+| `Selector` | A function with the arguments of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-Selector-__call__" %}Selector.__call__{% /link %}. It returns `True` when a pattern matches the parameter. |
 
-### resolve_training_plan
+### {% badge kind="function" %}function{% /badge %} `resolve_training_plan` {% id="training_plan-Functions-resolve_training_plan" %}
 
 ```python
-def resolve_training_plan(cfg: Config, nodes: Nodes, strategy: BaseTrainingStrategy | None = None) -> TrainingPlan:
+def resolve_training_plan(
+    cfg: Config,
+    nodes: Nodes,
+    strategy: BaseTrainingStrategy | None = None,
+) -> TrainingPlan
 ```
 
 Resolve the parameter rules of a model into a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-TrainingPlan" %}TrainingPlan{% /link %}.
@@ -475,23 +528,29 @@ The groups get these names:
 - A node with `freezing.active` gets its own strategy and default groups, `strategy/<tag>/<node>` and `default/<node>`. The `lr_after_unfreeze` rate of the node therefore changes no group of another node.
 - Without a strategy, when any node has `finetuning` entries, every node gets its own default group `default/<node>`.
 
-Rules with the same optimizer name and the same {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec-Attributes-key" %}SchedulerSpec.key{% /link %} share one inner optimizer.
+Rules with the same optimizer name and the same {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec" %}SchedulerSpec.key{% /link %} share one inner optimizer.
 
-The base optimizer and scheduler are `trainer.optimizer` and `trainer.scheduler`. With a strategy, they come from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-Methods-get_base_configs" %}BaseTrainingStrategy.get_base_configs{% /link %}, unless that method raises `NotImplementedError`.
+The base optimizer and scheduler are `trainer.optimizer` and `trainer.scheduler`. With a strategy, they come from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-get_base_configs" %}BaseTrainingStrategy.get_base_configs{% /link %}, unless that method raises `NotImplementedError`.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec-Methods-from_config" %}SchedulerSpec.from_config{% /link %} logs a warning for each `CosineAnnealingLR` rule whose `T_max` is missing or differs from `trainer.epochs`.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.training_plan" scroll-to="training_plan-Classes-SchedulerSpec-from_config" %}SchedulerSpec.from_config{% /link %} logs a warning for each `CosineAnnealingLR` rule whose `T_max` is missing or differs from `trainer.epochs`.
 
-**Parameters**
+**Args**
 
-- `cfg` (`Config`): The config. The function reads `trainer.epochs`, `trainer.optimizer`, and `trainer.scheduler`.
-- `nodes` (`Nodes`): The nodes of the model. The function reads the `name`, `module`, `finetuning`, and `unfreeze_after` of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}NodeWrapper{% /link %}.
-- `strategy` (`BaseTrainingStrategy | None`): The training strategy, or `None`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `cfg` | `Config` | The config. The function reads `trainer.epochs`, `trainer.optimizer`, and `trainer.scheduler`. | _required_ |
+| `nodes` | `Nodes` | The nodes of the model. The function reads the `name`, `module`, `finetuning`, and `unfreeze_after` of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}NodeWrapper{% /link %}. | _required_ |
+| `strategy` | `BaseTrainingStrategy \| None` | The training strategy, or `None`. | `None` |
 
 **Returns**
 
-- `TrainingPlan`: The plan.
+| Type | Description |
+| --- | --- |
+| `TrainingPlan` | The plan. |
 
 **Raises**
 
-- `ValueError`: When a `finetuning` entry claims no parameter, for example because earlier entries claimed all its matches. Also when a legacy strategy claims a parameter that a `finetuning` entry claimed.
-- `KeyError`: When an optimizer or a scheduler name is not in its registry.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When a `finetuning` entry claims no parameter, for example because earlier entries claimed all its matches. Also when a legacy strategy claims a parameter that a `finetuning` entry claimed. |
+| `KeyError` | When an optimizer or a scheduler name is not in its registry. |

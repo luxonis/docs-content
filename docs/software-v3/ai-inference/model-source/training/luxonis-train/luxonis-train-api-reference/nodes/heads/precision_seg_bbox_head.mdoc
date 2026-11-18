@@ -10,9 +10,17 @@ Python API: `luxonis_train.nodes.heads.precision_seg_bbox_head`
 
 The YOLOv8 instance segmentation head, which predicts mask coefficients over a shared set of prototypes.
 
-## Classes
+## Classes {% id="precision_seg_bbox_head-Classes" %}
 
-### PrecisionSegmentBBoxHead
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_seg_bbox_head" scroll-to="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead" %}`PrecisionSegmentBBoxHead`{% /link %} | Precision instance segmentation and detection head. |
+
+### {% badge kind="class" %}class{% /badge %} `PrecisionSegmentBBoxHead` {% id="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead" %}
+
+```python
+class PrecisionSegmentBBoxHead(PrecisionBBoxHead)
+```
 
 Precision instance segmentation and detection head.
 
@@ -70,84 +78,32 @@ A node entry in the `model.nodes` section of a config:
   - Visualizers: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.instance_segmentation_visualizer" scroll-to="instance_segmentation_visualizer-Classes-InstanceSegmentationVisualizer" %}InstanceSegmentationVisualizer{% /link %}
   - Export parser: `YOLOExtendedParser`
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `parser` | `str` |  |
+| `proto` |  |  |
+| `segmentation_heads` |  |  |
+
+**Properties**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_seg_bbox_head" scroll-to="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead-export_output_names" %}`export_output_names`{% /link %} | `list[str] \| None` | The names of the outputs of the exported model. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_seg_bbox_head" scroll-to="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead-__init__" %}`__init__`{% /link %} | Initialize the mask branches and the prototype generator. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_seg_bbox_head" scroll-to="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead-forward" %}`forward`{% /link %} | Run the branches and return the packet of the current mode. |
+
+#### {% badge kind="data" %}property{% /badge %} `export_output_names` {% id="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead-export_output_names" %}
 
 ```python
-def __init__(n_heads: Literal[2, 3, 4] = 3, n_masks: int = 32, n_proto: int = 64, conf_thres: float = 0.25, iou_thres: float = 0.45, max_det: int = 300, **kwargs):
+export_output_names: list[str] | None
 ```
-
-Initialize the mask branches and the prototype generator.
-
-The parent class builds the box branches. The mask branch of each scale has two `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers with batch norm and SiLU. A `1x1` convolution with `n_masks` output channels follows them. The hidden width of every mask branch is the larger of `n_masks` and `in_channels[0] // 4`. `in_channels[0]` is the channel count of the first scale. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SegProto" %}SegProto{% /link %} reads the feature map of the first scale too.
-
-**Parameters**
-
-- `n_heads` (`Literal[2, 3, 4]`): Number of scales. The head reads the last `n_heads` outputs of the input node. An `attach_index` param replaces this selection. It must select a range or `"all"`. An integer index makes the constructor raise `TypeError`. When the head gets fewer outputs, it logs a warning and uses that number. When an `attach_index` selects more outputs, the constructor raises `ValueError`. Defaults to `3`.
-- `n_masks` (`int`): Number of prototype masks. It is also the number of mask coefficients of each anchor point. Defaults to `32`.
-- `n_proto` (`int`): Number of hidden channels of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SegProto" %}SegProto{% /link %} prototype generator. Defaults to `64`.
-- `conf_thres` (`float`): NMS keeps only the boxes whose maximum class score is above this value. The value must be in `[0, 1]`. Defaults to `0.25`.
-- `iou_thres` (`float`): NMS removes a box when its IoU with a box of the same class and a higher score is above this value. The value must be in `[0, 1]`. Defaults to `0.45`.
-- `max_det` (`int`): Maximum number of boxes that NMS keeps for each image. Defaults to `300`.
-- `**kwargs`: Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_bbox_head" scroll-to="precision_bbox_head-Classes-PrecisionBBoxHead" %}PrecisionBBoxHead{% /link %}, such as `reg_max`, and for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold `original_in_shape`, the input sizes through `input_shapes` or `in_sizes`, and the class count through `n_classes` or `dataset_metadata`.
-
-##### forward
-
-```python
-def forward(inputs: list[Tensor]) -> Packet[Tensor]:
-```
-
-Run the branches and return the packet of the current mode.
-
-Each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-PreciseDecoupledBlock" %}PreciseDecoupledBlock{% /link %} returns the features, the class logits, and the distance bin logits of one scale. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SegProto" %}SegProto{% /link %} builds the prototypes from the first feature map. The mask branch of each scale predicts the mask coefficients of its anchor points. Export mode has priority over training mode. The packet depends on the mode:
-
-- Export mode: `"boundingbox"` holds one map of shape `[B, 5 + n_classes, H_i, W_i]` for each scale. Its channels are the distances `(l, t, r, b)` in stride units, the maximum class score, and the class scores. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DFL" %}DFL{% /link %} decodes the distances when `reg_max` is above `1`. The scores are sigmoid probabilities. `"masks"` holds the mask coefficients of shape `[B, n_masks, H_i, W_i]` for each scale. `"prototypes"` holds the prototypes of shape `[B, n_masks, 2 * H_0, 2 * W_0]`.
-- Training mode: `"features"` holds the regression and class logits of shape `[B, 4 * reg_max + n_classes, H_i, W_i]` for each scale. `"prototypes"` is as in export mode. `"mask_coefficients"` holds the coefficients of all `N` anchor points, of shape `[B, n_masks, N]`, where *N* = ∑i*H*i*W*i.
-- Evaluation mode: the keys of training mode and the NMS results. `"boundingbox"` holds a tensor of shape `[M_i, 6]` for each image. Each row is `[x1, y1, x2, y2, score, class]`, with the corners in the pixels of the model input image. `"instance_segmentation"` holds the masks of these boxes, of shape `[M_i, H, W]`, with the values `0` and `1`. `H` and `W` come from `original_in_shape`. For an image without boxes, `M_i` is `0` and the mask tensor has the dtype `uint8`. After a call to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_detection_head" scroll-to="base_detection_head-Classes-BaseDetectionHead-Methods-request_detections_pre_nms" %}BaseDetectionHead.request_detections_pre_nms{% /link %}, the packet also holds the NMS input `"detections_pre_nms"`, of shape `[B, N, 5 + n_classes + n_masks]`.
-
-{% alert status="info" title="Example" %}
-A new head is in training mode:
-
-```pycon
->>> import torch
->>> from torch import Size
->>> from luxonis_train.nodes import PrecisionSegmentBBoxHead
->>> sizes = [Size([1, 8, 16, 16]), Size([1, 16, 8, 8])]
->>> head = PrecisionSegmentBBoxHead(
-...     n_heads=2,
-...     n_masks=4,
-...     n_proto=8,
-...     n_classes=2,
-...     input_shapes=[{"features": sizes}],
-...     original_in_shape=Size([3, 64, 64]),
-... )
->>> out = head([torch.zeros(size) for size in sizes])
->>> out["prototypes"].shape, out["mask_coefficients"].shape
-(torch.Size([1, 4, 32, 32]), torch.Size([1, 4, 320]))
-```
-
-For zero inputs, a new head gives each class a score below `conf_thres`. In evaluation mode, NMS thus keeps no box and no mask:
-
-```pycon
->>> out = head.eval()([torch.zeros(size) for size in sizes])
->>> boxes, masks = out["boundingbox"], out["instance_segmentation"]
->>> boxes[0].shape, masks[0].shape
-(torch.Size([0, 6]), torch.Size([0, 64, 64]))
-```
-{% /alert %}
-
-**Parameters**
-
-- `inputs` (`list[Tensor]`): One feature map for each scale, of shape `[B, C_i, H_i, W_i]`. `H_0` and `W_0` are the height and the width of the first map.
-
-**Returns**
-
-- `Packet[Tensor]`: The packet of the current mode, with the keys that the description gives.
-
-#### Attributes
-
-##### export_output_names
 
 The names of the outputs of the exported model.
 
@@ -183,24 +139,110 @@ A head with two scales gives five default names. The example turns the logger of
 ```
 {% /alert %}
 
-##### parser
-
-
-
-##### proto
-
-
-
-##### segmentation_heads
-
-
-
-## Functions
-
-### refine_and_apply_masks
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead-__init__" %}
 
 ```python
-def refine_and_apply_masks(mask_prototypes: Tensor, predicted_masks: Tensor, bounding_boxes: Tensor, height: int, width: int, upsample: bool = False) -> Tensor:
+def __init__(
+    n_heads: Literal[2, 3, 4] = 3,
+    n_masks: int = 32,
+    n_proto: int = 64,
+    conf_thres: float = 0.25,
+    iou_thres: float = 0.45,
+    max_det: int = 300,
+    **kwargs,
+)
+```
+
+Initialize the mask branches and the prototype generator.
+
+The parent class builds the box branches. The mask branch of each scale has two `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers with batch norm and SiLU. A `1x1` convolution with `n_masks` output channels follows them. The hidden width of every mask branch is the larger of `n_masks` and `in_channels[0] // 4`. `in_channels[0]` is the channel count of the first scale. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SegProto" %}SegProto{% /link %} reads the feature map of the first scale too.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `n_heads` | `Literal[2, 3, 4]` | Number of scales. The head reads the last `n_heads` outputs of the input node. An `attach_index` param replaces this selection. It must select a range or `"all"`. An integer index makes the constructor raise `TypeError`. When the head gets fewer outputs, it logs a warning and uses that number. When an `attach_index` selects more outputs, the constructor raises `ValueError`. Defaults to `3`. | `3` |
+| `n_masks` | `int` | Number of prototype masks. It is also the number of mask coefficients of each anchor point. Defaults to `32`. | `32` |
+| `n_proto` | `int` | Number of hidden channels of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SegProto" %}SegProto{% /link %} prototype generator. Defaults to `64`. | `64` |
+| `conf_thres` | `float` | NMS keeps only the boxes whose maximum class score is above this value. The value must be in `[0, 1]`. Defaults to `0.25`. | `0.25` |
+| `iou_thres` | `float` | NMS removes a box when its IoU with a box of the same class and a higher score is above this value. The value must be in `[0, 1]`. Defaults to `0.45`. | `0.45` |
+| `max_det` | `int` | Maximum number of boxes that NMS keeps for each image. Defaults to `300`. | `300` |
+| `**kwargs` |  | Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_bbox_head" scroll-to="precision_bbox_head-Classes-PrecisionBBoxHead" %}PrecisionBBoxHead{% /link %}, such as `reg_max`, and for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold `original_in_shape`, the input sizes through `input_shapes` or `in_sizes`, and the class count through `n_classes` or `dataset_metadata`. |  |
+
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="precision_seg_bbox_head-Classes-PrecisionSegmentBBoxHead-forward" %}
+
+```python
+def forward(inputs: list[Tensor]) -> Packet[Tensor]
+```
+
+Run the branches and return the packet of the current mode.
+
+Each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-PreciseDecoupledBlock" %}PreciseDecoupledBlock{% /link %} returns the features, the class logits, and the distance bin logits of one scale. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-SegProto" %}SegProto{% /link %} builds the prototypes from the first feature map. The mask branch of each scale predicts the mask coefficients of its anchor points. Export mode has priority over training mode. The packet depends on the mode:
+
+- Export mode: `"boundingbox"` holds one map of shape `[B, 5 + n_classes, H_i, W_i]` for each scale. Its channels are the distances `(l, t, r, b)` in stride units, the maximum class score, and the class scores. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DFL" %}DFL{% /link %} decodes the distances when `reg_max` is above `1`. The scores are sigmoid probabilities. `"masks"` holds the mask coefficients of shape `[B, n_masks, H_i, W_i]` for each scale. `"prototypes"` holds the prototypes of shape `[B, n_masks, 2 * H_0, 2 * W_0]`.
+- Training mode: `"features"` holds the regression and class logits of shape `[B, 4 * reg_max + n_classes, H_i, W_i]` for each scale. `"prototypes"` is as in export mode. `"mask_coefficients"` holds the coefficients of all `N` anchor points, of shape `[B, n_masks, N]`, where *N* = ∑i*H*i*W*i.
+- Evaluation mode: the keys of training mode and the NMS results. `"boundingbox"` holds a tensor of shape `[M_i, 6]` for each image. Each row is `[x1, y1, x2, y2, score, class]`, with the corners in the pixels of the model input image. `"instance_segmentation"` holds the masks of these boxes, of shape `[M_i, H, W]`, with the values `0` and `1`. `H` and `W` come from `original_in_shape`. For an image without boxes, `M_i` is `0` and the mask tensor has the dtype `uint8`. After a call to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.base_detection_head" scroll-to="base_detection_head-Classes-BaseDetectionHead-request_detections_pre_nms" %}BaseDetectionHead.request_detections_pre_nms{% /link %}, the packet also holds the NMS input `"detections_pre_nms"`, of shape `[B, N, 5 + n_classes + n_masks]`.
+
+{% alert status="info" title="Example" %}
+A new head is in training mode:
+
+```pycon
+>>> import torch
+>>> from torch import Size
+>>> from luxonis_train.nodes import PrecisionSegmentBBoxHead
+>>> sizes = [Size([1, 8, 16, 16]), Size([1, 16, 8, 8])]
+>>> head = PrecisionSegmentBBoxHead(
+...     n_heads=2,
+...     n_masks=4,
+...     n_proto=8,
+...     n_classes=2,
+...     input_shapes=[{"features": sizes}],
+...     original_in_shape=Size([3, 64, 64]),
+... )
+>>> out = head([torch.zeros(size) for size in sizes])
+>>> out["prototypes"].shape, out["mask_coefficients"].shape
+(torch.Size([1, 4, 32, 32]), torch.Size([1, 4, 320]))
+```
+
+For zero inputs, a new head gives each class a score below `conf_thres`. In evaluation mode, NMS thus keeps no box and no mask:
+
+```pycon
+>>> out = head.eval()([torch.zeros(size) for size in sizes])
+>>> boxes, masks = out["boundingbox"], out["instance_segmentation"]
+>>> boxes[0].shape, masks[0].shape
+(torch.Size([0, 6]), torch.Size([0, 64, 64]))
+```
+{% /alert %}
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `list[Tensor]` | One feature map for each scale, of shape `[B, C_i, H_i, W_i]`. `H_0` and `W_0` are the height and the width of the first map. | _required_ |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `Packet[Tensor]` | The packet of the current mode, with the keys that the description gives. |
+
+## Functions {% id="precision_seg_bbox_head-Functions" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.precision_seg_bbox_head" scroll-to="precision_seg_bbox_head-Functions-refine_and_apply_masks" %}`refine_and_apply_masks`{% /link %} | Build the mask of each detection and crop it to its box. |
+
+### {% badge kind="function" %}function{% /badge %} `refine_and_apply_masks` {% id="precision_seg_bbox_head-Functions-refine_and_apply_masks" %}
+
+```python
+def refine_and_apply_masks(
+    mask_prototypes: Tensor,
+    predicted_masks: Tensor,
+    bounding_boxes: Tensor,
+    height: int,
+    width: int,
+    upsample: bool = False,
+) -> Tensor
 ```
 
 Build the mask of each detection and crop it to its box.
@@ -227,15 +269,19 @@ torch.Size([1, 8, 8])
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `mask_prototypes` (`Tensor`): The prototype masks, of shape `[n_masks, h, w]`.
-- `predicted_masks` (`Tensor`): The mask coefficients of each detection, of shape `[N, n_masks]`.
-- `bounding_boxes` (`Tensor`): The `xyxy` box of each detection, in the pixels of the `height` by `width` image, of shape `[N, 4]`.
-- `height` (`int`): The image height, in pixels.
-- `width` (`int`): The image width, in pixels.
-- `upsample` (`bool`): Whether to resize the masks to `height` by `width`. Defaults to `False`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `mask_prototypes` | `Tensor` | The prototype masks, of shape `[n_masks, h, w]`. | _required_ |
+| `predicted_masks` | `Tensor` | The mask coefficients of each detection, of shape `[N, n_masks]`. | _required_ |
+| `bounding_boxes` | `Tensor` | The `xyxy` box of each detection, in the pixels of the `height` by `width` image, of shape `[N, 4]`. | _required_ |
+| `height` | `int` | The image height, in pixels. | _required_ |
+| `width` | `int` | The image width, in pixels. | _required_ |
+| `upsample` | `bool` | Whether to resize the masks to `height` by `width`. Defaults to `False`. | `False` |
 
 **Returns**
 
-- `Tensor`: A float tensor of masks with the values `0` and `1`. Its shape is `[N, height, width]` with `upsample`, and `[N, h, w]` without it. When `predicted_masks` or `bounding_boxes` has no rows, the function returns a `uint8` tensor of shape `[0, height, width]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A float tensor of masks with the values `0` and `1`. Its shape is `[N, height, width]` with `upsample`, and `[N, h, w]` without it. When `predicted_masks` or `bounding_boxes` has no rows, the function returns a `uint8` tensor of shape `[0, height, width]`. |

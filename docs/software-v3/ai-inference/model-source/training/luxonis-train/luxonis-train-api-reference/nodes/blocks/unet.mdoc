@@ -10,9 +10,26 @@ Python API: `luxonis_train.nodes.blocks.unet`
 
 The encoder and decoder blocks of a U-Net, with and without skip connections.
 
-## Classes
+## Classes {% id="unet-Classes" %}
 
-### BaseDecoder
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-BaseDecoder" %}`BaseDecoder`{% /link %} | Base class of a decoder that mirrors {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %}. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-BaseDecoderBlock" %}`BaseDecoderBlock`{% /link %} | Base class of a decoder step: an {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} and a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %}. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-EncoderBlock" %}`EncoderBlock`{% /link %} | Encoder step of an optional `2x2` max pool and a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %}. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoder" %}`SimpleDecoder`{% /link %} | Decoder of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoderBlock" %}SimpleDecoderBlock{% /link %} steps, without skip connections. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoderBlock" %}`SimpleDecoderBlock`{% /link %} | Decoder step without a skip connection. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}`SimpleEncoder`{% /link %} | Encoder of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-EncoderBlock" %}EncoderBlock{% /link %} steps that returns the last feature map. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoder" %}`UNetDecoder`{% /link %} | Decoder of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoderBlock" %}UNetDecoderBlock{% /link %} steps with skip connections. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoderBlock" %}`UNetDecoderBlock`{% /link %} | Decoder step with a skip connection from the encoder. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetEncoder" %}`UNetEncoder`{% /link %} | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %} that returns the feature map of every step. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}`UpBlock`{% /link %} | Upsampling by `stride`, followed by a `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %}. |
+
+### {% badge kind="class" %}class{% /badge %} `BaseDecoder` {% id="unet-Classes-BaseDecoder" %}
+
+```python
+class BaseDecoder(nn.Module)
+```
 
 Base class of a decoder that mirrors {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %}.
 
@@ -20,72 +37,101 @@ The decoder adds `1` in front of the encoder multipliers and walks the list back
 
 Every step uses `"simple_upsample"` with `align_corners=True`, and a batch norm in its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. The class defines no `forward`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoder" %}SimpleDecoder{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoder" %}UNetDecoder{% /link %} add it.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `blocks` | The decoder steps, from the smallest size to the largest. |
+| `final_conv` | The `3x3` output convolution. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-BaseDecoder-__init__" %}`__init__`{% /link %} | Build the decoder steps and the output convolution. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-BaseDecoder-__init__" %}
 
 ```python
-def __init__(base_width: int, out_channels: int, encoder_width_multipliers: list[float], n_convolutions: int, block: type[SimpleDecoderBlock | UNetDecoderBlock]):
+def __init__(
+    base_width: int,
+    out_channels: int,
+    encoder_width_multipliers: list[float],
+    n_convolutions: int,
+    block: type[SimpleDecoderBlock | UNetDecoderBlock],
+)
 ```
 
 Build the decoder steps and the output convolution.
 
-**Parameters**
+**Args**
 
-- `base_width` (`int`): The `base_hidden_channels` of the encoder.
-- `out_channels` (`int`): The number of output channels.
-- `encoder_width_multipliers` (`list[float]`): The `width_multipliers` of the encoder.
-- `n_convolutions` (`int`): The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack of each step.
-- `block` (`type[SimpleDecoderBlock | UNetDecoderBlock]`): The class of the decoder steps.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `base_width` | `int` | The `base_hidden_channels` of the encoder. | _required_ |
+| `out_channels` | `int` | The number of output channels. | _required_ |
+| `encoder_width_multipliers` | `list[float]` | The `width_multipliers` of the encoder. | _required_ |
+| `n_convolutions` | `int` | The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack of each step. | _required_ |
+| `block` | `type[SimpleDecoderBlock \| UNetDecoderBlock]` | The class of the decoder steps. | _required_ |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `BaseDecoderBlock` {% id="unet-Classes-BaseDecoderBlock" %}
 
-##### blocks
-
-The decoder steps, from the smallest size to the largest.
-
-##### final_conv
-
-The `3x3` output convolution.
-
-### BaseDecoderBlock
+```python
+class BaseDecoderBlock(nn.Module)
+```
 
 Base class of a decoder step: an {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} and a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %}.
 
 The class defines no `forward`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoderBlock" %}SimpleDecoderBlock{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoderBlock" %}UNetDecoderBlock{% /link %} add it.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `conv` | The convolution stack after the upsampling. |
+| `up` | The block that upsamples the input. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-BaseDecoderBlock-__init__" %}`__init__`{% /link %} | Build the upsampling block and the convolution stack. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-BaseDecoderBlock-__init__" %}
 
 ```python
-def __init__(in_channels: int, out_channels: int, conv_in_channels: int, kernel_size: int, use_norm: bool, align_corners: bool, upsample_mode: Literal['simple_upsample', 'conv_upsample', 'conv_transpose'], n_repeats: int):
+def __init__(
+    in_channels: int,
+    out_channels: int,
+    conv_in_channels: int,
+    kernel_size: int,
+    use_norm: bool,
+    align_corners: bool,
+    upsample_mode: Literal['simple_upsample', 'conv_upsample', 'conv_transpose'],
+    n_repeats: int,
+)
 ```
 
 Build the upsampling block and the convolution stack.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `out_channels` (`int`): The number of output channels of the upsampling block and of the stack.
-- `conv_in_channels` (`int`): The number of input channels of the stack.
-- `kernel_size` (`int`): The kernel size of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. Only `"conv_transpose"` uses it.
-- `use_norm` (`bool`): Whether the `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} has a batch norm. The stack always has batch norms.
-- `align_corners` (`bool`): The `align_corners` option of the interpolation in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}.
-- `upsample_mode` (`Literal['simple_upsample', 'conv_upsample', 'conv_transpose']`): The upsampling method of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. The factor is `2`.
-- `n_repeats` (`int`): The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `out_channels` | `int` | The number of output channels of the upsampling block and of the stack. | _required_ |
+| `conv_in_channels` | `int` | The number of input channels of the stack. | _required_ |
+| `kernel_size` | `int` | The kernel size of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. Only `"conv_transpose"` uses it. | _required_ |
+| `use_norm` | `bool` | Whether the `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} has a batch norm. The stack always has batch norms. | _required_ |
+| `align_corners` | `bool` | The `align_corners` option of the interpolation in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. | _required_ |
+| `upsample_mode` | `Literal['simple_upsample', 'conv_upsample', 'conv_transpose']` | The upsampling method of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. The factor is `2`. | _required_ |
+| `n_repeats` | `int` | The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack. | _required_ |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `EncoderBlock` {% id="unet-Classes-EncoderBlock" %}
 
-##### conv
-
-The convolution stack after the upsampling.
-
-##### up
-
-The block that upsamples the input.
-
-### EncoderBlock
+```python
+class EncoderBlock(nn.Sequential)
+```
 
 Encoder step of an optional `2x2` max pool and a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %}.
 
@@ -101,108 +147,167 @@ torch.Size([1, 8, 16, 16])
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-EncoderBlock-__init__" %}`__init__`{% /link %} | Build the pooling and the convolution stack. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-EncoderBlock-__init__" %}
 
 ```python
-def __init__(in_channels: int, out_channels: int, n_repeats: int, *, max_pool: bool = True):
+def __init__(
+    in_channels: int,
+    out_channels: int,
+    n_repeats: int,
+    *,
+    max_pool: bool = True,
+)
 ```
 
 Build the pooling and the convolution stack.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `out_channels` (`int`): The number of output channels.
-- `n_repeats` (`int`): The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack.
-- `max_pool` (`bool`): Whether a `2x2` max pool with stride `2` halves the size before the stack. Otherwise the step keeps the size.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `out_channels` | `int` | The number of output channels. | _required_ |
+| `n_repeats` | `int` | The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack. | _required_ |
+| `max_pool` | `bool` | Whether a `2x2` max pool with stride `2` halves the size before the stack. Otherwise the step keeps the size. | `True` |
 
-### SimpleDecoder
+### {% badge kind="class" %}class{% /badge %} `SimpleDecoder` {% id="unet-Classes-SimpleDecoder" %}
+
+```python
+class SimpleDecoder(BaseDecoder)
+```
 
 Decoder of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoderBlock" %}SimpleDecoderBlock{% /link %} steps, without skip connections.
 
 The decoder takes the output of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %} whose `base_hidden_channels` equals `base_width` and whose multipliers are the same. It restores the input size of the encoder when that size is divisible by 2n, where *n* is the number of multipliers. The example of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %} shows the pair.
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoder-__init__" %}`__init__`{% /link %} | Build the decoder steps and the output convolution. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoder-forward" %}`forward`{% /link %} | Run the decoder steps and the output convolution. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-SimpleDecoder-__init__" %}
 
 ```python
-def __init__(base_width: int, out_channels: int, encoder_width_multipliers: list[float], n_convolutions: int = 2):
+def __init__(
+    base_width: int,
+    out_channels: int,
+    encoder_width_multipliers: list[float],
+    n_convolutions: int = 2,
+)
 ```
 
 Build the decoder steps and the output convolution.
 
-**Parameters**
+**Args**
 
-- `base_width` (`int`): The `base_hidden_channels` of the encoder.
-- `out_channels` (`int`): The number of output channels.
-- `encoder_width_multipliers` (`list[float]`): The `width_multipliers` of the encoder.
-- `n_convolutions` (`int`): The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack of each step.
-- `block`: The class of the decoder steps.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `base_width` | `int` | The `base_hidden_channels` of the encoder. | _required_ |
+| `out_channels` | `int` | The number of output channels. | _required_ |
+| `encoder_width_multipliers` | `list[float]` | The `width_multipliers` of the encoder. | _required_ |
+| `n_convolutions` | `int` | The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack of each step. | `2` |
+| `block` |  | The class of the decoder steps. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="unet-Classes-SimpleDecoder-forward" %}
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Run the decoder steps and the output convolution.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The output of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %}, of shape `[B, C, h, w]`, with *C* = ⌊*m*⋅*w*b⌋. Here *m* is the last multiplier and *w*b is `base_width`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The output of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %}, of shape `[B, C, h, w]`, with *C* = ⌊*m*⋅*w*b⌋. Here *m* is the last multiplier and *w*b is `base_width`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The output of shape `[B, out_channels, h * 2^n, w * 2^n]`, where `n` is the number of multipliers.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The output of shape `[B, out_channels, h * 2^n, w * 2^n]`, where `n` is the number of multipliers. |
 
-### SimpleDecoderBlock
+### {% badge kind="class" %}class{% /badge %} `SimpleDecoderBlock` {% id="unet-Classes-SimpleDecoderBlock" %}
+
+```python
+class SimpleDecoderBlock(BaseDecoderBlock)
+```
 
 Decoder step without a skip connection.
 
 The step upsamples the input by `2` and runs the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %} on the result.
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoderBlock-__init__" %}`__init__`{% /link %} | Build the upsampling block and the convolution stack. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleDecoderBlock-forward" %}`forward`{% /link %} | Upsample the input and run the convolution stack. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-SimpleDecoderBlock-__init__" %}
 
 ```python
-def __init__(in_channels: int, out_channels: int, kernel_size: int, use_norm: bool, align_corners: bool, upsample_mode: Literal['simple_upsample', 'conv_upsample', 'conv_transpose'], n_repeats: int):
+def __init__(
+    in_channels: int,
+    out_channels: int,
+    kernel_size: int,
+    use_norm: bool,
+    align_corners: bool,
+    upsample_mode: Literal['simple_upsample', 'conv_upsample', 'conv_transpose'],
+    n_repeats: int,
+)
 ```
 
 Build the upsampling block and the convolution stack.
 
 The stack maps `out_channels` channels to `out_channels`.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `out_channels` (`int`): The number of output channels.
-- `kernel_size` (`int`): The kernel size of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. Only `"conv_transpose"` uses it.
-- `use_norm` (`bool`): Whether the `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} has a batch norm.
-- `align_corners` (`bool`): The `align_corners` option of the interpolation in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}.
-- `upsample_mode` (`Literal['simple_upsample', 'conv_upsample', 'conv_transpose']`): The upsampling method of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}.
-- `n_repeats` (`int`): The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `out_channels` | `int` | The number of output channels. | _required_ |
+| `kernel_size` | `int` | The kernel size of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. Only `"conv_transpose"` uses it. | _required_ |
+| `use_norm` | `bool` | Whether the `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} has a batch norm. | _required_ |
+| `align_corners` | `bool` | The `align_corners` option of the interpolation in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. | _required_ |
+| `upsample_mode` | `Literal['simple_upsample', 'conv_upsample', 'conv_transpose']` | The upsampling method of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. | _required_ |
+| `n_repeats` | `int` | The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="unet-Classes-SimpleDecoderBlock-forward" %}
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Upsample the input and run the convolution stack.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The output of shape `[B, out_channels, 2H, 2W]` for the interpolation modes. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} gives the size for `"conv_transpose"`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The output of shape `[B, out_channels, 2H, 2W]` for the interpolation modes. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} gives the size for `"conv_transpose"`. |
 
-### SimpleEncoder
+### {% badge kind="class" %}class{% /badge %} `SimpleEncoder` {% id="unet-Classes-SimpleEncoder" %}
+
+```python
+class SimpleEncoder(nn.Sequential)
+```
 
 Encoder of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-EncoderBlock" %}EncoderBlock{% /link %} steps that returns the last feature map.
 
@@ -226,28 +331,43 @@ torch.Size([1, 3, 16, 16])
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder-__init__" %}`__init__`{% /link %} | Build the encoder steps. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-SimpleEncoder-__init__" %}
 
 ```python
-def __init__(in_channels: int, base_hidden_channels: int, width_multipliers: list[float], n_convolutions: int = 2):
+def __init__(
+    in_channels: int,
+    base_hidden_channels: int,
+    width_multipliers: list[float],
+    n_convolutions: int = 2,
+)
 ```
 
 Build the encoder steps.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `base_hidden_channels` (`int`): The base width. Each step multiplies it by its entry of `width_multipliers`.
-- `width_multipliers` (`list[float]`): The width factor of each step. An empty list makes the constructor raise `IndexError`.
-- `n_convolutions` (`int`): The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in each step.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `base_hidden_channels` | `int` | The base width. Each step multiplies it by its entry of `width_multipliers`. | _required_ |
+| `width_multipliers` | `list[float]` | The width factor of each step. An empty list makes the constructor raise `IndexError`. | _required_ |
+| `n_convolutions` | `int` | The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in each step. | `2` |
 
-### UNetDecoder
+### {% badge kind="class" %}class{% /badge %} `UNetDecoder` {% id="unet-Classes-UNetDecoder" %}
+
+```python
+class UNetDecoder(BaseDecoder)
+```
 
 Decoder of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoderBlock" %}UNetDecoderBlock{% /link %} steps with skip connections.
 
-The decoder takes the feature maps of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetEncoder" %}UNetEncoder{% /link %} whose `base_hidden_channels` equals `base_width` and whose multipliers are the same. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoder-Methods-forward" %}forward{% /link %} removes the last map from the list, as the example shows.
+The decoder takes the feature maps of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetEncoder" %}UNetEncoder{% /link %} whose `base_hidden_channels` equals `base_width` and whose multipliers are the same. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoder-forward" %}forward{% /link %} removes the last map from the list, as the example shows.
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -263,28 +383,40 @@ torch.Size([1, 2, 16, 16])
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoder-__init__" %}`__init__`{% /link %} | Build the decoder steps and the output convolution. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoder-forward" %}`forward`{% /link %} | Decode the feature maps of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetEncoder" %}UNetEncoder{% /link %}. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-UNetDecoder-__init__" %}
 
 ```python
-def __init__(base_width: int, out_channels: int, encoder_width_multipliers: list[float], n_convolutions: int = 2):
+def __init__(
+    base_width: int,
+    out_channels: int,
+    encoder_width_multipliers: list[float],
+    n_convolutions: int = 2,
+)
 ```
 
 Build the decoder steps and the output convolution.
 
-**Parameters**
+**Args**
 
-- `base_width` (`int`): The `base_hidden_channels` of the encoder.
-- `out_channels` (`int`): The number of output channels.
-- `encoder_width_multipliers` (`list[float]`): The `width_multipliers` of the encoder.
-- `n_convolutions` (`int`): The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack of each step.
-- `block`: The class of the decoder steps.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `base_width` | `int` | The `base_hidden_channels` of the encoder. | _required_ |
+| `out_channels` | `int` | The number of output channels. | _required_ |
+| `encoder_width_multipliers` | `list[float]` | The `width_multipliers` of the encoder. | _required_ |
+| `n_convolutions` | `int` | The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack of each step. | `2` |
+| `block` |  | The class of the decoder steps. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="unet-Classes-UNetDecoder-forward" %}
 
 ```python
-def forward(inputs: list[Tensor]) -> Tensor:
+def forward(inputs: list[Tensor]) -> Tensor
 ```
 
 Decode the feature maps of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetEncoder" %}UNetEncoder{% /link %}.
@@ -293,15 +425,23 @@ The method pops the smallest map from `inputs` and starts from it. Each step the
 
 **Warning:** The method removes the last element of `inputs`.
 
-**Parameters**
+**Args**
 
-- `inputs` (`list[Tensor]`): The feature maps of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetEncoder" %}UNetEncoder{% /link %}, from the largest to the smallest. The list must hold one map more than the decoder has steps. Otherwise `zip` raises `ValueError`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `list[Tensor]` | The feature maps of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetEncoder" %}UNetEncoder{% /link %}, from the largest to the smallest. The list must hold one map more than the decoder has steps. Otherwise `zip` raises `ValueError`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The output of shape `[B, out_channels, H, W]`, where `H` and `W` are the size of the first map.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The output of shape `[B, out_channels, H, W]`, where `H` and `W` are the size of the first map. |
 
-### UNetDecoderBlock
+### {% badge kind="class" %}class{% /badge %} `UNetDecoderBlock` {% id="unet-Classes-UNetDecoderBlock" %}
+
+```python
+class UNetDecoderBlock(BaseDecoderBlock)
+```
 
 Decoder step with a skip connection from the encoder.
 
@@ -326,46 +466,69 @@ torch.Size([1, 4, 8, 8])
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoderBlock-__init__" %}`__init__`{% /link %} | Build the upsampling block and the convolution stack. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetDecoderBlock-forward" %}`forward`{% /link %} | Upsample `x`, concatenate `skip_x`, and run the stack. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-UNetDecoderBlock-__init__" %}
 
 ```python
-def __init__(in_channels: int, out_channels: int, kernel_size: int, use_norm: bool, align_corners: bool, upsample_mode: Literal['simple_upsample', 'conv_upsample', 'conv_transpose'], n_repeats: int):
+def __init__(
+    in_channels: int,
+    out_channels: int,
+    kernel_size: int,
+    use_norm: bool,
+    align_corners: bool,
+    upsample_mode: Literal['simple_upsample', 'conv_upsample', 'conv_transpose'],
+    n_repeats: int,
+)
 ```
 
 Build the upsampling block and the convolution stack.
 
 The stack maps `in_channels + out_channels` channels to `out_channels`.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of channels of the input and of the skip feature map.
-- `out_channels` (`int`): The number of output channels.
-- `kernel_size` (`int`): The kernel size of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. Only `"conv_transpose"` uses it.
-- `use_norm` (`bool`): Whether the `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} has a batch norm.
-- `align_corners` (`bool`): The `align_corners` option of the interpolation in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}.
-- `upsample_mode` (`Literal['simple_upsample', 'conv_upsample', 'conv_transpose']`): The upsampling method of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}.
-- `n_repeats` (`int`): The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of channels of the input and of the skip feature map. | _required_ |
+| `out_channels` | `int` | The number of output channels. | _required_ |
+| `kernel_size` | `int` | The kernel size of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. Only `"conv_transpose"` uses it. | _required_ |
+| `use_norm` | `bool` | Whether the `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %} has a batch norm. | _required_ |
+| `align_corners` | `bool` | The `align_corners` option of the interpolation in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. | _required_ |
+| `upsample_mode` | `Literal['simple_upsample', 'conv_upsample', 'conv_transpose']` | The upsampling method of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock" %}UpBlock{% /link %}. | _required_ |
+| `n_repeats` | `int` | The number of `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers in the stack. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="unet-Classes-UNetDecoderBlock-forward" %}
 
 ```python
-def forward(x: Tensor, skip_x: Tensor) -> Tensor:
+def forward(x: Tensor, skip_x: Tensor) -> Tensor
 ```
 
 Upsample `x`, concatenate `skip_x`, and run the stack.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
-- `skip_x` (`Tensor`): The encoder feature map of shape `[B, in_channels, 2H, 2W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
+| `skip_x` | `Tensor` | The encoder feature map of shape `[B, in_channels, 2H, 2W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The output of shape `[B, out_channels, 2H, 2W]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The output of shape `[B, out_channels, 2H, 2W]`. |
 
-### UNetEncoder
+### {% badge kind="class" %}class{% /badge %} `UNetEncoder` {% id="unet-Classes-UNetEncoder" %}
+
+```python
+class UNetEncoder(SimpleEncoder)
+```
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-SimpleEncoder" %}SimpleEncoder{% /link %} that returns the feature map of every step.
 
@@ -382,25 +545,37 @@ Upsample `x`, concatenate `skip_x`, and run the stack.
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### forward
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UNetEncoder-forward" %}`forward`{% /link %} | Run the steps in order and collect every output. |
+
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="unet-Classes-UNetEncoder-forward" %}
 
 ```python
-def forward(x: Tensor) -> list[Tensor]:
+def forward(x: Tensor) -> list[Tensor]
 ```
 
 Run the steps in order and collect every output.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `list[Tensor]`: One feature map for each step, from the largest to the smallest. The map of step `i` has 2i times smaller height and width than `x`.
+| Type | Description |
+| --- | --- |
+| `list[Tensor]` | One feature map for each step, from the largest to the smallest. The map of step `i` has 2i times smaller height and width than `x`. |
 
-### UpBlock
+### {% badge kind="class" %}class{% /badge %} `UpBlock` {% id="unet-Classes-UpBlock" %}
+
+```python
+class UpBlock(nn.Sequential)
+```
 
 Upsampling by `stride`, followed by a `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %}.
 
@@ -429,24 +604,40 @@ torch.Size([1, 4, 8, 8])
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.unet" scroll-to="unet-Classes-UpBlock-__init__" %}`__init__`{% /link %} | Build the upsampling layers and the convolution block. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="unet-Classes-UpBlock-__init__" %}
 
 ```python
-def __init__(in_channels: int, out_channels: int, upsample_mode: Literal['simple_upsample', 'conv_upsample', 'conv_transpose'], kernel_size: int, use_norm: bool, align_corners: bool, stride: int = 2, activation: nn.Module | bool | None = True, interpolation_mode: Literal['nearest', 'linear', 'bilinear', 'bicubic', 'trilinear'] = 'bilinear'):
+def __init__(
+    in_channels: int,
+    out_channels: int,
+    upsample_mode: Literal['simple_upsample', 'conv_upsample', 'conv_transpose'],
+    kernel_size: int,
+    use_norm: bool,
+    align_corners: bool,
+    stride: int = 2,
+    activation: nn.Module | bool | None = True,
+    interpolation_mode: Literal['nearest', 'linear', 'bilinear', 'bicubic', 'trilinear'] = 'bilinear',
+)
 ```
 
 Build the upsampling layers and the convolution block.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `out_channels` (`int`): The number of output channels.
-- `upsample_mode` (`Literal['simple_upsample', 'conv_upsample', 'conv_transpose']`): The upsampling method. The class description lists the layers of each method.
-- `kernel_size` (`int`): The kernel size of the transposed convolution. The other methods ignore it.
-- `use_norm` (`bool`): Whether the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} has a batch norm.
-- `align_corners` (`bool`): The `align_corners` option of `torch.nn.Upsample`. `"conv_transpose"` ignores it.
-- `stride` (`int`): The upsampling factor.
-- `activation` (`nn.Module | bool | None`): The activation of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %}. `True` selects `torch.nn.ReLU`. `False` or `None` selects `torch.nn.Identity`.
-- `interpolation_mode` (`Literal['nearest', 'linear', 'bilinear', 'bicubic', 'trilinear']`): The mode of `torch.nn.Upsample`. `"conv_transpose"` ignores it. **Warning:** only `"bilinear"` and `"bicubic"` work on a 4D input. `"nearest"` rejects any `align_corners` value. `"linear"` needs a 3D input, and `"trilinear"` needs a 5D input.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `out_channels` | `int` | The number of output channels. | _required_ |
+| `upsample_mode` | `Literal['simple_upsample', 'conv_upsample', 'conv_transpose']` | The upsampling method. The class description lists the layers of each method. | _required_ |
+| `kernel_size` | `int` | The kernel size of the transposed convolution. The other methods ignore it. | _required_ |
+| `use_norm` | `bool` | Whether the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} has a batch norm. | _required_ |
+| `align_corners` | `bool` | The `align_corners` option of `torch.nn.Upsample`. `"conv_transpose"` ignores it. | _required_ |
+| `stride` | `int` | The upsampling factor. | `2` |
+| `activation` | `nn.Module \| bool \| None` | The activation of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %}. `True` selects `torch.nn.ReLU`. `False` or `None` selects `torch.nn.Identity`. | `True` |
+| `interpolation_mode` | `Literal['nearest', 'linear', 'bilinear', 'bicubic', 'trilinear']` | The mode of `torch.nn.Upsample`. `"conv_transpose"` ignores it. **Warning:** only `"bilinear"` and `"bicubic"` work on a 4D input. `"nearest"` rejects any `align_corners` value. `"linear"` needs a 3D input, and `"trilinear"` needs a 5D input. | `'bilinear'` |
