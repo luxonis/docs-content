@@ -1,9 +1,11 @@
 name: CRON - Release notes check
 
-# Weekly check that every release of the products in
-# tools/release_notes_check/config.toml (DepthAI v3, DepthAI v2, ...) has
-# release notes in the docs. Runs red when a release older than the grace
-# period has no notes; the run summary lists what is missing.
+# Weekly check that the docs have release notes for the latest releases of the
+# products in tools/release_notes_check/config.toml (DepthAI v3 and v2,
+# Luxonis OS, oakctl). Runs red when a release older than the grace period has
+# no notes or a product could not be checked. On main it also keeps one rolling
+# issue (label docs-release-notes) that mentions the maintainers and closes
+# itself once the docs catch up. Release notes themselves are written by hand.
 # Same script runs locally: tools/release_notes_check/run.sh
 
 on:
@@ -23,12 +25,18 @@ jobs:
     name: Release notes
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # Branch runs are dry runs (run summary only).
       - name: Check release notes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: tools/release_notes_check/run.sh
+        run: |
+          tools/release_notes_check/run.sh \
+            ${{ github.ref == 'refs/heads/main' && '--update-issue' || '' }}
