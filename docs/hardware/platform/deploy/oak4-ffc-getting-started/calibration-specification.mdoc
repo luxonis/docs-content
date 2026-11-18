@@ -1,0 +1,197 @@
+---
+title = "FFC Calibration Specification"
+description = "How to arrange OAK4 FFC camera modules for FFC Calibration in OAK Viewer, and the tested accuracy of the result."
+tags = ['rvc4']
+---
+
+# FFC Calibration Specification
+
+**FFC Calibration** in OAK Viewer estimates how the camera modules of an {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC{% /link %} are oriented relative to one another, from what the cameras see. It needs no calibration board. This page covers camera placement, test methodology and measured accuracy. For the steps in Viewer, see {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="Calibrate a stereo pair in Viewer" %}Calibrate a stereo pair in Viewer{% /link %}.
+
+{% img src="hardware/deploy/ffc-calibration-spec/setup-ffc.svg" alt="Three camera modules on one mount, seen from above. Two point the same way and the third is turned outward. Neighboring camera views overlap. The baseline is the distance between two neighboring cameras; the angle is the difference between their pointing directions." max-width="520" /%}
+
+## What calibration estimates
+
+You enter each camera's approximate position and orientation in Viewer. Calibration then uses details matched between the camera images to work out the rest:
+
+| Quantity | Where it comes from |
+|---|---|
+| Camera rotation (which way each camera faces and how it is tilted) | Estimated from the images |
+| Baseline direction (the direction from one camera to the next) | Estimated from the images |
+| Baseline length (the distance between two neighboring cameras) | The value you enter; it is not measured |
+| Lens parameters (focal length, image center, distortion) | Read from each camera module; they are not changed |
+
+{% alert status="warning" title="Measure the baseline length carefully" %}
+Calibration keeps the distance you enter between neighboring cameras. An error in that distance scales every depth measurement by the same factor: a baseline entered 2 % too long gives depth that reads 2 % too far. Use a ruler or caliper and measure between lens centers.
+{% /alert %}
+
+The entered rotation and direction only need to be approximate. In the tests, entering the exact pose, a pose wrong by up to 5° on each axis, or one wrong by up to 15° on each axis gave the same accuracy. See {% link href="scroll-to://Accuracy of the entered pose" %}Accuracy of the entered pose{% /link %}.
+
+## Setup requirements
+
+The accuracy figures below apply when **each pair of neighboring cameras** meets these conditions. The angle measures how differently the two cameras are aimed.
+
+**Shared view (overlap)** is the part of each image that is also visible in the other camera, excluding areas hidden behind objects. Use the smaller of the two percentages.
+
+| Condition | Requirement |
+|---|---|
+| Difference in camera pointing directions | < 30° |
+| Shared view (overlap) | ≥ 40 % |
+| Distance to the scene during calibration | Detailed objects within 20 baseline lengths |
+| Baseline length | 6–50 cm (tested) |
+| Mounting | Rigid mount; cameras and scene stay still during capture |
+
+### Calibrate with nearby objects in view
+
+The direction of a baseline is found from how nearby objects shift between the two images. Objects far away shift very little, so they say little about that direction.
+
+Point the cameras at furniture, shelves or equipment that is close enough for the baseline you use:
+
+| Baseline length | Keep detailed objects within |
+|---|---|
+| 5 cm | 1 m |
+| 10 cm | 2 m |
+| 20 cm | 4 m |
+
+You can use the calibrated cameras at any distance afterwards. This rule applies only while calibration captures its images.
+
+### Place cameras where they share useful detail
+
+- Aim neighboring cameras at an area with visible detail in both views. A blank wall, a bare floor or a dark corner offers few details to match.
+- For cameras that see about 75° across horizontally, the shared view at room distances is about 65 % with 15° between neighboring pointing directions and about 45 % with 30°. Check the actual shared view in the Viewer streams.
+- Cameras that face opposite ways or share almost none of their view are not calibrated against each other.
+
+If your setup falls outside the table's limits, see {% link href="scroll-to://Results beyond the tested setup limits" %}Results beyond the tested setup limits{% /link %} before relying on the accuracy figures.
+
+## Test methodology
+
+### Test configuration
+
+The tests place a rig of camera modules in 10 furnished indoor rooms, 240 rig positions in total, and calibrate every pair of cameras on it: 2,400 pairs, of which 710 meet the setup limits. Neighboring modules are 4–30 cm apart and turned 0–45° from each other; pairs of modules that are not neighbors reach larger distances and angles. Each camera has a 1280×800 global-shutter mono sensor with a 75° horizontal view. The scene is typically 1.5–4 m away, so the pairs that meet the scene-distance limit have baselines of 6 cm and more.
+
+Each test follows the Viewer flow: a pose is entered for every camera with the correct baseline length, a rotation wrong by up to 5° on each axis and a baseline direction wrong by up to 10°. Images are then loaded until Viewer's data indicator is full, and calibration runs.
+
+The tests assume exact lens parameters for each camera module; errors in them can affect your results. The figures describe the relationship between cameras, rather than the accuracy of depth measured with them.
+
+### What the errors measure
+
+The errors compare the estimated relationship between two cameras with the reference relationship used in the tests:
+
+- **Rotation error** is the difference between the estimated and reference orientation of one camera relative to the other, in degrees.
+- **Baseline direction error** is the angle between the estimated and reference direction from one camera to the other, in degrees.
+- **Position error** is how far the estimated position of one camera is from the reference, in centimeters. Because the entered baseline length is kept, it comes from the baseline direction error alone: a 3° direction error on a 10 cm baseline is about 0.5 cm.
+
+An entry such as "< 0.59° for 90 % of cases" means nine out of ten test cases had a smaller error. It is not a maximum error for every run.
+
+## Results
+
+### Accuracy within the setup limits
+
+A result **meets the accuracy target** when its rotation error is at most **1°** and its position error is at most **5 % of the baseline length**. Both conditions must hold. For cameras 10 cm apart, the position limit is 0.5 cm, which corresponds to a baseline direction error of about 3°. This is the same target as in the {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration.specification" %}Multi-Device Calibration Specification{% /link %}.
+
+#### Before the result checks
+
+Start with every test case, including attempts where calibration did not complete. The percentages below are measured against **all test cases** within the setup limits.
+
+| Outcome before the result checks | Camera pairs |
+|---|---|
+| Calibration completed | 99.0 % |
+| Rotation error at most 1° | 91.3 % |
+| Met the accuracy target | 85.1 % |
+
+The rate varies with the scene: across the 10 test rooms, between 64 % and 92 % of pairs met the accuracy target.
+
+#### After the result checks
+
+Two checks separate reliable results from doubtful ones. Keep a result only if it passes both; otherwise run calibration again, with more detail and nearer objects in the shared view.
+
+| Check | Keep the result when |
+|---|---|
+| **New Sampson Error** in Viewer's **Calibration Details**, in pixels | At most **0.3 px** |
+| Direction from each camera to its neighbor in the saved calibration, compared with the direction you measured and entered | Within **20°** |
+
+The Sampson error measures how well details matched between the images agree with the estimated camera relationship. The direction check catches results where calibration settled on a wrong camera arrangement: the cameras should still sit where you mounted them. This check assumes you entered the camera positions to within about 10° of their true direction, which a ruler measurement achieves. Read the calibrated positions from the calibration stored on the device, for example with `device.readCalibration()` and `getCameraExtrinsics()`.
+
+| Outcome after the result checks | Camera pairs |
+|---|---|
+| Test cases kept, as a share of all tests | 92 % |
+| Kept results with rotation error at most 1° | 98.8 % |
+| Kept results that met the accuracy target | 92.6 % |
+
+#### Rotation error
+
+| Cases below this error | Camera pairs |
+|---|---|
+| 50 % before the result checks | < 0.06° |
+| 90 % before the result checks | < 0.59° |
+| 95 % before the result checks | < 3.93° |
+| 90 % after the result checks | < 0.29° |
+
+#### Baseline direction and position error
+
+| Cases below this error | Baseline direction | Position |
+|---|---|---|
+| 50 % before the result checks | < 0.4° | < 0.2 cm |
+| 90 % before the result checks | < 5.2° | < 1.9 cm |
+| 90 % after the result checks | < 2.5° | < 1.1 cm |
+
+{% alert status="info" title="Occasional wrong solutions" %}
+In about 5 % of test cases within the setup limits, calibration completed with a baseline direction more than 45° wrong, usually together with a rotation error above 1°. The direction check rejects these cases. Depth from such a result is visibly distorted, so also look at the point cloud after calibrating.
+{% /alert %}
+
+### Effect of scene distance
+
+The table shows how often pairs within the angle and overlap limits met the accuracy target, grouped by how far the scene was compared with the baseline length.
+
+| Scene distance | Rotation error at most 1° | Met the accuracy target |
+|---|---|---|
+| Up to 10 baseline lengths | 86 % | 84 % |
+| 10–20 baseline lengths | 96 % | 86 % |
+| 20–30 baseline lengths | 94 % | 75 % |
+| 30–50 baseline lengths | 96 % | 69 % |
+| Over 50 baseline lengths | 100 % | 53 % |
+
+Rotation accuracy depends little on scene distance. The baseline direction needs nearby objects.
+
+### Results beyond the tested setup limits
+
+The chart shows how often a camera pair met the accuracy target as the pointing angle and shared view changed, at any scene distance. Gray cells mean no test samples were available, rather than a 0 % success rate.
+
+Outlined cells meet the angle and overlap limits. Results beyond these limits vary with the scene and are not guaranteed.
+
+{% img src="hardware/deploy/ffc-calibration-spec/heatmap-ffc.svg" alt="Rate of camera pairs meeting the accuracy target by overlap (rows) and angle (columns 0–15, 15–30, 30–45, 45–60, 60–75, over 75°). 0–20 %: no samples, no samples, no samples, 20, 2, 0. 20–40 %: no samples, 50, 61, 34, no samples, no samples. 40–60 %: 80, 73, 57, no samples, no samples, no samples. 60–80 %: 86, 69, no samples, no samples, no samples, no samples. 80–100 %: 79, no samples, no samples, no samples, no samples, no samples." preview=true /%}
+
+### Accuracy of the entered pose
+
+The same neighboring pairs were calibrated again with differently entered poses. The baseline length was correct in each case unless stated.
+
+| Entered pose | Rotation error at most 1° | Met the accuracy target |
+|---|---|---|
+| Exact rotation and direction | 94 % | 88 % |
+| Rotation wrong by up to 5° per axis, direction by up to 10° | 94 % | 86 % |
+| Rotation wrong by up to 15° per axis, direction by up to 25° | 94 % | 88 % |
+| No rotation entered, baseline along the X axis only (cameras within 5° of parallel) | 95 % | 87 % |
+| Baseline length wrong by up to 5 % | 94 % | 86 % |
+
+The differences between the rows are within the run-to-run variation of the tests. A wrong baseline length does not disturb the estimated rotation or direction, but the result keeps the wrong length.
+
+### Calibrating more than two cameras
+
+Cameras that share a view are calibrated together as one group. The tests compared groups of three, four and five cameras in a row with the same neighboring pairs calibrated two at a time. Every neighboring pair in these groups met the angle and overlap limits; the scene distance was not restricted, so the rates are lower than in the tables above.
+
+| Cameras in the group | Completed on the first attempt | Completed after retrying | Neighboring pairs that met the accuracy target |
+|---|---|---|---|
+| 2 | 100 % | 100 % | 75 % |
+| 3 | 100 % | 100 % | 74 % |
+| 4 | 84 % | 99 % | 76 % |
+| 5 | 71 % | 99 % | 73 % |
+
+Neighboring pairs were as accurate in a group as when calibrated two at a time. With four or five cameras, the first attempt can stop with a message that there is not enough data. Start calibration again: Viewer keeps the images it has already loaded and adds more.
+
+## When to recalibrate
+
+Keep the cameras fixed relative to one another after calibration. Recalibrate if a camera moves on its mount, is re-mounted, receives a knock, or if you change a lens.
+
+To check a rig, run calibration again and compare the result with the saved one. Repeated runs in the tests, on results that passed the result checks, differed by about **0.04° in rotation** (0.2° for one run in ten) and **0.4° in baseline direction** (2.7° for one run in ten). A larger change is a reason to check the mounts and the scene; it does not by itself prove that a camera moved.
+
+{% partial file="software/footer-short" /%}
