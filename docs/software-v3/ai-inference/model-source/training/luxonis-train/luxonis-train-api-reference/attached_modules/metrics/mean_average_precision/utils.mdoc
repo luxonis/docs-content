@@ -12,12 +12,19 @@ Helpers of the mean average precision metrics.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-compute_metric_lists" %}compute_metric_lists{% /link %} converts a batch to the input of `torchmetrics`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-postprocess_metrics" %}postprocess_metrics{% /link %} turns the raw results into the main value and the other values that the trainer logs.
 
-## Functions
+## Functions {% id="utils-Functions" %}
 
-### add_f1_metrics
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-add_f1_metrics" %}`add_f1_metrics`{% /link %} | Add an F1 score for each pair of precision and recall values. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-compute_metric_lists" %}`compute_metric_lists`{% /link %} | Convert a batch of boxes to the input of `torchmetrics`. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-postprocess_metrics" %}`postprocess_metrics`{% /link %} | Split the raw metric values into the main value and the others. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-process_class_metrics" %}`process_class_metrics`{% /link %} | Split each per-class tensor into one scalar value per class. |
+
+### {% badge kind="function" %}function{% /badge %} `add_f1_metrics` {% id="utils-Functions-add_f1_metrics" %}
 
 ```python
-def add_f1_metrics(metrics: dict[str, Tensor]) -> dict[str, Tensor]:
+def add_f1_metrics(metrics: dict[str, Tensor]) -> dict[str, Tensor]
 ```
 
 Add an F1 score for each pair of precision and recall values.
@@ -46,18 +53,30 @@ The key `"mar"` does not exist, so `"map"` gets no F1 score.
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `metrics` (`dict[str, Tensor]`): The metric values.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `metrics` | `dict[str, Tensor]` | The metric values. | _required_ |
 
 **Returns**
 
-- `dict[str, Tensor]`: The same dictionary, with the F1 scores added.
+| Type | Description |
+| --- | --- |
+| `dict[str, Tensor]` | The same dictionary, with the F1 scores added. |
 
-### compute_metric_lists
+### {% badge kind="function" %}function{% /badge %} `compute_metric_lists` {% id="utils-Functions-compute_metric_lists" %}
 
 ```python
-def compute_metric_lists(boundinbox: list[Tensor], target_boundingbox: Tensor, height: int, width: int, *, masks: list[Tensor] | None = None, target_masks: Tensor | None = None) -> tuple[list[dict[str, Tensor]], list[dict[str, Tensor]]]:
+def compute_metric_lists(
+    boundinbox: list[Tensor],
+    target_boundingbox: Tensor,
+    height: int,
+    width: int,
+    *,
+    masks: list[Tensor] | None = None,
+    target_masks: Tensor | None = None,
+) -> tuple[list[dict[str, Tensor]], list[dict[str, Tensor]]]
 ```
 
 Convert a batch of boxes to the input of `torchmetrics`.
@@ -83,27 +102,38 @@ The function builds one prediction dictionary and one target dictionary for each
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `boundinbox` (`list[Tensor]`): The predicted boxes of each image, of shape `[M_i, 6]`, as `[x1, y1, x2, y2, score, class]` in pixels.
-- `target_boundingbox` (`Tensor`): The target boxes of the batch, of shape `[N, 6]`, as `[batch_index, class, x, y, w, h]`. `x` and `y` are the normalized top-left corner, and `w` and `h` are the normalized size.
-- `height` (`int`): The image height in pixels. It scales the `y` coordinates of the target boxes.
-- `width` (`int`): The image width in pixels. It scales the `x` coordinates of the target boxes.
-- `masks` (`list[Tensor] | None`): The predicted masks of each image, of shape `[M_i, H, W]`. `None` adds no masks.
-- `target_masks` (`Tensor | None`): The target masks of the batch, of shape `[N, H, W]`, one for each row of `target_boundingbox`. `None` adds no masks.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `boundinbox` | `list[Tensor]` | The predicted boxes of each image, of shape `[M_i, 6]`, as `[x1, y1, x2, y2, score, class]` in pixels. | _required_ |
+| `target_boundingbox` | `Tensor` | The target boxes of the batch, of shape `[N, 6]`, as `[batch_index, class, x, y, w, h]`. `x` and `y` are the normalized top-left corner, and `w` and `h` are the normalized size. | _required_ |
+| `height` | `int` | The image height in pixels. It scales the `y` coordinates of the target boxes. | _required_ |
+| `width` | `int` | The image width in pixels. It scales the `x` coordinates of the target boxes. | _required_ |
+| `masks` | `list[Tensor] \| None` | The predicted masks of each image, of shape `[M_i, H, W]`. `None` adds no masks. | `None` |
+| `target_masks` | `Tensor \| None` | The target masks of the batch, of shape `[N, H, W]`, one for each row of `target_boundingbox`. `None` adds no masks. | `None` |
 
 **Returns**
 
-- `tuple[list[dict[str, Tensor]], list[dict[str, Tensor]]]`: The prediction dictionaries and the target dictionaries, one of each for each item of `boundinbox`.
+| Type | Description |
+| --- | --- |
+| `tuple[list[dict[str, Tensor]], list[dict[str, Tensor]]]` | The prediction dictionaries and the target dictionaries, one of each for each item of `boundinbox`. |
 
 **Raises**
 
-- `ValueError`: When only one of `masks` and `target_masks` is given.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When only one of `masks` and `target_masks` is given. |
 
-### postprocess_metrics
+### {% badge kind="function" %}function{% /badge %} `postprocess_metrics` {% id="utils-Functions-postprocess_metrics" %}
 
 ```python
-def postprocess_metrics(metrics: dict[str, Tensor], class_names: Mapping[int, str], main_metric: str, device: torch.device) -> tuple[Tensor, dict[str, Tensor]]:
+def postprocess_metrics(
+    metrics: dict[str, Tensor],
+    class_names: Mapping[int, str],
+    main_metric: str,
+    device: torch.device,
+) -> tuple[Tensor, dict[str, Tensor]]
 ```
 
 Split the raw metric values into the main value and the others.
@@ -129,21 +159,28 @@ The function adds the F1 scores with {% link href="article://software-v3.ai-infe
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `metrics` (`dict[str, Tensor]`): The raw metric values. The dictionary must hold the key `"classes"`, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-process_class_metrics" %}process_class_metrics{% /link %}.
-- `class_names` (`Mapping[int, str]`): The class names, keyed by the class index.
-- `main_metric` (`str`): The key of the main value, such as `"map"`.
-- `device` (`torch.device`): The device of the zero tensor that the function returns when `metrics` has no key `main_metric`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `metrics` | `dict[str, Tensor]` | The raw metric values. The dictionary must hold the key `"classes"`, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.mean_average_precision.utils" scroll-to="utils-Functions-process_class_metrics" %}process_class_metrics{% /link %}. | _required_ |
+| `class_names` | `Mapping[int, str]` | The class names, keyed by the class index. | _required_ |
+| `main_metric` | `str` | The key of the main value, such as `"map"`. | _required_ |
+| `device` | `torch.device` | The device of the zero tensor that the function returns when `metrics` has no key `main_metric`. | _required_ |
 
 **Returns**
 
-- `tuple[Tensor, dict[str, Tensor]]`: The main value and the dictionary of the other values. The main value is a zero tensor on `device` when `metrics` has no key `main_metric`.
+| Type | Description |
+| --- | --- |
+| `tuple[Tensor, dict[str, Tensor]]` | The main value and the dictionary of the other values. The main value is a zero tensor on `device` when `metrics` has no key `main_metric`. |
 
-### process_class_metrics
+### {% badge kind="function" %}function{% /badge %} `process_class_metrics` {% id="utils-Functions-process_class_metrics" %}
 
 ```python
-def process_class_metrics(metrics: dict[str, Tensor], class_names: Mapping[int, str]) -> dict[str, Tensor]:
+def process_class_metrics(
+    metrics: dict[str, Tensor],
+    class_names: Mapping[int, str],
+) -> dict[str, Tensor]
 ```
 
 Split each per-class tensor into one scalar value per class.
@@ -169,11 +206,15 @@ A per-class tensor with one element gives no new keys. For example, `torchmetric
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `metrics` (`dict[str, Tensor]`): The metric values. The dictionary must hold the key `"classes"`, a tensor with the class indices in the order of the per-class values.
-- `class_names` (`Mapping[int, str]`): The class names, keyed by the class index. It must hold each index of `"classes"`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `metrics` | `dict[str, Tensor]` | The metric values. The dictionary must hold the key `"classes"`, a tensor with the class indices in the order of the per-class values. | _required_ |
+| `class_names` | `Mapping[int, str]` | The class names, keyed by the class index. It must hold each index of `"classes"`. | _required_ |
 
 **Returns**
 
-- `dict[str, Tensor]`: The same dictionary, without `"classes"` and the per-class tensors, and with the value of each class.
+| Type | Description |
+| --- | --- |
+| `dict[str, Tensor]` | The same dictionary, without `"classes"` and the per-class tensors, and with the value of each class. |

@@ -90,7 +90,7 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
 - `assumption` → `Assumption`; no children or attributes enforced.
 
 #### [`badge.ts`](src/schema/tags/badge.ts)
-- `badge` → `Badge`; inline children; attributes: `variant` (String, default `default`, allowed `default|secondary|destructive|outline`).
+- `badge` → `Badge`; inline children; attributes: `variant` (String, default `default`, allowed `default|secondary|destructive|outline`), `kind` (String, optional, allowed `class|function|data`; coloured API-reference member badge readable in light and dark themes, overrides `variant`).
 
 #### [`button.ts`](src/schema/tags/button.ts)
 - `link-button` → `LinkButton`; self-closing; attributes: `href` (String, required), `text` (String, required), `colorScheme` (String, default `brand`, Chakra palette options), `isDisabled` (Boolean, default `false`), `newTab` (Boolean, default `false`), `size` (`lg|md|sm|xs`, default `md`), `variant` (`ghost|outline|solid|link|unstyled`, default `solid`).
@@ -180,6 +180,7 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
 - `product-detail` → `ProductDetail`; self-closing; attributes: `name` (String, required).
 - `product-group` → `ProductGroup`; attributes: `group` (String, required), `current-product-name` (String, optional). No child content allowed.
 - `peripheral-detail` → `PeripheralDetail`; self-closing; attributes: `id` (String, required).
+- `sensor-header` → `SensorHeader`; wraps the spec table of a sensor page; attributes: `name` (String, required). Shows a panel of camera modules built on that sensor, each with a Shop link, beside the wrapped table.
 
 #### [`release-note.ts`](src/schema/tags/release-note.ts)
 - `release-note` → `ReleaseNote`; self-closing; attributes: `data` (Object, required) describing release metadata.
@@ -230,5 +231,5 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
  - For feature/main section pages, use `layout = "page"` in the frontmatter. Use grid and large-card components for the content.
 
 ## Important notes
- - Our cloud product is called Luxonis Hub (not Luxonis Cloud). Part of Luxonis Hub is Hub AI.
+ - Our cloud product is called Luxonis Hub (not Luxonis Cloud, HubAI, or Hub AI), and its SDK is the Luxonis Hub AI SDK.
  - This repository uses Conventional Commits for commit messages.

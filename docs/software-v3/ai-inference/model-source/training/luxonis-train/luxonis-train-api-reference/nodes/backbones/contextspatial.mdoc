@@ -12,9 +12,19 @@ The BiSeNet V1 context-spatial backbone and its two paths.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-SpatialPath" %}SpatialPath{% /link %} keeps the spatial detail of the image. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath" %}ContextPath{% /link %} runs another backbone for a large receptive field. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextSpatial" %}ContextSpatial{% /link %} fuses the outputs of the two paths.
 
-## Classes
+## Classes {% id="contextspatial-Classes" %}
 
-### ContextPath
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath" %}`ContextPath`{% /link %} | Context path of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextSpatial" %}ContextSpatial{% /link %} on top of a backbone. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextSpatial" %}`ContextSpatial`{% /link %} | BiSeNet V1 backbone that fuses a spatial and a context path. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-SpatialPath" %}`SpatialPath`{% /link %} | Spatial path of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextSpatial" %}ContextSpatial{% /link %} that keeps the image detail. |
+
+### {% badge kind="class" %}class{% /badge %} `ContextPath` {% id="contextspatial-Classes-ContextPath" %}
+
+```python
+class ContextPath(nn.Module)
+```
 
 Context path of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextSpatial" %}ContextSpatial{% /link %} on top of a backbone.
 
@@ -27,28 +37,48 @@ The path reads the last two feature maps of the backbone. Below, `f16` and `f32`
 
 The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers of the steps 2 to 4 use batch norm and ReLU. All resizes are bilinear with aligned corners.
 
-The attention blocks and the global context layer depend on the channel counts of the backbone. Thus the path creates them in the first {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath-Methods-forward" %}forward{% /link %} call. Before that call, the state dictionary of the path does not hold them.
+The attention blocks and the global context layer depend on the channel counts of the backbone. Thus the path creates them in the first {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath-forward" %}forward{% /link %} call. Before that call, the state dictionary of the path does not hold them.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `arm16` |  |
+| `arm32` |  |
+| `backbone` |  |
+| `global_context` |  |
+| `refine16` |  |
+| `refine32` |  |
+| `up16` |  |
+| `up32` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath-__init__" %}`__init__`{% /link %} | Store the backbone and build the fixed layers. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath-forward" %}`forward`{% /link %} | Refine the last two backbone maps and merge them. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="contextspatial-Classes-ContextPath-__init__" %}
 
 ```python
-def __init__(backbone: nn.Module):
+def __init__(backbone: nn.Module)
 ```
 
 Store the backbone and build the fixed layers.
 
-The fixed layers are the two upsampling layers and the two `3x3` refinement blocks. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath-Methods-forward" %}forward{% /link %} builds the other layers.
+The fixed layers are the two upsampling layers and the two `3x3` refinement blocks. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath-forward" %}forward{% /link %} builds the other layers.
 
-**Parameters**
+**Args**
 
-- `backbone` (`nn.Module`): Module that returns a sequence of feature maps. The path reads the last two entries. They must have the strides 16 and 32.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `backbone` | `nn.Module` | Module that returns a sequence of feature maps. The path reads the last two entries. They must have the strides 16 and 32. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="contextspatial-Classes-ContextPath-forward" %}
 
 ```python
-def forward(x: Tensor) -> tuple[Tensor, Tensor]:
+def forward(x: Tensor) -> tuple[Tensor, Tensor]
 ```
 
 Refine the last two backbone maps and merge them.
@@ -69,49 +99,23 @@ True
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): Input of the backbone, of shape `[B, C, H, W]`. The stride-32 map, upsampled by `2`, must have the size of the stride-16 map. All multiples of `32` for `H` and `W` meet this condition. In the training state, `B` must be larger than `1`. The reason is that each batch norm after a global pooling sees one value per image.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | Input of the backbone, of shape `[B, C, H, W]`. The stride-32 map, upsampled by `2`, must have the size of the stride-16 map. All multiples of `32` for `H` and `W` meet this condition. In the training state, `B` must be larger than `1`. The reason is that each batch norm after a global pooling sees one value per image. | _required_ |
 
 **Returns**
 
-- `tuple[Tensor, Tensor]`: Two maps with 128 channels. The first is the final merged map, at twice the size of the stride-16 map. The second is the refined stride-32 branch after its upsampling and its `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %}, at the size of the stride-16 map. When `H` and `W` are multiples of `32`, the shapes are `[B, 128, H / 8, W / 8]` and `[B, 128, H / 16, W / 16]`.
+| Type | Description |
+| --- | --- |
+| `tuple[Tensor, Tensor]` | Two maps with 128 channels. The first is the final merged map, at twice the size of the stride-16 map. The second is the refined stride-32 branch after its upsampling and its `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %}, at the size of the stride-16 map. When `H` and `W` are multiples of `32`, the shapes are `[B, 128, H / 8, W / 8]` and `[B, 128, H / 16, W / 16]`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `ContextSpatial` {% id="contextspatial-Classes-ContextSpatial" %}
 
-##### arm16
-
-
-
-##### arm32
-
-
-
-##### backbone
-
-
-
-##### global_context
-
-
-
-##### refine16
-
-
-
-##### refine32
-
-
-
-##### up16
-
-
-
-##### up32
-
-
-
-### ContextSpatial
+```python
+class ContextSpatial(BaseNode)
+```
 
 BiSeNet V1 backbone that fuses a spatial and a context path.
 
@@ -154,26 +158,45 @@ A node entry in the `model.nodes` section of a config:
 - `Compatible with:`:
   - Attach index: `-1`, the last output of the input node
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `context_path` |  |
+| `ffm` |  |
+| `spatial_path` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextSpatial-__init__" %}`__init__`{% /link %} | Build the two paths and the feature fusion block. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextSpatial-forward" %}`forward`{% /link %} | Fuse the spatial detail with the refined context features. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="contextspatial-Classes-ContextSpatial-__init__" %}
 
 ```python
-def __init__(context_backbone: str | nn.Module = 'MobileNetV2', backbone_kwargs: Kwargs | None = None, **kwargs):
+def __init__(
+    context_backbone: str | nn.Module = 'MobileNetV2',
+    backbone_kwargs: Kwargs | None = None,
+    **kwargs,
+)
 ```
 
 Build the two paths and the feature fusion block.
 
-**Parameters**
+**Args**
 
-- `context_backbone` (`str | nn.Module`): The backbone of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath" %}ContextPath{% /link %}. A string names a node in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Attributes-NODES" %}luxonis_train.registry.NODES{% /link %}. The constructor builds that node with `backbone_kwargs` and `kwargs`. An unknown name makes the registry raise `KeyError`. A module goes to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath" %}ContextPath{% /link %} as it is. The backbone must return a sequence of feature maps, and the last two entries must have the strides 16 and 32. Defaults to `"MobileNetV2"`.
-- `backbone_kwargs` (`Kwargs | None`): Keyword arguments for the backbone node. The constructor reads them only when `context_backbone` is a string. It merges `kwargs` into this dictionary, and a key in `kwargs` replaces the same key here. A dictionary that is not empty changes in place, so the caller sees the merged keys. `None` and an empty dictionary start from a new empty dictionary.
-- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. A backbone built from a name gets them too.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `context_backbone` | `str \| nn.Module` | The backbone of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath" %}ContextPath{% /link %}. A string names a node in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Module-Attributes-NODES" %}luxonis_train.registry.NODES{% /link %}. The constructor builds that node with `backbone_kwargs` and `kwargs`. An unknown name makes the registry raise `KeyError`. A module goes to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextPath" %}ContextPath{% /link %} as it is. The backbone must return a sequence of feature maps, and the last two entries must have the strides 16 and 32. Defaults to `"MobileNetV2"`. | `'MobileNetV2'` |
+| `backbone_kwargs` | `Kwargs \| None` | Keyword arguments for the backbone node. The constructor reads them only when `context_backbone` is a string. It merges `kwargs` into this dictionary, and a key in `kwargs` replaces the same key here. A dictionary that is not empty changes in place, so the caller sees the merged keys. `None` and an empty dictionary start from a new empty dictionary. | `None` |
+| `**kwargs` |  | Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. A backbone built from a name gets them too. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="contextspatial-Classes-ContextSpatial-forward" %}
 
 ```python
-def forward(inputs: Tensor) -> list[Tensor]:
+def forward(inputs: Tensor) -> list[Tensor]
 ```
 
 Fuse the spatial detail with the refined context features.
@@ -197,29 +220,23 @@ A size that is not a multiple of 32 can work too:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `inputs` (`Tensor`): Image batch of shape `[B, 3, H, W]`. All multiples of `32` for `H` and `W` work. Other sizes can give feature maps of different sizes, and PyTorch then raises `RuntimeError`. In the training state, `B` must be larger than `1`. Otherwise, a batch norm raises `ValueError`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `Tensor` | Image batch of shape `[B, 3, H, W]`. All multiples of `32` for `H` and `W` work. Other sizes can give feature maps of different sizes, and PyTorch then raises `RuntimeError`. In the training state, `B` must be larger than `1`. Otherwise, a batch norm raises `ValueError`. | _required_ |
 
 **Returns**
 
-- `list[Tensor]`: A list with one fused feature map of shape `[B, 256, ceil(H / 8), ceil(W / 8)]`.
+| Type | Description |
+| --- | --- |
+| `list[Tensor]` | A list with one fused feature map of shape `[B, 256, ceil(H / 8), ceil(W / 8)]`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `SpatialPath` {% id="contextspatial-Classes-SpatialPath" %}
 
-##### context_path
-
-
-
-##### ffm
-
-
-
-##### spatial_path
-
-
-
-### SpatialPath
+```python
+class SpatialPath(nn.Module)
+```
 
 Spatial path of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-ContextSpatial" %}ContextSpatial{% /link %} that keeps the image detail.
 
@@ -234,49 +251,53 @@ torch.Size([1, 128, 8, 8])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `conv_1x1` |  |
+| `conv_3x3_1` |  |
+| `conv_3x3_2` |  |
+| `conv_7x7` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-SpatialPath-__init__" %}`__init__`{% /link %} | Initialize the four convolutions. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.contextspatial" scroll-to="contextspatial-Classes-SpatialPath-forward" %}`forward`{% /link %} | Reduce `x` to 1/8 of its size and map its channels. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="contextspatial-Classes-SpatialPath-__init__" %}
 
 ```python
-def __init__(in_channels: int, out_channels: int):
+def __init__(in_channels: int, out_channels: int)
 ```
 
 Initialize the four convolutions.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): Number of input channels.
-- `out_channels` (`int`): Number of output channels.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | Number of input channels. | _required_ |
+| `out_channels` | `int` | Number of output channels. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="contextspatial-Classes-SpatialPath-forward" %}
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Reduce `x` to 1/8 of its size and map its channels.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): Input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | Input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: Output of shape `[B, out_channels, ceil(H / 8), ceil(W / 8)]`.
-
-#### Attributes
-
-##### conv_1x1
-
-
-
-##### conv_3x3_1
-
-
-
-##### conv_3x3_2
-
-
-
-##### conv_7x7
+| Type | Description |
+| --- | --- |
+| `Tensor` | Output of shape `[B, out_channels, ceil(H / 8), ceil(W / 8)]`. |

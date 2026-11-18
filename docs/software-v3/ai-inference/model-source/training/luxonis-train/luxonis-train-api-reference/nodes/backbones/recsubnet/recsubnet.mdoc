@@ -10,9 +10,17 @@ Python API: `luxonis_train.nodes.backbones.recsubnet.recsubnet`
 
 The DRAEM reconstruction subnetwork, which rebuilds an image without its anomalies so the head can compare the two.
 
-## Classes
+## Classes {% id="recsubnet-Classes" %}
 
-### RecSubNet
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.recsubnet.recsubnet" scroll-to="recsubnet-Classes-RecSubNet" %}`RecSubNet`{% /link %} | RecSubNet reconstruction backbone of DRAEM anomaly detection. |
+
+### {% badge kind="class" %}class{% /badge %} `RecSubNet` {% id="recsubnet-Classes-RecSubNet" %}
+
+```python
+class RecSubNet(BaseNode)
+```
 
 RecSubNet reconstruction backbone of DRAEM anomaly detection.
 
@@ -64,29 +72,50 @@ A node entry in the `model.nodes` section of a config:
   - Attach index: `-1`, the last output of the input node
   - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.anomaly_detection.v1.model" scroll-to="model-Classes-AnomalyDetectionModel" %}AnomalyDetectionModel{% /link %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `decoder` |  |  |
+| `encoder` |  |  |
+| `in_channels` | `int` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.recsubnet.recsubnet" scroll-to="recsubnet-Classes-RecSubNet-__init__" %}`__init__`{% /link %} | Initialize the encoder and the decoder. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.recsubnet.recsubnet" scroll-to="recsubnet-Classes-RecSubNet-forward" %}`forward`{% /link %} | Reconstruct a batch of images. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.recsubnet.recsubnet" scroll-to="recsubnet-Classes-RecSubNet-get_variants" %}`get_variants`{% /link %} | Return the default variant name and the two RecSubNet variants. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="recsubnet-Classes-RecSubNet-__init__" %}
 
 ```python
-def __init__(base_channels: int = 128, width_multipliers: list[float] | None = None, out_channels: int = 3, **kwargs):
+def __init__(
+    base_channels: int = 128,
+    width_multipliers: list[float] | None = None,
+    out_channels: int = 3,
+    **kwargs,
+)
 ```
 
 Initialize the encoder and the decoder.
 
 The encoder has `len(width_multipliers) + 1` stages. Each stage has two 3×3 convolutions with batch norm and `ReLU`. Each stage after the first starts with a 2×2 max pooling. The decoder has `len(width_multipliers)` stages. Each stage doubles the height and the width with bilinear upsampling. Then it applies three 3×3 convolutions with batch norm and `ReLU`. A last 3×3 convolution without an activation gives the reconstruction.
 
-**Parameters**
+**Args**
 
-- `base_channels` (`int`): The base width. Encoder stage `i` has `int(base_channels * width_multipliers[i])` channels, and the last encoder stage repeats the last multiplier. The decoder uses the multipliers in reverse order. Its last stage has `base_channels` channels.
-- `width_multipliers` (`list[float] | None`): The channel multipliers of the encoder stages. `None` or an empty list selects `[1, 2, 4, 8]`.
-- `out_channels` (`int`): The number of channels of the reconstruction.
-- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `base_channels` | `int` | The base width. Encoder stage `i` has `int(base_channels * width_multipliers[i])` channels, and the last encoder stage repeats the last multiplier. The decoder uses the multipliers in reverse order. Its last stage has `base_channels` channels. | `128` |
+| `width_multipliers` | `list[float] \| None` | The channel multipliers of the encoder stages. `None` or an empty list selects `[1, 2, 4, 8]`. | `None` |
+| `out_channels` | `int` | The number of channels of the reconstruction. | `3` |
+| `**kwargs` |  | Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="recsubnet-Classes-RecSubNet-forward" %}
 
 ```python
-def forward(x: Tensor) -> Packet[Tensor]:
+def forward(x: Tensor) -> Packet[Tensor]
 ```
 
 Reconstruct a batch of images.
@@ -112,18 +141,22 @@ The `"n"` variant rounds the size down to a multiple of `4`:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input images, of shape `[B, C, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input images, of shape `[B, C, H, W]`. | _required_ |
 
 **Returns**
 
-- `Packet[Tensor]`: A packet with two keys. `"reconstruction"` holds the decoder output, of shape `[B, out_channels, H', W']`. `H'` and `W'` are `H` and `W` rounded down to a multiple of `2 ** len(width_multipliers)`. `"original"` holds `x` unchanged.
+| Type | Description |
+| --- | --- |
+| `Packet[Tensor]` | A packet with two keys. `"reconstruction"` holds the decoder output, of shape `[B, out_channels, H', W']`. `H'` and `W'` are `H` and `W` rounded down to a multiple of `2 ** len(width_multipliers)`. `"original"` holds `x` unchanged. |
 
-##### get_variants
+#### {% badge kind="function" %}static method{% /badge %} `get_variants` {% id="recsubnet-Classes-RecSubNet-get_variants" %}
 
 ```python
-def get_variants() -> tuple[str, dict[str, Kwargs]]:
+def get_variants() -> tuple[str, dict[str, Kwargs]]
 ```
 
 Return the default variant name and the two RecSubNet variants.
@@ -141,25 +174,6 @@ Both variants set `base_channels` and `width_multipliers`. `"n"` has two multipl
 
 **Returns**
 
-- `tuple[str, dict[str, Kwargs]]`: The name of the default variant, `"l"`, and a dictionary that maps `"n"` and `"l"` to their constructor arguments.
-
-#### Attributes
-
-##### decoder
-
-
-
-##### encoder
-
-
-
-##### in_channels
-
-The number of channels of the attached inputs.
-
-It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+| Type | Description |
+| --- | --- |
+| `tuple[str, dict[str, Kwargs]]` | The name of the default variant, `"l"`, and a dictionary that maps `"n"` and `"l"` to their constructor arguments. |

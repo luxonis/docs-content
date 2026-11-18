@@ -10,9 +10,17 @@ Python API: `luxonis_train.nodes.heads.discsubnet_head.discsubnet_head`
 
 The DRAEM discriminative subnetwork, which segments the anomaly from the image and its reconstruction.
 
-## Classes
+## Classes {% id="discsubnet_head-Classes" %}
 
-### DiscSubNetHead
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.discsubnet_head.discsubnet_head" scroll-to="discsubnet_head-Classes-DiscSubNetHead" %}`DiscSubNetHead`{% /link %} | Discriminative anomaly segmentation head. |
+
+### {% badge kind="class" %}class{% /badge %} `DiscSubNetHead` {% id="discsubnet_head-Classes-DiscSubNetHead" %}
+
+```python
+class DiscSubNetHead(BaseHead)
+```
 
 Discriminative anomaly segmentation head.
 
@@ -89,29 +97,52 @@ A node entry in the `model.nodes` section of a config:
     - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.torchmetrics" scroll-to="torchmetrics-Classes-Recall" %}Recall{% /link %}
   - Visualizers: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.segmentation_visualizer" scroll-to="segmentation_visualizer-Classes-SegmentationVisualizer" %}SegmentationVisualizer{% /link %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `attach_index` | `int` |  |
+| `base_channels` | `int` |  |
+| `decoder_segment` |  |  |
+| `encoder_segment` |  |  |
+| `in_channels` | `int` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.discsubnet_head.discsubnet_head" scroll-to="discsubnet_head-Classes-DiscSubNetHead-__init__" %}`__init__`{% /link %} | Build the U-Net encoder and decoder. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.discsubnet_head.discsubnet_head" scroll-to="discsubnet_head-Classes-DiscSubNetHead-forward" %}`forward`{% /link %} | Segment the anomalies from the image and its reconstruction. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.discsubnet_head.discsubnet_head" scroll-to="discsubnet_head-Classes-DiscSubNetHead-get_variants" %}`get_variants`{% /link %} | Return the default variant `"n"` and the two variants. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="discsubnet_head-Classes-DiscSubNetHead-__init__" %}
 
 ```python
-def __init__(base_channels: int, width_multipliers: list[float], out_channels: int = 2, **kwargs):
+def __init__(
+    base_channels: int,
+    width_multipliers: list[float],
+    out_channels: int = 2,
+    **kwargs,
+)
 ```
 
 Build the U-Net encoder and decoder.
 
-The encoder reads `2 * in_channels` channels, because {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.discsubnet_head.discsubnet_head" scroll-to="discsubnet_head-Classes-DiscSubNetHead-Methods-forward" %}forward{% /link %} concatenates the two inputs. Each encoder level is a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %} of two `3x3` convolutions. Each decoder level doubles the size with bilinear interpolation and a `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %}. Then it runs a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %} on the result and the encoder map. A last `3x3` convolution maps `base_channels` to `out_channels`.
+The encoder reads `2 * in_channels` channels, because {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.discsubnet_head.discsubnet_head" scroll-to="discsubnet_head-Classes-DiscSubNetHead-forward" %}forward{% /link %} concatenates the two inputs. Each encoder level is a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %} of two `3x3` convolutions. Each decoder level doubles the size with bilinear interpolation and a `3x3` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %}. Then it runs a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvStack" %}ConvStack{% /link %} on the result and the encoder map. A last `3x3` convolution maps `base_channels` to `out_channels`.
 
-**Parameters**
+**Args**
 
-- `base_channels` (`int`): The width that the multipliers scale. The last decoder level always has this number of channels.
-- `width_multipliers` (`list[float]`): One multiplier for each encoder level. A level has `int(base_channels * m)` channels. The encoder adds one more level with the last multiplier. For example, `32` and `[1, 1.1]` give the levels `32`, `35`, and `35`.
-- `out_channels` (`int`): The number of channels of the anomaly logits. The `"segmentation"` label of the anomaly detection task has two channels, so {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.reconstruction_segmentation_loss" scroll-to="reconstruction_segmentation_loss-Classes-ReconstructionSegmentationLoss" %}ReconstructionSegmentationLoss{% /link %} needs `2`.
-- `**kwargs`: Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold `input_shapes` or `in_sizes`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `base_channels` | `int` | The width that the multipliers scale. The last decoder level always has this number of channels. | _required_ |
+| `width_multipliers` | `list[float]` | One multiplier for each encoder level. A level has `int(base_channels * m)` channels. The encoder adds one more level with the last multiplier. For example, `32` and `[1, 1.1]` give the levels `32`, `35`, and `35`. | _required_ |
+| `out_channels` | `int` | The number of channels of the anomaly logits. The `"segmentation"` label of the anomaly detection task has two channels, so {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.reconstruction_segmentation_loss" scroll-to="reconstruction_segmentation_loss-Classes-ReconstructionSegmentationLoss" %}ReconstructionSegmentationLoss{% /link %} needs `2`. | `2` |
+| `**kwargs` |  | Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold `input_shapes` or `in_sizes`. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="discsubnet_head-Classes-DiscSubNetHead-forward" %}
 
 ```python
-def forward(reconstruction: Tensor, original: Tensor) -> Packet[Tensor]:
+def forward(reconstruction: Tensor, original: Tensor) -> Packet[Tensor]
 ```
 
 Segment the anomalies from the image and its reconstruction.
@@ -142,19 +173,23 @@ The method concatenates `reconstruction` and `original` along the channel axis a
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `reconstruction` (`Tensor`): The images that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.recsubnet.recsubnet" scroll-to="recsubnet-Classes-RecSubNet" %}RecSubNet{% /link %} rebuilds, of shape `[B, C, H, W]`. `H` and `W` must be multiples of `2 ** len(width_multipliers)`. Otherwise, a concatenation in the U-Net raises `RuntimeError`.
-- `original` (`Tensor`): The input images, of the same shape.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `reconstruction` | `Tensor` | The images that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.recsubnet.recsubnet" scroll-to="recsubnet-Classes-RecSubNet" %}RecSubNet{% /link %} rebuilds, of shape `[B, C, H, W]`. `H` and `W` must be multiples of `2 ** len(width_multipliers)`. Otherwise, a concatenation in the U-Net raises `RuntimeError`. | _required_ |
+| `original` | `Tensor` | The input images, of the same shape. | _required_ |
 
 **Returns**
 
-- `Packet[Tensor]`: The anomaly logits of shape `[B, out_channels, H, W]` under the `"segmentation"` key. Outside export mode, the packet also holds `reconstruction` unchanged under the `"reconstruction"` key.
+| Type | Description |
+| --- | --- |
+| `Packet[Tensor]` | The anomaly logits of shape `[B, out_channels, H, W]` under the `"segmentation"` key. Outside export mode, the packet also holds `reconstruction` unchanged under the `"reconstruction"` key. |
 
-##### get_variants
+#### {% badge kind="function" %}static method{% /badge %} `get_variants` {% id="discsubnet_head-Classes-DiscSubNetHead-get_variants" %}
 
 ```python
-def get_variants() -> tuple[str, dict[str, Kwargs]]:
+def get_variants() -> tuple[str, dict[str, Kwargs]]
 ```
 
 Return the default variant `"n"` and the two variants.
@@ -163,33 +198,6 @@ Both variants set `base_channels` and `width_multipliers`. `"n"` has three encod
 
 **Returns**
 
-- `tuple[str, dict[str, Kwargs]]`: The name `"n"`, and a dictionary that maps `"n"` and `"l"` to their constructor keyword arguments.
-
-#### Attributes
-
-##### attach_index
-
-
-
-##### base_channels
-
-
-
-##### decoder_segment
-
-
-
-##### encoder_segment
-
-
-
-##### in_channels
-
-The number of channels of the attached inputs.
-
-It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
+| Type | Description |
+| --- | --- |
+| `tuple[str, dict[str, Kwargs]]` | The name `"n"`, and a dictionary that maps `"n"` and `"l"` to their constructor keyword arguments. |
