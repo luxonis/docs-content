@@ -140,9 +140,15 @@ class StubGaps:
     `build(output, nnArchive)` overload is declared) and occasionally whole
     members. pyright then flags correct code, so its findings are checked
     against the runtime before they are reported.
+
+    The stubs also don't say that pybind11 bound vectors (`dai.VectorPoint2f`,
+    ...) are implicitly created from a Python list, so pyright rejects
+    `warp.setWarpMesh([dai.Point2f(...), ...], 2, 2)`, which works.
     """
 
     _OVERLOAD_DOC = r"^\s*\d+\. {name}\("
+    # A parameter typed as a bound vector in a runtime signature: `x: depthai.VectorPoint2f`.
+    _VECTOR_PARAM = re.compile(r"\w+: depthai\.Vector\w+[,)]")
 
     def __init__(self, dai_module) -> None:
         stub_defs: dict[tuple[str, str], int] = {}
@@ -156,6 +162,7 @@ class StubGaps:
 
         self.classes: dict[str, list[type]] = {}
         self.incomplete: set[tuple[str, str]] = set()  # (class, method)
+        self.vector_params: set[tuple[str, str]] = set()  # (class, method) taking a bound vector
         seen: set[int] = set()
         pending = [dai_module]
         while pending:  # walk modules and (nested) classes of the wheel
@@ -177,16 +184,28 @@ class StubGaps:
                     runtime = len(re.findall(self._OVERLOAD_DOC.format(name=re.escape(name)), doc, re.M))
                     if runtime > stub_defs.get((value.__name__, name), 0):
                         self.incomplete.add((value.__name__, name))
+                    signatures = re.findall(rf"^\s*(?:\d+\. )?{re.escape(name)}\((.*)\)\s*->", doc, re.M)
+                    if any(self._VECTOR_PARAM.search(s + ")") for s in signatures):
+                        self.vector_params.add((value.__name__, name))
 
     def attribute_exists(self, cls_name: str, attr: str) -> bool:
         return any(hasattr(cls, attr) for cls in self.classes.get(cls_name, []))
 
     def calls_incomplete_method(self, code_line: str, snippet_code: str) -> bool:
-        """True if the line calls a method whose stub lacks runtime overloads.
+        """True if the line calls a method whose stub lacks runtime overloads."""
+        return self._calls_any(code_line, snippet_code, self.incomplete)
+
+    def calls_vector_method(self, code_line: str, snippet_code: str) -> bool:
+        """True if the line calls a method that takes a bound vector, which a list converts to."""
+        return self._calls_any(code_line, snippet_code, self.vector_params)
+
+    @staticmethod
+    def _calls_any(code_line: str, snippet_code: str, methods: set[tuple[str, str]]) -> bool:
+        """True if the line calls one of `methods` ((class, method) pairs).
 
         The receiver's class is taken from `pipeline.create(dai.node.X)`
         (inline or assigned to a variable earlier in the snippet). When it is
-        unknown, any class with an incomplete method of that name counts.
+        unknown, any class with a method of that name in `methods` counts.
         """
         var_types = dict(re.findall(r"(\w+)\s*=\s*\w+\.create\(\s*dai\.node\.(\w+)\s*\)", snippet_code))
         for receiver, method in re.findall(r"([\w.]+|\))\.(\w+)\s*\(", code_line):
@@ -195,14 +214,15 @@ class StubGaps:
             inline = re.search(r"create\(\s*dai\.node\.(\w+)\s*\)\." + re.escape(method) + r"\s*\(", code_line)
             cls = inline.group(1) if inline else var_types.get(receiver)
             if cls is not None:
-                if (cls, method) in self.incomplete:
+                if (cls, method) in methods:
                     return True
-            elif any(m == method for _, m in self.incomplete):
+            elif any(m == method for _, m in methods):
                 return True
         return False
 
 
 _MISSING_ATTR = re.compile(r'Cannot access attribute "(\w+)" for class "(?:type\[)?(\w+)\]?"')
+_LIST_ARGUMENT = re.compile(r'Argument of type "(?:list|tuple)\[')
 
 
 def run_pyright(files: dict[str, tuple[Snippet, list[int], int]], workdir: Path, config: dict,
@@ -248,6 +268,8 @@ def run_pyright(files: dict[str, tuple[Snippet, list[int], int]], workdir: Path,
                 continue  # exists at runtime, the stub is incomplete
             if not missing and gaps.calls_incomplete_method(code_line, snippet.code):
                 continue  # call/argument error on a method whose stub lacks overloads
+            if _LIST_ARGUMENT.match(message) and gaps.calls_vector_method(code_line, snippet.code):
+                continue  # a list passed where a bound vector is accepted
             findings.append(_finding(snippet, snippet_line, "types", message))
     return findings
 

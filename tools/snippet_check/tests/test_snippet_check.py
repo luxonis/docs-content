@@ -178,6 +178,38 @@ def test_stub_gaps_filter_by_receiver_class():
     assert gaps.calls_incomplete_method("unknown.build(a)", code)  # unknown receiver: by method name
 
 
+def test_stub_gaps_bound_vector_params():
+    from tools.snippet_check.check_python import _LIST_ARGUMENT, StubGaps
+
+    class Warp:
+        def setWarpMesh(self):
+            """setWarpMesh(*args, **kwargs)
+Overloaded function.
+
+1. setWarpMesh(self: depthai.node.Warp, arg0: depthai.VectorPoint2f, arg1: int, arg2: int) -> None
+
+2. setWarpMesh(self: depthai.node.Warp, arg0: list[tuple[float, float]], arg1: int, arg2: int) -> None
+"""
+
+        def setOutputSize(self):
+            """setOutputSize(self: depthai.node.Warp, arg0: tuple[int, int]) -> depthai.node.Warp"""
+
+        def getMesh(self):
+            """getMesh(self: depthai.node.Warp) -> depthai.VectorPoint2f"""
+
+    module = types.ModuleType("depthai")
+    module.__file__ = "/nonexistent/depthai/__init__.py"
+    module.Warp = Warp
+    gaps = StubGaps(module)
+    assert gaps.vector_params == {("Warp", "setWarpMesh")}  # a returned vector doesn't count
+
+    code = "warp = pipeline.create(dai.node.Warp)\n"
+    assert gaps.calls_vector_method("warp.setWarpMesh([p1, p2, p3, p4], 2, 2)", code)
+    assert not gaps.calls_vector_method("warp.setOutputSize((512, 512))", code)
+    assert _LIST_ARGUMENT.match('Argument of type "list[Point2f]" cannot be assigned to parameter "arg0"')
+    assert not _LIST_ARGUMENT.match('Argument of type "type[ResizeMode]" cannot be assigned')
+
+
 def test_tainted_names_follow_undeclared_context():
     from tools.snippet_check.check_cpp import _tainted_names
 
