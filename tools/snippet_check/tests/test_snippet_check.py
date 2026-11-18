@@ -79,9 +79,39 @@ def test_check_symbols():
     )
     problems = check_symbols(tree, _fake_dai())
     assert problems == [
-        (3, "`dai.node` has no attribute `ColorCamera`"),
-        (4, "`dai.ImgFrame.Type` has no attribute `RGB888`"),
+        (3, "`dai.node` has no attribute `ColorCamera`", ""),
+        (4, "`dai.ImgFrame.Type` has no attribute `RGB888`", ""),
     ]
+
+
+def test_suggest():
+    import enum
+
+    from tools.snippet_check.check_python import suggest
+
+    dai = _fake_dai()
+
+    class RGBDData:
+        def getRGBFrame(self):
+            pass
+
+    class ResizeMode(enum.Enum):
+        CROP = 0
+        STRETCH = 1
+
+    class StereoDepth:
+        pass
+
+    class StereoDepthConfig:
+        pass
+
+    dai.node.StereoDepth = StereoDepth
+    dai.StereoDepthConfig = StereoDepthConfig
+    assert suggest("getRgbFrame", RGBDData) == "Did you mean `getRGBFrame`?"
+    assert suggest("RESIZE", ResizeMode, owner_path="dai.ImgResizeMode") == "Valid values: `CROP`, `STRETCH`."
+    assert suggest("StereoDepth", dai, dai, "dai") == "Did you mean `dai.node.StereoDepth`?"
+    assert suggest("RawStereoDepthConfig", dai, dai, "dai") == "Did you mean `dai.StereoDepthConfig`?"
+    assert suggest("somethingElse", RGBDData) == ""
 
 
 def test_prelude_only_for_unassigned_names():

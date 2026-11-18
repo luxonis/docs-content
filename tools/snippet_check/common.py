@@ -38,6 +38,7 @@ class Finding:
     check: str  # "syntax" | "symbol" | "types" | "compile"
     message: str
     code_line: str = ""
+    hint: str = ""  # what to use instead, when the checker can tell (e.g. "Did you mean `getRGBFrame`?")
 
     def key(self) -> tuple:
         # The full message is not part of the key: stub and compiler wording
