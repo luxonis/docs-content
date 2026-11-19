@@ -31,7 +31,7 @@ camera pair) and the OAK does on-device disparity matching to estimate the depth
 
 **Disparity** refers to the distance between two corresponding points in the left and right image of a stereo pair.
 
-{% img src="hardware/stereo/disparity_explanation.jpeg" /%}
+{% img src="hardware/stereo/disparity_explanation.jpeg" alt="Diagram: stereo camera pair sees a near point with large disparity and a far point with small" /%}
 
 ### Depth from disparity
 
@@ -95,7 +95,7 @@ large change in depth (better accuracy).
 
 Here's a graph showing disparity vs depth for OAK-D (7.5cm baseline distance) at 800P:
 
-{% img src="software/depthai/nodes/disp_to_depth.webp" /%}
+{% img src="software/depthai/nodes/disp_to_depth.webp" alt="Chart: OAK-D depth in meters versus disparity in pixels, depth falling as disparity grows" /%}
 [Full chart here](https://docs.google.com/spreadsheets/d/1ymn-0D4HcCbzYP-iPycj_PIdSwmrLenlGryuZDyA4rQ/edit#gid=0)
 
 Note the value of depth data is stored in *uint16*, where 0 means that the distance is invalid/unknown.
@@ -158,7 +158,7 @@ Looking at the {% link href="scroll-to://Depth from disparity" %}Depth from disp
 it's clear that at the 95 disparity pixels (close distance), depth change between disparity pixels (eg. 95->94) is the lowest, so the
 **depth accuracy is the best**.
 
-{% img src="hardware/stereo/theoretical_error.jpg" /%}
+{% img src="hardware/stereo/theoretical_error.jpg" alt="Chart: depth gap to next full disparity pixel grows steeply with distance, up to about 330 cm" /%}
 
 Depth accuracy decreases exponentially with the distance from the
 camera. Note that with {% link href="scroll-to://Stereo Subpixel mode" %}Stereo Subpixel mode{% /link %} enabled you can have better
@@ -410,7 +410,7 @@ depth will be noisy/invalid. low-visual-interest surfaces (blank surfaces with l
 **Solution:** Our OAK Pro version of OAK cameras have onboard {% link href="article://hardware.platform.features.ir-perception.dot-projector" %}IR laser dot projector{% /link %},
 which projects thousands of little dots on the scene, which helps the stereo matching algorithm as it provides more texture to the scene.
 
-{% img src="https://user-images.githubusercontent.com/18037362/222730554-a6c8d4d3-cb0b-422e-8474-6a979e73727a.gif" /%}
+{% img src="https://user-images.githubusercontent.com/18037362/222730554-a6c8d4d3-cb0b-422e-8474-6a979e73727a.gif" alt="Blank wall: passive stereo depth is noisy and sparse while active stereo depth is solid" /%}
 
 The technique that we use is called ASV ([Conventional Active Stereo Vision](https://en.wikipedia.org/wiki/Computer_stereo_vision#Conventional_active_stereo_vision_(ASV)))
 as stereo matching is performed on the device the same way as on a passive stereo OAK-D.
@@ -528,7 +528,7 @@ Brightness filter will filter out (invalidate, by setting to 0) all depth pixels
 configured min/max brightness threshold values. This filter is useful when you have a high dynamic range scene, like outside on a bright day,
 or in general whenever stereo camera pair can directly see a light source:
 
-{% img title="Direct light source (ceiling light) - depth pixels are invalid" src="https://user-images.githubusercontent.com/18037362/216110871-fe807fc0-858d-4c4d-bbae-3a8eff35645d.png"/%}
+{% img title="Direct light source (ceiling light) - depth pixels are invalid" src="https://user-images.githubusercontent.com/18037362/216110871-fe807fc0-858d-4c4d-bbae-3a8eff35645d.png" alt="Disparity map with a black invalidated area where the rectifiedRight frame sees a bright light"/%}
 
 It also helps with rectification "artifacts", especially when you have
 Wide FOV lenses and you apply alpha param. When there's no available
@@ -536,7 +536,7 @@ pixel, StereoDepth node will set that area to 0 (black) by default, but
 can be changed with `stereoDepth.setRectifyEdgeFillColor(int8)`. This black area can then be invalidated with brightness filter, as seen
 below:
 
-{% img title="Invalidating depth where we have rectification 'artifacts'" src="https://user-images.githubusercontent.com/18037362/223171135-734babe6-72b4-4aa1-9741-9fd8b4552555.jpeg" /%}
+{% img title="Invalidating depth where we have rectification 'artifacts'" src="https://user-images.githubusercontent.com/18037362/223171135-734babe6-72b4-4aa1-9741-9fd8b4552555.jpeg" alt="Wide FOV rectified frames and disparity, without filter and with brightness filter" /%}
 
 #### Threshold filter
 
@@ -592,7 +592,7 @@ When calculating disparity depth, stereo matching algorithm assigns a "confidenc
 depth image contains 96 bytes (for confidence). If you are interested in all these cost values, you can use `stereoDepth.debugDispCostDump`
 output, just note it's a very large output (eg. `1280*800*96 => 98MB` for each frame).
 
-{% img src="hardware/stereo/disparity_confidence.jpg" /%}
+{% img src="hardware/stereo/disparity_confidence.jpg" alt="Bar chart of confidence cost value per disparity pixel, peaking at pixel 34" /%}
 
 Stereo Subpixel mode will calculate subpixel disparity by looking at the
 confidence values of the 2 neighboring disparity pixels in each
@@ -609,7 +609,7 @@ return a bit more, eg. 34.375 pixels, as confidences for pixels 35 and
 Default stereo depth output has 0..95 disparity pixels, which would produce 96 unique depth values. This can especially be seen when using
 pointcloud representation and seeing how there are discrete "layers" of points, instead of a smooth transition:
 
-{% img src="hardware/stereo/pointcloud_layering.webp" preview=true /%}
+{% img src="hardware/stereo/pointcloud_layering.webp" alt="Point clouds with subpixel enabled look smooth, with subpixel disabled show discrete layers" preview=true /%}
 
 This layering can especially be seen at longer distances, where these layers are exponentially further apart.
 
@@ -684,7 +684,7 @@ Disparity companding does sparse disparity matching:
 
 Compared to extended mode, compading mode is faster, as it doesn't perform disparity matching twice. Note that companding mode doesn't work with extended mode.
 
-{% img title="Companding - effect on accuracy (75mm baseline, 800P, Normal FOV)" src="hardware/stereo/companding.webp" preview=true /%}
+{% img title="Companding - effect on accuracy (75mm baseline, 800P, Normal FOV)" src="hardware/stereo/companding.webp" alt="Charts of depth error in mm and percent vs distance with companding steps at T=16, M=32, N=48" preview=true /%}
 
 [Google Sheets here](https://docs.google.com/spreadsheets/d/1N_glGDBCTkgbjEN0IUja5JQJrr-OLoaLbt6P-34u0hk/edit?usp=sharing) for the above graph. Note that this graph is for full-pixel disparity,
 when enabling subpixel mode the accuracy will be better (see {% link href="article://hardware.platform.depth.depth-accuracy" scrollTo="Depth Accuracy-Stereo Depth Accuracy-800P, 75mm baseline distance OAKs" %}Stereo depth accuracy docs{% /link %}).
@@ -705,7 +705,7 @@ decrease depth accuracy as the other 2 methods above do.
 Disparity shift will shift the starting point of the disparity search, which will significantly decrease MaxZ, but it will also decrease the
 MinZ. Disparity shift can be combined with extended/subpixel/LR-check modes.
 
-{% img src="hardware/stereo/disparity_shift.webp" /%}
+{% img src="hardware/stereo/disparity_shift.webp" alt="OAK-D depth vs disparity: shift 0 gives 70cm to 60m range, shift 30 gives 50cm to 2.2m" /%}
 
 The **Left graph** shows min and max disparity and depth for {% link href="hw-catalog://OAK-D" %}OAK-D{% /link %}
 (7.5cm baseline, 800P resolution, ~70° HFOV) by default (disparity shift=0). See {% link href="scroll-to://Depth from disparity" %}Depth from disparity{% /link %}.
@@ -740,7 +740,7 @@ left mono camera and on the right side of the right mono camera, where
 depth can not be calculated, since it is seen by only 1 stereo camera.
 That band is marked with `B` on the following picture.
 
-{% img src="https://user-images.githubusercontent.com/59799831/135310921-67726c28-07e7-4ffa-bc8d-74861049517e.png" /%}
+{% img src="https://user-images.githubusercontent.com/59799831/135310921-67726c28-07e7-4ffa-bc8d-74861049517e.png" alt="Stereo FOV diagram with baseline BL, min distance Dv, band B, width W, distance D and image width F" /%}
 
 At very close distance, even when enabling
 {% link href="scroll-to://Stereo Extended Disparity mode" %}Stereo Extended Disparity mode{% /link %} and
