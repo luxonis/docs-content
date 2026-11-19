@@ -130,8 +130,16 @@ def test_probe_finds_consecutive_releases(page, monkeypatch):
     assert errors == []
     assert [r.version for _, r in missing] == ["1.47.0"]
     assert [r.version for _, r in pending] == ["1.48.1"]
-    assert "1.45.0" not in requested  # only versions after the newest documented one
+    assert len(requested) == len(set(requested))
     assert any("latest release `1.48.1`" in l for l in lines)
+
+
+def test_probe_finds_gap_below_newest_documented_release(page, monkeypatch):
+    page("### 1.48.0\n### 1.46.0\n")
+    _fake_bucket({"1.47.0": 14, "1.48.0": 6}, monkeypatch)
+    missing, pending, errors, _ = rn.check({"product": [OS]}, NOW)
+    assert [r.version for _, r in missing] == ["1.47.0"]
+    assert (pending, errors) == ([], [])
 
 
 def test_probe_nothing_new(page, monkeypatch):

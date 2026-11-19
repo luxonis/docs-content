@@ -19,8 +19,8 @@ How the released versions are found, per source in [`config.toml`](config.toml):
 - `github`: every GitHub release (drafts and pre-releases skipped).
 - `latest_url`: only the latest version; its `Last-Modified` is the release date.
 - `probe_url`: the OS packages can't be listed, so the versions that could follow
-  the newest documented one (next patches, next four minors, next major) are
-  requested. A package that exists is a release, dated by `Last-Modified`.
+  the three newest documented versions are requested (next patches, next four
+  minors, next major). A package that exists is a release, dated by `Last-Modified`.
 
 Then, per product:
 
