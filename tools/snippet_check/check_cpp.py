@@ -330,7 +330,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--target", required=True, choices=["release", "develop"])
     parser.add_argument("--build-dir", required=True, type=Path, help="Configured depthai-core build dir")
-    parser.add_argument("--core-sha", default=os.environ.get("CORE_SHA", ""))
+    parser.add_argument("--core-sha", default="")
     parser.add_argument("--version", default="", help="DepthAI version label for the report")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--out", required=True, type=Path)

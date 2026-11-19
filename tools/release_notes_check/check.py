@@ -7,14 +7,7 @@ Markdown report (also to the GitHub run summary), annotates the page on GitHub
 Actions, optionally updates a rolling GitHub issue, and exits 1 when anything
 is missing or a product could not be checked.
 
-Release sources (one per product):
-  github       GitHub releases of a repository (drafts and pre-releases skipped).
-  latest_url   URL that returns the latest version as plain text. Only the
-               latest release is checked; Last-Modified is its release date.
-  probe_url    URL template with {version}. The versions that could follow the
-               three newest documented versions are requested. Any that exists
-               (HTTP 200) is a release, dated by Last-Modified. For downloads
-               that can't be listed.
+Release sources are described in config.toml.
 
 Usage: python -m tools.release_notes_check.check [--out report.md] [--no-fail] [--update-issue]
 """
@@ -195,7 +188,7 @@ def documented_versions(product: dict) -> set[str]:
 # --- Check and report ---------------------------------------------------------
 
 
-def check(config: dict, now: dt.datetime, sources: dict = SOURCES) -> tuple[list, list, list, list[str]]:
+def check(config: dict, now: dt.datetime) -> tuple[list, list, list, list[str]]:
     """Return (missing, pending, errors, lines of the report)."""
     grace_days = config.get("grace_days", 3)
     grace = dt.timedelta(days=grace_days)
@@ -207,7 +200,7 @@ def check(config: dict, now: dt.datetime, sources: dict = SOURCES) -> tuple[list
         documented_raw = documented_versions(product)
         documented = {normalize(v) for v in documented_raw}
         try:
-            releases = sources[kind](product, documented_raw)
+            releases = SOURCES[kind](product, documented_raw)
         except Exception as e:  # report the product as not checked, keep checking the others
             errors.append((product, str(e)))
             lines += [f"### ⚠️ {product['name']}: could not check", "", head, "", f"- Error: {e}", ""]

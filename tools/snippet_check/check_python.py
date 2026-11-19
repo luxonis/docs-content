@@ -20,7 +20,6 @@ import argparse
 import ast
 import importlib
 import json
-import os
 import re
 import subprocess
 import sys
@@ -323,7 +322,7 @@ def run(target: str, core_sha: str) -> Result:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--target", required=True, choices=["release", "develop"])
-    parser.add_argument("--core-sha", default=os.environ.get("CORE_SHA", ""))
+    parser.add_argument("--core-sha", default="")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     result = run(args.target, args.core_sha)
