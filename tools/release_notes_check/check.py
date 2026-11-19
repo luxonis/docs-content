@@ -78,7 +78,7 @@ class Release:
 
 # --- Release sources ----------------------------------------------------------
 # Each takes (product, documented versions as written on the page) and returns
-# the released versions. Network access goes through http() so tests can replace it.
+# the released versions.
 
 
 def http(url: str, method: str = "GET", headers: dict | None = None) -> tuple[int, dict, bytes]:
