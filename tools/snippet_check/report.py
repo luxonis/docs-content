@@ -237,11 +237,14 @@ def main() -> None:
 
     results = load_results(args.results)
     number, old_body = "", ""
+    issue_failed = False
     if args.update_issue:
         try:
             number, old_body = find_issue(args.repo)
         except Exception as e:
-            print(f"::warning::Could not read the previous issue state: {_annotation_message(e)}")
+            # Don't create a second issue when the existing one could not be read.
+            print(f"::error::Could not read the issue: {_annotation_message(e)}")
+            issue_failed = True
     state = STATE.search(old_body)
     previous_sha, previous_fingerprint = (state.group(1), state.group(2)) if state else ("", "")
     body, fingerprint = build_report(
@@ -254,8 +257,7 @@ def main() -> None:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write(body)
 
-    issue_failed = False
-    if args.update_issue:
+    if args.update_issue and not issue_failed:
         if not results:
             raise SystemExit("No results were produced; leaving the issue unchanged.")
         issue_file = args.out.with_suffix(".issue.md")
