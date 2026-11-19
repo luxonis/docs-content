@@ -1,19 +1,19 @@
 ---
-title = "FFC Calibration Specification"
+title = "FFC Calibration: Setup and Accuracy"
 description = "How to arrange OAK4 FFC camera modules for FFC Calibration in OAK Viewer, and the tested accuracy of the result."
 tags = ['rvc4']
 ---
 
-# FFC Calibration Specification
+# FFC Calibration: Setup and Accuracy
 
-**FFC Calibration** in OAK Viewer estimates how the camera modules of an {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC{% /link %} are oriented relative to one another. This page covers camera placement and measured accuracy. For the steps in Viewer, see {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="Calibrate a stereo pair in Viewer" %}Calibrate a stereo pair in Viewer{% /link %}.
+**FFC Calibration** in OAK Viewer estimates the relative orientations and baseline directions of your {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC{% /link %} camera modules. Learn how to arrange the cameras, prepare the scene and check the result. Measure baseline lengths carefully: calibration uses the distances you enter. For the steps in Viewer, see {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="Calibrate a stereo pair in Viewer" %}Calibrate a stereo pair in Viewer{% /link %}.
 
 {% img src="hardware/deploy/ffc-calibration-spec/setup-ffc.svg" alt="Three camera modules on one mount, seen from above. Two point the same way and the third is turned outward. Neighboring camera views overlap. The baseline is the distance between two neighboring cameras; the angle is the difference between their pointing directions." max-width="520" /%}
 
 Calibration estimates each camera's rotation and the direction from one camera to the next. The rotation and direction you enter in Viewer only need to be approximate.
 
 {% alert status="warning" title="Measure the baseline length carefully" %}
-Calibration keeps the distance you enter between neighboring cameras; it does not measure it. A baseline entered 2 % too long gives depth that reads 2 % too far.
+The baseline length is the distance between the optical centers of two neighboring cameras. Calibration keeps the distance you enter; it does not measure it. A baseline entered 2 % too long gives depth that reads 2 % too far.
 {% /alert %}
 
 ## Setup requirements
@@ -33,12 +33,16 @@ The accuracy figures below apply when **each pair of neighboring cameras** meets
 ### Place cameras where they can see useful detail
 
 - Aim neighboring cameras at furniture, objects or equipment visible in both views. A blank wall or bare floor offers few details to match.
-- Keep those objects close while calibrating: within 2 m for a 10 cm baseline, within 4 m for 20 cm. Afterwards you can use the cameras at any distance.
+- Keep those objects close while calibrating: within 2 m for a 10 cm baseline, within 4 m for 20 cm. The nearby-scene requirement applies during calibration.
 - For cameras that see about 75° across horizontally, the shared view is about 65 % with 15° between neighboring pointing directions and about 45 % with 30°.
 
 If you fall outside the table's limits, see {% link href="scroll-to://Results beyond the tested setup limits" %}Results beyond the tested setup limits{% /link %} before relying on the accuracy figures.
 
 ## Results
+
+{% alert status="info" title="Synthetic-test results" %}
+The figures on this page come from synthetic tests, not from measurements on hardware. 240 rigs of five camera modules were rendered in 10 rooms, giving 2,400 camera pairs and 11,520 calibration runs. The runs used the same calibration settings as Viewer's FFC Calibration, without running Viewer or a device. The tests used one camera type (1280×800 mono, 75° horizontal view) with exactly known lens parameters.
+{% /alert %}
 
 ### Accuracy within the setup limits
 
@@ -57,12 +61,33 @@ The percentages below are measured against **all test cases**, including attempt
 
 #### After result checks
 
-Keep a result only if it passes both checks; otherwise run calibration again.
+Keep a result only if it passes both checks; otherwise run calibration again. The rates in the second table apply only when you perform both checks. The Sampson error alone does not catch a baseline that points the wrong way.
 
 | Check | Keep the result when |
 |---|---|
 | **New Sampson Error** in Viewer's **Calibration Details** | At most **0.3 px** |
 | Direction from each camera to its neighbor in the saved calibration, compared with the direction you measured | Within **20°** |
+
+Viewer does not show the calibrated camera positions, so the direction check needs a short script. The saved calibration keeps the position you entered next to the calibrated one, both in the neighbor camera's coordinate frame. Close Viewer, then run:
+
+```python
+import depthai as dai
+import numpy as np
+
+with dai.Device() as device:
+    calibration = device.readCalibration()
+    for socket, camera in calibration.getEepromData().cameraData.items():
+        neighbor = camera.extrinsics.toCameraSocket
+        if neighbor == dai.CameraBoardSocket.AUTO:
+            continue  # last camera in the chain
+        entered = np.array(calibration.getCameraTranslationVector(socket, neighbor, useSpecTranslation=True))
+        calibrated = np.array(calibration.getCameraTranslationVector(socket, neighbor, useSpecTranslation=False))
+        cosine = entered @ calibrated / (np.linalg.norm(entered) * np.linalg.norm(calibrated))
+        angle = np.degrees(np.arccos(np.clip(cosine, -1.0, 1.0)))
+        print(f"{socket.name} -> {neighbor.name}: direction changed by {angle:.1f} deg")
+```
+
+Each printed angle should be at most 20°.
 
 | Outcome after result checks | Camera pairs |
 |---|---|
