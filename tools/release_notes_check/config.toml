@@ -1,0 +1,67 @@
+# Products whose releases must have release notes in the docs.
+# Checked by tools/release_notes_check (weekly in CI, see README.md).
+#
+# Per product, one release source:
+#   github       Repository whose GitHub releases are the source of truth.
+#                Drafts and releases marked as pre-release are skipped.
+#     tag        Regex on the release tag; group 1 is the version.
+#   latest_url   URL returning the latest released version as plain text. Only the
+#                latest release is checked; its Last-Modified header is the release date.
+#     release_url  Optional link shown in the report instead of latest_url.
+#   probe_url    URL template with {version}, e.g. a download that exists for every
+#                public release. The versions that could follow the three newest
+#                documented versions are requested (HEAD). HTTP 200 means released,
+#                and Last-Modified is the release date.
+#
+# and the docs side:
+#   name         Display name in the report.
+#   page         Docs page that must contain the release notes.
+#   heading      Regex on the page; group 1 is a documented version.
+#   min_version  Optional. Releases older than this are not checked (history before the page existed).
+#   ignore       Optional. Versions intentionally without notes, with the reason in a comment
+#                (for example a release that is not announced publicly).
+#
+# Versions are compared normalised: "v3.0.0-rc.4" == "3.0.0rc4", "2.30.0.0" == "2.30".
+
+# Releases younger than this are listed as pending, not as missing.
+grace_days = 3
+
+# GitHub users mentioned on the rolling issue when release notes go missing.
+notify = ["jz592058"]
+
+[[product]]
+name = "DepthAI v3"
+github = "luxonis/depthai-core"
+tag = '^v(3\.\d+\.\d+(?:-rc\.\d+)?)$'
+page = "docs/software-v3/depthai/release-notes.mdoc"
+heading = '^#{2,4} DepthAI (3\.\S+)\s*$'
+min_version = "3.0.0"
+ignore = [
+  "3.2.0",  # superseded by 3.2.1 one day later; documented as 3.2.1
+]
+
+[[product]]
+name = "DepthAI v2"
+github = "luxonis/depthai-python"
+tag = '^v(2\.\d+\.\d+)\.\d+$'
+page = "docs/software-v3/depthai/release-notes.mdoc"
+heading = '^#{2,4} DepthAI (2\.\S+)\s*$'
+min_version = "2.26.0"
+ignore = []
+
+# Public OS images are uploaded per version and can't be listed; the OTA package
+# exists for exactly the versions in the changelog. oak-agent ships with the OS.
+[[product]]
+name = "Luxonis OS"
+probe_url = "https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-{version}.zip"
+page = "docs/software-v3/sw-stack/luxonis-os.mdoc"
+heading = '^### (\d+\.\d+\.\d+)\s*$'
+ignore = []
+
+# The version file the oakctl installer reads. oakctl tags are in a private repo.
+[[product]]
+name = "oakctl"
+latest_url = "https://oakctl-releases.luxonis.com/version"
+page = "docs/software-v3/oak-apps/oakctl.mdoc"
+heading = '^#{2,4} oakctl v(\d+\.\d+\.\d+\S*)'
+ignore = []
