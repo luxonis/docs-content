@@ -215,6 +215,11 @@ const s3 = SHOULD_USE_REMOTE_CACHE
 export { validateMarkdocStructure, validateFrontmatter, tagSignature, extractMarkdocTags, stripCodeForValidation };
 
 async function main() {
+  if (CACHE_ONLY && !s3) {
+    // Without the remote cache every page would silently ship in English.
+    throw new Error('TRANSLATION_CACHE_ONLY=true requires the R2 translation cache (R2_ENDPOINT, R2_ASSETS_ACCESS_KEY_ID, R2_ASSETS_SECRET_ACCESS_KEY, TRANSLATION_R2_BUCKET)');
+  }
+
   await translateTree({
     sourceRoot: DOCS_DIR,
     targetRoot: path.join(DOCS_DIR, TARGET_LANGUAGE),
@@ -270,11 +275,13 @@ async function translateTree({ sourceRoot, targetRoot, onlyPaths, skipPrefix, ki
       }
       throw error;
     }
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
     if (!result) {
-      console.log(`Not cached ${displayPath} (cache-only mode, falls back to English)`);
+      // The zh site is built only from files under the zh tree, so write the English source to keep the page.
+      await fs.writeFile(targetPath, source, 'utf8');
+      console.log(`Not cached ${displayPath} (cache-only mode, English copy -> ${targetPath})`);
       continue;
     }
-    await fs.mkdir(path.dirname(targetPath), { recursive: true });
     await fs.writeFile(targetPath, result.translated, 'utf8');
     console.log(`${result.fromCache ? 'Cached    ' : 'Translated'} ${displayPath}${result.fromCache ? '' : ` -> ${targetPath} (API)`}`);
   }
@@ -356,7 +363,11 @@ async function getTranslatedNavTitles(names) {
       const map = Object.fromEntries(names.map((name) => [name, parsed[name]]));
       const entry = { sourceHash: namesHash, map, target: TARGET_LANGUAGE, model: MODEL, createdAt: new Date().toISOString() };
       await writeLocalCache(localCachePath, entry);
-      await writeRemoteCache(`nav-${cacheKey}`, entry);
+      try {
+        await writeRemoteCache(`nav-${cacheKey}`, entry);
+      } catch (error) {
+        console.warn(`  ⚠ nav titles: failed to upload to remote cache (${error.message}); using the translated map anyway.`);
+      }
       return map;
     }
     lastError = `missing/empty translations for: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? '…' : ''}`;
@@ -657,11 +668,20 @@ async function readRemoteCache(cacheKey, sourceHash) {
       const body = await streamToString(object.Body);
       const entry = JSON.parse(body);
       if (entry.sourceHash === sourceHash) return entry;
-    } catch {
+    } catch (error) {
+      // In cache-only mode an unreachable cache must fail loudly, not look like a cache miss.
+      if (CACHE_ONLY && !(error instanceof SyntaxError) && !isMissingObjectError(error)) {
+        throw new Error(`Translation cache read failed for ${prefix}/${TARGET_LANGUAGE}/${cacheKey}.json: ${error.name ?? 'Error'}: ${error.message}`);
+      }
       // Try the next configured cache prefix.
     }
   }
   return null;
+}
+
+function isMissingObjectError(error) {
+  if (error?.name === 'NoSuchBucket') return false;
+  return error?.name === 'NoSuchKey' || error?.name === 'NotFound' || error?.$metadata?.httpStatusCode === 404;
 }
 
 async function writeRemoteCache(cacheKey, entry) {
