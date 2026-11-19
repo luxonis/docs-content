@@ -45,7 +45,6 @@ closed automatically when the docs catch up.
 ```bash
 tools/release_notes_check/run.sh             # exits 1 if notes are missing
 tools/release_notes_check/run.sh --no-fail   # report only
-python -m pytest tools/release_notes_check/tests
 ```
 
 Uses `GH_TOKEN`, or your `gh` login, for the GitHub API (anonymous access is
