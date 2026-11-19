@@ -7,7 +7,7 @@ tags=['rvc2','rvc4']
 # Sync
 
 The Sync node is used for synchronizing multiple input streams based on their timestamps. It outputs a grouped message containing synchronized frames from the input streams.
-The output message is a [MessageGroup](article://software-v3.depthai.depthai-components.messages.message_group) containing synchronized messages from all the input streams. These can be demultiplexed using the [MessageDemux](article://software-v3.depthai.depthai-components.nodes.message_demux) node.
+The output message is a [MessageGroup](article://software-v3.depthai.depthai-components.messages.message_group) containing synchronized messages from all the input streams. These can be demultiplexed using the MessageDemux node.
 
 ## How to Place it
 
@@ -47,7 +47,7 @@ auto sync = pipeline.create<dai::node::Sync>();
 
 ## Message Synchronization
 
-The Sync node aligns incoming messages based on their timestamps. The synchronization criteria and behavior can be configured using the `depthai.node.Sync.setSyncThreshold` and `depthai.node.Sync.setSyncAttempts`  method. More info in the {% link href="scroll-to://Reference" %}Reference section{% /link %}.
+The Sync node aligns incoming messages based on their timestamps. The synchronization criteria and behavior can be configured using the `depthai.node.Sync.setSyncThreshold` and `depthai.node.Sync.setSyncAttempts`  methods. More info in the {% link href="scroll-to://Reference" %}Reference section{% /link %}.
 
 ### Sync Logic
 
@@ -62,16 +62,18 @@ The Sync node aligns incoming messages based on their timestamps. The synchroniz
 ```python
 
 pipeline = dai.Pipeline()
+camRgb = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+stereo = pipeline.create(dai.node.StereoDepth).build(autoCreateCameras=True)
 sync = pipeline.create(dai.node.Sync)
 
 # Configure threshold for timestamp alignment
 sync.setSyncThreshold(timedelta(milliseconds=50))
 
 # Configure inputs to be synchronized
-camRgb.video.link(sync.inputs["input1"])
+camRgb.requestOutput((640, 400)).link(sync.inputs["input1"])
 stereo.depth.link(sync.inputs["input2"])
 
-sync.out.link(xout.input)
+queue = sync.out.createOutputQueue()
 # ...
 
 ```
@@ -84,16 +86,18 @@ sync.out.link(xout.input)
 ```cpp
 
 dai::Pipeline pipeline;
+auto camRgb = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_A);
+auto stereo = pipeline.create<dai::node::StereoDepth>()->build(true);
 auto sync = pipeline.create<dai::node::Sync>();
 
 // Configure threshold for timestamp alignment
 sync->setSyncThreshold(std::chrono::milliseconds(50));
 
 // Configure inputs to be synchronized
-camRgb.video.link(sync->input["input1"]);
-stereo.depth.link(sync->input["input2"]);
+camRgb->requestOutput(std::make_pair(640, 400))->link(sync->inputs["input1"]);
+stereo->depth.link(sync->inputs["input2"]);
 
-sync->out.link(xout.input);
+auto queue = sync->out.createOutputQueue();
 // ...
 
 
@@ -107,7 +111,6 @@ sync->out.link(xout.input);
 ## Examples of Functionality
 
 - [Sync](article://software-v3.depthai.examples.sync.sync) -Synchronize two or more data streams.
-- [Demuxing Synchronized Script Outputs](article://software-v3.depthai.depthai-components.messages.image_manip_config) - Use Sync node to synchronize multiple outputs from a Script node and demux them using MessageDemux.
 
 ## Reference
 

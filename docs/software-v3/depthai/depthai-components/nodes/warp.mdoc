@@ -13,12 +13,14 @@ The node can also be used to apply a perspective transform to the image.
 {% option title="RVC2" /%}
 {% option title="RVC4" /%}
 {% pp-content for="RVC2" %}
-Warp node uses underlyting warp HW block (additional {% link href="article://hardware.platform.rvc.rvc2" scroll-to="Robotics Vision Core 2 (RVC2)-Hardware blocks and accelerators" %}docs here{% /link %}),
-with no extra resources (SHAVE/cmx cores). HW limitation: **width must be divisible by 16.**
+Warp node uses underlying warp HW block (additional {% link href="article://hardware.platform.rvc.rvc2" scroll-to="Robotics Vision Core 2 (RVC2)-Hardware blocks and accelerators" %}docs here{% /link %}),
+with no extra resources (SHAVE/cmx cores). HW limitation: **input and output width must be divisible by 16.**
 {% /pp-content %}
 {% pp-content for="RVC4" %}
 Warp node is also run on Warp engine (HW block on [RVC4](article://hardware.platform.rvc.rvc4) chip). Note: at the moment, chroma plane warping is not yet supported on RVC4, so only grayscale images can be warped (correctly).
 We're working with our silicon vendor to enable this feature.
+The warp mesh must have at least 3 points in each direction, and `BYPASS` (`NEAREST_NEIGHBOR`) interpolation is not supported on RVC4.
+Not all input sizes are supported on RVC4. With a 3x3 mesh and a 512x512 output, 640x512, 1024x768, 1280x800 and 1920x1080 inputs work, but 640x480, 800x600 and 1280x720 inputs stop the node.
 {% /pp-content %}
 {% /pick-panel %}
 
@@ -59,11 +61,12 @@ auto warp = pipeline.create<dai::node::Warp>();
 with dai.Pipeline() as pipeline:
     warp = pipeline.create(dai.node.Warp)
     # Create a custom warp mesh
-    p1 = dai.Point2f(20, 20)
-    p2 = dai.Point2f(460, 20)
-    p3 = dai.Point2f(20, 460)
-    p4 = dai.Point2f(460, 460)
-    warp.setWarpMesh([p1,p2,p3,p4], 2, 2)
+    mesh = [
+        dai.Point2f(20, 20), dai.Point2f(240, 20), dai.Point2f(460, 20),
+        dai.Point2f(20, 240), dai.Point2f(240, 240), dai.Point2f(460, 240),
+        dai.Point2f(20, 460), dai.Point2f(240, 460), dai.Point2f(460, 460),
+    ]
+    warp.setWarpMesh(mesh, 3, 3)
     warp.setOutputSize((512,512))
     warp.setMaxOutputFrameSize(512 * 512 * 3)
 
@@ -79,16 +82,17 @@ dai::Pipeline pipeline;
 
 auto warp = pipeline.create<dai::node::Warp>();
 // Create a custom warp mesh
-dai::Point2f p1(20, 20);
-dai::Point2f p2(460, 20);
-dai::Point2f p3(20, 460);
-dai::Point2f p4(460, 460);
-warp->setWarpMesh({p1,p2,p3,p4}, 2, 2);
+std::vector<dai::Point2f> mesh = {
+    {20, 20}, {240, 20}, {460, 20},
+    {20, 240}, {240, 240}, {460, 240},
+    {20, 460}, {240, 460}, {460, 460},
+};
+warp->setWarpMesh(mesh, 3, 3);
 warp->setOutputSize({512, 512});
 warp->setMaxOutputFrameSize(512 * 512 * 3);
 
 // Warp interpolation mode, choose between BILINEAR, BICUBIC, BYPASS
-warp->setInterpolation(dai::node::Warp::Properties::Interpolation::BILINEAR);
+warp->setInterpolation(dai::Interpolation::BILINEAR);
 ```
 {% /pp-content %}
 {% /pick-panel %}

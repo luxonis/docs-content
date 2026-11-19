@@ -1,14 +1,14 @@
 ---
 title = 'Align'
 description = "Align transforms ImgFrame and Transformable messages into another message's coordinate system on RVC4 or the host."
-tags = ['rvc4']
+tags = ['rvc2', 'rvc4']
 ---
 
 # Align
 
 The **Align node** provides a generic way to align {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}`ImgFrame`{% /link %} and {% link href="article://software-v3.depthai.api.cpp" scroll-to="dai::Transformable" %}`Transformable`{% /link %} messages with each other. Either type can be the source or the alignment target, including aligning an `ImgFrame` to any transformable message type.
 
-Align runs on {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} devices by default and can also run on the host. **Custom message alignment requires host execution** and an override of `transformTo()`.
+Align runs on {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} devices by default and can also run on the host. On {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %} devices, Align always runs on the host. **Custom message alignment requires host execution** and an override of `transformTo()`.
 
 ## How to place it
 
@@ -82,6 +82,25 @@ auto alignedDetectionsQueue = align->outputAligned.createOutputQueue();
 {% /pick-panel %}
 
 The output queue contains `ImgDetections` messages in the target image's coordinate system. To align the image to the detections instead, swap the streams connected to `input` and `inputAlignTo`; the aligned output will then contain `ImgFrame` messages.
+
+## Interpolation
+
+Call `setInterpolation()` before starting the pipeline to choose how Align resamples images: `AUTO` (default), `NEAREST_NEIGHBOR`, `BILINEAR`, or `BICUBIC`. With `AUTO`, Align uses nearest-neighbor on the device. On the host, `AUTO` uses bilinear for NV12 and YUV420p frames and nearest-neighbor for other formats. RAW16 depth frames and the segmentation masks in `SegmentationMask`, `ImgDetections`, and `SpatialImgDetections` messages always use nearest-neighbor. To align a mask that is a plain `ImgFrame`, set `NEAREST_NEIGHBOR`.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+align.setInterpolation(dai.Interpolation.BILINEAR)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+align->setInterpolation(dai::Interpolation::BILINEAR);
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 ## Custom messages
 

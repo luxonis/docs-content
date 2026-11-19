@@ -7,7 +7,7 @@ tags=['rvc2','rvc4']
 # FeatureTracker
 
 FeatureTracker node detects key points (features) on a frame and tracks them on the next frame. The valid features are obtained from the Harris score or Shi-Tomasi.
-The default number of target features is 320 and the default maximum number of features is 480.
+The default number of target features is 320. By default, the maximum number of features is set automatically from the available memory; on RVC2 it depends on the input resolution and on the number of memory slices set with `setHardwareResources`.
 
 ## How to place it
 
@@ -33,6 +33,12 @@ auto featureTracker = pipeline.create<dai::node::FeatureTracker>();
 
 {% depthai-node titles=["Feature Tracker"] inputs=[{ "title": "inputConfig (FeatureTrackerConfig)", "url":"article://software-v3.depthai.depthai-components.messages.feature_tracker_config" }, { "title": "inputImage (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] outputs=[{ "title": "outputFeatures (TrackedFeatures)", "url":"article://software-v3.depthai.depthai-components.messages.tracked_features" }, { "title": "passthroughInputImage (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
 
+{% alert %}
+On RVC4, send `GRAY8` frames to `inputImage` (`NV12` frames stop the node). The frame width must be a multiple of 128 (at most 1920) and the height a multiple of 32 (at most 1080), for example 640x384. With other sizes the node stops with an `Invalid input image dimensions` error.
+
+On RVC4, the target feature count currently has no effect: the node returns up to 512 features.
+{% /alert %}
+
 ## Usage
 
 {% pick-panel default="Python" %}
@@ -45,10 +51,10 @@ with dai.Pipeline() as pipeline:
     # Set number of shaves and number of memory slices to maximum
     featureTracker.setHardwareResources(2, 2)
     # Specify to wait until configuration message arrives to inputConfig Input.
-    featureTracker.setWaitForConfigInput(True)
+    featureTracker.inputConfig.setWaitForMessage(True)
 
     # You have to use Feature tracker in combination with
-    # an image frame source - mono/color camera or xlinkIn node
+    # an image frame source - mono/color camera or a host input queue
 ```
 {% /pp-content %}
 {% option title="C++" /%}
@@ -60,10 +66,10 @@ auto featureTracker = pipeline.create<dai::node::FeatureTracker>();
 // Set number of shaves and number of memory slices to maximum
 featureTracker->setHardwareResources(2, 2);
 // Specify to wait until configuration message arrives to inputConfig Input.
-featureTracker->setWaitForConfigInput(true);
+featureTracker->inputConfig.setWaitForMessage(true);
 
 // You have to use Feature tracker in combination with
-// an image frame source - mono/color camera or xlinkIn node
+// an image frame source - mono/color camera or a host input queue
 ```
 {% /pp-content %}
 {% /pick-panel %}

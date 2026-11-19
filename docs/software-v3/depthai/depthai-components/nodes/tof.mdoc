@@ -42,18 +42,24 @@ auto tof = pipeline.create<dai::node::ToF>();
 {% depthai-node titles=["ToF"] inputs=[{ "title": "inputConfig (ToFConfig)", "url":"article://software-v3.depthai.depthai-components.messages.tof_config" }] outputs=[{ "title": "depth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "amplitude (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "intensity (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "confidence (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "raw (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "rawDepth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "phase (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
 
 - `rawDepth` and `phase` are RVC2-only outputs.
-- `raw` and `confidence` are RVC4-only outputs.
+- `raw` is an RVC4-only output.
+- `confidence` carries ToF confidence on RVC4. On RVC2, this port streams amplitude instead.
 
 ## ToF Profiles
 
-The recommended way to configure the ToF node is through **profiles**. A profile sets defaults for a given operating range without requiring manual tuning of low-level parameters. Profiles are **unified across RVC2 and RVC4**.
+The recommended way to configure the ToF node is through **profiles**. A profile selects default processing settings without requiring manual tuning of low-level parameters. The profile-selection API is shared across RVC2 and RVC4, but their processing and tuning differ.
 
-| Profile | Approx. range | Typical use-case |
+In DepthAI 3.12, the **RVC2 filter presets** document the following approximate tuning targets:
+
+| Profile | RVC2 tuning target | Typical use-case |
 | --- | --- | --- |
-| `LOW_RANGE` | ~10 cm to 1.5 m | Short-range applications such as bin picking |
-| `MID_RANGE` *(default)* | ~10 cm to 5 m | General-purpose / universal profile |
-| `HIGH_RANGE` | from ~3 m and further | Long-range sensing |
+| `LOW_RANGE` | 0.2–2 m | Short-range applications such as bin picking |
+| `MID_RANGE` *(default)* | 0.2–5 m | General-purpose sensing |
+| `HIGH_RANGE` | 1–6 m | Longer-range sensing |
 
+These targets guide filter selection; they are not enforced distance cutoffs or guaranteed measurement ranges.
+
+The {% link href="article://hardware.platform.depth.ToF-depth" %}ToF hardware specifications{% /link %} list a depth range of **0.2–5 m**. A filter tuning target extending to 6 m does not guarantee hardware coverage at that distance. Validate the chosen profile on your device and scene.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -127,6 +133,8 @@ Because these filters run on the host, consider disabling them if processing or 
 To disable all host-side filters:
 
 ```python
+filters_cfg_q = tof.imageFiltersInputConfig.createInputQueue()
+
 filters_cfg = dai.ImageFiltersConfig()
 filters_cfg.insertFilter(dai.node.ImageFilters.MedianFilterParams.MEDIAN_OFF)
 
@@ -230,6 +238,7 @@ MAX_DIST_100MHZ_M = (phaseUnwrappingLevel + 1) * 1.498 + (phaseUnwrapErrorThresh
 
 {% option title="RVC4" /%}
 {% pp-content for="RVC4" %}
+
 
 ToF node performs decoding and filtering **on-device** in the phase domain before depth is computed. No data is transferred to the host for filtering. The outputs are:
 
