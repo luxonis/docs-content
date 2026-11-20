@@ -1,0 +1,198 @@
+---
+title = "Dynamic Calibration: Setup and Accuracy"
+description = "What a stereo OAK camera needs to see for Dynamic Calibration to work, and the tested accuracy of the result on synthetic scenes and recorded devices."
+---
+
+# Dynamic Calibration: Setup and Accuracy
+
+{% link href="article://hardware.platform.depth.dynamic-calibration" %}Dynamic Calibration{% /link %} corrects the rotation between the left and right cameras of a stereo OAK device from ordinary scenes. Learn what the cameras need to see, how accurate the result is, and how to check it. The figures apply to the stereo pair of one device, tested with DepthAI 3.12.2.
+
+Calibration estimates the **rotation** of one camera relative to the other. It keeps the baseline length stored on the device and does not change lens parameters (focal length, principal point, distortion).
+
+{% alert status="info" title="Calibrating separate camera modules or several devices?" %}
+For OAK4 FFC camera modules that point in different directions, see {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC{% /link %}. For the positions between separate devices, see {% link href="article://hardware.platform.depth.multi-device-calibration" %}Multi-Device Calibration{% /link %}.
+{% /alert %}
+
+## Why small angles matter
+
+Depth error grows with distance, and a small rotation error about the vertical axis (yaw) is what causes it:
+
+**depth error [%] ≈ 1.75 × distance [m] × yaw error [°] / baseline [m]**
+
+On a 7.5 cm baseline, a yaw error of 0.01° is about 0.23 % of depth error for every metre of distance.
+
+| Yaw error | Depth error at 1 m | at 2 m | at 4 m | at 8 m |
+|---|---|---|---|---|
+| 0.01° | 0.2 % | 0.5 % | 0.9 % | 1.9 % |
+| 0.02° | 0.5 % | 0.9 % | 1.9 % | 3.7 % |
+| 0.05° | 1.2 % | 2.3 % | 4.7 % | 9.3 % |
+| 0.1° | 2.3 % | 4.7 % | 9.3 % | 19 % |
+
+A longer baseline lowers these values in proportion. Rotation errors about the other two axes (pitch and roll) mainly shift image rows against each other and reduce the number of valid depth pixels.
+
+## Setup requirements
+
+The accuracy figures below apply when the scene meets these conditions during calibration.
+
+| Condition | Requirement |
+|---|---|
+| Detail in the image | Plain surfaces (blank walls, bare floor, ceiling, sky) fill less than 60 % of the image |
+| Distance to the scene | Most of the scene farther than 1 m; objects at several distances |
+| Stored calibration | Off by at most 1° (see {% link href="scroll-to://Results beyond the tested setup limits" %}larger errors{% /link %}) |
+| Lens parameters | As calibrated at the factory; Dynamic Calibration does not correct them |
+| Camera motion | Still, or moving slowly |
+
+### Give the cameras detail across the whole image
+
+- Calibration needs detail in every part of the image, not only in the centre. A session on a fixed camera cannot finish while a large part of the view stays plain.
+- If a fixed view is too plain, move the camera or the scene: carrying the camera through a room completed every test session within four image pairs.
+- Follow the {% link href="article://hardware.platform.depth.dynamic-calibration" scroll-to="Scenery guidelines" %}scenery guidelines{% /link %} for lighting, reflective surfaces and repetitive patterns.
+
+## Results
+
+Synthetic and recorded-device results are reported separately. Synthetic scenes give the exact error, because the true camera rotation is known. Recorded devices show behaviour on real images, scored against depth targets at measured distances.
+
+An entry such as "< 0.04° for 90 % of sessions" means nine out of ten sessions had a smaller error. It is not a maximum for every run.
+
+A **session** is one calibration from start to result, as the DynamicCalibration node runs it after `StartCalibration`: it loads a new image pair every 0.5 s and tries to calibrate after each one, in the default performance mode.
+
+### Accuracy within the setup limits (synthetic)
+
+{% alert status="info" title="Synthetic-test results" %}
+The figures in this section come from synthetic tests, not from measurements on hardware. A stereo camera with a 7.5 cm baseline, 1280×800 mono sensors and a 75° horizontal view was rendered at 2,400 viewpoints in 10 furnished rooms, with exactly known lens parameters. The stored calibration was turned by a known angle between 0° and 1° before each session. 6,300 sessions were run with the calibration library of DepthAI 3.12.2 and the node's settings, without a device.
+{% /alert %}
+
+A result **meets the accuracy target** when its remaining yaw error is at most **0.05°**. On a 7.5 cm baseline that is 2.3 % of depth error at 2 m.
+
+#### Before result checks
+
+The percentages are measured against **all sessions**, including those that did not complete within 20 image pairs.
+
+| Outcome before result checks | Camera on a mount | Camera carried through the room |
+|---|---|---|
+| Calibration completed | 90.5 % | 100 % |
+| Met the accuracy target | 83.1 % | 96.9 % |
+| Image pairs needed, half of sessions | 2 or fewer | 2 or fewer |
+| Image pairs needed, 90 % of sessions | 3 or fewer | 3 or fewer |
+
+Every session that did not complete stopped for lack of image coverage: the fixed view did not contain detail in enough parts of the image.
+
+#### After result checks
+
+{% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration{% /link %} applies these checks for you. If you run the DynamicCalibration node yourself, keep a result only if it passes both; otherwise calibrate again on new images.
+
+| Check | Keep the result when |
+|---|---|
+| `dataConfidence` of the calibration | Above **0.85** (narrow lenses) or **0.65** (wide lenses) |
+| `calibrationConfidence` of the new calibration on 5 new image pairs | Above **0.9** |
+
+| Outcome after result checks | Camera on a mount | Camera carried through the room |
+|---|---|---|
+| Sessions kept, as a share of all sessions | 79.4 % | 95.3 % |
+| Kept results that met the accuracy target | 97.7 % | 100 % |
+
+#### Remaining yaw error
+
+| Sessions below this error | Camera on a mount | Camera carried through the room |
+|---|---|---|
+| 50 % before result checks | < 0.008° | < 0.005° |
+| 90 % before result checks | < 0.043° | < 0.022° |
+| 90 % after result checks | < 0.027° | < 0.018° |
+| 95 % after result checks | < 0.038° | < 0.025° |
+
+The result did not depend on how wrong the stored calibration was (0° to 1°) or on which axis it was wrong about.
+
+#### Depth error caused by the remaining rotation
+
+Camera on a mount, before result checks, 7.5 cm baseline.
+
+| Distance | Before calibration (stored calibration 0.5° off), half of sessions | After, half of sessions | After, 90 % of sessions |
+|---|---|---|---|
+| 1 m | 6.7 % | < 0.2 % | < 1.2 % |
+| 2 m | 13 % | < 0.4 % | < 2.3 % |
+| 4 m | 25 % | < 0.8 % | < 4.7 % |
+| 8 m | 43 % | < 1.6 % | < 9.4 % |
+
+Rows of the left and right image were misaligned by 3.8 px before calibration and by less than 0.1 px after it in half of the sessions (less than 0.6 px in 90 %).
+
+### Recorded devices
+
+{% alert status="info" title="Recorded-device results" %}
+141 recordings from OAK4-D-PRO, OAK4-D-PRO-W, OAK-D-PRO-POE, OAK-D-PRO-W-POE and earlier OAK-D-W and OAK-D-PRO devices (all 7.5 cm baseline) were replayed through the calibration library of DepthAI 3.12.2 with the node's settings. Each recording was split into consecutive sessions, 6,666 in total. The true camera rotation of a real device is not known, so accuracy is scored with stereo depth on flat targets at measured distances of 2 m and 4 m, recorded with the same device. These depth tests come from about ten devices; 620 sessions were scored. The depth reading also contains the error of the lens parameters and of the depth test itself.
+{% /alert %}
+
+| Device | Recordings | Sessions | Completed | Completed on the first image pair |
+|---|---|---|---|---|
+| OAK4-D-PRO | 34 | 1,546 | 99.0 % | 71 % |
+| OAK4-D-PRO-W | 54 | 2,181 | 98.6 % | 54 % |
+| OAK-D-PRO-POE | 9 | 719 | 99.7 % | 79 % |
+| OAK-D-PRO-W-POE | 9 | 712 | 99.4 % | 77 % |
+| Earlier OAK-D-W and OAK-D-PRO recordings | 35 | 1,508 | 98.7 % | 43 % |
+| All | 141 | 6,666 | 98.9 % | 61 % |
+
+90 % of completed sessions needed three image pairs or fewer. In 5 of the 141 recordings no session completed, each time for lack of image coverage.
+
+**Repeatability.** Sessions within one recording agreed with each other to about **0.02° in yaw** (half of the recordings; below 0.04° in 90 %). This matches the synthetic spread.
+
+**Depth after calibration.** Share of scored sessions whose depth reading was within the given error:
+
+| Device | Within 2 % at 2 m | Within 5 % at 2 m | Within 2 % at 4 m | Within 5 % at 4 m |
+|---|---|---|---|---|
+| OAK4-D-PRO | 76 % | 98 % | 75 % | 82 % |
+| OAK4-D-PRO-W | 81 % | 98 % | 29 % | 84 % |
+| OAK-D-PRO-POE | 65 % | 100 % | 21 % | 42 % |
+| OAK-D-PRO-W-POE | 55 % | 98 % | 19 % | 94 % |
+| Earlier OAK-D-W and OAK-D-PRO recordings | 52 % | 98 % | 48 % | 69 % |
+| All | 73 % | 98 % | 42 % | 79 % |
+
+**Compared with the calibration stored on the device.** Most recorded devices were already well calibrated. Their stored calibrations read 0.8 % off at 2 m (half of the recordings); sessions after Dynamic Calibration read 0.9 % off. Recalibration improved the 2 m reading in 47 % of the recordings and made it worse in the rest. The device with the largest stored error, 3.7 % at 2 m, improved in every recording, to 1.5 % (half of its recordings).
+
+**A wrong stored calibration does not change the result.** When the stored calibration of a recording was turned by 0.2°, 0.5°, 1° or 2°, 97 % of sessions completed and ended at the same calibration as without the turn.
+
+**Result checks on real images.** `dataConfidence` was above the threshold in 83 % of completed sessions on narrow lenses and in 51 % on wide lenses. `calibrationConfidence` of the new calibration was above 0.9 in 99 %. Expect AutoCalibration to need more than one attempt on wide lenses.
+
+### Results beyond the tested setup limits
+
+The chart shows how often a session on a mounted camera met the accuracy target as the amount of plain surface and the distance to the scene changed (synthetic, before result checks). Gray cells mean no test samples were available, rather than a 0 % success rate.
+
+Outlined cells meet the detail requirement. Sessions that miss the target in the other cells mostly do not complete, rather than return a wrong calibration.
+
+{% img src="hardware/depth/dynamic-calibration-spec/heatmap-stereo.svg" alt="Rate of sessions meeting the accuracy target by share of plain surfaces in the image (rows) and typical distance to the scene (columns below 1.5 m, 1.5–2.5 m, 2.5–3.5 m, above 3.5 m). 0–40 %: 86, 88, 90, 93. 40–60 %: 86, 89, 89, 85. 60–80 %: 36, 58, 67, 45. 80–100 %: 35, no samples, no samples, no samples." preview=true /%}
+
+**Stored calibration off by more than 1°** (synthetic, camera on a mount):
+
+| Stored calibration off by | Completed | Completed sessions that ended more than 1° off |
+|---|---|---|
+| 2° | 90 % | 3 % |
+| 5° | 90 % | 7 % |
+| 8° | 89 % | 8 % |
+| 15° | 85 % | 12 % |
+
+No result that ended more than 1° off passed the result checks. After a mechanical change this large, check the result on a known distance.
+
+**Wrong lens parameters** (synthetic). With a stored principal point off by about 1.5 px in each camera, depth read about 5 % off at 2 m before and after Dynamic Calibration. Row alignment still improved, from 1.4 px to 0.5 px. If depth stays wrong after a calibration that passes the checks, the device needs a {% link href="article://hardware.platform.depth.manual-calibration" %}full calibration{% /link %}.
+
+### Performance modes
+
+Synthetic, stored calibration 0.5° off, camera on a mount, before result checks.
+
+| Performance mode | Completed | Image pairs needed, half of sessions | Yaw error, 90 % of sessions |
+|---|---|---|---|
+| `DEFAULT` | 90.6 % | 2 | < 0.044° |
+| `OPTIMIZE_PERFORMANCE` | 84.2 % | 3 | < 0.033° |
+| `OPTIMIZE_SPEED` | 97.2 % | 1 | < 0.044° |
+| `STATIC_SCENERY` | 99.8 % | 1 | < 0.047° |
+
+`OPTIMIZE_PERFORMANCE` asks for more detail before it calibrates, so it completes less often on a fixed view and is slightly more accurate. `STATIC_SCENERY` does not wait for detail across the whole image; use it when a mounted camera cannot complete in the default mode.
+
+## When to recalibrate
+
+Run the calibration quality check first, and recalibrate when it reports a problem, or after a knock, a re-mount or a large temperature change.
+
+- **The check finds small errors.** On synthetic scenes, the `calibrationConfidence` of the stored calibration fell below 0.9 for 80 % of views when the calibration was 0.1° off, for 99 % at 0.2° and for all views from 0.5°. On recorded devices it fell below 0.9 in 99.5 % of sessions with the calibration turned by 0.2°.
+- **One view is not enough to decide.** An exact calibration was flagged in 6 % of synthetic views, and the stored calibration of recorded OAK4 devices in 14 % of sessions. Confirm on several views before you recalibrate.
+- **Do not recalibrate a healthy device as a routine.** A new calibration carries its own error of about 0.01° to 0.04° in yaw. On a device that is already calibrated better than that, recalibration cannot improve depth and can make it slightly worse.
+
+Repeated sessions on the same fixed view differed by about **0.02° in yaw** in the tests (below 0.09° in 90 % of views). A larger change between two calibrations is a reason to check the mount and the scene; it does not by itself prove that a camera moved.
+
+{% partial file="software/footer-short" /%}
