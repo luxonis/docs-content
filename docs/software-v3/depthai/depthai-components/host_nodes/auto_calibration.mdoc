@@ -64,17 +64,18 @@ Runs automatic calibration during startup and then continues with normal pipelin
 #### Example
 
 ```bash
-DEPTHAI_AUTOCALIBRATION=ON_START python3 examples/Stereo/stereo.py
+DEPTHAI_AUTOCALIBRATION=ON_START python3 examples/python/StereoDepth/stereo.py
 ```
 
 Optional detailed logs:
 
 ```bash
-DEPTHAI_LEVEL=info DEPTHAI_AUTOCALIBRATION=ON_START python3 examples/Stereo/stereo.py
+DEPTHAI_LEVEL=info DEPTHAI_AUTOCALIBRATION=ON_START python3 examples/python/StereoDepth/stereo.py
 ```
 
 If startup calibration fails validation, no new calibration is flashed.
 
+<!-- TODO(docs-check, team: Calibration, Q-1): The implicit ON_START procedure uses the default maxIterations = 5, not 10. What is the worst-case startup time with the default settings, and should this line name maxIterations = 5? -->
 Typical startup timing depends on scene coverage and retries:
 
 - Fast path: about `2.5s`.
@@ -88,13 +89,13 @@ Runs calibration continuously during runtime, adapting to changing thermal/mecha
 #### Example
 
 ```bash
-DEPTHAI_AUTOCALIBRATION=CONTINUOUS python3 examples/Stereo/stereo.py
+DEPTHAI_AUTOCALIBRATION=CONTINUOUS python3 examples/python/StereoDepth/stereo.py
 ```
 
 Optional detailed logs:
 
 ```bash
-DEPTHAI_LEVEL=info DEPTHAI_AUTOCALIBRATION=CONTINUOUS python3 examples/Stereo/stereo.py
+DEPTHAI_LEVEL=info DEPTHAI_AUTOCALIBRATION=CONTINUOUS python3 examples/python/StereoDepth/stereo.py
 ```
 
 This mode adds ongoing processing overhead, unlike `ON_START`.
@@ -154,7 +155,6 @@ import depthai as dai
 # Create pipeline
 with dai.Pipeline() as pipeline:
     device = pipeline.getDefaultDevice()
-    botchCalibration(device)
 
     camLeft = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
     camRight = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
@@ -189,7 +189,7 @@ with dai.Pipeline() as pipeline:
                 print("Did not pass")
 
         depth = stereoOut.get()
-        cv.imshow("Depth", depth)
+        cv.imshow("Depth", depth.getCvFrame())
 
         if cv.waitKey(1) == ord("q"):
             break
@@ -252,7 +252,7 @@ int main() {
         }
 
         auto depth = stereoOut->get<dai::ImgFrame>();
-        cv::imshow("Depth", depth);
+        cv::imshow("Depth", depth->getCvFrame());
 
         if(cv::waitKey(1) == 'q') break;
     }
@@ -272,13 +272,17 @@ Configure behavior through `auto_calib.initialConfig`:
 - `mode`
   Selects the automatic calibration procedure (`ON_START` or `CONTINUOUS`).
 - `flashCalibration`
-  If `true`, calibration is flashed as user calibration after successful validation.
+  If `true`, calibration is flashed as user calibration after successful validation. Default is `true`.
 - `maxIterations`
   Maximum number of calibration attempts.
 - `sleepingTime`
-  Delay between calibration attempts/iterations.
+  Seconds to wait between calibration cycles in `CONTINUOUS` mode.
 - `validationSetSize`
   Number of validation samples used before accepting calibration.
+- `dataConfidenceThreshold`
+  Minimum data confidence (`0.0` to `1.0`) needed to use the collected data. By default, `0.65` for wide-angle lenses and `0.85` for other lenses.
+- `calibrationConfidenceThreshold`
+  Minimum calibration confidence (`0.0` to `1.0`) needed to accept calibration. Default is `0.9`.
 
 ### Node Output (Result)
 
@@ -286,7 +290,7 @@ The node provides `AutoCalibrationResult` messages. Common fields:
 
 - `passed`
   Whether calibration/validation succeeded.
-- `dataQuality`
+- `dataConfidence`
   Quality indicator of the collected calibration data.
 - `calibrationConfidence`
   Confidence score for the resulting calibration.
@@ -295,12 +299,13 @@ The node provides `AutoCalibrationResult` messages. Common fields:
 
 - `DepthAI 3.5.0` provides startup automatic calibration as an opt-in beta through `DEPTHAI_AUTOCALIBRATION`.
 - From `DepthAI 3.6`, automatic calibration is enabled by default in `ON_START` mode.
+- From `DepthAI 3.7.1`, automatic calibration also supports `640x400` stereo inputs.
 - Use `DEPTHAI_AUTOCALIBRATION=OFF` or `pipeline.setAutoCalibrationMode(...OFF)` to disable it.
 
 Install example:
 
 ```bash
-python3 -m pip install depthai==3.5.0
+python3 -m pip install -U depthai
 ```
 
 ## Restore factory calibration
