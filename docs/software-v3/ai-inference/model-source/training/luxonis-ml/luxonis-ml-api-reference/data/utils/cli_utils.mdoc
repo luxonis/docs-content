@@ -8,16 +8,18 @@ layout = "article"
 
 Python API: `luxonis_ml.data.utils.cli_utils`
 
+Helpers for the commands of `luxonis_ml data`.
+
 ## Functions {% id="cli_utils-Functions" %}
 
 | Name | Description |
 | --- | --- |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-check_exists" %}`check_exists`{% /link %} | Ensure that a dataset exists in the selected storage. |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-complete_dataset_name" %}`complete_dataset_name`{% /link %} |  |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-get_dataset_info" %}`get_dataset_info`{% /link %} |  |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-complete_dataset_name" %}`complete_dataset_name`{% /link %} | Return the local dataset names that start with a prefix. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-get_dataset_info" %}`get_dataset_info`{% /link %} | Return the class names and the task names of a dataset. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-get_tracked_augmentations" %}`get_tracked_augmentations`{% /link %} | Read the augmentation provenance the loader added to a sample. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-parse_split_ratio" %}`parse_split_ratio`{% /link %} | Parse a CLI split-ratio argument. |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-print_info" %}`print_info`{% /link %} |  |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.cli_utils" scroll-to="cli_utils-Functions-print_info" %}`print_info`{% /link %} | Print a summary of a dataset to the console. |
 
 ### {% badge kind="function" %}function{% /badge %} `check_exists` {% id="cli_utils-Functions-check_exists" %}
 
@@ -38,7 +40,7 @@ Ensure that a dataset exists in the selected storage.
 
 | Type | Description |
 | --- | --- |
-| `typer.Exit` | If the dataset does not exist. |
+| `SystemExit` | If the dataset does not exist. |
 
 ### {% badge kind="function" %}function{% /badge %} `complete_dataset_name` {% id="cli_utils-Functions-complete_dataset_name" %}
 
@@ -46,7 +48,19 @@ Ensure that a dataset exists in the selected storage.
 def complete_dataset_name(incomplete: str) -> list[str]
 ```
 
+Return the local dataset names that start with a prefix.
 
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `incomplete` | `str` | Prefix of the dataset name. | _required_ |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `list[str]` | Names of the local datasets that start with `incomplete`. |
 
 ### {% badge kind="function" %}function{% /badge %} `get_dataset_info` {% id="cli_utils-Functions-get_dataset_info" %}
 
@@ -54,7 +68,19 @@ def complete_dataset_name(incomplete: str) -> list[str]
 def get_dataset_info(dataset: LuxonisDataset) -> tuple[set[str], list[str]]
 ```
 
+Return the class names and the task names of a dataset.
 
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `dataset` | `LuxonisDataset` | Dataset to read. | _required_ |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `tuple[set[str], list[str]]` | The set of class names over all tasks, and the list of task names. |
 
 ### {% badge kind="function" %}function{% /badge %} `get_tracked_augmentations` {% id="cli_utils-Functions-get_tracked_augmentations" %}
 
@@ -65,6 +91,12 @@ def get_tracked_augmentations(metadata: Params) -> TrackedAugmentations | None
 Read the augmentation provenance the loader added to a sample.
 
 A record can store its own `"augmentations"` metadata, which the loader keeps instead. The marker type tells the two apart; the shape alone does not.
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `TrackedAugmentations \| None` | The augmentations that the loader tracked for the sample, or `None` if the `"augmentations"` value is missing or is record metadata. |
 
 ### {% badge kind="function" %}function{% /badge %} `parse_split_ratio` {% id="cli_utils-Functions-parse_split_ratio" %}
 
@@ -91,7 +123,7 @@ Float lists represent ratios and must sum to 1.0. Integer lists represent absolu
 {'train': 0.7, 'val': 0.2, 'test': 0.1}
 >>> parse_split_ratio(train=0.7, val=0.2, test=0.1)
 {'train': 0.7, 'val': 0.2, 'test': 0.1}
->>> parse_split_ratio([10, 27])
+>>> parse_split_ratio("[10, 27]")
 Traceback (most recent call last):
 ...
 ValueError: Split ratio must be a list of 3 values (train, val, test).
@@ -129,3 +161,13 @@ ValueError: Split ratios must sum to 1.0; use whole numbers for counts.
 ```python
 def print_info(dataset: LuxonisDataset)
 ```
+
+Print a summary of a dataset to the console.
+
+The summary shows the name, version, bucket storage, team ID, the size and share of each split, and tables of the classes and the task types.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `dataset` | `LuxonisDataset` | Dataset to summarize. | _required_ |
