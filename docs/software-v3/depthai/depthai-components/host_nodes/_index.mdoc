@@ -45,8 +45,6 @@ To create a custom threaded host node, you need to derive a new class from `Thre
 {% large-card title="Code example" text="" %}
 Example of a simple threaded host node from {% link href="article://software-v3.depthai.examples.host_nodes.host_camera" %}host camera{% /link %} example.
 
-<!-- TODO(docs-check, team: DepthAI, Q-1): A Python exception raised in ThreadedHostNode.run() (here the RuntimeError when no host camera opens) aborts the whole process with "terminate called after throwing an instance of 'pybind11::error_already_set'" instead of stopping the node and the pipeline. Is this a bug, and how should users report an error from run()? -->
-
 ```python
 class HostCamera(dai.node.ThreadedHostNode):
     def __init__(self):
@@ -56,8 +54,9 @@ class HostCamera(dai.node.ThreadedHostNode):
     def run(self): # The main execution loop of the node
         cap = cv2.VideoCapture(0) # Create a VideoCapture object for the host camera
         if not cap.isOpened():
-            p.stop()
-            raise RuntimeError("Error: Couldn't open host camera")
+            self.error("Couldn't open host camera") # Log the failure
+            self.stopPipeline() # Stop the whole pipeline instead of raising an exception
+            return
         while self.isRunning(): # Loop until the node is stopped
             ret, frame = cap.read() # Read the frame from the camera
             if not ret:
@@ -83,7 +82,10 @@ with dai.Pipeline() as p:
 
     p.start() # Start the pipeline, which will also start the host camera, implicitly running the `onStart()`, as well as the `run()` method
     while p.isRunning():
-        image : dai.ImgFrame = camQueue.get() # Get the frame from the output queue
+        try:
+            image : dai.ImgFrame = camQueue.get() # Get the frame from the output queue
+        except dai.MessageQueue.QueueException:
+            break # The pipeline stopped and closed the queue
         cv2.imshow("HostCamera", image.getCvFrame())
         key = cv2.waitKey(1)
         if key == ord('q'):
