@@ -6,70 +6,72 @@ tags = ['rvc2', 'rvc4']
 
 # Dynamic Calibration Specification
 
-`DynamicCalibration` corrects the rotation between the left and right cameras of a stereo OAK device from ordinary scenes. This page covers the tested rotation accuracy for the stereo pair of one device, tested with DepthAI 3.12.2. For node configuration and code examples, see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration node guide{% /link %}.
+Tested accuracy of {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration{% /link %} on the stereo pair of one device, DepthAI 3.12.2.
 
-Calibration estimates the rotation of one camera relative to the other. It keeps the baseline length stored on the device and does not change lens parameters.
+The node estimates the rotation between the left and right cameras. Baseline length and intrinsics are not changed.
+
+## Test configuration
+
+| Parameter | Value |
+|---|---|
+| Stereo pair | 7.5 cm baseline, 1280×800 mono, 75° HFOV |
+| Scenes | 10 furnished rooms, new view for each image pair |
+| Initial calibration error | 0° to 1° rotation of one camera |
+| Procedure | `StartCalibration`, `DEFAULT` performance mode, one image pair every 0.5 s |
+| Sessions | 1,500 |
 
 ## Results
 
-A **session** is one calibration from start to result, as the node runs it after `StartCalibration` in the default performance mode: it loads a new image pair every 0.5 s and tries to calibrate after each one.
+### Convergence
 
-An entry such as "< 0.04° for 90 % of sessions" means nine out of ten sessions had a smaller error. It is not a maximum for every run.
-
-### Rotation accuracy
-
-{% alert status="info" title="Test configuration" %}
-A stereo camera with a 7.5 cm baseline, 1280×800 mono sensors and a 75° horizontal view was tested in 10 furnished rooms, with the camera moved to a new view of the room for each image pair. The stored calibration was turned by a known angle between 0° and 1° before each session. 1,500 sessions were run with the calibration library of DepthAI 3.12.2 and the node's settings.
-{% /alert %}
-
-| Outcome | Result |
-| --- | --- |
+| Metric | Value |
+|---|---|
 | Calibration completed | 100 % |
-| Image pairs needed, half of sessions | 2 or fewer |
-| Image pairs needed, 90 % of sessions | 3 or fewer |
+| Image pairs needed, median | 2 |
+| Image pairs needed, 90th percentile | 3 |
 
-#### Rotation error after calibration
+### Rotation error after calibration
 
-Error of the calibrated rotation between the two cameras, for completed sessions.
+| Metric | Median | 90th percentile |
+|---|---|---|
+| Total rotation error | 0.008° | 0.04° |
+| Yaw error | 0.005° | 0.022° |
+| Vertical misalignment of rectified rows | 0.03 px | 0.28 px |
 
-| Sessions below this error | Rotation error |
-| --- | --- |
-| Total rotation, 50 % | < 0.008° |
-| Total rotation, 90 % | < 0.04° |
-| Yaw (vertical axis), 50 % | < 0.005° |
-| Yaw (vertical axis), 90 % | < 0.022° |
+The result is independent of the initial error within 0° to 1°.
 
-Yaw is the part of the rotation that sets depth accuracy: depth error [%] ≈ 1.75 × distance [m] × yaw error [°] / baseline [m]. On a 7.5 cm baseline, a yaw error of 0.01° is about 0.5 % of depth error at 2 m.
+Depth error [%] ≈ 1.75 × distance [m] × yaw error [°] / baseline [m].
 
-The result did not depend on how wrong the stored calibration was (0° to 1°). Rows of the left and right image were misaligned by 3.8 px with the stored calibration 0.5° off and by less than 0.1 px after calibration in half of the sessions.
+### With AutoCalibration checks
 
-#### After result checks
+Result accepted when `dataConfidence` > 0.85 (0.65 for wide lenses) and `calibrationConfidence` on 5 new image pairs > 0.9.
 
-{% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration{% /link %} keeps a result only when its `dataConfidence` is above 0.85 (0.65 for wide lenses) and the `calibrationConfidence` of the new calibration on 5 new image pairs is above 0.9. Otherwise it calibrates again.
-
-| Outcome after result checks | Result |
-| --- | --- |
-| Sessions kept at the first attempt | 95 % |
-| Yaw error, 90 % of kept sessions | < 0.018° |
-| Yaw error, 95 % of kept sessions | < 0.025° |
+| Metric | Value |
+|---|---|
+| Accepted at the first attempt | 95 % |
+| Yaw error, 90th percentile | 0.018° |
+| Yaw error, 95th percentile | 0.025° |
 
 ### Recorded devices
 
-{% alert status="info" title="Recorded-device results" %}
-141 recordings from OAK4-D-PRO, OAK4-D-PRO-W, OAK-D-PRO-POE, OAK-D-PRO-W-POE and earlier OAK-D-W and OAK-D-PRO devices (all 7.5 cm baseline) were replayed through the calibration library of DepthAI 3.12.2 with the node's settings. Each recording was split into consecutive sessions, 6,666 in total. The true camera rotation of a real device is not known, so this section reports completion and repeatability.
-{% /alert %}
+141 recordings (OAK4-D-PRO, OAK4-D-PRO-W, OAK-D-PRO-POE, OAK-D-PRO-W-POE, OAK-D-W, OAK-D-PRO; 7.5 cm baseline) replayed with the same procedure, 6,666 sessions.
 
-| Outcome | Recorded devices |
+| Metric | Value |
 |---|---|
 | Calibration completed | 98.9 % |
 | Completed on the first image pair | 61 % |
-| Image pairs needed, 90 % of sessions | 3 or fewer |
-| Yaw difference between sessions of one recording | About 0.02° |
+| Image pairs needed, 90th percentile | 3 |
+| Yaw repeatability between sessions of one recording | 0.02° |
 
-When the stored calibration of a recording was turned by 0.2°, 0.5°, 1° or 2°, sessions ended at the same calibration as without the turn.
+Initial calibration turned by 0.2° to 2°: same result as without the turn.
 
-## When to recalibrate
+### Calibration quality check
 
-Run the calibration quality check first, and recalibrate when it reports a problem, or after a knock, a re-mount or a large temperature change. In the tests, the `calibrationConfidence` of the stored calibration fell below 0.9 for 99 % of views when the calibration was 0.2° off, and for all views from 0.5°. On recorded devices it fell below 0.9 in 99.5 % of sessions with the calibration turned by 0.2°.
+Share of views where `calibrationConfidence` of the stored calibration is below 0.9:
+
+| Calibration error | Flagged |
+|---|---|
+| 0.2° | 99 % |
+| ≥ 0.5° | 100 % |
 
 {% partial file="software/footer-short" /%}
