@@ -21,6 +21,8 @@ const FULL_REGENERATION = process.env.FULL_REGENERATION === 'true';
 const TRANSLATE_PATHS = parseCsv(process.env.TRANSLATE_PATHS);
 const TRANSLATE_PARTIAL_PATHS = parseCsv(process.env.TRANSLATE_PARTIAL_PATHS);
 const TRANSLATION_R2_FALLBACK_PREFIXES = parseCsv(process.env.TRANSLATION_R2_FALLBACK_PREFIXES) ?? [];
+// Serve translations from cache only; a miss leaves the page in English instead of calling the API.
+const CACHE_ONLY = process.env.TRANSLATION_CACHE_ONLY === 'true';
 const SHOULD_USE_REMOTE_CACHE = Boolean(
   process.env.R2_ENDPOINT &&
   process.env.R2_ASSETS_ACCESS_KEY_ID &&
@@ -46,7 +48,7 @@ Rules:
 // Files that failed structure validation after retries (reported at the end).
 const failedFiles = [];
 // Counts cache hits vs live API translations for the end-of-run summary.
-const cacheStats = { hits: 0, api: 0 };
+const cacheStats = { hits: 0, api: 0, misses: 0 };
 const SYSTEM_PROMPT = `You are a professional translator specializing in technical documentation.
 Translate the following Markdoc content from English to Simplified Chinese.
 
@@ -213,6 +215,11 @@ const s3 = SHOULD_USE_REMOTE_CACHE
 export { validateMarkdocStructure, validateFrontmatter, tagSignature, extractMarkdocTags, stripCodeForValidation };
 
 async function main() {
+  if (CACHE_ONLY && !s3) {
+    // Without the remote cache every page would silently ship in English.
+    throw new Error('TRANSLATION_CACHE_ONLY=true requires the R2 translation cache (R2_ENDPOINT, R2_ASSETS_ACCESS_KEY_ID, R2_ASSETS_SECRET_ACCESS_KEY, TRANSLATION_R2_BUCKET)');
+  }
+
   await translateTree({
     sourceRoot: DOCS_DIR,
     targetRoot: path.join(DOCS_DIR, TARGET_LANGUAGE),
@@ -231,7 +238,7 @@ async function main() {
 
   await translateNavTitles();
 
-  console.log(`Cache summary: ${cacheStats.hits} served from cache, ${cacheStats.api} translated via API.`);
+  console.log(`Cache summary: ${cacheStats.hits} served from cache, ${cacheStats.api} translated via API, ${cacheStats.misses} not cached (English fallback).`);
 
   if (failedFiles.length > 0) {
     console.warn(`\n${failedFiles.length} file(s) failed Markdoc structure validation and were NOT written:`);
@@ -269,6 +276,12 @@ async function translateTree({ sourceRoot, targetRoot, onlyPaths, skipPrefix, ki
       throw error;
     }
     await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    if (!result) {
+      // The zh site is built only from files under the zh tree, so write the English source to keep the page.
+      await fs.writeFile(targetPath, source, 'utf8');
+      console.log(`Not cached ${displayPath} (cache-only mode, English copy -> ${targetPath})`);
+      continue;
+    }
     await fs.writeFile(targetPath, result.translated, 'utf8');
     console.log(`${result.fromCache ? 'Cached    ' : 'Translated'} ${displayPath}${result.fromCache ? '' : ` -> ${targetPath} (API)`}`);
   }
@@ -286,6 +299,10 @@ async function translateNavTitles() {
   } catch (error) {
     console.error(`  ✗ nav titles: ${error.message} — keeping existing nav-titles map.`);
     failedFiles.push({ path: `${DOCS_DIR}/**/_data.toml (sidebar_name)`, reason: error.message });
+    return;
+  }
+  if (!map) {
+    console.log('Not cached navigation titles (cache-only mode, fall back to English)');
     return;
   }
 
@@ -313,6 +330,14 @@ async function getTranslatedNavTitles(names) {
   const local = await readLocalCache(localCachePath, namesHash);
   if (local) return local.map;
 
+  const remote = await readRemoteCache(`nav-${cacheKey}`, namesHash);
+  if (remote) {
+    await writeLocalCache(localCachePath, remote);
+    return remote.map;
+  }
+
+  if (CACHE_ONLY) return null;
+
   if (!API_KEY) {
     throw new Error('Missing OPENROUTER_API_KEY and no cached nav-title translations');
   }
@@ -336,7 +361,13 @@ async function getTranslatedNavTitles(names) {
     const missing = names.filter((name) => typeof parsed[name] !== 'string' || parsed[name].trim() === '');
     if (missing.length === 0) {
       const map = Object.fromEntries(names.map((name) => [name, parsed[name]]));
-      await writeLocalCache(localCachePath, { sourceHash: namesHash, map, target: TARGET_LANGUAGE, model: MODEL, createdAt: new Date().toISOString() });
+      const entry = { sourceHash: namesHash, map, target: TARGET_LANGUAGE, model: MODEL, createdAt: new Date().toISOString() };
+      await writeLocalCache(localCachePath, entry);
+      try {
+        await writeRemoteCache(`nav-${cacheKey}`, entry);
+      } catch (error) {
+        console.warn(`  ⚠ nav titles: failed to upload to remote cache (${error.message}); using the translated map anyway.`);
+      }
       return map;
     }
     lastError = `missing/empty translations for: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? '…' : ''}`;
@@ -360,6 +391,11 @@ async function getTranslatedContent({ source, relPath }) {
     cacheStats.hits++;
     await writeLocalCache(localCachePath, remote);
     return { translated: remote.translated, fromCache: true };
+  }
+
+  if (CACHE_ONLY) {
+    cacheStats.misses++;
+    return null;
   }
 
   if (!API_KEY) {
@@ -632,11 +668,20 @@ async function readRemoteCache(cacheKey, sourceHash) {
       const body = await streamToString(object.Body);
       const entry = JSON.parse(body);
       if (entry.sourceHash === sourceHash) return entry;
-    } catch {
+    } catch (error) {
+      // In cache-only mode an unreachable cache must fail loudly, not look like a cache miss.
+      if (CACHE_ONLY && !(error instanceof SyntaxError) && !isMissingObjectError(error)) {
+        throw new Error(`Translation cache read failed for ${prefix}/${TARGET_LANGUAGE}/${cacheKey}.json: ${error.name ?? 'Error'}: ${error.message}`);
+      }
       // Try the next configured cache prefix.
     }
   }
   return null;
+}
+
+function isMissingObjectError(error) {
+  if (error?.name === 'NoSuchBucket') return false;
+  return error?.name === 'NoSuchKey' || error?.name === 'NotFound' || error?.$metadata?.httpStatusCode === 404;
 }
 
 async function writeRemoteCache(cacheKey, entry) {
