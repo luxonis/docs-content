@@ -25,6 +25,24 @@ Continuous FSYNC expects a stable trigger cadence that matches the configured se
 
 FSYNC is the highest-accuracy synchronization option. Use the {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}PTP synchronization{% /link %} page instead when the deployment needs Ethernet-based clock distribution and shared trigger wiring is impractical.
 
+
+#### Sensor FSYNC support
+
+Only some sensors support FSYNC-based synchronization. There are two relevant operating modes:
+
+- **Continuous streaming** with external syncing, configured with `CameraControl.setFrameSyncMode()`. In this mode, the FSIN signal is expected to arrive continuously at a rate matching the configured sensor FPS. It can only correct for small amounts of drift over time.
+- **Snapshot mode** with external syncing, configured with `CameraControl.setExternalTrigger()`. In this mode, triggers can arrive at arbitrary times and the sensor captures a photo or snapshot when triggered.
+
+Sensor | Shutter | Support
+---|---|---
+{% link href="sensor://OV9282" %}OV9282{% /link %}, {% link href="sensor://OV9782" %}OV9782{% /link %} | Global | FSYNC input/output, both continuous mode and snapshot triggering are supported
+{% link href="sensor://OV7251" %}OV7251{% /link %} | Global | Expected to have the same hardware support as OV9*82, but not implemented in firmware yet
+{% link href="sensor://AR0234" %}AR0234{% /link %} | Global | FSYNC input, continuous mode, and snapshot triggering are supported
+{% link href="sensor://IMX378" %}IMX378{% /link %}, {% link href="sensor://IMX477" %}IMX477{% /link %}, {% link href="sensor://IMX577" %}IMX577{% /link %}, IMX380 | Rolling | FSYNC input; only continuous mode is supported for rolling shutter sensors. Hardware FSYNC output is not implemented in firmware yet
+{% link href="sensor://IMX582" %}IMX582{% /link %} | Rolling | Similar to IMX378, but not yet tested
+IMX296 (RPi GS Camera) | Global | Arbitrary external trigger is supported on XTR or XTRIG, and pulse length determines exposure time
+
+
 {% pick-panel default="RVC4" %}
 {% option title="RVC2" /%}
 {% option title="RVC4" /%}
@@ -58,22 +76,6 @@ cam_C.initialControl.setFrameSyncMode(dai.CameraControl.FrameSyncMode.INPUT)
 ```
 
 You can also control the FSIN line via GPIO from within the {% link href="article://software-v3.depthai.depthai-components.nodes.script" %}Script{% /link %} node; see {% link href="https://gist.github.com/Erol444/a9189a8215371ff9f4cf4472960e1d66" %}this example{% /link %}.
-
-#### Sensor FSYNC support
-
-Only some sensors support FSYNC-based synchronization. There are two relevant operating modes:
-
-- **Continuous streaming** with external syncing, configured with `CameraControl.setFrameSyncMode()`. In this mode, the FSIN signal is expected to arrive continuously at a rate matching the configured sensor FPS. It can only correct for small amounts of drift over time.
-- **Snapshot mode** with external syncing, configured with `CameraControl.setExternalTrigger()`. In this mode, triggers can arrive at arbitrary times and the sensor captures a photo or snapshot when triggered.
-
-Sensor | Shutter | Support
----|---|---
-{% link href="sensor://OV9282" %}OV9282{% /link %}, {% link href="sensor://OV9782" %}OV9782{% /link %} | Global | FSYNC input/output, both continuous mode and snapshot triggering are supported
-{% link href="sensor://OV7251" %}OV7251{% /link %} | Global | Expected to have the same hardware support as OV9*82, but not implemented in firmware yet
-{% link href="sensor://AR0234" %}AR0234{% /link %} | Global | FSYNC input, continuous mode, and snapshot triggering are supported
-{% link href="sensor://IMX378" %}IMX378{% /link %}, {% link href="sensor://IMX477" %}IMX477{% /link %}, {% link href="sensor://IMX577" %}IMX577{% /link %}, IMX380 | Rolling | FSYNC input; only continuous mode is supported for rolling shutter sensors. Hardware FSYNC output is not implemented in firmware yet
-{% link href="sensor://IMX582" %}IMX582{% /link %} | Rolling | Similar to IMX378, but not yet tested
-IMX296 (RPi GS Camera) | Global | Arbitrary external trigger is supported on XTR or XTRIG, and pulse length determines exposure time
 
 #### External FSYNC example
 
