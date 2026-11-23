@@ -77,15 +77,6 @@ const parseSupportLevel = (str) => {
   return sensorSupportLevels.includes(value) ? value : undefined;
 };
 
-// Explicit FSYNC support from the sheet ('yes' | 'no'); undefined when the cell
-// is empty so unverified sensors show no FSYNC section instead of a wrong "No".
-const parseYesNo = (str) => {
-  const value = normalizeString(str).toLowerCase();
-  if (value === "yes") return true;
-  if (value === "no") return false;
-  return undefined;
-};
-
 const normalizeCategory = (category) => {
   switch (normalizeString(category)) {
     case "OAK Camera":
@@ -195,7 +186,6 @@ function buildSensors(sensorsRows) {
     .map((it) => {
       const rvc2Support = parseSupportLevel(it.get("RVC2 support"));
       const rvc4Support = parseSupportLevel(it.get("RVC4 support"));
-      const fsync = parseYesNo(it.get("FSYNC support"));
       return {
         name: normalizeString(it.get("Sensor name")),
         shutter: normalizeShutter(it.get("Shutter")),
@@ -207,7 +197,7 @@ function buildSensors(sensorsRows) {
         rvc4Resolutions: parseResolutions(it.get("RVC4 resolutions")),
         ...(rvc2Support ? { rvc2Support } : {}),
         ...(rvc4Support ? { rvc4Support } : {}),
-        ...(fsync !== undefined ? { fsync } : {}),
+        fsync: compareStrings(it.get("FSYNC support"), "yes"),
       };
     })
     .reduce((acc, sensor) => Object.assign(acc, { [sensor.name]: sensor }), {});
