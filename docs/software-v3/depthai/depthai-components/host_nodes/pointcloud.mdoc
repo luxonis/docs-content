@@ -103,6 +103,7 @@ pc.initialConfig.setTargetCoordinateSystem(dai.CameraBoardSocket.CAM_A)
 
 ### 2. Housing coordinate system
 
+<!-- TODO(docs-check, team: DepthAI, Q-1): On a device whose calibration has no housing extrinsics (OAK4-D R7, Luxonis OS 1.48.0), a housing target makes the PointCloud node crash the app with a segmentation fault. Should it raise an error instead, and which devices support housing targets? -->
 Transform the point cloud into a housing coordinate system. This uses the device's housing coordinate definitions to express all points relative to a physical point on the device enclosure.
 
 ```python
@@ -140,7 +141,7 @@ If no coordinate system target is set and the transformation matrix is identity,
 
 The three modes are **mutually exclusive**. Setting a camera socket or housing coordinate system sets the coordinate system type to `CAMERA_SOCKET` or `HOUSING` respectively — in those modes the custom transformation matrix from `setTransformationMatrix` is ignored. The custom matrix is only used when the coordinate system type is `DEFAULT` (i.e. neither `setTargetCoordinateSystem` overload was called).
 
-All three methods can also be called on the node directly (forwarded to `initialConfig`):
+`setTargetCoordinateSystem` can also be called on the node directly (forwarded to `initialConfig`):
 
 ```python
 pc.setTargetCoordinateSystem(dai.CameraBoardSocket.CAM_A)
@@ -331,11 +332,24 @@ int main() {
 {% /pp-content %}
 {% /pick-panel %}
 
+### Several depth streams
+
+Since DepthAI **v3.12.0**, one PointCloud node can merge several depth streams into one `PointCloudData`. Link each extra stream to `getDepthInput(name)` and its optional aligned color image to `getColorInput(name)`; `inputDepth` and `inputColor` are the stream with the empty name. Each stream is deprojected with its own intrinsics and transformed into the target coordinate system with its frame extrinsics. The merged cloud has color only when every stream has a matching color frame. Depth streams from more than one device need a {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration" %}multi-device calibration{% /link %} on the pipeline.
+
+```python
+# One merged cloud from the depth of two devices
+stereoA.depth.link(pc.getDepthInput(deviceA.getDeviceId()))
+stereoB.depth.link(pc.getDepthInput(deviceB.getDeviceId()))
+# Optional: express the merged cloud in CAM_A of device A
+pc.setTargetCoordinateSystem(deviceA.getDeviceId(), dai.CameraBoardSocket.CAM_A)
+```
+
 ## Examples
 
 - [PointCloud](article://software-v3.depthai.examples.pointcloud.point_cloud) — Minimal colorized point cloud example.
 - [PointCloud Visualizer](article://software-v3.depthai.examples.pointcloud.point_cloud_visualizer) — Live 3D visualization with Open3D.
 - [PointCloud Showcase](article://software-v3.depthai.examples.pointcloud.point_cloud_showcase) — Demonstrates filtered, organized, coordinate transforms, custom matrix, and colorized modes.
+- [Multi-device PointCloud](https://github.com/luxonis/depthai-core/blob/main/examples/python/PointCloud/multi_device_point_cloud.py) — One merged, colorized point cloud from the depth of several devices.
 
 ## Reference
 
