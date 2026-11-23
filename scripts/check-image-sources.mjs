@@ -47,14 +47,18 @@ function* files(dir) {
   }
 }
 
+// Files in Luxonis GitHub repositories stay linked, so examples follow their source repository.
+const allowed = (url) => url.startsWith("https://raw.githubusercontent.com/luxonis/");
+
 const problems = [];
 for (const root of roots) {
   for (const path of files(root)) {
     const original = readFileSync(path, "utf8");
     if (isGenerated(path, original)) continue;
     const text = withoutCode(original);
-    const report = (index, url) =>
-      problems.push(`${path}:${text.slice(0, index).split("\n").length} ${url}`);
+    const report = (index, url) => {
+      if (!allowed(url)) problems.push(`${path}:${text.slice(0, index).split("\n").length} ${url}`);
+    };
     for (const tag of text.matchAll(/\{%[\s\S]*?%\}/g)) {
       for (const match of tag[0].matchAll(tagImage)) report(tag.index + match.index, match[1]);
     }
