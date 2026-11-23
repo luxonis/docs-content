@@ -179,18 +179,18 @@ The two queues are not synchronized, so a box can lag one frame behind the image
 - Bounding boxes and keypoints. When a detection has a depth, it is used to project the box, and the spatial coordinates move with the extrinsics.
 ---
 - {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}
-- The ROI, the source detection and the velocity.
+- The ROI, the source detection, the spatial coordinates and the velocity. When a tracklet has a depth, it is used to project the ROI.
 ---
 - {% link href="article://software-v3.depthai.depthai-components.messages.april_tags" %}AprilTags{% /link %}
 - Tag corners.
 ---
 - {% link href="article://software-v3.depthai.depthai-components.messages.segmentation_mask" %}SegmentationMask{% /link %}, {% link href="article://software-v3.depthai.depthai-components.messages.pointcloud_data" %}PointCloudData{% /link %}
-- Nothing: a copy is returned. Align the inputs before the mask or the point cloud is created.
+- Nothing: an unchanged copy is returned, with the original transformation. Align the inputs before the mask or the point cloud is created.
 {% /table %}
 
 ### In the pipeline, with the Align node
 
-The {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node does the same inside the pipeline. It takes the message to move on `input` and any message with the target transformation on `inputAlignTo`, and sends the moved message on `outputAligned`. It works for all the messages above and for `ImgFrame`, and unlike `transformTo()` it also resamples segmentation masks.
+The {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node does the same inside the pipeline. It takes the message to move on `input` and any message with the target transformation on `inputAlignTo`, and sends the moved message on `outputAligned`. It works for `ImgFrame` and for all the messages above except `PointCloudData`, which it rejects. Unlike `transformTo()`, it also resamples segmentation masks, including the masks attached to detections.
 
 {% img src="software/depthai/img-transformations/align-pipeline.svg" /%}
 
@@ -204,7 +204,7 @@ alignedDetectionsQueue = align.outputAligned.createOutputQueue()
 ## Setting focus and exposure from a box in an image
 
 {% alert status="info" title="Next release" %}
-These overloads are available in the DepthAI release after 3.12.0.
+These overloads are not in DepthAI 3.12.2 or earlier. They will be available in the next DepthAI release.
 {% /alert %}
 
 Auto focus and auto exposure can measure a region of the image, for example a face the user selects on the preview. The camera expects this region in pixels of the full sensor. Scaling the box by the ratio of the sensor size to the preview size is not enough: the preview is cropped to 16:9 from a 4:3 sensor, so the scaled box is stretched and shifted.
@@ -261,7 +261,7 @@ cropped.setTransformation(transformation)
 
 `toDeviceId` is automatically populated with the ID of the device that created the message, because `toCameraSocket` refers to a camera on that device.
 
-Use `toDeviceId` together with `toCameraSocket` when handling transformations across multiple devices. For example, `CAM_A` on one device and `CAM_A` on another device are different reference cameras, even though their socket names match. Remapping between transformations with different device IDs raises an error. An empty device ID, as in older recordings, is treated as unknown and accepted.
+Use `toDeviceId` together with `toCameraSocket` when handling transformations across multiple devices. For example, `CAM_A` on one device and `CAM_A` on another device are different reference cameras, even though their socket names match. Remapping between transformations with different device IDs raises an error. An empty device ID, as in older recordings, matches only another empty device ID.
 
 For details on the reference camera and transformation conventions, see {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}Coordinate Systems{% /link %}. When a pipeline has a multi-device calibration graph set, the extrinsics of the frames of all calibrated devices point to the common origin instead, see {% link href="article://software-v3.depthai.depthai-components.multi-device" scroll-to="Common coordinate system" %}Multi-Device Pipelines{% /link %}.
 
