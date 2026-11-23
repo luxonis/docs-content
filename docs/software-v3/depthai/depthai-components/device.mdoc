@@ -11,7 +11,7 @@ for processing sensory inputs (eg. stereo depth, video encoders, etc.).
 
 ## Device API
 
-`Device` object represents an OAK device. When starting the device, you have to upload a {% link href="article://software-v3.depthai.depthai-components.pipeline" %}Pipeline{% /link %} to it, which will get executed on the device.
+`Device` object represents an OAK device. When starting the device, you have to upload a {% link href="article://software-v3.depthai.depthai-components.pipeline" %}Pipeline{% /link %} to it. Device nodes of the pipeline run on the device, and {% link href="article://software-v3.depthai.depthai-components.host_nodes" %}host nodes{% /link %} run on the host.
 When you create the device in the code, firmware is uploaded together with the pipeline and other assets (such as NN blobs).
 
 ```python
@@ -107,12 +107,12 @@ with dai.Pipeline() as pipeline:
 The watchdog is a crucial component in the operation of POE (Power over Ethernet) devices with DepthAI. When DepthAI disconnects from a POE device, the watchdog mechanism is the first to respond,
 initiating a reset of the camera. This reset is followed by a complete system reboot, which includes the loading of the DepthAI bootloader and the initialization of the entire networking stack.
 
-<!-- TODO(docs-check, team: DepthAI, Q-1): On RVC2 PoE with DepthAI 3.12.2, does every session end (clean close() or process exit) leave a watchdog crash dump that makes the next connection take about 60 s instead of about 10 s, and which reconnection time should this page state? -->
-The watchdog process is necessary to make the camera available for reconnection and **typically takes about 10 seconds**, which means the fastest possible reconnection time is 10 seconds.
+<!-- TODO(docs-check, team: DepthAI, Q-1): Which reconnection time should this page state for RVC2 PoE devices with DepthAI 3.12? On an OAK-D Pro PoE, reconnection after a session end took 57-63 s, and once 7.5 s after a failed open. Why does each session end (clean close() or process exit) leave a watchdog crash dump on RVC2 PoE? -->
+The watchdog process is necessary to make the camera available for reconnection.
 
 ### Customizing the Watchdog Timeout
 
-Set the environment variables `DEPTHAI_WATCHDOG_INITIAL_DELAY` and `DEPTHAI_WATCHDOG` to your desired timeout values (in milliseconds) as follows:
+We recommend the environment variables `DEPTHAI_WATCHDOG_INITIAL_DELAY` and `DEPTHAI_WATCHDOG`. `DEPTHAI_WATCHDOG` sets both the device watchdog timeout and how often the host sends keep-alive messages to the device. Set the variables to your desired values (in milliseconds) as follows:
 
 {% pick-panel default="Linux/MacOS" autoDetectOs=true %}
 {% option title="Linux/macOS" /%}
@@ -145,15 +145,15 @@ python3 script.py
 {% /pp-content %}
 {% /pick-panel %}
 
-Alternatively, you can set the timeout directly in your code:
+Alternatively, you can set the values in your code. These fields set only the device-side values, and the host keeps its default keep-alive interval:
 
 ```python
 # Create a Device.Config object
 config = depthai.Device.Config()
 
 # Set the parameters
-config.board.watchdogInitialDelayMs = <my_value>
-config.board.watchdogTimeoutMs = <my_value>
+config.board.watchdogInitialDelayMs = 8000  # Example value, in milliseconds
+config.board.watchdogTimeoutMs = 3000  # Example value, in milliseconds
 
 device = depthai.Device(config)
 pipeline = depthai.Pipeline(device)
