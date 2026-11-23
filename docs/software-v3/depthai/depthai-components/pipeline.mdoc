@@ -11,7 +11,6 @@ OAK device.
 
 ## Pipeline first steps
 
-<!-- TODO(docs-check, team: DepthAI, Q-1): What does stopping a pipeline (pipeline.stop() or leaving the with block) reset on RVC2 and on RVC4, and what persists when the user starts a new pipeline on the same device (for example camera 3A state, stereo depth state, loaded models)? -->
 To get DepthAI up and running, you have to create a pipeline, populate it with nodes, configure the nodes and link them together. After that, the pipeline
 can be loaded onto the {% link href="article://software-v3.depthai.depthai-components.device" %}Device{% /link %} and be started.
 
@@ -26,6 +25,17 @@ with dai.Pipeline() as pipeline:
   pipeline.start()
 
 ```
+
+Stopping a pipeline, with `pipeline.stop()` or by leaving the `with` block, closes its devices. A stopped pipeline cannot start again.
+To run the device again, create a new `dai.Pipeline()`, in the same process or in a new one.
+
+A new pipeline does not keep the state of the previous one. Camera controls (for example manual exposure, ISO and white balance),
+stereo depth configs sent at runtime and models are not kept on the device: the new pipeline starts with its own settings or the defaults,
+and `pipeline.start()` sends its models to the device again. On RVC2, closing the device resets it, so the next pipeline boots the firmware again.
+On RVC4, the device OS keeps running and only the DepthAI session ends.
+
+The host keeps Model Zoo models in its cache (`~/.cache/depthai/models` on Linux, or the folder set in `DEPTHAI_ZOO_CACHE_PATH`),
+so a new pipeline does not download them again.
 
 ## Using multiple devices
 
