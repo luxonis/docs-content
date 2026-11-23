@@ -61,7 +61,7 @@ Camera transformations typically form a linear chain:
 
 ### Origin (reference) camera
 
-The camera with the **lowest socket index** in the calibration chain is called the **origin** (also referred to as **ref**). All extrinsics in DepthAI are expressed relative to this origin camera. For example, on a typical device with `CAM_A`, `CAM_B`, and `CAM_C`, the origin is `CAM_A`.
+The camera at the end of the calibration chain, whose extrinsics do not point to another camera, is called the **origin** (also referred to as **ref**). All extrinsics in DepthAI are expressed relative to this origin camera. For example, on a typical device with `CAM_A`, `CAM_B`, and `CAM_C`, the origin is `CAM_A`.
 
 Each image produced by DepthAI also carries its own `ImgTransformation`, which includes the camera extrinsics — the transformation from the virtual camera to the origin (typically `CAM_A` as defined above).
 
@@ -88,8 +88,8 @@ This returns the transformation matrix from `srcCamera` to `dstCamera`:
 Internally, DepthAI computes this by chaining two origin transforms:
 
 ```python
-calibration.getExtrinsicsToOrigin(srcCamera)  # returns T^src_origin
-calibration.getExtrinsicsToOrigin(dstCamera)  # returns T^dst_origin
+calibration.getExtrinsicsToOrigin(srcCamera)  # returns (T^src_origin, origin socket)
+calibration.getExtrinsicsToOrigin(dstCamera)  # returns (T^dst_origin, origin socket)
 ```
 
 The final camera-to-camera transform is then composed as:
@@ -100,6 +100,7 @@ The final camera-to-camera transform is then composed as:
 
 ## Housing coordinate systems
 
+<!-- TODO(docs-check, team: Calibration, Q-2): Which devices have housing calibration and per-device housing positions (VESA_*, FRONT_CAM_*), so that getHousingCalibration and the PointCloud housing targets give real results? -->
 Housing coordinate systems are coordinate frames tied to physical features of the device enclosure. There are three kinds:
 
 - **`VESA_A` – `VESA_J`** — Device mounting points.
@@ -112,6 +113,7 @@ Nodes can integrate housing coordinate systems directly — you select a target 
 
 ### Transforming to a housing coordinate system
 
+<!-- TODO(docs-check, team: DepthAI, Q-1): getHousingCalibration crashes (segmentation fault) on a device whose calibration has no housing extrinsics. Should it raise an error, and what should users check first? -->
 You can retrieve the transform from a camera to any housing coordinate system using:
 
 ```python
@@ -136,9 +138,11 @@ Internally, this involves three steps:
 {% procedure-step title="Compute the housing-to-origin chain" %}
 
 ```python
-calibration.getHousingToHousingOrigin()       # returns T^housing_housingOrigin
-calibration.getExtrinsicsToOrigin(housingOrigin)  # returns T^housingOrigin_origin
-calibration.getExtrinsicsToOrigin(srcCamera)      # returns T^srcCamera_origin
+housingExtrinsics = calibration.getEepromData().housingExtrinsics
+housingExtrinsics.getTransformationMatrix()       # returns T^housing_housingOrigin
+housingOrigin = housingExtrinsics.toCameraSocket
+calibration.getExtrinsicsToOrigin(housingOrigin)  # returns (T^housingOrigin_origin, origin socket)
+calibration.getExtrinsicsToOrigin(srcCamera)      # returns (T^srcCamera_origin, origin socket)
 ```
 
 {% /procedure-step %}
