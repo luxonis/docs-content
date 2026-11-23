@@ -11,7 +11,7 @@ for processing sensory inputs (eg. stereo depth, video encoders, etc.).
 
 ## Device API
 
-`Device` object represents an OAK device. When starting the device, you have to upload a {% link href="article://software-v3.depthai.depthai-components.pipeline" %}Pipeline{% /link %} to it, which will get executed on the VPU.
+`Device` object represents an OAK device. When starting the device, you have to upload a {% link href="article://software-v3.depthai.depthai-components.pipeline" %}Pipeline{% /link %} to it, which will get executed on the device.
 When you create the device in the code, firmware is uploaded together with the pipeline and other assets (such as NN blobs).
 
 ```python
@@ -31,16 +31,16 @@ subnet, you can specify the device (either with DeviceID, IP, or USB port name) 
 ```python
 
 # Specify DeviceID, IP Address or USB path
-device_info = depthai.DeviceInfo("14442C108144F1D000") # DeviceID
-#device_info = depthai.DeviceInfo("192.168.1.44") # IP Address
-#device_info = depthai.DeviceInfo("3.3.3") # USB port name
+device_info = depthai.DeviceInfo("<device-id>") # DeviceID
+#device_info = depthai.DeviceInfo("<ip-address>") # IP Address, for example 192.168.1.44
+#device_info = depthai.DeviceInfo("<usb-port-name>") # USB port name, for example 3.3.3
 with depthai.Device(device_info) as device:
-    # ...
+    ...
 ```
 
 ## Health check
 
-DepthAI `3.8.0` adds a quick health check API you can run from the host before starting your main application logic. Use it to validate device status, connection type, bandwidth, power supply behavior, calibration, camera sensors, IR sensors, and any reported issues.
+DepthAI `3.8.0` adds a quick health check API you can run from the host before starting your main application logic. Use it to validate device status, connection type, bandwidth, power supply behavior, calibration, camera sensors, {% link href="article://hardware.platform.sensors.imu" %}IMU{% /link %}, and any reported issues.
 
 The health check runs against a `DeviceInfo`, so you can select a target device first and then execute the diagnostic:
 
@@ -57,7 +57,7 @@ metrics = dai.Device.performHealthCheck(device_infos[0], config)
 print(metrics)
 ```
 
-Increase `powerSupplyCheckDuration` when you want a longer validation window for power-constrained or deployment-style setups.
+Increase `powerSupplyCheckDuration` when you want a longer validation window for power-constrained or deployment-style setups. The power supply check runs for `powerSupplyCheckDuration`, 20 seconds by default, and is the longest part of the health check. For a shorter check, set `verifyPowerSupply=False` in `HealthCheckConfig`.
 
 - See the full example: {% link href="article://software-v3.depthai.examples.misc.health_check" %}Health Check{% /link %}
 
@@ -107,11 +107,12 @@ with dai.Pipeline() as pipeline:
 The watchdog is a crucial component in the operation of POE (Power over Ethernet) devices with DepthAI. When DepthAI disconnects from a POE device, the watchdog mechanism is the first to respond,
 initiating a reset of the camera. This reset is followed by a complete system reboot, which includes the loading of the DepthAI bootloader and the initialization of the entire networking stack.
 
+<!-- TODO(docs-check, team: DepthAI, Q-1): On RVC2 PoE with DepthAI 3.12.2, does every session end (clean close() or process exit) leave a watchdog crash dump that makes the next connection take about 60 s instead of about 10 s, and which reconnection time should this page state? -->
 The watchdog process is necessary to make the camera available for reconnection and **typically takes about 10 seconds**, which means the fastest possible reconnection time is 10 seconds.
 
 ### Customizing the Watchdog Timeout
 
-Set the environment variables `DEPTHAI_WATCHDOG_INITIAL_DELAY` and `DEPTHAI_BOOTUP_TIMEOUT` to your desired timeout values (in milliseconds) as follows:
+Set the environment variables `DEPTHAI_WATCHDOG_INITIAL_DELAY` and `DEPTHAI_WATCHDOG` to your desired timeout values (in milliseconds) as follows:
 
 {% pick-panel default="Linux/MacOS" autoDetectOs=true %}
 {% option title="Linux/macOS" /%}
@@ -121,7 +122,7 @@ Set the environment variables `DEPTHAI_WATCHDOG_INITIAL_DELAY` and `DEPTHAI_BOOT
 
 ```bash
 $env:DEPTHAI_WATCHDOG_INITIAL_DELAY=<my_value>
-$env:DEPTHAI_BOOTUP_TIMEOUT=<my_value>
+$env:DEPTHAI_WATCHDOG=<my_value>
 python3 script.py
 ```
 
@@ -129,7 +130,7 @@ python3 script.py
 {% pp-content for="Linux/macOS" %}
 
 ```bash
-DEPTHAI_WATCHDOG_INITIAL_DELAY=<my_value> DEPTHAI_BOOTUP_TIMEOUT=<my_value> python3 script.py
+DEPTHAI_WATCHDOG_INITIAL_DELAY=<my_value> DEPTHAI_WATCHDOG=<my_value> python3 script.py
 ```
 
 {% /pp-content %}
@@ -137,7 +138,7 @@ DEPTHAI_WATCHDOG_INITIAL_DELAY=<my_value> DEPTHAI_BOOTUP_TIMEOUT=<my_value> pyth
 
 ```bash
 set DEPTHAI_WATCHDOG_INITIAL_DELAY=<my_value>
-set DEPTHAI_BOOTUP_TIMEOUT=<my_value>
+set DEPTHAI_WATCHDOG=<my_value>
 python3 script.py
 ```
 
@@ -147,16 +148,15 @@ python3 script.py
 Alternatively, you can set the timeout directly in your code:
 
 ```python
-pipeline = depthai.Pipeline()
-
-# Create a BoardConfig object
-config = depthai.BoardConfig()
+# Create a Device.Config object
+config = depthai.Device.Config()
 
 # Set the parameters
-config.watchdogInitialDelayMs = <my_value>
-config.watchdogTimeoutMs = <my_value>
+config.board.watchdogInitialDelayMs = <my_value>
+config.board.watchdogTimeoutMs = <my_value>
 
-pipeline.setBoardConfig(config)
+device = depthai.Device(config)
+pipeline = depthai.Pipeline(device)
 ```
 
 By adjusting these settings, you can tailor the watchdog functionality to better suit your specific requirements.
@@ -186,16 +186,16 @@ Environment Variable | Description
 `DEPTHAI_BOOTLOADER_BINARY_ETH` | Overrides device Network Bootloader binary. Mostly for internal debugging purposes.
 `DEPTHAI_ALLOW_FACTORY_FLASHING` | Internal use only
 `DEPTHAI_LIBUSB_ANDROID_JAVAVM` | JavaVM pointer that is passed to libusb for rootless Android interaction with devices. Interpreted as decimal value of uintptr_t
+`DEPTHAI_CACHE_DIR` | Overrides the default DepthAI cache root directory. Default: macOS `~/Library/Caches/depthai`, Windows `%LOCALAPPDATA%\depthai\cache`, Linux `${XDG_CACHE_HOME:-~/.cache}/depthai`
 `DEPTHAI_CRASHDUMP` | Directory in which to save the crash dump.
 `DEPTHAI_CRASHDUMP_TIMEOUT` | Specifies the duration in milliseconds to wait for device reboot when obtaining a crash dump. Crash dump retrieval disabled if 0.
 `DEPTHAI_TELEMETRY` | Set to `0` to opt out of the default telemetry collection.
-`DEPTHAI_ENABLE_ANALYTICS_COLLECTION` | Older environment variable for pipeline-schema analytics collection.
 `DEPTHAI_DISABLE_CRASHDUMP_COLLECTION` | Set to `1` to disable automatic crash-dump collection used for diagnostics.
 `DEPTHAI_HUB_EVENTS_BASE_URL` | URL for events of the Luxonis Hub
 `DEPTHAI_HUB_API_KEY` | API key for the Luxonis Hub
 `DEPTHAI_ZOO_INTERNET_CHECK` | (Default) 1 - perform internet check, if available, download the newest model version; 0 - skip internet check and use cached model
 `DEPTHAI_ZOO_INTERNET_CHECK_TIMEOUT` | (Default) 1000 - timeout in milliseconds for the internet check
-`DEPTHAI_ZOO_CACHE_PATH` | (Default) .depthai_cached_models - Folder where cached zoo models are stored
+`DEPTHAI_ZOO_CACHE_PATH` | (Default) `${DEPTHAI_CACHE_DIR}/models` - Folder where cached zoo models are stored
 `DEPTHAI_ZOO_MODELS_PATH` | (Default) depthai_models - Folder where zoo model description files are stored
 `DEPTHAI_RECORD` | Enables holistic record to the specified directory.
 `DEPTHAI_REPLAY` | Replays holistic replay from the specified file or directory.
