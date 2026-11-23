@@ -31,9 +31,10 @@ Link to related guides and reference pages instead of duplicating their content.
 
 ## Images and videos
 
+- Store images in **`assets/static/images`**. Do not link images from another site; `npm run validate` fails on them. Images from Luxonis GitHub repositories (`raw.githubusercontent.com/luxonis/...`) may stay linked so they follow their source.
 - Use **WebP (`.webp`)** for static images.
 - Some diagrams are stored as **`.excalidraw.png` or `.drawio.png`** to retain editable source data. Edit them with the corresponding Excalidraw or draw.io extension in Visual Studio Code, or open them in the respective web editor. **Keep these files as `.png`**; converting them to another image format removes their editable source data.
-- Keep each **GIF under 10 MB** to limit documentation repository growth.
+- Convert GIFs to **animated WebP** and keep each **under 10 MB** to limit documentation repository growth.
 - Prefer hosting videos on the **Luxonis YouTube channel** and linking or embedding them in the documentation. Coordinate uploads with the channel owner.
 
 ## Versions
