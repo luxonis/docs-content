@@ -4,17 +4,40 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const roots = ["docs", "partials"];
-const imageSources = [
-  /\{%\s*img\b[^%]*?\bsrc="(https?:\/\/[^"]+)"/g,
-  /!\[[^\]]*\]\((https?:\/\/[^)\s]+)/g,
-  /<img\b[^>]*?\bsrc="(https?:\/\/[^"]+)"/g,
-];
+const roots = ["docs", "partials", "faqs"];
+const remote = String.raw`(?:https?:)?\/\/[^\s"'()<>]+`;
+// Image fields of Markdoc tags: img src, large-card image={ src }, link-card and features
+// image-src, titleImageSrc, card bgImage, and variant-content img.
+const tagImage = new RegExp(
+  String.raw`\b(?:src|image-src|titleImageSrc|bgImage|img)\s*[=:]\s*["'](${remote})["']`,
+  "g",
+);
+const markdownImage = new RegExp(String.raw`!\[[^\]]*\]\(\s*<?(${remote})`, "g");
+const referenceImage = /!\[([^\]]*)\]\[([^\]]*)\]/g;
+const referenceDefinition = new RegExp(String.raw`^ {0,3}\[([^\]]+)\]:\s*<?(${remote})`, "gm");
 
-// The reference generators (tools/pydoctor_reference, tools/typedoc_reference) rewrite these
-// pages on every run, so their images have to be fixed in the source repositories instead.
-const isGenerated = (text) =>
-  /^description\s*=\s*"Generated API reference/m.test(text.slice(0, 600));
+// The reference generators rewrite pages inside their destination folders on every run, so
+// images there have to be fixed in the source repositories instead.
+const generatedRoots = [
+  "tools/pydoctor_reference/packages.toml",
+  "tools/typedoc_reference/packages.toml",
+].flatMap((manifest) =>
+  [...readFileSync(manifest, "utf8").matchAll(/^destination_dir\s*=\s*"([^"]+)"/gm)].map(
+    (m) => `${m[1]}/`,
+  ),
+);
+const frontmatter = (text) => text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? "";
+const isGenerated = (path, text) =>
+  generatedRoots.some((root) => path.startsWith(root)) &&
+  /^description\s*=\s*"Generated API reference for /m.test(frontmatter(text));
+
+// Blank out code so examples of image syntax are not treated as images. Keep line breaks
+// so reported line numbers stay right.
+const blank = (part) => part.replace(/[^\n]/g, " ");
+const withoutCode = (text) =>
+  text
+    .replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, blank)
+    .replace(/(`+)[^`\n][\s\S]*?\1/g, blank);
 
 function* files(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -27,13 +50,21 @@ function* files(dir) {
 const problems = [];
 for (const root of roots) {
   for (const path of files(root)) {
-    const text = readFileSync(path, "utf8");
-    if (isGenerated(text)) continue;
-    for (const pattern of imageSources) {
-      for (const match of text.matchAll(pattern)) {
-        const line = text.slice(0, match.index).split("\n").length;
-        problems.push(`${path}:${line} ${match[1]}`);
-      }
+    const original = readFileSync(path, "utf8");
+    if (isGenerated(path, original)) continue;
+    const text = withoutCode(original);
+    const report = (index, url) =>
+      problems.push(`${path}:${text.slice(0, index).split("\n").length} ${url}`);
+    for (const tag of text.matchAll(/\{%[\s\S]*?%\}/g)) {
+      for (const match of tag[0].matchAll(tagImage)) report(tag.index + match.index, match[1]);
+    }
+    for (const match of text.matchAll(markdownImage)) report(match.index, match[1]);
+    const definitions = new Map(
+      [...text.matchAll(referenceDefinition)].map((m) => [m[1].trim().toLowerCase(), m[2]]),
+    );
+    for (const match of text.matchAll(referenceImage)) {
+      const url = definitions.get((match[2] || match[1]).trim().toLowerCase());
+      if (url) report(match.index, url);
     }
   }
 }
