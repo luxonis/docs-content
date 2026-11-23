@@ -504,7 +504,7 @@ def compute_visualization_buffer(
 
 Collect the images of a batch that the balanced logger skipped.
 
-The buffer is a list of batches. Its fill level is the batch dimension of the first buffered entry only, not the sum over all entries. When that level reaches `max_log_images`, the function collects nothing more. Otherwise the function takes, from every visualization, the samples whose indices are not in `logged_idxs`, up to `max_log_images` minus the fill level.
+Count samples across all buffered batches and keep at most `max_log_images` per visualization. Buffered images are detached and stored on CPU to avoid retaining GPU memory between batches.
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -531,7 +531,7 @@ True
 
 | Type | Description |
 | --- | --- |
-| `dict[str, dict[str, Tensor]] \| None` | The skipped samples, with the structure of `visualizations`. `None` when the first buffered entry is full, or when the balanced logger took every sample of the batch. |
+| `dict[str, dict[str, Tensor]] \| None` | The skipped samples, with the structure of `visualizations`. `None` when the buffer is full, or when the balanced logger took every sample of the batch. |
 
 ### {% badge kind="function" %}function{% /badge %} `get_main_metric` {% id="utils-Functions-get_main_metric" %}
 
@@ -575,7 +575,7 @@ List the names of the leaf modules with parameters, in run order.
 
 The function registers a forward hook on every module that has parameters and no child modules. It runs the model on zero tensors with a batch size of 2 under `torch.no_grad`, and removes the hooks. The checkpoint stores the list, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-load_checkpoint" %}LuxonisLightningModule.load_checkpoint{% /link %} uses it to map the weights of an older checkpoint onto a changed module layout.
 
-**The function leaves the model in evaluation mode.**
+The original training modes are restored even if the forward pass fails. Hooks are removed after a successful forward pass.
 
 **Args**
 
