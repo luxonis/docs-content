@@ -8,6 +8,8 @@ layout = "article"
 
 Python API: `luxonis_ml.tracker.tracker`
 
+Experiment tracker that logs to TensorBoard, WandB, and MLflow.
+
 ## Classes {% id="tracker-Classes" %}
 
 | Name | Description |
@@ -28,6 +30,7 @@ Logger wrapper for [TensorBoard](https://www.tensorflow.org/tensorboard), [WandB
 
 | Name | Type | Description |
 | --- | --- | --- |
+| `artifacts_dir` |  |  |
 | `is_mlflow` |  | Whether MLflow logging is enabled. |
 | `is_sweep` |  | Whether the current run belongs to a sweep. |
 | `is_tensorboard` |  | Whether TensorBoard logging is enabled. |
@@ -48,7 +51,7 @@ Logger wrapper for [TensorBoard](https://www.tensorflow.org/tensorboard), [WandB
 
 | Name | Type | Description |
 | --- | --- | --- |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-experiment" %}`experiment`{% /link %} | `dict[Literal['tensorboard', 'wandb', 'mlflow'], Any]` | Creates new experiments or returns active ones if already created. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-experiment" %}`experiment`{% /link %} | `dict[Literal['tensorboard', 'wandb', 'mlflow'], Any]` | Create new experiments, or return the active ones. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-name" %}`name`{% /link %} | `str` | Run name. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.tracker.tracker" scroll-to="tracker-Classes-LuxonisTracker-version" %}`version`{% /link %} | `int` | Tracker version. |
 
@@ -78,7 +81,7 @@ Logger wrapper for [TensorBoard](https://www.tensorflow.org/tensorboard), [WandB
 experiment: dict[Literal['tensorboard', 'wandb', 'mlflow'], Any]
 ```
 
-Creates new experiments or returns active ones if already created.
+Create new experiments, or return the active ones.
 
 #### {% badge kind="data" %}property{% /badge %} `name` {% id="tracker-Classes-LuxonisTracker-name" %}
 
@@ -112,6 +115,7 @@ Tracker version.
 
 ```python
 def __init__(
+    *,
     project_name: str | None = None,
     project_id: str | None = None,
     run_name: str | None = None,
@@ -311,7 +315,7 @@ The image entries in `local_logs.json` hold the new local paths, not the origina
 #### {% badge kind="function" %}method{% /badge %} `store_log_locally` {% id="tracker-Classes-LuxonisTracker-store_log_locally" %}
 
 ```python
-def store_log_locally(log_fn: Callable, *args, **kwargs)
+def store_log_locally(log_fn: Callable, *args)
 ```
 
 Store log data locally if logging to MLflow fails.
@@ -348,3 +352,10 @@ The artifact is always stored at the root of the run's artifact directory. Only 
 | --- | --- | --- | --- |
 | `path` | `PathType` | Path to the artifact. | _required_ |
 | `name` | `str \| None` | Artifact name. If `None`, uses the file name. | `None` |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `KeyError` | If the tracker does not use MLflow, or if MLflow fails to load before the run starts. |
+| `ValueError` | If the MLflow experiment ID or run ID is still unset after the experiment is accessed, for example because the MLflow run failed to start. |

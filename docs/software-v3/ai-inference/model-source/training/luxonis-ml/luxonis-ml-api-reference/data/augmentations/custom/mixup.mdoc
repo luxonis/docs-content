@@ -8,6 +8,8 @@ layout = "article"
 
 Python API: `luxonis_ml.data.augmentations.custom.mixup`
 
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.augmentations.custom.mixup" scroll-to="mixup-Classes-MixUp" %}MixUp{% /link %} augmentation that blends two images and merges their labels.
+
 ## Classes {% id="mixup-Classes" %}
 
 | Name | Description |
@@ -49,6 +51,7 @@ If the images have different sizes, the second image is resized to match the fir
 ```python
 def __init__(
     alpha: float | tuple[float, float] = 0.5,
+    *,
     keep_aspect_ratio: bool = True,
     p: float = 0.5,
 )
@@ -189,7 +192,21 @@ def apply_to_mask(
 
 Apply MixUp to a batch of semantic segmentation masks.
 
-Blends masks together. In case of a conflict, the class from the mask associated with the higher *α* is chosen.
+Combines the masks pixel by pixel. A pixel keeps the classes of the mask associated with the higher *α*. Where that mask has no class, the pixel takes the classes of the other mask. The loader fills its generated `background` class only after augmentation, so it does not hide the other image's objects. Explicitly annotated background participates as a normal class.
+
+{% alert status="info" title="Example" %}
+The first mask has the higher *α*. Its `cat` pixels stay, and its empty pixels take `dog` from the second mask:
+
+```pycon
+>>> cat, dog, empty = [1, 0], [0, 1], [0, 0]
+>>> first = np.array([[cat, cat, empty, empty]])
+>>> second = np.array([[dog, empty, dog, empty]])
+>>> MixUp(p=1.0).apply_to_mask(
+...     [first, second], [(1, 4), (1, 4)], alpha=0.7
+... ).tolist()
+[[[1, 0], [1, 0], [0, 1], [0, 0]]]
+```
+{% /alert %}
 
 **Args**
 

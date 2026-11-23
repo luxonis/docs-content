@@ -8,6 +8,8 @@ layout = "article"
 
 Python API: `luxonis_ml.data.loaders.luxonis_loader`
 
+Loader for the samples and labels of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset" %}LuxonisDataset{% /link %}.
+
 ## Classes {% id="luxonis_loader-Classes" %}
 
 | Name | Description |
@@ -44,29 +46,14 @@ Label keys use `"task_name/task_type"`. If a dataset was created without a task 
 
 | Name | Description |
 | --- | --- |
-| `augmentations` | Optional augmentation engine. Its applied configured paths are added to augmented output metadata. |
-| `autopopulate_metadata` | Whether automatic metadata such as source filenames is added to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.typing" scroll-to="typing-Classes-LoaderOutput" %}LoaderOutput.metadata{% /link %}. |
-| `classes` | Class-name mappings per task. |
-| `color_space` | Output color space per source. |
 | `dataset` | Dataset being loaded. |
-| `df` | Dataframe with records used by the loader. |
-| `exclude_empty_annotations` | Whether empty annotations are omitted. |
-| `filter_task_names` | Optional task-name allowlist. |
-| `height` | Optional output image height. |
-| `idx_to_df_row` | Mapping from loader index to dataframe row indices. |
-| `instances` | Group IDs included in the selected views. |
-| `keep_categorical_as_strings` | Whether categorical metadata remains as strings. |
-| `source_names` | Source names expected in each sample. |
-| `sync_mode` | Whether the dataset is remote and pulled before loading. |
-| `tasks_without_background` | Segmentation tasks where unassigned pixels are mapped to background class 0. |
-| `view` | Split names loaded by this loader. |
-| `width` | Optional output image width. |
 
 **Methods**
 
 | Name | Description |
 | --- | --- |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader-__init__" %}`__init__`{% /link %} | Create a loader for a Luxonis dataset. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader-get_classes" %}`get_classes`{% /link %} | Return the class IDs used by this loader's output labels. |
 
 #### {% badge kind="function" %}method{% /badge %} `__init__` {% id="luxonis_loader-Classes-LuxonisLoader-__init__" %}
 
@@ -74,7 +61,8 @@ Label keys use `"task_name/task_type"`. If a dataset was created without a task 
 def __init__(
     dataset: LuxonisDataset,
     view: str | list[str] = 'train',
-    augmentation_engine: Literal['albumentations'] | str = 'albumentations',
+    *,
+    augmentation_engine: str = 'albumentations',
     augmentation_config: list[Params] | PathType | None = None,
     height: int | None = None,
     width: int | None = None,
@@ -84,7 +72,6 @@ def __init__(
     seed: int | None = None,
     min_bbox_visibility: float = 0.0,
     bbox_area_threshold: float = 0.0004,
-    *,
     keep_categorical_as_strings: bool = False,
     update_mode: UpdateMode | Literal['all', 'missing'] = UpdateMode.ALL,
     filter_task_names: list[str] | None = None,
@@ -131,7 +118,7 @@ loader = LuxonisLoader(
 | --- | --- | --- | --- |
 | `dataset` | `LuxonisDataset` | Dataset to load from. | _required_ |
 | `view` | `str \| list[str]` | Split name or split names to load. | `'train'` |
-| `augmentation_engine` | `Literal['albumentations'] \| str` | Augmentation engine registry name. | `'albumentations'` |
+| `augmentation_engine` | `str` | Augmentation engine registry name. | `'albumentations'` |
 | `augmentation_config` | `list[Params] \| PathType \| None` | Optional augmentation configuration or path to a configuration file. Each configuration item contains `name` and optional `params` keys. | `None` |
 | `height` | `int \| None` | Optional output image height. Required when augmentations are enabled. | `None` |
 | `width` | `int \| None` | Optional output image width. Required when augmentations are enabled. | `None` |
@@ -150,6 +137,22 @@ loader = LuxonisLoader(
 
 | Type | Description |
 | --- | --- |
-| `ValueError` | If {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}color_space{% /link %} is neither a string nor a dictionary. |
-| `ValueError` | If {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.loaders.luxonis_loader" scroll-to="luxonis_loader-Classes-LuxonisLoader" %}filter_task_names{% /link %} contains task names not present in the dataset. |
+| `ValueError` | If `filter_task_names` contains task names not present in the dataset. |
+| `ValueError` | If `augmentation_config` is set without `height` and `width`. |
 | `RuntimeError` | If split metadata is missing. |
+
+#### {% badge kind="function" %}method{% /badge %} `get_classes` {% id="luxonis_loader-Classes-LuxonisLoader-get_classes" %}
+
+```python
+def get_classes() -> dict[str, dict[str, int]]
+```
+
+Return the class IDs used by this loader's output labels.
+
+Only selected tasks are included. A segmentation task may include a generated background class that is absent from the dataset's stored class map. Use this mapping when interpreting or visualizing loader output.
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `dict[str, dict[str, int]]` | A copy of the class-name-to-ID mapping for each loaded task. |

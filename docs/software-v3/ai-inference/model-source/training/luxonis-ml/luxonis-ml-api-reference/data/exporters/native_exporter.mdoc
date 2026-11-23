@@ -8,6 +8,8 @@ layout = "article"
 
 Python API: `luxonis_ml.data.exporters.native_exporter`
 
+Export to the native LDF format.
+
 ## Classes {% id="native_exporter-Classes" %}
 
 | Name | Description |
@@ -23,6 +25,8 @@ class NativeExporter(BaseExporter)
 Exporter for native LDF directory format.
 
 Native export writes split directories with copied media and an `annotations.json` file. Each annotation entry follows the same record-level shape accepted by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.native_parser" scroll-to="native_parser-Classes-NativeParser" %}NativeParser{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.luxonis_dataset" scroll-to="luxonis_dataset-Classes-LuxonisDataset-add" %}LuxonisDataset.add{% /link %}.
+
+Each entry holds one detection: its class and all of its labels. An image with more than one class, such as a multi-label classification sample, gets one entry for each class. A label without a class and without an `instance_id` gets an entry of its own.
 
 `sample_metadata` is exported as a JSON object next to `file` or `files`. It is **record-level metadata**, not an annotation label.
 
@@ -67,9 +71,9 @@ Passing an older `ldf_version` strips the fields that version does not know -- e
 
 | Name | Description |
 | --- | --- |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.exporters.native_exporter" scroll-to="native_exporter-Classes-NativeExporter-__init__" %}`__init__`{% /link %} |  |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.exporters.native_exporter" scroll-to="native_exporter-Classes-NativeExporter-__init__" %}`__init__`{% /link %} | Create the exporter. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.exporters.native_exporter" scroll-to="native_exporter-Classes-NativeExporter-export" %}`export`{% /link %} | Convert the prepared dataset into the exporter's format. |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.exporters.native_exporter" scroll-to="native_exporter-Classes-NativeExporter-get_split_names" %}`get_split_names`{% /link %} |  |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.exporters.native_exporter" scroll-to="native_exporter-Classes-NativeExporter-get_split_names" %}`get_split_names`{% /link %} | Return the directory name of each split. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.exporters.native_exporter" scroll-to="native_exporter-Classes-NativeExporter-supported_ann_types" %}`supported_ann_types`{% /link %} | Return task types supported by this exporter. |
 
 #### {% badge kind="function" %}method{% /badge %} `__init__` {% id="native_exporter-Classes-NativeExporter-__init__" %}
@@ -84,7 +88,16 @@ def __init__(
 )
 ```
 
+Create the exporter.
 
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `dataset_identifier` | `str` | Name of the export directory. | _required_ |
+| `output_path` | `Path` | Directory where the export is written. | _required_ |
+| `max_partition_size_gb` | `float \| None` | Maximum partition size in GiB, or `None` to disable partitioning. | _required_ |
+| `ldf_version` | `Version \| None` | LDF version to write. `None` selects {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.constants" scroll-to="constants-Module-Attributes-LDF_VERSION" %}LDF_VERSION{% /link %}. An older version drops the record fields that it does not know. | `None` |
 
 #### {% badge kind="function" %}method{% /badge %} `export` {% id="native_exporter-Classes-NativeExporter-export" %}
 
@@ -112,7 +125,13 @@ Convert the prepared dataset into the exporter's format.
 def get_split_names() -> dict[str, str]
 ```
 
+Return the directory name of each split.
 
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `dict[str, str]` | The `train`, `val` and `test` splits, each mapped to its own name. |
 
 #### {% badge kind="function" %}method{% /badge %} `supported_ann_types` {% id="native_exporter-Classes-NativeExporter-supported_ann_types" %}
 
