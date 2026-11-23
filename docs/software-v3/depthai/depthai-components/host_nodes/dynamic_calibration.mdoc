@@ -78,10 +78,7 @@ device = pipeline.getDefaultDevice()
 calibration = device.readCalibration()
 device.setCalibration(calibration)
 
-pipeline.start()
-while pipeline.isRunning():
-    ...
- 
+# Create the queues from the next sections, then start the pipeline
 ```
 
 #### Sending Commands to the Node
@@ -129,12 +126,14 @@ coverage_output = dyn_calib.coverageOutput.createOutputQueue()
 quality_output = dyn_calib.qualityOutput.createOutputQueue()
 # queue for checking the calibration metrics
 metrics_output = dyn_calib.metricsOutput.createOutputQueue()
+
+# Start the pipeline after all queues are created
+pipeline.start()
 ```
 
 Check references of `DynamicCalibrationResult`, `CoverageData`, `CalibrationQuality` and `CalibrationMetrics` to see exact data structures of the outputs.
 
 For runtime calibration-health checks, prefer `ComputeCalibrationMetrics(...)` and `metricsOutput`.
-`AutoCalibration` uses `calibrationConfidence` only when `dataConfidence` is above `0.65` for wide-angle lenses or `0.85` for other lenses, and accepts a calibration when `calibrationConfidence` is above `0.9`.
 
 {% alert status="warning" %}
 From `DepthAI 3.8.0`, `CalibrationQuality(...)` should be treated as deprecated. The node still accepts the command for compatibility, but current runtimes return an empty `CalibrationQuality` result on `qualityOutput` and log a deprecation warning.
@@ -214,11 +213,15 @@ while pipeline.isRunning():
     # Blocking read
     calibration = calibration_output.get()
     print(f"Calibration = {calibration.info}")
+    if calibration.calibrationData is not None:
+        break  # A new calibration is ready
 
     # Non-blocking read
     calibration = calibration_output.tryGet()
     if calibration:
         print(f"Calibration = {calibration.info}")
+        if calibration.calibrationData is not None:
+            break  # A new calibration is ready
  
 ```
 
