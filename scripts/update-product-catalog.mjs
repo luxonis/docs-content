@@ -77,7 +77,7 @@ const parseSupportLevel = (str) => {
   return sensorSupportLevels.includes(value) ? value : undefined;
 };
 
-// Explicit FSYNC support from the sheet ('Yes' | 'No'); undefined when the cell
+// Explicit FSYNC support from the sheet ('yes' | 'no'); undefined when the cell
 // is empty so unverified sensors show no FSYNC section instead of a wrong "No".
 const parseYesNo = (str) => {
   const value = normalizeString(str).toLowerCase();
