@@ -315,6 +315,8 @@ The system service `agentconfd` watches DET. When you plug in an accessory that 
 
 When you unplug the accessory, agentconfd routes USB2 back to the USB-C port and makes the camera a USB device. On boards where USB2 is always on the M8 connector, agentconfd changes only the USB role. On OAK4-FFC R0 and R1, it changes neither the route nor the USB role.
 
+On OAK4-S R0, R1 and R2, automatic USB2 switching to the M8 connector now works. In earlier releases, it did not work on these revisions.
+
 On boards that switch USB2, each plug of an accessory that pulls DET low drops a USB connection on the USB-C port. These times were measured on OAK4-S with a Linux computer:
 
 - With no USB device on the accessory, as with an FSYNC cable, the connection drops for about 5.5 seconds. agentconfd looks for a USB device for 5 seconds, and the computer reconnects about 0.4 seconds after USB2 returns to the USB-C port.
@@ -399,33 +401,6 @@ This command connects pin 6 to a strobe output of the STM32 microcontroller, and
 A future DepthAI release will support control of this strobe output. If you need it now, contact [support@luxonis.com](mailto:support@luxonis.com).
 {% /alert %}
 
-## What changed in Luxonis OS 1.49.0
-
-Luxonis OS 1.49.0 adds a driver for the M8 connector. These earlier methods no longer work:
-
-- Setting M8 select, direction or signal lines with `gpioset` on `f000000.pinctrl`, as {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-manual-control" %}OAK4 M8 Manual Control{% /link %} describes for earlier releases. The driver holds these lines, so requests fail with `Device or resource busy`. Use `oakctl device aux set` and the `aux-<pin>` lines instead.
-- GPIO on M8 lines from a DepthAI {% link href="article://software-v3.depthai.depthai-components.nodes.script" %}Script node{% /link %}. The Script node `GPIO` module takes only SoC GPIO numbers. `GPIO.setup` on an M8 line fails with `Device or resource busy`, and the module cannot reach the `aux-<pin>` lines. In this release, Script node GPIO cannot use M8 pins. Drive M8 GPIO with libgpiod on the device instead. The OAK4-S Script example in earlier versions of this guide stops at its first `GPIO.setup` call.
-
-The driver holds these SoC GPIO lines:
-
-| Board | Lines on `f000000.pinctrl` |
-|---|---|
-| OAK4-S | 20, 21, 32, 79, 123, 124 |
-| OAK4-D | 12, 123, 162, 163 |
-| DEV-KIT R3, R4 | 125, and `SWITCH1`, `SWITCH2` and `USB_SEL` on the I/O expander |
-| OAK4-LITE R0 | 12 (`OAK4-LITE-USB R0` only), 81, 96, 106 |
-| OAK4-LITE R1 | 12 (all models except `OAK4-LITE-POE R1`), 81, 83, 96, 105, 106, 127, 128, 129, 204, 205, 206, 207 |
-| OAK4-FFC R0 | 117, 125 |
-| OAK4-FFC R1 | 20, 21, 54, 55, 68, 125 |
-| OAK4-FFC R2 | 20, 21, 44, 45, 54, 55, 68, 72, 74, 75, 95, 106, 125 |
-
-Other changes that you may notice:
-
-- On OAK4-LITE R1 and OAK4-FFC R2, pins 1 and 6 boot as GPIO inputs. To use the UART, run `oakctl device aux set 1 uart` after each boot.
-- On OAK4-S R0, R1 and R2, automatic USB2 switching to the M8 connector now works. In earlier releases, it did not work on these revisions.
-- On DEV-KIT R3 and R4, agentconfd now routes USB2 to the M8 connector when you plug in a USB accessory.
-- On OAK4-FFC R0 and R1, agentconfd no longer makes the camera a USB host when you plug in an accessory, because USB2 cannot reach the M8 connector on these boards.
-
 ## Troubleshooting
 
 When `oakctl device aux` refuses a request, it prints `oakctl command failed:` and a line with the request and the reason, and it exits with code 1:
@@ -450,9 +425,9 @@ The list below leaves out the request part of each message, such as `set 1 i2c:`
 - `pin <X> has no function <F>, its functions are ...`. The board does not offer that function on that pin. The message lists the functions that it offers.
 - `switch usb has no value <V>, its values are ...`. Use a route that the message lists.
 - `gpioset` or `gpioget` on an `aux-<pin>` line fails with `Device or resource busy`. Set the pin to `gpio` first. If it is already `gpio`, another program holds the line.
-- `gpioset` or `gpioget` on `f000000.pinctrl` fails with `Device or resource busy`. The driver holds the line. Use the `aux-<pin>` lines.
+- `gpioset` or `gpioget` on `f000000.pinctrl` fails with `Device or resource busy`. The driver holds the line. Change the pin function with `oakctl device aux set`, and use the `aux-<pin>` lines for GPIO.
 - `gpiofind aux-<pin>` finds no line. The pin cannot be a GPIO on this board.
-- `GPIO.setup` in a Script node fails with `Device or resource busy`. The Script node cannot use M8 lines in this release. See {% link href="scroll-to://What changed in Luxonis OS 1.49.0" %}What changed in Luxonis OS 1.49.0{% /link %}.
+- `GPIO.setup` in a Script node fails with `Device or resource busy`. The Script node cannot use M8 lines in this release, as the {% link href="article://software-v3.depthai.depthai-components.nodes.script" scroll-to="Script-Interfacing with GPIOs" %}Script node{% /link %} page explains. Drive M8 GPIO with libgpiod on the device instead.
 - FSYNC does not work, and DepthAI logs that the FSYNC controller is not available. A program held pin 2 or `aux-2` when DepthAI started. See {% link href="scroll-to://Keep pin 2 free for DepthAI" %}Keep pin 2 free for DepthAI{% /link %}.
 
 ### A USB device does not work on the M8 connector
