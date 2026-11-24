@@ -186,6 +186,8 @@ function buildSensors(sensorsRows) {
     .map((it) => {
       const rvc2Support = parseSupportLevel(it.get("RVC2 support"));
       const rvc4Support = parseSupportLevel(it.get("RVC4 support"));
+      // "tbd" omits the field so the sensor page shows no FSYNC section.
+      const fsyncCell = it.get("FSYNC support");
       return {
         name: normalizeString(it.get("Sensor name")),
         shutter: normalizeShutter(it.get("Shutter")),
@@ -197,7 +199,7 @@ function buildSensors(sensorsRows) {
         rvc4Resolutions: parseResolutions(it.get("RVC4 resolutions")),
         ...(rvc2Support ? { rvc2Support } : {}),
         ...(rvc4Support ? { rvc4Support } : {}),
-        fsync: compareStrings(it.get("FSYNC support"), "yes"),
+        ...(compareStrings(fsyncCell, "tbd") ? {} : { fsync: compareStrings(fsyncCell, "yes") }),
       };
     })
     .reduce((acc, sensor) => Object.assign(acc, { [sensor.name]: sensor }), {});
