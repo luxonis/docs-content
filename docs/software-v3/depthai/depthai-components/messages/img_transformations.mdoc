@@ -9,7 +9,7 @@ The image you receive from a DepthAI pipeline is rarely what the sensor captured
 
 An `ImgTransformation` records all of these steps, together with the calibrated lens and the position of the camera on the device. With this information, the image behaves **as if a camera had taken it directly**: a camera with its own resolution, its own field of view and its own orientation, but with the real lens and at the real position. We call this imaginary camera the **virtual camera** of the image.
 
-{% img src="software/depthai/img-transformations/virtual-camera.svg" /%}
+{% img src="software/depthai/img-transformations/virtual-camera.webp" /%}
 
 The `ImgTransformation` is not a separate message. It is attached to every frame, and nodes that compute results from a frame (detections, tracklets, AprilTags and others) copy it to their output. Nodes that change an image update it, so you never have to rebuild the geometry from node settings.
 
@@ -74,7 +74,7 @@ A common pipeline runs a neural network on a small, square image and shows a lar
 
 All images of one camera share the same source: the sensor. DepthAI maps a point from one image back to the sensor with the first transformation, and from the sensor to the other image with the second. You only pass both transformations:
 
-{% img src="software/depthai/img-transformations/frame-chain.svg" /%}
+{% img src="software/depthai/img-transformations/frame-chain.webp" /%}
 
 In the figure, the NN input is a turned square cropped out of the preview. The network finds the person and reports an axis-aligned box. Mapped to the preview and to the sensor, the same box is turned by −20°, exactly like the image, and it still encloses the person. The person's head is mapped as a single point.
 
@@ -108,7 +108,7 @@ A box mapped through a rotation stays a `RotatedRect`, and its width and height 
 
 Hold a finger in front of your face and look at it with one eye, then with the other. The finger jumps sideways, while a distant building barely moves. Two cameras on one device behave the same way: they sit a few centimeters apart, so they see a near object in different directions. How far the object moves between the two images depends on how far away it is.
 
-{% img src="software/depthai/img-transformations/cross-camera-depth.svg" /%}
+{% img src="software/depthai/img-transformations/cross-camera-depth.webp" /%}
 
 Camera 1 sees three objects at 0.3 m, 0.5 m and 1 m on one line, all at its center pixel. Camera 2 sits 7.5 cm to the left, so it sees each object in another direction, and each lands on another pixel of its image.
 
@@ -117,7 +117,7 @@ DepthAI offers two ways to map between cameras:
 - `remapPointTo()` and `remapRectTo()` don't know how far away the object is. They map it **as if it were very far away**: they undistort, apply the rotation between the cameras and distort for the target, but don't use the distance between the cameras. This is accurate for distant objects, and when the cameras are close together compared to the distance.
 - `projectPointTo()` and `projectRectTo()` take the depth of the object in millimeters. They place the pixel in 3D at that depth, apply the full extrinsics and project it into the target camera. Use them for near objects.
 
-{% img src="software/depthai/img-transformations/cross-camera-box.svg" /%}
+{% img src="software/depthai/img-transformations/cross-camera-box.webp" /%}
 
 Here a person stands 0.5 m in front of camera 1. Mapped without depth, the box lands 225 px to the left of the person in camera 2. Mapped with the person's depth, it encloses the person.
 
@@ -135,7 +135,7 @@ Both transformations must share a reference camera. Transformations from differe
 
 You rarely need to map boxes one by one. Messages that carry a transformation have a `transformTo()` method. It returns a new message in the target image, with every box, keypoint and coordinate mapped, and with the target's transformation attached:
 
-{% img src="software/depthai/img-transformations/transform-to.svg" /%}
+{% img src="software/depthai/img-transformations/transform-to.webp" /%}
 
 This example runs a detection network on the camera and draws its detections on a 1920 × 1080 preview of the same camera:
 
@@ -194,7 +194,7 @@ The two queues are not synchronized, so a box can lag one frame behind the image
 
 The {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node does the same inside the pipeline. It takes the message to move on `input` and any message with the target transformation on `inputAlignTo`, and sends the moved message on `outputAligned`. It works for `ImgFrame` and for all the messages above except `PointCloudData`, which it rejects. Unlike `transformTo()`, it also resamples segmentation masks, including the masks attached to detections.
 
-{% img src="software/depthai/img-transformations/align-pipeline.svg" /%}
+{% img src="software/depthai/img-transformations/align-pipeline.webp" /%}
 
 ```python
 align = pipeline.create(dai.node.Align)
@@ -209,7 +209,7 @@ alignedDetectionsQueue = align.outputAligned.createOutputQueue()
 
 Auto focus and auto exposure can measure a region of the image, for example a face the user selects on the preview. The camera expects this region in pixels of the full sensor. Scaling the box by the ratio of the sensor size to the preview size is not enough: the preview is cropped to 16:9 from a 4:3 sensor, so the scaled box is stretched and shifted.
 
-{% img src="software/depthai/img-transformations/focus-region.svg" /%}
+{% img src="software/depthai/img-transformations/focus-region.webp" /%}
 
 Pass the box, in pixels or normalized, together with the transformation of the image it was drawn on. DepthAI maps it to the sensor, widens it to whole pixels and clamps it to the sensor:
 
