@@ -16,7 +16,7 @@ This guide starts with markers already printed, measured, and mounted. For marke
 
 - Use a DepthAI build **newer than `3.12.0`**. World constraints are on the `develop` branch of {% link href="https://github.com/luxonis/depthai-core/tree/develop" %}depthai-core{% /link %} and are not available in `3.12.0` itself.
 - Start with a working {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration pipeline{% /link %} and valid camera calibration.
-- Keep every configured marker visible in at least two synchronized calibration images, at least 25 px across in each. Use unique IDs and keep the markers fixed during collection.
+- Place the markers as described in {% link href="article://hardware.platform.depth.dynamic-calibration.calibration-markers" scroll-to="Place the markers" %}Calibration markers{% /link %}.
 
 ## 1. Save the measurements
 
@@ -42,7 +42,7 @@ dyn_calib = pipeline.create(dai.node.DynamicCalibration)
 dyn_calib.setWorldConstraintsFromFile("world_constraints.json")
 ```
 
-The complete example calibrates `CAM_B` and `CAM_C`, prints marker coverage while it collects data, and prints the rotation change of the result. Next to it in the repository are `world_constraints.json` (ArUco) and `world_constraints_luxonis.json` (Luxonis Markers).
+The complete {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" scroll-to="Examples" %}world constraints example{% /link %} (Python and C++) calibrates `CAM_B` and `CAM_C`, prints marker coverage while it collects data, and prints the rotation change of the result. Next to it in the repository are `world_constraints.json` (ArUco) and `world_constraints_luxonis.json` (Luxonis Markers). Run it from its folder, so the relative `--constraints` path resolves:
 
 ```bash
 git clone -b develop https://github.com/luxonis/depthai-core.git
@@ -52,28 +52,15 @@ python3 calibration_dynamic_world_constraints.py --constraints world_constraints
 
 | Option | Effect |
 | --- | --- |
-| `--constraints <file>` | World constraints file. Default: `world_constraints.json` next to the example. |
+| `--constraints <file>` | World constraints file, relative to the current folder. Default: `world_constraints.json` next to the example. |
 | `--host` | Run the DynamicCalibration node on the host instead of the device. |
 | `--apply` | Apply the new calibration to the device. The change is kept in RAM only and is not flashed. |
-
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% option title="C++" /%}
-{% pp-content for="Python" %}
-Example from our {% link href="https://github.com/luxonis/depthai-core/blob/develop/examples/python/DynamicCalibration/calibration_dynamic_world_constraints.py" %}Github{% /link %}:
-```python {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/refs/heads/develop/examples/python/DynamicCalibration/calibration_dynamic_world_constraints.py" %}
-```
-{% /pp-content %}
-{% pp-content for="C++" %}
-Example from our {% link href="https://github.com/luxonis/depthai-core/blob/develop/examples/cpp/DynamicCalibration/calibration_dynamic_world_constraints.cpp" %}Github{% /link %}:
-```cpp {% src-url="https://raw.githubusercontent.com/luxonis/depthai-core/refs/heads/develop/examples/cpp/DynamicCalibration/calibration_dynamic_world_constraints.cpp" %}
-```
-{% /pp-content %}
-{% /pick-panel %}
 
 ## 3. Check that the markers are used
 
 An image set is loaded into the calibration only when **every marker named in the configuration** is seen by at least two cameras in it, at 25 px or more. Other sets are skipped, and calibration waits until all configured markers are visible.
+
+`ResetData()` clears the collected marker observations together with the image-based data.
 
 Each `CoverageData` message on `coverageOutput` carries a `markers` block when world constraints are configured:
 
@@ -91,11 +78,11 @@ With `DEPTHAI_LEVEL=info`, the node also logs the configuration when the pipelin
 
 ```text
 Marker constraints active: 1 markers, 0 marker distances, 0 socket distances, 0 auxiliary sockets
-Marker constraints: 12 frame sets, 24 scene points, 0 marker distances, 0 socket distances, 12 marker sizes
+Marker constraints: 12 frame sets, 12 scene points, 0 marker distances, 0 socket distances, 24 marker sizes
 Marker constraints: CAM_B-CAM_C relative rotation changed by (0.0021, 0.0274, 0.0008) deg, baseline kept at 0.0751 m
 ```
 
-**The first line only confirms that the configuration was loaded**, not that a marker was observed.
+**The first line only confirms that the configuration was loaded**, not that a marker was observed. The second counts one scene point per marker and frame set, and one marker size per marker, camera and frame set.
 
 ## 4. Review the result
 
@@ -123,11 +110,11 @@ A rejected candidate produces a result without `calibrationData`. Its `info` nam
 | `socketDistances` | Objects with `marker` (ID), `socket` (camera socket, such as `"CAM_A"`), and `distance` (marker center to camera optical center). | Empty |
 
 - All sizes and distances are in **meters** and must be positive and finite. There is no unit field.
-- Each list may be empty, but at least one entry is needed for the constraints to have an effect.
+- Each list may be empty, but the setters reject a configuration with no entries at all.
 - Only the markers named by an entry are looked for. Other markers in the scene are ignored.
 - Luxonis Marker IDs are `0`–`5`. ArUco IDs must exist in the selected dictionary.
 - A camera used in `socketDistances` can be any calibrated socket of the device, even if it is not an input to DynamicCalibration. For example, use `CAM_A` as a distance reference while calibrating `CAM_B` and `CAM_C`. Its current calibration is used.
-- Names are matched regardless of case. JSON comments are not accepted.
+- The values of `markerType`, `arucoDictionary` and `socket` are matched regardless of case. Keys are case-sensitive. JSON comments are not accepted.
 
 ### Combine measurement types
 
@@ -173,7 +160,6 @@ constraints.markerSizes = [
     dai.WorldConstraints.MarkerSize(37, 150, dai.LengthUnit.MILLIMETER),
     dai.WorldConstraints.MarkerSize(43, 150, dai.LengthUnit.MILLIMETER),
 ]
-constraints.validate()
 dyn_calib.setWorldConstraints(constraints)
 ```
 
@@ -189,14 +175,13 @@ constraints.arucoDictionary = dai::ArucoDictionary::DICT_4X4_50;
 constraints.markerDistances = {{37, 43, 0.84f}};
 constraints.socketDistances = {{37, dai::CameraBoardSocket::CAM_A, 1.68f}};
 constraints.markerSizes = {{37, 150.0f, dai::LengthUnit::MILLIMETER}, {43, 150.0f, dai::LengthUnit::MILLIMETER}};
-constraints.validate();
 dynCalib->setWorldConstraints(constraints);
 ```
 
 {% /pp-content %}
 {% /pick-panel %}
 
-`dai.WorldConstraints.fromFile(path)` and `dai.WorldConstraints.fromJson(text)` parse the JSON form, and `toJson()` writes it back.
+`dai.WorldConstraints.fromFile(path)` and `dai.WorldConstraints.fromJson(text)` (C++: `fromJsonString(text)`) parse the JSON form, and `toJson()` writes it back.
 
 ### Setters for each calibration mode
 
@@ -214,9 +199,11 @@ Set world constraints before the pipeline is built. They cannot be changed after
 
 ## Validation and error messages
 
+The messages below are as of depthai-core `develop` in November 2026.
+
 ### When the configuration is set
 
-The setters, `fromFile()`, `fromJson()`, and `validate()` check the configuration right away. A mistake raises `ValueError` in Python or `std::invalid_argument` in C++. Every message starts with `WorldConstraints:`.
+The setters, `fromFile()`, `fromJson()`, and `validate()` check the configuration right away. A mistake raises `ValueError` in Python or `std::invalid_argument` in C++. Most messages start with `WorldConstraints:`.
 
 | Mistake | Example message |
 | --- | --- |
@@ -232,6 +219,7 @@ The setters, `fromFile()`, `fromJson()`, and `validate()` check the configuratio
 | A key given twice in one object | `the key "size" is given twice in the same object` |
 | Invalid JSON | `malformed JSON in world_constraints.json: ...` |
 | File missing | `world_constraints.json is not a file` |
+| No entries at all | `DynamicCalibration::setWorldConstraints: at least one marker distance, socket distance or marker size is required` |
 
 ### While collecting data
 
@@ -240,25 +228,19 @@ These are logged as warnings. Calibration keeps running.
 | Message | What to do |
 | --- | --- |
 | `Marker 2 is only 18.4 px across in CAM_C, below the 25 px minimum, and is ignored: move the camera closer or print it larger` | Increase the marker's size in the image. Logged once per marker. |
+| `Image set skipped: markers not seen by two cameras: 1, 2 (too small: 2)` | Sent as the `info` of a result on `calibrationOutput` for every skipped set, without `calibrationData`. It is not a rejected candidate; see the next row. |
 | `No image set loaded for 5 s, markers not seen by two cameras: 1, 2. Calibration waits until every configured marker is visible` | Bring the listed markers into view of both cameras, or remove them from the configuration. Repeated every 30 s. |
 | `...; none of them has been detected, check markerType / arucoDictionary and the marker ids` | No configured marker was found at all. The marker type, dictionary, or IDs do not match the prints. |
 | `Marker constraints are configured but cannot be applied yet (...), calibrating without a metric reference` | No configured marker has been seen by two cameras yet, or the markers seen have no configured measurement between them. Results are not metric until they do. |
 
 ### When a candidate is rejected
 
-The result's `info` and a warning log contain a message such as:
+The result's `info` contains a message such as the one below. The first rejection is also logged as a warning, prefixed with `Calibration rejected:`.
 
 ```text
 World constraints could not be validated: the size of marker 0 is configured as 0.150 m but is 0.101 m in the calibrated result. Check the measured values (meters), marker ids and sockets
 ```
 
 Measure the print again, and check that the value is in meters, the ID matches the printed marker, and the socket is the camera you measured to. A message about the epipolar error means the measurements contradict the image features; the same checks apply.
-
-## Runtime behavior
-
-- Markers are detected in every image set. The node keeps the **50 most recent accepted sets** with marker observations.
-- Calibration uses image correspondences and the marker observations together. Measurements are fitted jointly and may not all be met exactly.
-- The marker refinement changes camera orientations while keeping camera centers and baseline lengths fixed.
-- `ResetData()` clears the collected marker observations as well as the image-based data.
 
 {% partial file="software/footer-short" /%}
