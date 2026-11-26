@@ -1,34 +1,52 @@
 ---
 title = "Dynamic Calibration Specification"
-description = "Tested rotation accuracy of Dynamic Calibration on a stereo OAK camera."
+description = "Tested rotation accuracy of Dynamic Calibration on a stereo OAK camera and what it means for depth."
 tags = ['rvc2', 'rvc4']
 ---
 
 # Dynamic Calibration Specification
 
-Tested accuracy of {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration{% /link %} on the stereo pair of one device, DepthAI 3.12.2.
+`DynamicCalibration` re-estimates the rotation between the left and right cameras of one stereo device while it runs. It does not change the baseline length or the lens parameters (intrinsics). This page covers the measured accuracy and what that accuracy means for depth. For node configuration and code examples, see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration node guide{% /link %}.
 
-The node estimates the rotation between the left and right cameras. Baseline length and intrinsics are not changed.
+{% grid style="4-4-4" gap="small" %}
+{% large-card title="Up to 3 image pairs" %}
+Calibration completes after 2 image pairs in the median case and 3 image pairs for 90 % of sessions.
+{% /large-card %}
+{% large-card title="< 0.022° yaw error" %}
+For 90 % of sessions. At 2 m with a 7.5 cm baseline, that is about 1 % depth error.
+{% /large-card %}
+{% large-card title="98.9 % on real devices" %}
+Completion rate on 141 recordings from six OAK models.
+{% /large-card %}
+{% /grid %}
 
-## Test configuration
+{% gap height=24 /%}
 
-| Parameter | Value |
-|---|---|
-| Stereo pair | 7.5 cm baseline, 1280×800 mono, 75° HFOV |
-| Scenes | 10 furnished rooms, new view for each image pair |
-| Initial calibration error | 0° to 1° rotation of one camera |
-| Procedure | `StartCalibration`, `DEFAULT` performance mode, one image pair every 0.5 s |
-| Sessions | 1,500 |
+## Setup requirements
+
+The accuracy figures apply when the scene meets the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" scroll-to="Scenery guidelines" %}scenery guidelines{% /link %}: textured objects at varied distances, visible in both cameras, with the device and scene still during capture. All tested devices have a 7.5 cm baseline.
+
+## How the results were measured
+
+{% alert status="info" title="Synthetic and recorded tests" %}
+The convergence, rotation error and AutoCalibration figures come from synthetic tests: rendered stereo views with exactly known camera parameters, run with the calibration library in DepthAI 3.12.2 and the node's default settings. The {% link href="scroll-to://Results on recorded devices" %}recorded-device results{% /link %} replay 141 recordings from real OAK cameras with the same procedure.
+{% /alert %}
+
+### What the errors measure
+
+{% img src="software/depthai/nodes/dynamic-calibration/rotation-errors.svg" alt="Left: a stereo pair seen from above, with the right camera turned sideways by a small yaw error. Right: rectified left and right images where the same feature lands on different rows." max-width="600" /%}
+
+- **Total rotation error** is the angle between the estimated and the true rotation of the right camera relative to the left, in degrees.
+- **Yaw error** is the part of that rotation around the vertical axis. Yaw shifts disparity, so it scales depth: it is the error that matters most for depth accuracy.
+- **Vertical misalignment of rectified rows** is how far, in pixels, the same point lands on different rows in the rectified left and right images. It comes from tilt (pitch and roll) errors. Stereo matching searches along rows, so large misalignment reduces depth fill rate.
+
+An entry such as "0.022° at the 90th percentile" means nine out of ten sessions had a smaller error. It is not a maximum error for every session.
 
 ## Results
 
 ### Convergence
 
-| Metric | Value |
-|---|---|
-| Calibration completed | 100 % |
-| Image pairs needed, median | 2 |
-| Image pairs needed, 90th percentile | 3 |
+Every synthetic session completed, typically after 2 image pairs (3 for 90 % of sessions), about 1.5 s at the default capture rate.
 
 ### Rotation error after calibration
 
@@ -38,40 +56,65 @@ The node estimates the rotation between the left and right cameras. Baseline len
 | Yaw error | 0.005° | 0.022° |
 | Vertical misalignment of rectified rows | 0.03 px | 0.28 px |
 
-The result is independent of the initial error within 0° to 1°.
+Row misalignment stays well under one pixel. Starting errors up to 1° do not change the result.
 
-Depth error [%] ≈ 1.75 × distance [m] × yaw error [°] / baseline [m].
+### What the yaw error means for depth
+
+A yaw error adds a depth error that grows with distance and shrinks with baseline:
+
+{% formula latex="\\text{depth error [\\%]} \\approx 1.75 \\cdot \\frac{\\text{distance [m]} \\cdot \\text{yaw error [°]}}{\\text{baseline [m]}}" /%}
+
+The chart shows this error for a 7.5 cm baseline: the green line for the median yaw error (0.005°) and the blue line for the 90th percentile (0.022°).
+
+{% line-chart file="dcl_yaw_depth_error_75mm" height=360 /%}
+
+| Distance | Median yaw error | 90th percentile yaw error |
+|---|---|---|
+| 1 m | 0.12 % | 0.51 % |
+| 2 m | 0.23 % | 1.02 % |
+| 4 m | 0.47 % | 2.05 % |
+
+This error adds to the stereo matching error. For the overall depth error of each device, see {% link href="article://hardware.platform.depth.depth-accuracy" %}Depth accuracy{% /link %}.
 
 ### With AutoCalibration checks
 
-Result accepted when `dataConfidence` > 0.85 (0.65 for wide lenses) and `calibrationConfidence` on 5 new image pairs > 0.9.
+{% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration{% /link %} does not apply every result. It applies a result only when both checks pass, so a weak result never replaces a good calibration:
 
-| Metric | Value |
-|---|---|
-| Accepted at the first attempt | 95 % |
-| Yaw error, 90th percentile | 0.018° |
-| Yaw error, 95th percentile | 0.025° |
+{% img src="software/depthai/nodes/dynamic-calibration/autocalibration-checks.svg" alt="A calibration result must pass two checks to be applied: dataConfidence above 0.85 (0.65 for wide lenses) and calibrationConfidence above 0.9 on 5 new image pairs. 95 % of sessions passed at the first attempt. A result that fails either check is rejected and the current calibration is kept." max-width="600" /%}
 
-### Recorded devices
+Rejecting the weaker results lowers the 90th percentile yaw error from 0.022° to 0.018°. Even at the 95th percentile, the yaw error is 0.025°, about 1.2 % depth error at 2 m.
 
-141 recordings (OAK4-D-PRO, OAK4-D-PRO-W, OAK-D-PRO-POE, OAK-D-PRO-W-POE, OAK-D-W, OAK-D-PRO; 7.5 cm baseline) replayed with the same procedure, 6,666 sessions.
+### Results on recorded devices
 
-| Metric | Value |
-|---|---|
-| Calibration completed | 98.9 % |
-| Completed on the first image pair | 61 % |
-| Image pairs needed, 90th percentile | 3 |
-| Yaw repeatability between sessions of one recording | 0.02° |
+The same procedure on 141 recordings from real OAK cameras:
 
-Initial calibration turned by 0.2° to 2°: same result as without the turn.
+{% grid style="4-4-4" gap="small" %}
+{% large-card title="98.9 %" %}
+of sessions completed calibration.
+{% /large-card %}
+{% large-card title="61 %" %}
+completed on the first image pair; 90 % within 3, as in the synthetic tests.
+{% /large-card %}
+{% large-card title="0.02°" %}
+yaw difference between repeated runs on the same recording.
+{% /large-card %}
+{% /grid %}
+
+A factory calibration deliberately turned by 0.2° to 2° gave the same result as the original one.
 
 ### Calibration quality check
 
-Share of views where `calibrationConfidence` of the stored calibration is below 0.9:
+The quality check tests the calibration stored on the device without replacing it. It flags the calibration for recalibration when `calibrationConfidence` drops below 0.9.
 
-| Calibration error | Flagged |
-|---|---|
-| 0.2° | 99 % |
-| ≥ 0.5° | 100 % |
+| Stored calibration off by | Depth error at 2 m | Flagged by the check |
+|---|---|---|
+| 0.2° | ≈ 9 % | 99 % |
+| 0.5° or more | ≥ 23 % | 100 % |
+
+Smaller errors were not tested. Depth errors assume the whole calibration error is in yaw.
+
+## When to recalibrate
+
+Recalibrate after a knock, after re-mounting, or when the quality check flags the stored calibration.
 
 {% partial file="software/footer-short" /%}
