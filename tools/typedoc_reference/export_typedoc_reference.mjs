@@ -106,13 +106,6 @@ function reflectionBlockTags(reflection, tagName) {
   ]);
 }
 
-function sourceOf(reflection) {
-  const source = reflection?.sources?.[0];
-  if (!source?.fileName) return null;
-  const suffix = source.line ? `:${source.line}` : "";
-  return `${source.fileName}${suffix}`;
-}
-
 function typeToString(type) {
   if (!type) return "unknown";
   switch (type.type) {
@@ -294,8 +287,6 @@ function renderParameters(signature) {
 function renderReflection(reflection) {
   const lines = [`### ${reflection.name}`, ""];
   const primarySignature = reflection.signatures?.[0];
-  const source = sourceOf(reflection);
-  if (source) lines.push(`Source: \`${source}\``, "");
 
   const signature = reflectionSignature(reflection);
   if (signature) {
@@ -361,11 +352,9 @@ function renderPage({ packageName, page }) {
   const lines = [
     frontmatter(
       page.title,
-      `Generated API reference for ${packageName} exports from ${page.sourceLabel}.`,
+      `Generated API reference for ${packageName}.`,
     ),
     `# ${page.title}`,
-    "",
-    `TypeScript source: \`${page.sourceLabel}\``,
     "",
   ];
 
@@ -424,6 +413,39 @@ async function writeNavigationFiles(outputDir, pages, rootSidebarName) {
   }
 }
 
+async function exportFrontend({ args, doc, packageName, projectName, outputDir }) {
+  const { renderTypeDoc, symbolSlug } = await import((await import("node:url")).pathToFileURL(path.resolve(args.renderer)));
+  const library = requireArg(args, "library");
+  const version = requireArg(args, "version");
+  const models = JSON.parse(await readFile(requireArg(args, "models"), "utf8"));
+  const catalog = args.catalog ? JSON.parse(await readFile(args.catalog, "utf8")) : { [version]: { [library]: doc } };
+  const exports = new Map();
+  for (const models of Object.values(catalog)) for (const child of models[library].children ?? []) if (!exports.has(child.name)) exports.set(child.name, child);
+  const children = [...exports.values()].filter(child => !child.flags?.isPrivate && !child.flags?.isProtected && !child.comment?.modifierTags?.includes("@internal"));
+  const slugs = children.map(child => symbolSlug(child.name));
+  if (new Set(slugs).size !== slugs.length) throw new Error(`Colliding export page names for ${library}`);
+  const wrap = (only, snapshot, index = false) => [
+    `{% library-context library="${library}" %}`,
+    `Reference version: {% library-version /%}`,
+    `{% sdk-reference${index ? " index=true" : ""}${only ? ` only=${JSON.stringify(only)}` : ""} %}`,
+    snapshot,
+    "{% /sdk-reference %}",
+    "{% /library-context %}",
+    "",
+  ].join("\n\n");
+  // The snapshot inside sdk-reference is indexed by existing search tooling.
+  // Runtime transformation replaces it with the selected immutable R2 model.
+  await rm(outputDir, { recursive: true, force: true });
+  await mkdir(outputDir, { recursive: true });
+  await writeFile(path.join(outputDir, "_data.toml"), `sidebar_name = "API Reference"\nchildren_order = ${JSON.stringify(slugs)}\n`);
+  await writeFile(path.join(outputDir, "_index.mdoc"), frontmatter(`${projectName} API Reference`, `API reference for ${packageName}.`) + `# ${projectName} API Reference\n\n` + wrap(null, renderTypeDoc(doc, { packageName: library, version, models, index: true }), true));
+  for (const child of children) {
+    const snapshot = renderTypeDoc(doc, { packageName: library, version, models, only: [child.name] });
+    await writeFile(path.join(outputDir, `${symbolSlug(child.name)}.mdoc`), frontmatter(child.name, `API reference for ${packageName}: ${child.name}.`) + `# ${child.name}\n\n` + wrap([child.name], snapshot));
+  }
+  console.log(`Generated ${children.length + 1} frontend reference pages for ${library} ${version}`);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const input = requireArg(args, "input");
@@ -434,6 +456,11 @@ async function main() {
   const doc = JSON.parse(await readFile(input, "utf8"));
   const packageName = args["package-name"] || doc.packageName || doc.name;
   const projectName = args["project-name"] || doc.name || packageName;
+
+  if (args["renderer"]) {
+    await exportFrontend({ args, doc, packageName, projectName, outputDir });
+    return;
+  }
 
   const children = (doc.children ?? []).filter((child) => child.name && child.kind !== undefined);
   const pagesByKey = new Map();

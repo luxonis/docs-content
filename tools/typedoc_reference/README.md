@@ -17,69 +17,68 @@ node tools/typedoc_reference/export_typedoc_reference.mjs \
   --input ../depthai-web-viewer/dist/docs-api/depthai-pipeline-lib.json \
   --project-name "DepthAI Pipeline Lib" \
   --package-name "@luxonis/depthai-pipeline-lib" \
-  --article-root software-v3.depthai.depthai-components.depthai-pipeline-lib-api-reference \
-  --output-dir docs/software-v3/depthai/depthai-components/depthai-pipeline-lib-api-reference
+  --article-root software-v3.depthai.tools.frontend-libraries.depthai-pipeline-lib.api-reference \
+  --output-dir docs/software-v3/depthai/tools/frontend-libraries/depthai-pipeline-lib/api-reference
 ```
 
 The output directory is replaced on every run.
 
-## Manifest workflow
+## Legacy source export
 
-[`packages.toml`](./packages.toml) is the source of truth for generated
-frontend library references. Each entry declares the upstream repository and
-ref, package display names, the command that produces TypeDoc JSON, the JSON
-path, and the docs destination. Currently `viewer-common` is placed under
-`DepthAI > Tools`, while `depthai-pipeline-lib` is placed under
-`DepthAI Components`.
+The standalone command above remains available for source-checkout exports.
+`packages.toml` records package metadata and the `workflow.mjs` CLI can still
+export and apply those source models. Generated reference directories are
+restricted to each package's `api-reference/` subtree.
 
-The Node-based automated workflow is
-[`update-typedoc-references.yml`](../../.github/workflows/update-typedoc-references.yml).
-It follows the same model as the Python API reference exporter:
+The manual `update-typedoc-references.yml` workflow now imports published R2
+models using the runtime repository's shared renderer. It verifies both packages
+and opens one reference-update PR. It does not check out or expose links to the
+private source repository. The optional `runtime_ref` input selects the runtime
+revision providing the renderer, which must be landed before using `main`.
+Because `docs-runtime` is private, configure `DOCS_RUNTIME_READ_TOKEN` with
+read-only access to that repository for its checkout step. R2 credentials keep
+the existing repository secret names.
 
-1. Read the manifest and build a GitHub Actions matrix.
-2. Check out the configured frontend source repository and ref.
-3. Install source dependencies with `npm ci`.
-4. Run the optional package-specific `prepare_command`, such as building workspace dependencies.
-5. Run the package-specific TypeDoc JSON command.
-6. Generate `.mdoc` pages into a temporary reference tree.
-7. Apply the generated tree to the package-specific docs destination.
-8. Update the parent `_data.toml` when needed.
-9. Open or update a bot PR only when generated files changed.
+## Frontend Libraries: published R2 models
 
-For `viewer-common`, the manifest runs `npm run build:workspace-libs` before TypeDoc so workspace dependencies expose their generated `dist` type declarations in a fresh clone.
+The Frontend Libraries section lives under `Software v3 → DepthAI → Tools`.
+Its homepage, guides, and package homepages are handwritten. Only each package's
+`api-reference/` directory is replaced by regeneration.
 
-Useful local checks:
+The runtime repository supplies the shared reflection renderer and R2 importer:
 
 ```bash
-node tools/typedoc_reference/workflow.mjs matrix \
-  --manifest tools/typedoc_reference/packages.toml
-
-node tools/typedoc_reference/workflow.mjs export \
-  --manifest tools/typedoc_reference/packages.toml \
-  --package-id depthai-pipeline-lib \
-  --source-root ../depthai-web-viewer \
-  --output-dir /tmp/depthai-pipeline-lib-api-reference \
-  --source-ref local \
-  --source-sha <source-sha>
+cd ../docs-runtime
+infisical run --env=prod --path=/repo/docs-runtime -- \
+  node tools/generate-frontend-references.mjs
 ```
 
-## GitHub Actions source access
+Set `DOCS_CONTENT_DIR` when the content checkout is elsewhere. The importer uses
+existing `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` / `R2_ASSETS_ACCESS_KEY_ID`, and
+`R2_SECRET_ACCESS_KEY` / `R2_ASSETS_SECRET_ACCESS_KEY` configuration. It reads
+`docs-content/release.json` and verifies both JSON reflection models under
+`library-cache/schemas/depthai-viewer/<version>/` for every listed version before
+replacing either reference tree. It applies semantic-version ordering, including
+prerelease identifiers. It never uploads artifacts or changes the release index.
 
-The workflow checks out the private frontend source repository with a read-only
-SSH deploy key. Add the public key to `luxonis/depthai-web-viewer` deploy keys
-and store the full private key, including the `BEGIN` and `END` lines, as the
-`TYPEDOC_REFERENCE_SOURCE_SSH_KEY` secret in `luxonis/docs-content`.
+The exporter uses stable public export names for page paths rather than private
+source directories. Each generated page wraps a searchable Markdown snapshot in
+`library-context` / `sdk-reference`. The runtime replaces that snapshot with the
+selected immutable TypeDoc model, using the existing `?version=` selector. HTML,
+`.md`, negotiated Markdown, and agent responses use the same transformed tree.
+The importer also writes `config/frontend-libraries-release.json` for content
+builds; selectors read the live bucket-root index rather than that snapshot.
 
-`packages.toml` pins both frontend library references to `main`, so generated
-API docs are built from comments merged into the main frontend branch.
+For isolated local tests, `FRONTEND_ARTIFACTS_DIR` can point to a directory with
+`release.json` and the same `library-cache/...` layout. Fixture-based runs print
+that they do not constitute bucket verification. Do not publish fixture output.
 
-## Current limitations
+Viewer Common's model covers the main entry point. `/visualizer` and `/vite` are
+not separately configured documentation entry points. The source upload workflow
+is on `feat/upload-tsdoc`; verify its published artifacts before integration.
+On 2026-10-06, `release.json` and both `4.2.0` models were verified in the bucket;
+the committed generated trees come from those artifacts.
 
-- The exporter renders static `.mdoc` pages and does not use the runtime
-  `{% sdk-reference %}` tag.
-- Type rendering is intentionally conservative and optimized for readable API
-  reference pages, not exact TypeScript re-printing.
-- Internal cross-links from TSDoc `{@link ...}` are rendered as text in this
-  first version.
-- Page grouping is currently inferred from TypeScript source paths. Add manifest
-  overrides later if we want friendlier titles for acronyms such as CTA or API.
+To retain the verified models for Worker integration tests, set
+`FRONTEND_ARTIFACTS_CACHE_DIR` to an ignored local directory during the R2 import.
+This writes exactly the downloaded bytes, using the bucket object layout.
