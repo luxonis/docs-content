@@ -291,6 +291,8 @@ function buildProducts(productsRows, ccms) {
         connection: (cleanOrNull(it.get("Connection"))?.split(",") ?? []).map((c) =>
           remapConnection(c.trim()),
         ),
+        // Optional column; empty or missing means the docs show the generic USB 2/3 rate.
+        usbSpeedGbps: Number.parseFloat(normalizeString(it.get("USB speed (Gbps)"))) || null,
         dotProjector,
         infrared: compareStrings(it.get("IR"), "Yes"),
         vibrationTested: compareStrings(it.get("Vibration tested"), "Yes"),
