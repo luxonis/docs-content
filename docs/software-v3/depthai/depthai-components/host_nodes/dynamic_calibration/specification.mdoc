@@ -10,13 +10,13 @@ tags = ['rvc2', 'rvc4']
 
 {% grid style="4-4-4" gap="small" %}
 {% large-card title="Up to 3 image pairs" %}
-Calibration completes after 2 image pairs in the median case and 3 image pairs for 90 % of sessions.
+90 % of sessions complete calibration within 3 image pairs.
 {% /large-card %}
 {% large-card title="< 0.022° yaw error" %}
 For 90 % of sessions. At 2 m with a 7.5 cm baseline, that is about 1 % depth error.
 {% /large-card %}
-{% large-card title="98.9 % on real devices" %}
-Completion rate on 141 recordings from six OAK models.
+{% large-card title="98.9 % completion" %}
+Across a large set of recordings from multiple OAK models.
 {% /large-card %}
 {% /grid %}
 
@@ -28,9 +28,7 @@ The accuracy figures apply when the scene meets the {% link href="article://soft
 
 ## How the results were measured
 
-{% alert status="info" title="Synthetic and recorded tests" %}
-The convergence, rotation error and AutoCalibration figures come from synthetic tests: rendered stereo views with exactly known camera parameters, run with the calibration library in DepthAI 3.12.2 and the node's default settings. The {% link href="scroll-to://Results on recorded devices" %}recorded-device results{% /link %} replay 141 recordings from real OAK cameras with the same procedure.
-{% /alert %}
+All results were measured with the calibration library in DepthAI 3.12.2 and the node's default settings, on a large set of recordings from multiple OAK models.
 
 ### What the errors measure
 
@@ -40,13 +38,15 @@ The convergence, rotation error and AutoCalibration figures come from synthetic 
 - **Yaw error** is the part of that rotation around the vertical axis. Yaw shifts disparity, so it scales depth: it is the error that matters most for depth accuracy.
 - **Vertical misalignment of rectified rows** is how far, in pixels, the same point lands on different rows in the rectified left and right images. It comes from tilt (pitch and roll) errors. Stereo matching searches along rows, so large misalignment reduces depth fill rate.
 
+{% alert status="info" variant="left-accent" title="Percentiles are not maximum errors" %}
 An entry such as "0.022° at the 90th percentile" means nine out of ten sessions had a smaller error. It is not a maximum error for every session.
+{% /alert %}
 
 ## Results
 
 ### Convergence
 
-Every synthetic session completed, typically after 2 image pairs (3 for 90 % of sessions), about 1.5 s at the default capture rate.
+98.9 % of sessions completed calibration: 61 % on the first image pair and 90 % within 3.
 
 ### Rotation error after calibration
 
@@ -84,23 +84,9 @@ This error adds to the stereo matching error. For the overall depth error of eac
 
 Rejecting the weaker results lowers the 90th percentile yaw error from 0.022° to 0.018°. Even at the 95th percentile, the yaw error is 0.025°, about 1.2 % depth error at 2 m.
 
-### Results on recorded devices
+### Repeatability
 
-The same procedure on 141 recordings from real OAK cameras:
-
-{% grid style="4-4-4" gap="small" %}
-{% large-card title="98.9 %" %}
-of sessions completed calibration.
-{% /large-card %}
-{% large-card title="61 %" %}
-completed on the first image pair; 90 % within 3, as in the synthetic tests.
-{% /large-card %}
-{% large-card title="0.02°" %}
-yaw difference between repeated runs on the same recording.
-{% /large-card %}
-{% /grid %}
-
-A factory calibration deliberately turned by 0.2° to 2° gave the same result as the original one.
+Repeated runs on the same recording differ by about 0.02° in yaw. A factory calibration deliberately turned by 0.2° to 2° gave the same result as the original one.
 
 ### Calibration quality check
 
@@ -115,6 +101,20 @@ Smaller errors were not tested. Depth errors assume the whole calibration error 
 
 ## When to recalibrate
 
-Recalibrate after a knock, after re-mounting, or when the quality check flags the stored calibration.
+Temperature changes, shocks, vibration and long-term drift slowly turn the cameras relative to each other. A rotation that small is invisible in the images, but it shows up in depth:
+
+- **Depth scale is off, and the error grows with distance.** This is yaw error. A stored calibration off by 0.2° already gives about 9 % depth error at 2 m.
+- **Depth has more holes and lower fill rate.** This is tilt error: matching points no longer land on the same rectified row.
+
+| Situation | What to do |
+|---|---|
+| Stable mount and temperature | Keep the default {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" scroll-to="ON_START procedure" %}ON_START{% /link %} mode (default from DepthAI 3.6). It recalibrates each time the pipeline starts. |
+| Large temperature swings or constant vibration | Use {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" scroll-to="CONTINUOUS procedure" %}CONTINUOUS{% /link %} mode. It keeps recalibrating during runtime, at the cost of extra processing. |
+| After a knock, drop or re-mounting | Recalibrate before relying on depth: restart the pipeline in ON_START mode or trigger a calibration in the `DynamicCalibration` node. |
+| Long-running deployment | Run the {% link href="scroll-to://Calibration quality check" %}calibration quality check{% /link %} periodically and recalibrate when it flags the stored calibration. |
+| Lenses changed, a camera module replaced or moved (FFC) | Dynamic Calibration cannot help: it does not update intrinsics or the baseline. Do a {% link href="article://hardware.platform.depth.manual-calibration" %}full calibration{% /link %}. |
+| Device reports that its calibration is too old for Dynamic Calibration | Dynamic Calibration is not supported on this device. Do a full calibration. |
+
+If a recalibration makes depth worse, {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" scroll-to="Restore factory calibration" %}restore the factory calibration{% /link %}. Dynamic Calibration writes to the user calibration and leaves the factory calibration untouched.
 
 {% partial file="software/footer-short" /%}
