@@ -1,30 +1,28 @@
 ---
 title = 'Boxes Across Frames'
-description = "A closer look at boxes: how RotatedRect, ImgDetection and ImgTransformation describe a box and move it between images."
+description = "A closer look at rotated rectangles: how RotatedRect and ImgTransformation describe a bounding box and move it between images."
 ---
 
 # Boxes Across Frames
 
-On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, the network found the person with an axis-aligned box in its input image. Mapped to the preview and to the sensor, the same box came out turned by −20°, exactly like the image:
+On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, the network found the person with an axis-aligned bounding box in its input image. Mapped to the preview and to the sensor, the same rectangle came out turned by −20°, exactly like the image:
 
 {% img src="software/depthai/img-transformations/frame-chain.webp" /%}
 
-This page looks closely at that box. It explains how a box is described (`RotatedRect`), how a detection stores it (`ImgDetection`), and what exactly happens to it when an `ImgTransformation` moves it to another image. Most of the time this just works. The details matter when you draw turned boxes, crop by them, track their angle over time, or work with normalized coordinates in images that are not square.
+This page looks closely at that rectangle. It explains how a rectangle is described (`RotatedRect`) and what exactly happens to it when an `ImgTransformation` moves it to another image. Most of the time this just works. The details matter when you draw turned rectangles, crop by them, track their angle over time, or work with normalized coordinates in images that are not square.
 
-The examples use the scene from the overview page: a room with a parcel, seen in an 800 × 500 image. The parcel is 200 × 100 px. Its tape stripe and its label sticker show which way it is turned, and every figure is computed with DepthAI.
+The examples use the scene from the overview page: a room with a parcel, seen in an 800 × 500 image. The parcel is 200 × 100 px. Its tape stripe and its label sticker show which way it is turned, and every figure is computed with DepthAI. On this page, the **parcel** is the object in the image, and a **rectangle** is the `RotatedRect` that describes it.
 
 In short:
 
 - A normalized `RotatedRect` is a pixel rectangle divided by the image size (W, H). Its angle stays in pixels.
-- Compute the geometry of normalized boxes in pixels: use `denormalize(W, H)` or `getOuterRectInFrame(W, H)`.
+- Compute the geometry of normalized rectangles in pixels: use `denormalize(W, H)` or `getOuterRectInFrame(W, H)`.
 - A transformation returns the smallest rectangle around the mapped corners, in the form nearest to the source angle.
 - The width side is not kept. After a turn of more than 45° or a mirror, width and height can swap.
-- The bounds `xmin..ymax` of a detection are the outer box of `boundingBox`, computed in pixels and stored in the units of the box.
-- Bounds have no unit flag: all four ≤ 1 means normalized, and all four 0 means "not set".
 
 ## RotatedRect
 
-A box that can be turned, like the person's box in the preview, is a `RotatedRect`: a center, a size along its own sides, and an angle.
+A rectangle that can be turned, like the person's bounding box in the preview, is a `RotatedRect`: a center, a size along its own sides, and an angle.
 
 {% table %}
 - Field
@@ -53,28 +51,28 @@ The parcel below can be described in four ways. `(w, h, θ)`, `(h, w, θ ± 90°
 
 ## Units
 
-Detections usually store their boxes normalized, so the same numbers fit any image size. A box is in pixels of the image that its `ImgTransformation` describes (W × H), or normalized to that image.
+Detections usually store their rectangles normalized, so the same numbers fit any image size. A rectangle is in pixels of the image that its `ImgTransformation` describes (W × H), or normalized to that image.
 
-- **Normalized** means center ÷ (W, H) and size ÷ (W, H). **The angle does not change.** `denormalize(W, H)` gives the pixel box back. `ImageManipConfig.addCropRotatedRect(rect, True)` uses the same meaning. Values can be below 0 or above 1.
+- **Normalized** means center ÷ (W, H) and size ÷ (W, H). **The angle does not change.** `denormalize(W, H)` gives the pixel rectangle back. `ImageManipConfig.addCropRotatedRect(rect, True)` uses the same meaning. Values can be below 0 or above 1.
 - `Point2f`, `Size2f` and `Rect` carry the flags `normalized` and `hasNormalized`. A `RotatedRect` with mixed units raises an error. A `Rect` without flags guesses: normalized when x + w ≤ 1 and y + h ≤ 1.
 
-{% alert status="warning" title="Turned normalized boxes in non-square images" %}
-`getPoints()`, `getOuterRect()`, `getOuterXYWH()`, `getOuterCXCYWH()` and the conversion to `Rect` turn the stored values. Normalized values have different scales on x and y, so the result is wrong for a turned normalized box when W ≠ H. Call `denormalize(W, H)` first, or use `getOuterRectInFrame(W, H)`.
+{% alert status="warning" title="Turned normalized rectangles in non-square images" %}
+`getPoints()`, `getOuterRect()`, `getOuterXYWH()`, `getOuterCXCYWH()` and the conversion to `Rect` turn the stored values. When W ≠ H, normalizing divides x and y by different numbers, which is a non-uniform scale. Turning a rectangle in that scaled space and scaling it back is the same as shearing it, for the same reason a shear turns the parcel into a parallelogram (see Shapes that are not rectangles below). So the corners and outer rectangle are wrong for a turned normalized rectangle. Call `denormalize(W, H)` first, or use `getOuterRectInFrame(W, H)`.
 {% /alert %}
 
 {% img src="software/depthai/img-transformations/normalized-trap.webp" /%}
 
-The parcel, turned by 30° and stored normalized in the 800 × 500 px image. The correct outer box is 223.21 × 186.60 px. `getOuterRect()` gives 253.21 × 149.10 px.
+The parcel, turned by 30° and stored normalized in the 800 × 500 px image. The correct outer rectangle is 223.21 × 186.60 px. `getOuterRect()` gives 253.21 × 149.10 px.
 
 ```python
-box = detection.getBoundingBox()                    # normalized
-xmin, ymin, xmax, ymax = box.getOuterRectInFrame(W, H)  # correct for any angle
-corners = box.denormalize(W, H).getPoints()         # corners in pixels
+rect = detection.getBoundingBox()                        # normalized
+xmin, ymin, xmax, ymax = rect.getOuterRectInFrame(W, H)  # correct for any angle
+corners = rect.denormalize(W, H).getPoints()             # corners in pixels
 ```
 
 ## Transformations
 
-These are the functions that moved the person's box from the NN input to the preview and the sensor. They move a box to another image:
+These are the functions that moved the person's bounding box from the NN input to the preview and the sensor. They move a rectangle to another image:
 
 {% table %}
 - Function
@@ -92,240 +90,77 @@ These are the functions that moved the person's box from the NN input to the pre
 
 ### How the result is made
 
-1. The box is denormalized with the source size, when it is normalized.
+1. The rectangle is denormalized with the source size, when it is normalized.
 2. The 4 corners are mapped, and the smallest rectangle around them is fitted.
 3. The equal form whose **angle is nearest to the source angle** is returned.
-4. The box is normalized with the target size, when the input was normalized.
+4. The rectangle is normalized with the target size, when the input was normalized.
 
-```text
-k     = round((source.angle - fitted.angle) / 90)
-angle = fitted.angle + 90 * k
-if k is odd: swap(width, height)
-```
-
-So the returned angle is within ±45° of the source angle. A small turn gives a small change: a turn of −0.001° gives −0.001°, 200 × 100. A source angle of any value is kept. A 90° turn of an axis-aligned box gives 0°, 100 × 200.
-
-Turn the whole image by θ around its center with `addRotation(θ)`, and the parcel and its 200 × 100 px box turn with it. The chart and the table show the returned angle for each turn, and the tiles below show the parcel at a few of them:
-
-{% img src="software/depthai/img-transformations/angle-sweep.webp" /%}
-
-{% table %}
-- Turn θ
-- Angle
-- Size
----
-- −90°
-- 0°
-- 100 × 200
----
-- −45.001°
-- 44.999°
-- 100 × 200
----
-- −44.999°
-- −44.999°
-- 200 × 100
----
-- −0.001°
-- −0.001°
-- 200 × 100
----
-- 30°
-- 30°
-- 200 × 100
----
-- 44.999°
-- 44.999°
-- 200 × 100
----
-- 45.001°
-- −44.999°
-- 100 × 200
----
-- 60°
-- −30°
-- 100 × 200
----
-- 90°
-- 0°
-- 100 × 200
----
-- 135.001°
-- −44.999°
-- 200 × 100
----
-- 180°
-- 0°
-- 200 × 100
-{% /table %}
+So the returned angle is always within ±45° of the source angle, and a small turn gives a small change. Turn the whole image by θ around its center with `addRotation(θ)`, and the parcel and its 200 × 100 px rectangle turn with it:
 
 {% img src="software/depthai/img-transformations/turn-tiles.webp" /%}
 
 {% alert status="warning" title="The width side is not kept" %}
 The size stays for turns within ±45° of 0° or 180°, and swaps within ±45° of 90° or 270°. A 60° turn gives −30°, 100 × 200. Don't read `size.width` as "the long side" or as a text direction after a transformation. `addCropRotatedRect()` uses width, height and angle, so two equal forms give crops turned by 90° to each other.
-{% /alert %}
 
-{% alert status="warning" title="The form jumps at ±45° from the source angle" %}
-A turn of 44.999° gives 44.999°, 200 × 100, and 45.001° gives −44.999°, 100 × 200. The corners are almost the same; only the description jumps. To track an angle over time, compare angles modulo 90° with a size swap, or compare corners.
+At exactly ±45° from the source angle, the returned form flips to the other side: the corners barely move, but the angle jumps by 90° and the sides swap. To track an angle over time, compare corners, or compare angles modulo 90° with a size swap.
 {% /alert %}
 
 ### Mirrors
 
-Flip the image horizontally, and the parcel's label sticker moves to its other end. A flip returns the mirror image of the box in the form nearest to the source angle. For a turned box, this form usually has width and height swapped.
+Flip the image horizontally, and the parcel's label sticker moves to its other end. A flip returns the mirror image of the rectangle in the form nearest to the source angle. For a turned rectangle, this form usually has width and height swapped.
 
 {% img src="software/depthai/img-transformations/mirrors.webp" /%}
 
 ### Shapes that are not rectangles
 
-Stretch or shear the image, and the turned parcel itself becomes a parallelogram. The same happens with a non-uniform scale, a shear or a perspective. `boundingBox` becomes the smallest rectangle around it, with a different angle, and the bounds enclose `boundingBox`. Both are larger than the object.
+Stretch or shear the image, and the turned parcel itself becomes a parallelogram. The same happens with a non-uniform scale, a shear or a perspective. The mapped rectangle becomes the smallest rectangle around it, with a different angle, so it is larger than the parcel.
 
 {% img src="software/depthai/img-transformations/non-rect.webp" /%}
 
-The parcel turned by 30°, in an image scaled by (1, 0.625): `boundingBox` is 19.84°, 213 × 68 px, and the bounds are 223.21 × 136.08 px. The object itself spans 223.21 × 116.63 px.
+The parcel turned by 30°, in an image scaled by (1, 0.625): the mapped rectangle is 19.84°, 213 × 68 px, and its outer rectangle is 223.21 × 136.08 px. The parcel itself spans 223.21 × 116.63 px.
 
 {% alert status="info" title="The true shape" %}
 A `RotatedRect` cannot describe a parallelogram. When you need the true shape, map the corners with `remapPointTo()`.
 {% /alert %}
 
-## Detections
-
-An `ImgDetection` keeps two descriptions of one box. Both are public, and both are serialized.
-
-- `boundingBox` is the turned box (`RotatedRect`), normalized or in pixels.
-- `xmin`, `ymin`, `xmax`, `ymax` are the bounds: the axis-aligned outer box, **in the units of `boundingBox`**. All four 0 means "not set".
+## Where rotated rectangles are used
 
 {% table %}
-- Function
-- Behavior
+- Message
+- Rectangles
 ---
-- `setBoundingBox(rect, W, H)`
-- Stores the box. The bounds are `getOuterRectInFrame(W, H)`, correct for any angle.
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}
+- Each detection stores its bounding box as a `RotatedRect`, plus the axis-aligned bounds `xmin..ymax`. `transformTo()` maps them with `remapRectTo()`.
 ---
-- `setBoundingBox(rect)`, constructors
-- Stores the box. The bounds are `getOuterRect()`, which is wrong for a turned normalized box when W ≠ H.
+- {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
+- Same bounding box as `ImgDetections`, plus spatial coordinates. With a known depth, `transformTo()` maps the rectangle with `projectRectTo()`.
 ---
-- `setOuterBoundingBox(xmin, ymin, xmax, ymax)`
-- Sets the bounds and an axis-aligned box. The units are guessed as for a `Rect` without flags.
+- {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}
+- `roi` is an axis-aligned `Rect`. `transformTo()` maps it as a rectangle and keeps the outer rectangle, so a turn makes it larger.
 ---
-- `getBoundingBox()`
-- The box; else an axis-aligned box from the bounds; else raises an error.
+- {% link href="article://software-v3.depthai.depthai-components.messages.april_tags" %}AprilTags{% /link %}
+- Each tag stores its four corners as points, so `transformTo()` keeps the true shape.
 ---
-- `getOuterBoundingBox()`
-- The bounds; else `boundingBox.getOuterRect()`; else raises an error.
+- {% link href="article://software-v3.depthai.depthai-components.messages.image_manip_config" %}ImageManipConfig{% /link %}
+- `addCropRotatedRect()` crops by width, height and angle, so the form of the rectangle sets the crop orientation.
 ---
-- `transformTo(target)`, on `ImgDetections`
-- Returns a copy. The box is mapped with `remapRectTo()`, the bounds are set with `setBoundingBox(box, W, H)` of the target image, and keypoints are remapped. Raises an error without a transformation. The segmentation mask is not changed.
-{% /table %}
-
-### Bounds with and without the image size
-
-{% table %}
-- Normalized 200 × 100 px box at 30°
-- Bounds in pixels
----
-- `setBoundingBox(rect)`
-- 253.21 × 149.10
----
-- `setBoundingBox(rect, W, H)`
-- 223.21 × 186.60
----
-- `transformTo()` to the same image
-- 223.21 × 186.60
----
-- `boundingBox` assigned directly (C++)
-- 253.21 × 149.10
-{% /table %}
-
-So an identity `transformTo()` changes the bounds of a box that was set without the image size. The new value is the correct one.
-
-{% img src="software/depthai/img-transformations/bounds-frame-size.webp" /%}
-
-### Bounds without a box
-
-When only `xmin..ymax` are set, the box gets its units from the values: **normalized when all four are ≤ 1**, else pixels. The last column shows the bounds after `transformTo()` an image scaled by 0.5:
-
-{% table %}
-- Bounds
-- Read as
-- After `addScale(0.5, 0.5)`
----
-- `[0.25, 0.3, 0.5, 0.6]`
-- normalized
-- `[0.25, 0.3, 0.5, 0.6]`
----
-- `[200, 150, 400, 300]`
-- pixels
-- `[100, 75, 200, 150]`
----
-- `[0.5, 0.4, 1.02, 0.6]`
-- pixels
-- `[0.25, 0.2, 0.51, 0.3]`
----
-- `[0, 0, 1, 1]`
-- normalized
-- `[0, 0, 1, 1]`
-{% /table %}
-
-{% alert status="warning" title="Set the box, not only the bounds" %}
-A normalized box that is partly outside the image (row 3) is read as pixels, and a pixel box of at most 1 px (row 4) is read as normalized. Set `boundingBox` with unit flags, using `setBoundingBox(rect, W, H)`, to avoid this.
-{% /alert %}
-
-## Spatial detections and tracklets
-
-`SpatialImgDetection` has the same box API as `ImgDetection`, plus `spatialCoordinates`.
-
-- In `transformTo()`, when a detection has a depth (z > 0), the box is mapped with `projectRectTo()` at that depth and the spatial coordinates move with the extrinsics. Otherwise the box is mapped with `remapRectTo()`. The bounds enclose the new box, in the units of the box.
-- `getImgDetection()` copies the bounds only when they are set.
-- In Python, `SpatialImgDetection.boundingBox` is a field. Assigning it leaves the bounds at 0, so `getOuterBoundingBox()` falls back to `getOuterRect()`. Use `setBoundingBox(rect, W, H)` instead.
-
-In `Tracklets.transformTo()`:
-
-- `roi` becomes the outer box of the remapped ROI and keeps its unit flags. After a 30° turn and a (1, 0.625) scale, a normalized ROI is 223.21 × 136.08 px, while the mapped corners span 223.21 × 116.63 px.
-- `srcImgDetection` is transformed like a spatial detection, and `velocity` turns with the images.
-
-## Nodes
-
-{% table %}
-- Node
-- Boxes
----
-- {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %}
-- Clamps to the input, normalizes and calls `setBoundingBox(rect, W, H)`. The angle is 0°.
----
-- Beta parsers
-- Set the bounds with the image size of the transformation. MPPalm and PPText produce turned boxes.
----
-- {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}
-- Keeps the box and sets the bounds with `setBoundingBox(box, W, H)`.
----
-- {% link href="article://software-v3.depthai.depthai-components.nodes.object_tracker" %}ObjectTracker{% /link %}
-- Uses only the bounds, in the units of the box, remapped to the image of the tracker.
----
-- {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %}
-- `addCropRotatedRect()` uses width, height and angle, so the form of the box sets the crop orientation.
----
-- {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %}, on the device
-- Calls `transformTo()`. A device behaves as the DepthAI version in its firmware.
+- {% link href="article://software-v3.depthai.depthai-components.messages.segmentation_mask" %}SegmentationMask{% /link %}
+- `getBoundingBoxes()` returns a `RotatedRect` around each labeled region.
 {% /table %}
 
 ## Good practices
 
 **Do:**
 
-- Denormalize before you use corners, outer boxes or angles.
-- Use `getOuterRectInFrame(W, H)` and `setBoundingBox(rect, W, H)`.
-- Use `getOuterBoundingBox()` for an axis-aligned box.
-- Compare boxes by their corners, or by angle modulo 90° with a size swap.
+- Denormalize before you use corners, outer rectangles or angles.
+- Use `getOuterRectInFrame(W, H)` for an axis-aligned rectangle of a normalized one.
+- Compare rectangles by their corners, or by angle modulo 90° with a size swap.
 - Set unit flags on every new rectangle.
+- Map corners with `remapPointTo()` when you need the true shape.
 
 **Avoid:**
 
-- `getPoints()` or `getOuterRect()` on a turned normalized box.
+- `getPoints()` or `getOuterRect()` on a turned normalized rectangle.
 - Reading `size.width` as the long side after a transformation.
-- Writing only `boundingBox` or only the bounds.
-- Normalized bounds above 1 without a box.
-- Expecting a device to follow the host library before a firmware update.
-
-The figures and numbers on this page are generated by `tools/img_transformation_figures/boxes.py` in the docs repository.
 
 {% partial file="software/footer-short" /%}
