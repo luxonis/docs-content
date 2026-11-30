@@ -15,16 +15,10 @@
 // Exits 1 if any link is broken, 0 otherwise.
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
+import { productSlug } from "./product-slug.mjs";
 
 const BUNDLE_DIR = "dist/content-bundle";
 const CONTENT_DIRS = ["docs", "partials"];
-
-// Must match productSlug() in docs-runtime src/util/url.ts.
-const productSlug = (name) =>
-  name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 
 const ARTICLE_LINK = /article:\/\/([^\s"')\]}#]+)/g;
 const CATALOG_LINK = /(product|hw-catalog|sensor):\/\/([^"#]+?)(?=["#]|\)(?:\s|$|[.,;:!?]))/g;
