@@ -128,32 +128,18 @@ const problems = [];
 let checked = 0;
 for (const dir of CONTENT_DIRS) {
   for await (const file of mdocFiles(dir)) {
-    const lines = (await readFile(file, "utf8")).split(/\r?\n/);
+    // Blank out HTML comments first (keeping line breaks for line numbers): they
+    // never render, and fences inside them must not open or close a code block.
+    const source = (await readFile(file, "utf8")).replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) =>
+      comment.replace(/[^\n]/g, " "),
+    );
     let inFence = false;
-    let inComment = false;
-    lines.forEach((rawLine, index) => {
-      if (FENCE.test(rawLine)) inFence = !inFence;
-      if (inFence) return;
-      // Drop HTML comments, which may span lines.
-      let line = "";
-      let rest = rawLine;
-      while (rest) {
-        if (inComment) {
-          const end = rest.indexOf("-->");
-          if (end === -1) break;
-          inComment = false;
-          rest = rest.slice(end + 3);
-        } else {
-          const start = rest.indexOf("<!--");
-          if (start === -1) {
-            line += rest;
-            break;
-          }
-          line += rest.slice(0, start);
-          inComment = true;
-          rest = rest.slice(start + 4);
-        }
+    source.split(/\r?\n/).forEach((line, index) => {
+      if (FENCE.test(line)) {
+        inFence = !inFence;
+        return;
       }
+      if (inFence) return;
       const where = `${file.replaceAll("\\", "/")}:${index + 1}`;
       for (const [, scheme, name] of line.matchAll(CATALOG_LINK)) {
         checked += 1;
