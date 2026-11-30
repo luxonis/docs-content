@@ -25,7 +25,15 @@ Every conversion platform (RVC2, RVC3, RVC4 and Hailo) provides its own exporter
 ### {% badge kind="function" %}function{% /badge %} `get_analyzer` {% id="getters-Functions-get_analyzer" %}
 
 ```python
-def get_analyzer(platform: Platform, *args, **kwargs) -> Analyzer
+def get_analyzer(
+    platform: Platform,
+    device_ip: str | None,
+    device_id: str | None,
+    dlc_model_path: str,
+    image_dirs: dict[str, str],
+    *,
+    image_subset: int | None = None,
+) -> Analyzer
 ```
 
 Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_analyze" scroll-to="base_analyze-Classes-Analyzer" %}Analyzer{% /link %} implementation for the given platform.
@@ -37,8 +45,11 @@ Only RVC4 provides an analyzer.
 | Name | Type | Description | Default |
 | --- | --- | --- | --- |
 | `platform` | `Platform` | Platform the model was converted for. | _required_ |
-| `*args` |  | Positional arguments passed to the analyzer constructor. |  |
-| `**kwargs` |  | Keyword arguments passed to the analyzer constructor. |  |
+| `device_ip` | `str \| None` | IP address of the device to analyze on. | _required_ |
+| `device_id` | `str \| None` | ID of the device to analyze on. | _required_ |
+| `dlc_model_path` | `str` | Path or URL of the DLC model to analyze. | _required_ |
+| `image_dirs` | `dict[str, str]` | Mapping of the model's input names to the directories holding the data for that input. | _required_ |
+| `image_subset` | `int \| None` | If given, only the first `image_subset` supported files of every directory are used. | `None` |
 
 **Returns**
 
@@ -55,7 +66,7 @@ Only RVC4 provides an analyzer.
 ### {% badge kind="function" %}function{% /badge %} `get_benchmark` {% id="getters-Functions-get_benchmark" %}
 
 ```python
-def get_benchmark(platform: Platform, *args, **kwargs) -> Benchmark
+def get_benchmark(platform: Platform, model_path: str) -> Benchmark
 ```
 
 Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_benchmark" scroll-to="base_benchmark-Classes-Benchmark" %}Benchmark{% /link %} implementation for the given platform.
@@ -65,8 +76,7 @@ Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conve
 | Name | Type | Description | Default |
 | --- | --- | --- | --- |
 | `platform` | `Platform` | Platform to benchmark the model on. | _required_ |
-| `*args` |  | Positional arguments passed to the benchmark constructor. |  |
-| `**kwargs` |  | Keyword arguments passed to the benchmark constructor. |  |
+| `model_path` | `str` | Model to benchmark. | _required_ |
 
 **Returns**
 
@@ -83,7 +93,11 @@ Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conve
 ### {% badge kind="function" %}function{% /badge %} `get_exporter` {% id="getters-Functions-get_exporter" %}
 
 ```python
-def get_exporter(platform: Platform, *args, **kwargs) -> Exporter
+def get_exporter(
+    platform: Platform,
+    config: SingleStageConfig,
+    output_dir: Path,
+) -> Exporter
 ```
 
 Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter" %}Exporter{% /link %} implementation for the given platform.
@@ -93,8 +107,8 @@ Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conve
 | Name | Type | Description | Default |
 | --- | --- | --- | --- |
 | `platform` | `Platform` | Platform the model is converted for. | _required_ |
-| `*args` |  | Positional arguments passed to the exporter constructor. |  |
-| `**kwargs` |  | Keyword arguments passed to the exporter constructor. |  |
+| `config` | `SingleStageConfig` | Configuration of the stage to convert. | _required_ |
+| `output_dir` | `Path` | Directory the converted model is written to. | _required_ |
 
 **Returns**
 
@@ -105,7 +119,13 @@ Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conve
 ### {% badge kind="function" %}function{% /badge %} `get_inferer` {% id="getters-Functions-get_inferer" %}
 
 ```python
-def get_inferer(platform: Platform, *args, **kwargs) -> Inferer
+def get_inferer(
+    platform: Platform,
+    model_path: str,
+    src: Path,
+    dest: Path,
+    config: SingleStageConfig,
+) -> Inferer
 ```
 
 Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_inferer" scroll-to="base_inferer-Classes-Inferer" %}Inferer{% /link %} implementation for the given platform.
@@ -117,8 +137,10 @@ The inferer is constructed using its `from_config` constructor.
 | Name | Type | Description | Default |
 | --- | --- | --- | --- |
 | `platform` | `Platform` | Platform the model was converted for. | _required_ |
-| `*args` |  | Positional arguments passed to `from_config`. |  |
-| `**kwargs` |  | Keyword arguments passed to `from_config`. |  |
+| `model_path` | `str` | Path to the converted model. | _required_ |
+| `src` | `Path` | Directory holding the input files. | _required_ |
+| `dest` | `Path` | Directory the outputs are written to. | _required_ |
+| `config` | `SingleStageConfig` | Configuration of the stage to run. | _required_ |
 
 **Returns**
 
@@ -129,7 +151,7 @@ The inferer is constructed using its `from_config` constructor.
 ### {% badge kind="function" %}function{% /badge %} `get_visualizer` {% id="getters-Functions-get_visualizer" %}
 
 ```python
-def get_visualizer(platform: Platform, *args, **kwargs) -> Visualizer
+def get_visualizer(platform: Platform, dir_path: str | None = None) -> Visualizer
 ```
 
 Create the {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_visualize" scroll-to="base_visualize-Classes-Visualizer" %}Visualizer{% /link %} implementation for the given platform.
@@ -141,8 +163,7 @@ Only RVC4 provides a visualizer.
 | Name | Type | Description | Default |
 | --- | --- | --- | --- |
 | `platform` | `Platform` | Platform the model was converted for. | _required_ |
-| `*args` |  | Positional arguments passed to the visualizer constructor. |  |
-| `**kwargs` |  | Keyword arguments passed to the visualizer constructor. |  |
+| `dir_path` | `str \| None` | Directory containing the analysis results. Defaults to the `analysis` subdirectory of the modelconverter output directory. | `None` |
 
 **Returns**
 
