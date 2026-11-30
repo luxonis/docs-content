@@ -241,15 +241,6 @@ function formatLlmsEntry(entry) {
   return `- [${entry.title}](${markdownUrlForRoute(entry.route)})${summary ? `: ${summary}` : ""}`;
 }
 
-// Must match productSlug() in docs-runtime src/util/url.ts: product pages live at
-// /hardware/products/<slug> (OAK 4 D -> oak-4-d) and name URLs 301 there.
-function productSlug(name) {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
 function productCatalogEntries(productCatalog) {
   const products = Array.isArray(productCatalog?.products) ? productCatalog.products : [];
   return products
@@ -258,7 +249,7 @@ function productCatalogEntries(productCatalog) {
     .sort((left, right) => left.name.localeCompare(right.name))
     .map((product) => ({
       title: product.name,
-      route: `/hardware/products/${productSlug(product.name)}`,
+      route: `/hardware/products/${product.name}`,
       description: product.description ?? undefined,
     }));
 }
@@ -573,11 +564,11 @@ async function buildAiSearchDocuments(inventory, routes, productCatalog) {
   }
 
   for (const product of productSearchEntries(productCatalog)) {
-    const searchPath = `${aiSearchRoot}/en/hardware/products/${productSlug(product.name)}/index.md`;
+    const searchPath = `${aiSearchRoot}/en/hardware/products/${encodeURIComponent(product.name)}/index.md`;
     const absolutePath = path.join(outputDir, searchPath);
     await writeSearchDocument(absolutePath, product.name, product.description, product.content);
     metadata[searchPath] = {
-      route: `/hardware/products/${productSlug(product.name)}`,
+      route: `/hardware/products/${product.name}`,
       title: product.name,
       lang: "en",
       section: "hardware",
