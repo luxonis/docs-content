@@ -258,6 +258,12 @@ def update_issue(repo: str, number: str, body_file: Path, notify: str) -> None:
     print(f"Created issue {url}")
 
 
+def _annotation_message(message: str | Exception) -> str:
+    if isinstance(message, subprocess.CalledProcessError) and message.stderr:
+        message = message.stderr.strip() or str(message)
+    return str(message).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", required=True, type=Path)
@@ -277,7 +283,15 @@ def main() -> None:
         run_url = f"{server}/{args.repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
 
     results = load_results(args.results)
-    number, old_body = find_issue(args.repo) if args.update_issue else ("", "")
+    number, old_body = "", ""
+    issue_failed = False
+    if args.update_issue:
+        try:
+            number, old_body = find_issue(args.repo)
+        except Exception as e:
+            # Don't create a second issue when the existing one could not be read.
+            print(f"::error::Could not read the issue: {_annotation_message(e)}")
+            issue_failed = True
     state = STATE.search(old_body)
     previous_sha, previous_fingerprint = (state.group(1), state.group(2)) if state else ("", "")
     body, fingerprint = build_report(
@@ -285,12 +299,12 @@ def main() -> None:
     )
     args.out.write_text(body)
     print(f"Wrote {args.out} ({len(body)} chars)")
-    # Write the run summary before touching the issue, so a gh failure does not lose the report.
+    # Write the run summary before updating the issue.
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write(body)
 
-    if args.update_issue:
+    if args.update_issue and not issue_failed:
         if not results:
             raise SystemExit("No results were produced; leaving the issue unchanged.")
         issue_file = args.out.with_suffix(".issue.md")
@@ -299,10 +313,16 @@ def main() -> None:
         if fingerprint and fingerprint != previous_fingerprint:
             notify = ("New snippet breakage on depthai-core `develop` since the last report"
                       + (f" ([workflow run]({run_url}))" if run_url else "") + ". See the issue description.")
-        update_issue(args.repo, number, issue_file, notify)
+        try:
+            update_issue(args.repo, number, issue_file, notify)
+        except Exception as e:
+            print(f"::error::Could not update the issue: {_annotation_message(e)}")
+            issue_failed = True
 
     if args.fail_on_findings:
         fail_on_findings(results)
+    if issue_failed:
+        raise SystemExit(1)
 
 
 def fail_on_findings(results: dict[tuple[str, str], Result]) -> None:
@@ -317,7 +337,7 @@ def fail_on_findings(results: dict[tuple[str, str], Result]) -> None:
     in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
     for f, targets in seen.values():
         if in_ci:  # annotation on the run, pointing at the docs line
-            message = f.message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            message = _annotation_message(f.message)
             print(f"::error file={f.file},line={f.line},title=Snippet {f.lang}/{f.check} "
                   f"({' + '.join(targets)})::{message}")
         else:

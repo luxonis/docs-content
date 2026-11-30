@@ -72,7 +72,6 @@ def main() -> None:
     print(f"release_ref=v{release}")
     print(f"develop_version={versions[sha]}")
     print(f"develop_sha={sha}")
-    print(f"develop_head={commits[0]}")
     print(f"develop_behind={behind}")
     print(f"snapshot_index={SNAPSHOT_INDEX}")
 

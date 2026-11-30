@@ -10,9 +10,17 @@ Python API: `luxonis_train.config.predefined_models.embeddings.v1.model`
 
 The embedding learning model.
 
-## Classes
+## Classes {% id="model-Classes" %}
 
-### EmbeddingsModel
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.embeddings.v1.model" scroll-to="model-Classes-EmbeddingsModel" %}`EmbeddingsModel`{% /link %} | Embedding learning for face recognition or re-identification. |
+
+### {% badge kind="class" %}class{% /badge %} `EmbeddingsModel` {% id="model-Classes-EmbeddingsModel" %}
+
+```python
+class EmbeddingsModel(BasePredefinedModel)
+```
 
 Embedding learning for face recognition or re-identification.
 
@@ -39,26 +47,68 @@ model:
   - Visualizers: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer" %}EmbeddingsVisualizer{% /link %}
   - Variants: `default`
 
-#### Methods
+**Properties**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.embeddings.v1.model" scroll-to="model-Classes-EmbeddingsModel-nodes" %}`nodes`{% /link %} | `list[NodeConfig]` | The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.ghostfacenet" scroll-to="ghostfacenet-Classes-GhostFaceNet" %}GhostFaceNet{% /link %} backbone and the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ghostfacenet_head" scroll-to="ghostfacenet_head-Classes-GhostFaceNetHead" %}GhostFaceNetHead{% /link %}. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.embeddings.v1.model" scroll-to="model-Classes-EmbeddingsModel-__init__" %}`__init__`{% /link %} | Initialize the model. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.embeddings.v1.model" scroll-to="model-Classes-EmbeddingsModel-get_variants" %}`get_variants`{% /link %} | Get the default variant name and the available variants. |
+
+#### {% badge kind="data" %}property{% /badge %} `nodes` {% id="model-Classes-EmbeddingsModel-nodes" %}
 
 ```python
-def __init__(embedding_size: int = 16, metadata_task_override: str = 'color', alias: str | None = None):
+nodes: list[NodeConfig]
+```
+
+The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.ghostfacenet" scroll-to="ghostfacenet-Classes-GhostFaceNet" %}GhostFaceNet{% /link %} backbone and the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ghostfacenet_head" scroll-to="ghostfacenet_head-Classes-GhostFaceNetHead" %}GhostFaceNetHead{% /link %}.
+
+The backbone has no inputs, so it reads from the loader. The head reads from the backbone. Both nodes keep the `"default"` variant. The head carries `alias` and `metadata_task_override` as node fields, and `embedding_size` in its `params`. Its attached modules are:
+
+- the `SupConLoss` loss with a `MultiSimilarityMiner`, a `CosineSimilarity` distance, a `ThresholdReducer` with `high` of `0.3`, and an `LpRegularizer`;
+- the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.embedding_metrics" scroll-to="embedding_metrics-Classes-ClosestIsPositiveAccuracy" %}ClosestIsPositiveAccuracy{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.embedding_metrics" scroll-to="embedding_metrics-Classes-MedianDistances" %}MedianDistances{% /link %} metrics, neither marked as the main metric;
+- the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer" %}EmbeddingsVisualizer{% /link %} visualizer.
+
+When no metric of the config is the main metric, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-ModelConfig-check_main_metric" %}ModelConfig.check_main_metric{% /link %} marks the first metric of the config. When the nodes that the config lists have no metrics, that is {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.embedding_metrics" scroll-to="embedding_metrics-Classes-ClosestIsPositiveAccuracy" %}ClosestIsPositiveAccuracy{% /link %}.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> model = EmbeddingsModel(embedding_size=32)
+>>> head = model.nodes[-1]
+>>> head.alias, head.metadata_task_override, head.params
+('color-embeddings', 'color', {'embedding_size': 32})
+```
+{% /alert %}
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="model-Classes-EmbeddingsModel-__init__" %}
+
+```python
+def __init__(
+    embedding_size: int = 16,
+    metadata_task_override: str = 'color',
+    alias: str | None = None,
+)
 ```
 
 Initialize the model.
 
-**Parameters**
+**Args**
 
-- `embedding_size` (`int`): The length of the embedding vector the head produces. It reaches the head as `embedding_size`.
-- `metadata_task_override` (`str`): The metadata field of the dataset that holds the identity of each sample. It renames the `id` metadata label that the embeddings task of the head requires. The example config `embeddings_model.yaml` uses `"color"`.
-- `alias` (`str | None`): The alias of the head node. `None` gives `"<metadata_task_override>-embeddings"`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `embedding_size` | `int` | The length of the embedding vector the head produces. It reaches the head as `embedding_size`. | `16` |
+| `metadata_task_override` | `str` | The metadata field of the dataset that holds the identity of each sample. It renames the `id` metadata label that the embeddings task of the head requires. The example config `embeddings_model.yaml` uses `"color"`. | `'color'` |
+| `alias` | `str \| None` | The alias of the head node. `None` gives `"<metadata_task_override>-embeddings"`. | `None` |
 
-##### get_variants
+#### {% badge kind="function" %}static method{% /badge %} `get_variants` {% id="model-Classes-EmbeddingsModel-get_variants" %}
 
 ```python
-def get_variants() -> tuple[str, dict[str, Params]]:
+def get_variants() -> tuple[str, dict[str, Params]]
 ```
 
 Get the default variant name and the available variants.
@@ -74,27 +124,6 @@ The model has one variant, `default`, with no parameters.
 
 **Returns**
 
-- `tuple[str, dict[str, Params]]`: `"default"` and the single empty variant.
-
-#### Attributes
-
-##### nodes
-
-The {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.backbones.ghostfacenet.ghostfacenet" scroll-to="ghostfacenet-Classes-GhostFaceNet" %}GhostFaceNet{% /link %} backbone and the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ghostfacenet_head" scroll-to="ghostfacenet_head-Classes-GhostFaceNetHead" %}GhostFaceNetHead{% /link %}.
-
-The backbone has no inputs, so it reads from the loader. The head reads from the backbone. Both nodes keep the `"default"` variant. The head carries `alias` and `metadata_task_override` as node fields, and `embedding_size` in its `params`. Its attached modules are:
-
-- the `SupConLoss` loss with a `MultiSimilarityMiner`, a `CosineSimilarity` distance, a `ThresholdReducer` with `high` of `0.3`, and an `LpRegularizer`;
-- the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.embedding_metrics" scroll-to="embedding_metrics-Classes-ClosestIsPositiveAccuracy" %}ClosestIsPositiveAccuracy{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.embedding_metrics" scroll-to="embedding_metrics-Classes-MedianDistances" %}MedianDistances{% /link %} metrics, neither marked as the main metric;
-- the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer" %}EmbeddingsVisualizer{% /link %} visualizer.
-
-When no metric of the config is the main metric, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.config" scroll-to="config-Classes-ModelConfig-Methods-check_main_metric" %}ModelConfig.check_main_metric{% /link %} marks the first metric of the config. When the nodes that the config lists have no metrics, that is {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.embedding_metrics" scroll-to="embedding_metrics-Classes-ClosestIsPositiveAccuracy" %}ClosestIsPositiveAccuracy{% /link %}.
-
-{% alert status="info" title="Example" %}
-```pycon
->>> model = EmbeddingsModel(embedding_size=32)
->>> head = model.nodes[-1]
->>> head.alias, head.metadata_task_override, head.params
-('color-embeddings', 'color', {'embedding_size': 32})
-```
-{% /alert %}
+| Type | Description |
+| --- | --- |
+| `tuple[str, dict[str, Params]]` | `"default"` and the single empty variant. |

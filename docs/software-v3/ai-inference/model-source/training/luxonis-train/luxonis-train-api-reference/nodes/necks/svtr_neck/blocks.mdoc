@@ -10,9 +10,19 @@ Python API: `luxonis_train.nodes.necks.svtr_neck.blocks`
 
 The token mixers and the transformer block of the SVTR neck.
 
-## Classes
+## Classes {% id="blocks-Classes" %}
 
-### Attention
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-Attention" %}`Attention`{% /link %} | Multi-head self-attention over a sequence of tokens. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-ConvMixer" %}`ConvMixer`{% /link %} | Token mixer of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock" %}SVTRBlock{% /link %} that uses a grouped convolution. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock" %}`SVTRBlock`{% /link %} | Transformer block of SVTR with a token mixer and an MLP. |
+
+### {% badge kind="class" %}class{% /badge %} `Attention` {% id="blocks-Classes-Attention" %}
+
+```python
+class Attention(nn.Module)
+```
 
 Multi-head self-attention over a sequence of tokens.
 
@@ -43,67 +53,85 @@ With a `3x3` window, token `7` in row `1` and column `2` sees three columns of t
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `attn_drop` |  |
+| `proj` |  |
+| `proj_drop` |  |
+| `qkv` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-Attention-__init__" %}`__init__`{% /link %} | Build the linear layers and the mask of the local mixer. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-Attention-forward" %}`forward`{% /link %} | Apply the self-attention to a sequence of tokens. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="blocks-Classes-Attention-__init__" %}
 
 ```python
-def __init__(dim: int, height: int | None = None, width: int | None = None, n_heads: int = 8, mixer: Literal['global', 'local'] = 'global', kernel_size: tuple[int, int] | int = (7, 11), qk_scale: float | None = None, attn_drop: float = 0.0, proj_drop: float = 0.0):
+def __init__(
+    dim: int,
+    height: int | None = None,
+    width: int | None = None,
+    n_heads: int = 8,
+    mixer: Literal['global', 'local'] = 'global',
+    kernel_size: tuple[int, int] | int = (7, 11),
+    qk_scale: float | None = None,
+    attn_drop: float = 0.0,
+    proj_drop: float = 0.0,
+)
 ```
 
 Build the linear layers and the mask of the local mixer.
 
-**Parameters**
+**Args**
 
-- `dim` (`int`): The number of channels of each token. It must be a multiple of `n_heads`. When `qk_scale` is `None` or `0`, a value below `n_heads` makes the constructor raise `ZeroDivisionError`.
-- `height` (`int | None`): The height of the token map. The `"local"` mixer needs it. The `"global"` mixer ignores it.
-- `width` (`int | None`): The width of the token map. The `"local"` mixer needs it. The `"global"` mixer ignores it.
-- `n_heads` (`int`): The number of attention heads. Each head gets `dim // n_heads` channels.
-- `mixer` (`Literal['global', 'local']`): The attention type. `"global"` has no mask. `"local"` builds the window mask.
-- `kernel_size` (`tuple[int, int] | int`): The height and the width of the window of the `"local"` mixer. An integer gives a square window. The `"global"` mixer ignores it.
-- `qk_scale` (`float | None`): The scale *s* of the queries. `None` or `0` gives 1 ⁄ √(*d*), where *d* is `dim // n_heads`.
-- `attn_drop` (`float`): The dropout probability of the attention weights.
-- `proj_drop` (`float`): The dropout probability after the linear layer that merges the heads.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `dim` | `int` | The number of channels of each token. It must be a multiple of `n_heads`. When `qk_scale` is `None` or `0`, a value below `n_heads` makes the constructor raise `ZeroDivisionError`. | _required_ |
+| `height` | `int \| None` | The height of the token map. The `"local"` mixer needs it. The `"global"` mixer ignores it. | `None` |
+| `width` | `int \| None` | The width of the token map. The `"local"` mixer needs it. The `"global"` mixer ignores it. | `None` |
+| `n_heads` | `int` | The number of attention heads. Each head gets `dim // n_heads` channels. | `8` |
+| `mixer` | `Literal['global', 'local']` | The attention type. `"global"` has no mask. `"local"` builds the window mask. | `'global'` |
+| `kernel_size` | `tuple[int, int] \| int` | The height and the width of the window of the `"local"` mixer. An integer gives a square window. The `"global"` mixer ignores it. | `(7, 11)` |
+| `qk_scale` | `float \| None` | The scale *s* of the queries. `None` or `0` gives 1 ⁄ √(*d*), where *d* is `dim // n_heads`. | `None` |
+| `attn_drop` | `float` | The dropout probability of the attention weights. | `0.0` |
+| `proj_drop` | `float` | The dropout probability after the linear layer that merges the heads. | `0.0` |
 
 **Raises**
 
-- `ValueError`: When `mixer` is `"local"` and `height` or `width` is `None`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `mixer` is `"local"` and `height` or `width` is `None`. |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="blocks-Classes-Attention-forward" %}
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Apply the self-attention to a sequence of tokens.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The tokens, of shape `[B, N, dim]`. With the `"local"` mixer, `N` must be `height * width`, and `x` must be on the CPU. On another device, the addition of the CPU mask raises `RuntimeError`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The tokens, of shape `[B, N, dim]`. With the `"local"` mixer, `N` must be `height * width`, and `x` must be on the CPU. On another device, the addition of the CPU mask raises `RuntimeError`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The attended tokens, of shape `[B, N, dim]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The attended tokens, of shape `[B, N, dim]`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `ConvMixer` {% id="blocks-Classes-ConvMixer" %}
 
-##### attn_drop
-
-
-
-##### proj
-
-
-
-##### proj_drop
-
-
-
-##### qkv
-
-
-
-### ConvMixer
+```python
+class ConvMixer(nn.Module)
+```
 
 Token mixer of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock" %}SVTRBlock{% /link %} that uses a grouped convolution.
 
@@ -119,47 +147,68 @@ torch.Size([1, 8, 8])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `local_mixer` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-ConvMixer-__init__" %}`__init__`{% /link %} | Build the grouped convolution. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-ConvMixer-forward" %}`forward`{% /link %} | Mix each token with its neighbors in the token map. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="blocks-Classes-ConvMixer-__init__" %}
 
 ```python
-def __init__(dim: int, height: int, width: int, n_heads: int, kernel_size: tuple[int, int] = (3, 3)):
+def __init__(
+    dim: int,
+    height: int,
+    width: int,
+    n_heads: int,
+    kernel_size: tuple[int, int] = (3, 3),
+)
 ```
 
 Build the grouped convolution.
 
-**Parameters**
+**Args**
 
-- `dim` (`int`): The number of channels of each token. It must be a multiple of `n_heads`.
-- `height` (`int`): The height of the token map.
-- `width` (`int`): The width of the token map.
-- `n_heads` (`int`): The number of groups of the convolution.
-- `kernel_size` (`tuple[int, int]`): The height and the width of the kernel. The padding is half of each value, rounded down. Thus only odd values keep the size of the map.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `dim` | `int` | The number of channels of each token. It must be a multiple of `n_heads`. | _required_ |
+| `height` | `int` | The height of the token map. | _required_ |
+| `width` | `int` | The width of the token map. | _required_ |
+| `n_heads` | `int` | The number of groups of the convolution. | _required_ |
+| `kernel_size` | `tuple[int, int]` | The height and the width of the kernel. The padding is half of each value, rounded down. Thus only odd values keep the size of the map. | `(3, 3)` |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="blocks-Classes-ConvMixer-forward" %}
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Mix each token with its neighbors in the token map.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The tokens, of shape `[B, height * width, dim]`. With another number of tokens, `reshape` raises `RuntimeError`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The tokens, of shape `[B, height * width, dim]`. With another number of tokens, `reshape` raises `RuntimeError`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The mixed tokens, of the shape of `x` for an odd kernel size.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The mixed tokens, of the shape of `x` for an odd kernel size. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `SVTRBlock` {% id="blocks-Classes-SVTRBlock" %}
 
-##### local_mixer
-
-
-
-### SVTRBlock
+```python
+class SVTRBlock(nn.Module)
+```
 
 Transformer block of SVTR with a token mixer and an MLP.
 
@@ -187,70 +236,89 @@ torch.Size([1, 8, 8])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `drop_path` |  |
+| `mixer` |  |
+| `mlp` |  |
+| `norm1` |  |
+| `norm2` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock-__init__" %}`__init__`{% /link %} | Build the mixer, the MLP, and the two norm layers. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock-forward" %}`forward`{% /link %} | Run the mixer branch and then the MLP branch. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="blocks-Classes-SVTRBlock-__init__" %}
 
 ```python
-def __init__(dim: int, n_heads: int, height: int | None = None, width: int | None = None, mixer: Literal['global', 'local', 'conv'] = 'global', mixer_kernel_size: tuple[int, int] = (7, 11), mlp_ratio: float = 4.0, qk_scale: float | None = None, dropout: float = 0.0, attn_drop: float = 0.0, drop_path: float = 0.0, act_layer: type[nn.Module] = nn.GELU, norm_layer: type[nn.Module] = nn.LayerNorm, epsilon: float = 1e-06, prenorm: bool = True):
+def __init__(
+    dim: int,
+    n_heads: int,
+    height: int | None = None,
+    width: int | None = None,
+    mixer: Literal['global', 'local', 'conv'] = 'global',
+    mixer_kernel_size: tuple[int, int] = (7, 11),
+    mlp_ratio: float = 4.0,
+    qk_scale: float | None = None,
+    dropout: float = 0.0,
+    attn_drop: float = 0.0,
+    drop_path: float = 0.0,
+    act_layer: type[nn.Module] = nn.GELU,
+    norm_layer: type[nn.Module] = nn.LayerNorm,
+    epsilon: float = 1e-06,
+    prenorm: bool = True,
+)
 ```
 
 Build the mixer, the MLP, and the two norm layers.
 
-**Parameters**
+**Args**
 
-- `dim` (`int`): The number of channels of each token. It must be a multiple of `n_heads`.
-- `n_heads` (`int`): The number of attention heads, or the number of convolution groups of the `"conv"` mixer.
-- `height` (`int | None`): The height of the token map. The `"local"` and `"conv"` mixers need it.
-- `width` (`int | None`): The width of the token map. The `"local"` and `"conv"` mixers need it.
-- `mixer` (`Literal['global', 'local', 'conv']`): The token mixer. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-Attention" %}Attention{% /link %} raises `ValueError` for `"local"` without `height` and `width`.
-- `mixer_kernel_size` (`tuple[int, int]`): The window of the `"local"` mixer, or the kernel of the `"conv"` mixer. The `"global"` mixer ignores it.
-- `mlp_ratio` (`float`): The number of hidden features of the MLP, as a multiple of `dim`.
-- `qk_scale` (`float | None`): The scale of the attention queries. `None` or `0` gives 1 ⁄ √(*d*), where *d* is `dim // n_heads`. The `"conv"` mixer ignores it.
-- `dropout` (`float`): The dropout probability of the two dropout layers of the MLP. The `"global"` and `"local"` mixers also apply it to their output.
-- `attn_drop` (`float`): The dropout probability of the attention weights. The `"conv"` mixer ignores it.
-- `drop_path` (`float`): The probability that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %} drops a branch for a sample in training mode. `0.0` adds no {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %}.
-- `act_layer` (`type[nn.Module]`): The activation class of the MLP. The MLP calls it without arguments.
-- `norm_layer` (`type[nn.Module]`): The norm class. The block calls it as `norm_layer(dim, eps=epsilon)`.
-- `epsilon` (`float`): The `eps` of both norm layers.
-- `prenorm` (`bool`): `True` puts the norm layers after the residual sums. `False` puts them before the branches.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `dim` | `int` | The number of channels of each token. It must be a multiple of `n_heads`. | _required_ |
+| `n_heads` | `int` | The number of attention heads, or the number of convolution groups of the `"conv"` mixer. | _required_ |
+| `height` | `int \| None` | The height of the token map. The `"local"` and `"conv"` mixers need it. | `None` |
+| `width` | `int \| None` | The width of the token map. The `"local"` and `"conv"` mixers need it. | `None` |
+| `mixer` | `Literal['global', 'local', 'conv']` | The token mixer. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-Attention" %}Attention{% /link %} raises `ValueError` for `"local"` without `height` and `width`. | `'global'` |
+| `mixer_kernel_size` | `tuple[int, int]` | The window of the `"local"` mixer, or the kernel of the `"conv"` mixer. The `"global"` mixer ignores it. | `(7, 11)` |
+| `mlp_ratio` | `float` | The number of hidden features of the MLP, as a multiple of `dim`. | `4.0` |
+| `qk_scale` | `float \| None` | The scale of the attention queries. `None` or `0` gives 1 ⁄ √(*d*), where *d* is `dim // n_heads`. The `"conv"` mixer ignores it. | `None` |
+| `dropout` | `float` | The dropout probability of the two dropout layers of the MLP. The `"global"` and `"local"` mixers also apply it to their output. | `0.0` |
+| `attn_drop` | `float` | The dropout probability of the attention weights. The `"conv"` mixer ignores it. | `0.0` |
+| `drop_path` | `float` | The probability that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %} drops a branch for a sample in training mode. `0.0` adds no {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %}. | `0.0` |
+| `act_layer` | `type[nn.Module]` | The activation class of the MLP. The MLP calls it without arguments. | `nn.GELU` |
+| `norm_layer` | `type[nn.Module]` | The norm class. The block calls it as `norm_layer(dim, eps=epsilon)`. | `nn.LayerNorm` |
+| `epsilon` | `float` | The `eps` of both norm layers. | `1e-06` |
+| `prenorm` | `bool` | `True` puts the norm layers after the residual sums. `False` puts them before the branches. | `True` |
 
 **Raises**
 
-- `ValueError`: When `mixer` is `"conv"` and `height` or `width` is `None`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `mixer` is `"conv"` and `height` or `width` is `None`. |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="blocks-Classes-SVTRBlock-forward" %}
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Run the mixer branch and then the MLP branch.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The tokens, of shape `[B, N, dim]`. The `"local"` and `"conv"` mixers need `N` to be `height * width`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The tokens, of shape `[B, N, dim]`. The `"local"` and `"conv"` mixers need `N` to be `height * width`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The tokens after both residual branches, of shape `[B, N, dim]`.
-
-#### Attributes
-
-##### drop_path
-
-
-
-##### mixer
-
-
-
-##### mlp
-
-
-
-##### norm1
-
-
-
-##### norm2
+| Type | Description |
+| --- | --- |
+| `Tensor` | The tokens after both residual branches, of shape `[B, N, dim]`. |

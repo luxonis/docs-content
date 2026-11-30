@@ -12,104 +12,162 @@ ONNX graph utilities shared by the conversion backends.
 
 Holds the passes modelconverter applies to an ONNX model before handing it over to a platform's vendor toolchain: baking the configured input normalization (channel reversal, mean subtraction and scaling) into the graph, and simplifying, optimizing and fusing the graph with `onnxsim`, `onnxruntime` and `onnx_graphsurgeon`.
 
-## Classes
+## Classes {% id="onnx_tools-Classes" %}
 
-### ONNXModifier
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.onnx_tools" scroll-to="onnx_tools-Classes-ONNXModifier" %}`ONNXModifier`{% /link %} | ONNX model modifier class to optimize and modify the ONNX model. |
+
+### {% badge kind="class" %}class{% /badge %} `ONNXModifier` {% id="onnx_tools-Classes-ONNXModifier" %}
+
+```python
+class ONNXModifier
+```
 
 ONNX model modifier class to optimize and modify the ONNX model.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `model_path` | Path to the base ONNX model. |
+| `output_path` | Path to save the modified ONNX model. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.onnx_tools" scroll-to="onnx_tools-Classes-ONNXModifier-__init__" %}`__init__`{% /link %} | Load the ONNX model and prepare it for modification. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.onnx_tools" scroll-to="onnx_tools-Classes-ONNXModifier-compare_outputs" %}`compare_outputs`{% /link %} | Compare the outputs of two ONNX models. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.onnx_tools" scroll-to="onnx_tools-Classes-ONNXModifier-modify_onnx" %}`modify_onnx`{% /link %} | Modify the ONNX model by applying a series of optimizations. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="onnx_tools-Classes-ONNXModifier-__init__" %}
 
 ```python
-def __init__(model_path: Path, output_path: Path, skip_optimization: bool = False, skip_constant_folding: bool = False):
+def __init__(
+    model_path: Path,
+    output_path: Path,
+    *,
+    skip_optimization: bool = False,
+    skip_constant_folding: bool = False,
+)
 ```
 
 Load the ONNX model and prepare it for modification.
 
-**Parameters**
+**Args**
 
-- `model_path` (`Path`): Path to the base ONNX model.
-- `output_path` (`Path`): Path to save the modified ONNX model to.
-- `skip_optimization` (`bool`): Whether to skip the graph optimization performed while loading and exporting the model.
-- `skip_constant_folding` (`bool`): Whether to skip constant folding during simplification.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `model_path` | `Path` | Path to the base ONNX model. | _required_ |
+| `output_path` | `Path` | Path to save the modified ONNX model to. | _required_ |
+| `skip_optimization` | `bool` | Whether to skip the graph optimization performed while loading and exporting the model. | `False` |
+| `skip_constant_folding` | `bool` | Whether to skip constant folding during simplification. | `False` |
 
-##### compare_outputs
+#### {% badge kind="function" %}method{% /badge %} `compare_outputs` {% id="onnx_tools-Classes-ONNXModifier-compare_outputs" %}
 
 ```python
-def compare_outputs(from_modelproto: bool = False) -> bool:
+def compare_outputs(*, from_modelproto: bool = False) -> bool
 ```
 
 Compare the outputs of two ONNX models.
 
-**Parameters**
+**Args**
 
-- `from_modelproto` (`bool`): If `True`, compare the in-memory model against its previous state instead of comparing the model files on disk.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `from_modelproto` | `bool` | If `True`, compare the in-memory model against its previous state instead of comparing the model files on disk. | `False` |
 
 **Returns**
 
-- `bool`: `True` if the outputs of both models match, `False` otherwise.
+| Type | Description |
+| --- | --- |
+| `bool` | `True` if the outputs of both models match, `False` otherwise. |
 
-##### modify_onnx
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `ONNXException` | If a model output is not a tensor. |
+
+#### {% badge kind="function" %}method{% /badge %} `modify_onnx` {% id="onnx_tools-Classes-ONNXModifier-modify_onnx" %}
 
 ```python
-def modify_onnx(substitute_sub_with_add: bool = True, substitute_div_with_mul: bool = True, fuse_add_mul_to_bn: bool = True, fuse_comb_add_mul_to_conv: bool = True, fuse_single_add_mul_to_conv: bool = True, fuse_split_concat_to_conv: bool = True) -> bool:
+def modify_onnx(
+    *,
+    substitute_sub_with_add: bool = True,
+    substitute_div_with_mul: bool = True,
+    fuse_add_mul_to_bn: bool = True,
+    fuse_comb_add_mul_to_conv: bool = True,
+    fuse_single_add_mul_to_conv: bool = True,
+    fuse_split_concat_to_conv: bool = True,
+) -> bool
 ```
 
 Modify the ONNX model by applying a series of optimizations.
 
 Each flag enables one step. A step that changes the outputs of the model is reverted.
 
-**Parameters**
+**Args**
 
-- `substitute_sub_with_add` (`bool`): Whether to substitute `Sub` nodes with `Add` nodes.
-- `substitute_div_with_mul` (`bool`): Whether to substitute `Div` nodes with `Mul` nodes.
-- `fuse_add_mul_to_bn` (`bool`): Whether to fuse `Add` and `Mul` nodes into `BatchNormalization` nodes.
-- `fuse_comb_add_mul_to_conv` (`bool`): Whether to fuse combinations of `Add` and `Mul` nodes into `Conv` nodes.
-- `fuse_single_add_mul_to_conv` (`bool`): Whether to fuse single `Add` and `Mul` nodes into `Conv` nodes.
-- `fuse_split_concat_to_conv` (`bool`): Whether to fuse `Split` and `Concat` nodes into `Conv` nodes.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `substitute_sub_with_add` | `bool` | Whether to substitute `Sub` nodes with `Add` nodes. | `True` |
+| `substitute_div_with_mul` | `bool` | Whether to substitute `Div` nodes with `Mul` nodes. | `True` |
+| `fuse_add_mul_to_bn` | `bool` | Whether to fuse `Add` and `Mul` nodes into `BatchNormalization` nodes. | `True` |
+| `fuse_comb_add_mul_to_conv` | `bool` | Whether to fuse combinations of `Add` and `Mul` nodes into `Conv` nodes. | `True` |
+| `fuse_single_add_mul_to_conv` | `bool` | Whether to fuse single `Add` and `Mul` nodes into `Conv` nodes. | `True` |
+| `fuse_split_concat_to_conv` | `bool` | Whether to fuse `Split` and `Concat` nodes into `Conv` nodes. | `True` |
 
 **Returns**
 
-- `bool`: `True` if the model was modified and exported, `False` otherwise.
+| Type | Description |
+| --- | --- |
+| `bool` | `True` if the model was modified and exported, `False` otherwise. |
 
-#### Attributes
+## Functions {% id="onnx_tools-Functions" %}
 
-##### model_path
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.onnx_tools" scroll-to="onnx_tools-Functions-get_opset_version" %}`get_opset_version`{% /link %} | Return the default domain opset version of an ONNX model. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.onnx_tools" scroll-to="onnx_tools-Functions-onnx_attach_normalization_to_inputs" %}`onnx_attach_normalization_to_inputs`{% /link %} | Bake the input normalization into an ONNX model's graph. |
 
-Path to the base ONNX model.
-
-##### output_path
-
-Path to save the modified ONNX model.
-
-## Functions
-
-### get_opset_version
+### {% badge kind="function" %}function{% /badge %} `get_opset_version` {% id="onnx_tools-Functions-get_opset_version" %}
 
 ```python
-def get_opset_version(model: onnx.ModelProto) -> int:
+def get_opset_version(model: onnx.ModelProto) -> int
 ```
 
 Return the default domain opset version of an ONNX model.
 
-**Parameters**
+**Args**
 
-- `model` (`onnx.ModelProto`): Model whose `opset_import` is searched.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `model` | `onnx.ModelProto` | Model whose `opset_import` is searched. | _required_ |
 
 **Returns**
 
-- `int`: Opset version declared for the default (empty) domain.
+| Type | Description |
+| --- | --- |
+| `int` | Opset version declared for the default (empty) domain. |
 
 **Raises**
 
-- `ONNXException`: If the model declares no default domain opset.
+| Type | Description |
+| --- | --- |
+| `ONNXException` | If the model declares no default domain opset. |
 
-### onnx_attach_normalization_to_inputs
+### {% badge kind="function" %}function{% /badge %} `onnx_attach_normalization_to_inputs` {% id="onnx_tools-Functions-onnx_attach_normalization_to_inputs" %}
 
 ```python
-def onnx_attach_normalization_to_inputs(model_path: Path, save_path: Path, input_configs: dict[str, InputConfig], *, reverse_only: bool = False) -> Path:
+def onnx_attach_normalization_to_inputs(
+    model_path: Path,
+    save_path: Path,
+    input_configs: dict[str, InputConfig],
+    *,
+    reverse_only: bool = False,
+) -> Path
 ```
 
 Bake the input normalization into an ONNX model's graph.
@@ -120,22 +178,38 @@ For every input that requires it, channel reversal (`Split` and `Concat`), mean 
 
 for every channel *c*. The resulting model is saved and validated with the ONNX checker. Mean and scale normalization supports any known channel count; color-channel reversal requires exactly three channels. A scalar mean or scale broadcasts to every channel.
 
-**Parameters**
+**Args**
 
-- `model_path` (`Path`): Path to the source ONNX model.
-- `save_path` (`Path`): Path the modified model is saved to.
-- `input_configs` (`dict[str, InputConfig]`): Input configurations keyed by input name.
-- `reverse_only` (`bool`): If `True`, only the channel reversal is applied and the mean and scale values are ignored.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `model_path` | `Path` | Path to the source ONNX model. | _required_ |
+| `save_path` | `Path` | Path the modified model is saved to. | _required_ |
+| `input_configs` | `dict[str, InputConfig]` | Input configurations keyed by input name. | _required_ |
+| `reverse_only` | `bool` | If `True`, only the channel reversal is applied and the mean and scale values are ignored. | `False` |
 
 **Returns**
 
-- `Path`: `save_path` if any input required modification, otherwise the unmodified `model_path`.
+| Type | Description |
+| --- | --- |
+| `Path` | `save_path` if any input required modification, otherwise the unmodified `model_path`. |
 
 **Raises**
 
-- `ONNXException`: If the preprocessing request or source model is invalid.
-- `PreprocessingEmbeddingError`: If valid preprocessing cannot be embedded into this ONNX graph.
+| Type | Description |
+| --- | --- |
+| `ONNXException` | If the preprocessing request or source model is invalid. |
+| `PreprocessingEmbeddingError` | If valid preprocessing cannot be embedded into this ONNX graph. |
 
-## Attributes
+## Module Attributes {% id="onnx_tools-Module-Attributes" %}
 
-### FLOATING_TENSOR_TYPES
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.onnx_tools" scroll-to="onnx_tools-Module-Attributes-FLOATING_TENSOR_TYPES" %}`FLOATING_TENSOR_TYPES`{% /link %} |  |
+
+### {% badge kind="data" %}constant{% /badge %} `FLOATING_TENSOR_TYPES` {% id="onnx_tools-Module-Attributes-FLOATING_TENSOR_TYPES" %}
+
+```python
+FLOATING_TENSOR_TYPES = frozenset(
+    {TensorProto.FLOAT16, TensorProto.FLOAT, TensorProto.DOUBLE, TensorProto.BFLOAT16},
+)
+```

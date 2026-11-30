@@ -7,14 +7,7 @@ Markdown report (also to the GitHub run summary), annotates the page on GitHub
 Actions, optionally updates a rolling GitHub issue, and exits 1 when anything
 is missing or a product could not be checked.
 
-Release sources (one per product):
-  github       GitHub releases of a repository (drafts and pre-releases skipped).
-  latest_url   URL that returns the latest version as plain text. Only the
-               latest release is checked; Last-Modified is its release date.
-  probe_url    URL template with {version}. The versions that could follow the
-               newest documented one are requested; any that exists (HTTP 200)
-               is a release, dated by Last-Modified. For downloads that can't
-               be listed.
+Release sources are described in config.toml.
 
 Usage: python -m tools.release_notes_check.check [--out report.md] [--no-fail] [--update-issue]
 """
@@ -78,7 +71,7 @@ class Release:
 
 # --- Release sources ----------------------------------------------------------
 # Each takes (product, documented versions as written on the page) and returns
-# the released versions. Network access goes through http() so tests can replace it.
+# the released versions.
 
 
 def http(url: str, method: str = "GET", headers: dict | None = None) -> tuple[int, dict, bytes]:
@@ -146,12 +139,12 @@ def probe_candidates(version: str) -> list[str]:
 
 
 def from_probe_url(product: dict, documented: set[str]) -> list[Release]:
-    """Probe for releases newer than the newest documented version. Probes again
+    """Probe from the three newest documented versions to catch gaps. Probe again
     from each release found, so several undocumented releases in a row are caught."""
     known = [v for v in documented if release_tuple(v)]
     if not known:
         raise RuntimeError("no documented version to probe from")
-    found, seen, frontier = [], set(), [max(known, key=release_tuple)]
+    found, seen, frontier = [], set(), sorted(known, key=release_tuple)[-3:]
     while frontier:
         for version in probe_candidates(frontier.pop()):
             if version in seen:
@@ -195,7 +188,7 @@ def documented_versions(product: dict) -> set[str]:
 # --- Check and report ---------------------------------------------------------
 
 
-def check(config: dict, now: dt.datetime, sources: dict = SOURCES) -> tuple[list, list, list, list[str]]:
+def check(config: dict, now: dt.datetime) -> tuple[list, list, list, list[str]]:
     """Return (missing, pending, errors, lines of the report)."""
     grace_days = config.get("grace_days", 3)
     grace = dt.timedelta(days=grace_days)
@@ -207,7 +200,7 @@ def check(config: dict, now: dt.datetime, sources: dict = SOURCES) -> tuple[list
         documented_raw = documented_versions(product)
         documented = {normalize(v) for v in documented_raw}
         try:
-            releases = sources[kind](product, documented_raw)
+            releases = SOURCES[kind](product, documented_raw)
         except Exception as e:  # report the product as not checked, keep checking the others
             errors.append((product, str(e)))
             lines += [f"### ⚠️ {product['name']}: could not check", "", head, "", f"- Error: {e}", ""]
@@ -225,16 +218,14 @@ def check(config: dict, now: dt.datetime, sources: dict = SOURCES) -> tuple[list
         missing += [(product, r) for r in prod_missing]
         pending += [(product, r) for r in prod_pending]
 
-        if releases:
-            latest = max(releases, key=lambda r: release_tuple(r.version)).version
-        elif kind == "probe_url":  # nothing newer than the docs
-            latest = max(documented_raw, key=release_tuple)
-        else:
-            latest = "none"
+        versions = [r.version for r in releases]
+        if kind == "probe_url":
+            versions.extend(documented_raw)
+        latest = max(versions, key=release_tuple, default="none")
         status = "❌" if prod_missing else ("⏳" if prod_pending else "✅")
         checked = {"github": f"{len(releases)} releases checked",
                    "latest_url": "latest release checked",
-                   "probe_url": "releases after the newest documented one checked"}[kind]
+                   "probe_url": "probed from the newest documented versions (up to three)"}[kind]
         lines += [f"### {status} {product['name']}: latest release `{latest}`", "", f"{head} · {checked}", ""]
         for r in prod_missing:
             days = (now - r.published).days

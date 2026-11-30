@@ -12,9 +12,17 @@ Sampling of a device's hardware counters during a benchmark.
 
 Benchmarking a converted model on real hardware says how fast it runs but not what it costs. The monitor here fills that gap: while the benchmark is running, it polls the power, RAM, CPU, DSP and thermal counters the device exposes over its shell, and reports their aggregates afterwards. It is used by the RVC4 benchmark, which also takes an idle baseline to compare against.
 
-## Classes
+## Classes {% id="device_monitors-Classes" %}
 
-### DeviceMonitor
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.device_monitors" scroll-to="device_monitors-Classes-DeviceMonitor" %}`DeviceMonitor`{% /link %} | Background sampler of a device's hardware counters. |
+
+### {% badge kind="class" %}class{% /badge %} `DeviceMonitor` {% id="device_monitors-Classes-DeviceMonitor" %}
+
+```python
+class DeviceMonitor
+```
 
 Background sampler of a device's hardware counters.
 
@@ -22,46 +30,64 @@ Reads the power, RAM, CPU, DSP and temperature counters over the device's shell 
 
 Doubles as a context manager: entering the `with` block starts the sampling thread and leaving it stops the thread.
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.device_monitors" scroll-to="device_monitors-Classes-DeviceMonitor-__init__" %}`__init__`{% /link %} | Initialize the monitor and probe the available counters. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.device_monitors" scroll-to="device_monitors-Classes-DeviceMonitor-get_idle_measurements" %}`get_idle_measurements`{% /link %} | Sample the counters while the device is idle. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.device_monitors" scroll-to="device_monitors-Classes-DeviceMonitor-get_stats" %}`get_stats`{% /link %} | Aggregate the samples collected so far. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.device_monitors" scroll-to="device_monitors-Classes-DeviceMonitor-start" %}`start`{% /link %} | Start the background sampling thread. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.device_monitors" scroll-to="device_monitors-Classes-DeviceMonitor-stop" %}`stop`{% /link %} | Stop the background sampling thread and wait for it to finish. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="device_monitors-Classes-DeviceMonitor-__init__" %}
 
 ```python
-def __init__(device_handler: DeviceHandler, interval: float = 0.5, model: Literal['4d', '4s', '4lite'] = '4lite'):
+def __init__(
+    device_handler: DeviceHandler,
+    interval: float = 0.5,
+    model: Literal['4d', '4s', '4lite'] = '4lite',
+)
 ```
 
 Initialize the monitor and probe the available counters.
 
 The probing happens right away: the hardware monitors and the DSP utility are looked for over the device shell. A hardware monitor that is missing is left out of the sampling, while the outcome of the DSP probe is only recorded.
 
-**Parameters**
+**Args**
 
-- `device_handler` (`DeviceHandler`): Handler used to run shell commands on the device.
-- `interval` (`float`): Delay in seconds between two samples.
-- `model` (`Literal['4d', '4s', '4lite']`): Device model being monitored. Recorded only.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `device_handler` | `DeviceHandler` | Handler used to run shell commands on the device. | _required_ |
+| `interval` | `float` | Delay in seconds between two samples. | `0.5` |
+| `model` | `Literal['4d', '4s', '4lite']` | Device model being monitored. Recorded only. | `'4lite'` |
 
-##### get_idle_measurements
+#### {% badge kind="function" %}method{% /badge %} `get_idle_measurements` {% id="device_monitors-Classes-DeviceMonitor-get_idle_measurements" %}
 
 ```python
-def get_idle_measurements(t: float = 5) -> dict[str, float | None]:
+def get_idle_measurements(t: float = 5) -> dict[str, float | None]
 ```
 
 Sample the counters while the device is idle.
 
 Gives the baseline the measurements taken under load are compared against.
 
-**Parameters**
+**Args**
 
-- `t` (`float`): How long to sample for, in seconds.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `t` | `float` | How long to sample for, in seconds. | `5` |
 
 **Returns**
 
-- `dict[str, float | None]`: The aggregated counters, each key prefixed with `idle_`.
+| Type | Description |
+| --- | --- |
+| `dict[str, float \| None]` | The aggregated counters, each key prefixed with `idle_`. |
 
-##### get_stats
+#### {% badge kind="function" %}method{% /badge %} `get_stats` {% id="device_monitors-Classes-DeviceMonitor-get_stats" %}
 
 ```python
-def get_stats(self) -> dict[str, float | None]:
+def get_stats() -> dict[str, float | None]
 ```
 
 Aggregate the samples collected so far.
@@ -70,22 +96,24 @@ The DSP frequency residencies and the DSP power collapse counter are summed, eve
 
 **Returns**
 
-- `dict[str, float | None]`: Mapping of counter name to its aggregate, with `None` for a counter that has no samples.
+| Type | Description |
+| --- | --- |
+| `dict[str, float \| None]` | Mapping of counter name to its aggregate, with `None` for a counter that has no samples. |
 
-##### start
+#### {% badge kind="function" %}method{% /badge %} `start` {% id="device_monitors-Classes-DeviceMonitor-start" %}
 
 ```python
-def start(self):
+def start()
 ```
 
 Start the background sampling thread.
 
 If the monitor is already running, this is a no-op.
 
-##### stop
+#### {% badge kind="function" %}method{% /badge %} `stop` {% id="device_monitors-Classes-DeviceMonitor-stop" %}
 
 ```python
-def stop(self):
+def stop()
 ```
 
 Stop the background sampling thread and wait for it to finish.

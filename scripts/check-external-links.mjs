@@ -114,18 +114,22 @@ async function resolveFiles(args) {
   return [...files];
 }
 
-// Remove fenced code blocks and inline code spans so URLs used as config
-// values or shell examples (not navigable links) aren't checked. This mirrors
-// the original checker, which only validated rendered link hrefs.
-const stripCode = (source) => {
-  return source.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+// Remove fenced code blocks, inline code spans and HTML comments so URLs used
+// as config values, shell examples or authoring notes (not navigable links)
+// aren't checked. This mirrors the original checker, which only validated
+// rendered link hrefs.
+const stripNonRendered = (source) => {
+  return source
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/`[^`\n]*`/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
 };
 
 // url -> Set(files it appears in)
 async function collectLinks(files) {
   const links = new Map();
   for (const file of files) {
-    const source = stripCode(await readFile(file, "utf8"));
+    const source = stripNonRendered(await readFile(file, "utf8"));
     const matches = source.match(URL_REGEX);
     if (!matches) continue;
     for (const match of matches) {

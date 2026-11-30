@@ -131,8 +131,6 @@ configure (Ubuntu: `libopencv-dev libudev-dev libusb-1.0-0-dev`, optionally
 `ninja-build`). A target that was not checked shows up as "incomplete" in the
 report.
 
-Unit tests: `python -m pytest tools/snippet_check/tests`.
-
 ## Notes
 
 - Snapshot wheels are not built for every `develop` commit. `resolve.py` walks

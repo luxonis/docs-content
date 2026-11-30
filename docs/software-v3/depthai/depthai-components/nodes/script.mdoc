@@ -9,7 +9,7 @@ tags=['rvc2','rvc4']
 
 Script node allows users to run **custom Python scripts on the device**. Due to the computational resource constraints,
 script node shouldn't be used for heavy computing (eg. image manipulation/CV), but for managing the flow
-of the pipeline (business logic). Example use cases would be controlling nodes like [ImageManip](article://software-v3.depthai.depthai-components.nodes.image_manip), [ColorCamera](article://software-v3.depthai.depthai-components.nodes.color_camera), [SpatialLocationCalculator](article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator),
+of the pipeline (business logic). Example use cases would be controlling nodes like [ImageManip](article://software-v3.depthai.depthai-components.nodes.image_manip), [Camera](article://software-v3.depthai.depthai-components.nodes.camera), [SpatialLocationCalculator](article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator),
 decoding [NeuralNetwork](article://software-v3.depthai.depthai-components.nodes.neural_network) results, or interfacing with GPIOs. 
 ## How to place it
 
@@ -43,7 +43,7 @@ auto script = pipeline.create<dai::node::Script>();
 {% depthai-node titles=["Script"] inputs=[{ "title": "input1" }, { "title": "input2" }, { "title": "..." }] outputs=[{ "title": "output1" }, { "title": "output2" }, { "title": "..." }] /%}
 
 
-Users can define as many inputs and outputs as they need. Inputs and outputs can be any [components_messages](article://software-v3.depthai.depthai-components.messages.message_group) type.
+Users can define as many inputs and outputs as they need. Inputs and outputs can be any [message](article://software-v3.depthai.depthai-components.messages) type.
 
 ## Usage
 
@@ -68,10 +68,11 @@ script.setScript("""
         b.setData(x_serial)
         node.io['out'].send(b)
 """)
-script.outputs['out'].link(xout.input)
+outQueue = script.outputs['out'].createOutputQueue()
 
 # ...
 # After initializing the device, enable log levels
+device = pipeline.getDefaultDevice()
 device.setLogLevel(dai.LogLevel.WARN)
 device.setLogOutputLevel(dai.LogLevel.WARN)
 
@@ -96,12 +97,13 @@ script->setScript(R"(
         b.setData(x_serial)
         node.io['out'].send(b)
 )");
-script->outputs["out"].link(xout->input);
+auto outQueue = script->outputs["out"].createOutputQueue();
 
 // ...
 // After initializing the device, enable log levels
-device.setLogLevel(dai::LogLevel.WARN);
-device.setLogOutputLevel(dai::LogLevel.WARN);
+auto device = pipeline.getDefaultDevice();
+device->setLogLevel(dai::LogLevel::WARN);
+device->setLogOutputLevel(dai::LogLevel::WARN);
 
 
 ```
@@ -142,6 +144,10 @@ GPIO.Edge: GPIO.RISING, GPIO.FALLING, GPIO.LEVEL_HIGH, GPIO.LEVEL_LOW
 
 ```
 
+On RVC4, the GPIO module has only `GPIO.setup`, `GPIO.release`, `GPIO.write`, `GPIO.read` and the enumerations. Interrupt and PWM functions are available on RVC2 only.
+
+On RVC4 with Luxonis OS 1.49.0 or later, the M8 connector driver holds the M8 lines, so `GPIO.setup` on an M8 line fails with `Device or resource busy`. Script node GPIO cannot use M8 pins in this release. Configure M8 pins with `oakctl device aux`, and drive M8 GPIO with libgpiod on the device, as {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" scroll-to="OAK4 M8 Control (1.49.0 and later)-Use a pin as GPIO" %}OAK4 M8 Control{% /link %} describes.
+
 Here's **an example** of toggling GPIO pin 40 inside Script node from the host. On [OAK-SoM-Pro](https://shop.luxonis.com/products/oak-som-pro),
 GPIO 40 drives FSYNC signal for both 4-lane cameras, and we have used the code below for this exact reason.
 
@@ -164,7 +170,8 @@ while True:
 ## Time synchronization
 
 
-Script node has access to both device (internal) clock and also synchronized host clock. Host clock is synchronized with device clock at below 2.5ms precision at 1σ, [Host clock syncing](article://software-v3.depthai.depthai-components.device).
+On RVC2, the Script node has access to both device (internal) clock and also synchronized host clock. Host clock is synchronized with device clock at below 2.5ms precision at 1σ, [Host clock syncing](article://software-v3.depthai.depthai-components.device).
+`Clock.nowHost()` and `Clock.offsetToHost()` are available on RVC2 only. On RVC4, the Script node has only `Clock.now()`, which returns the device clock.
 
 ```python
 
@@ -233,7 +240,7 @@ imgFrame = ImgFrame(300*300*3) # Buffer with 300x300x3 bytes
 "__main__", "_collections_abc", "_frozen_importlib", "_frozen_importlib_external",
 "_sitebuiltins", "abc", "codecs", "datetime", "encodings", "encodings.aliases",
 "encodings.ascii", "encodings.latin_1", "encodings.mbcs", "encodings.utf_8", "genericpath",
-"io", "os", "posixpath", "site", "stat", "threading", "types", "struct", "copyreg",
+"io", "os", "posixpath", "site", "stat", "types", "struct", "copyreg",
 "reprlib", "operator", "keyword", "heapq", "collections", "functools", "sre_constants",
 "sre_parse", "sre_compile", "enum", "re", "json", "json.decoder", "json.encoder",
 "json.scanner", "textwrap"
@@ -250,7 +257,7 @@ imgFrame = ImgFrame(300*300*3) # Buffer with 300x300x3 bytes
 "email.parser", "email.policy", "email.quoprimime", "email.utils", "string", "base64",
 "quopri", "random", "warnings", "bisect", "hashlib", "logging", "traceback", "linecache",
 "socket", "token", "tokenize", "weakref", "_weakrefset", "collections.abc", "selectors",
-"urllib", "urllib.parse", "calendar", "locale", "uu", "encodings.idna", "stringprep"
+"urllib", "urllib.parse", "calendar", "locale", "uu", "encodings.idna", "stringprep", "threading"
 
 
 ```
@@ -270,7 +277,7 @@ script.setProcessor(dai.ProcessorType.LEON_CSS)
 {% pp-content for="RVC4" %}
 
 Script node on the OAK4 is using the base python environment, which means that all modules and libraries that are available in the base python environment are also available in the script node. 
-To add additional modules or libraries, you can use the `pip` command in the base python environment. 
+The base python environment does not include `pip`, and its `site-packages` folder is read-only.
 
 {% /pp-content %}
 

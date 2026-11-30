@@ -18,7 +18,7 @@ On RVC4, `setAlphaScaling()` controls the rectification and undistortion scaling
 
 - `alphaScaling = 0` keeps only valid pixels in the rectified image, which crops more aggressively.
 - `alphaScaling = 1` retains all source image pixels, preserving more of the original field of view.
-- On some high-distortion lenses, or when rectification rotates the image, values below `0` can help remove remaining invalid edge regions.
+- Values below `0` currently have the same result as not setting alpha.
 
 #### Usage:
 ```python
@@ -27,7 +27,7 @@ stereo.setAlphaScaling(0.0)
 
 ### Extended Disparity
 
-Extended disparity mode allows detecting closer/nearer objects for the given baseline. This increases the maximum disparity search from 64 to 128, meaning the range is now: [0..127].
+Extended disparity mode allows detecting closer/nearer objects for the given baseline. This increases the maximum disparity from 63 to 126 pixels, meaning the range is now: [0..126].
 1. Computes disparity on the original size images (e.g. 1280x800).
 2. Computes disparity on 2x downscaled images (e.g. 640x400).
 3. Combines the two level disparities.
@@ -53,12 +53,16 @@ Left-Right Check or LR-Check is used to remove incorrectly calculated disparity 
 
 On RVC4, LR Check runs purely in software on CPU.
 
-**Left Right Check Threshold**: Maximum allowed disparity difference between pixels. Smaller values lead to sparser depth (more pixels invalidated).
+`algorithmControl.leftRightCheckThreshold` sets the allowed difference in **disparity**, measured in **whole disparity pixels**. The check compares a pixel's disparity with the disparity at the corresponding position in the opposite-direction map. It keeps the result only when the absolute difference is **strictly below** the threshold; otherwise, the output disparity is invalidated.
+
+For example, a threshold of `10` accepts differences below 10 disparity pixels. A difference of 10 pixels or more is rejected. The firmware converts the threshold to its internal 1/16-pixel representation automatically, so enter `10`, not `160`, for this setting.
+
+Lower thresholds make the check stricter and generally leave more pixels without valid depth.
 
 #### Usage:
 ```python
 stereo.initialConfig.algorithmControl.enableSwLeftRightCheck = True
-stereo.initialConfig.algorithmControl.leftRightCheckThreshold = 10  # Set threshold value
+stereo.initialConfig.algorithmControl.leftRightCheckThreshold = 10  # Accept disparity differences below 10 pixels
 ```
 
 **Note**: RVC4 has a different inner mechanism that basically performs the LR check functionality - this is the **Occlusion Confidence Weight** (see the Confidence Metrics section below). The occlusion confidence weight compares the difference in disparity from doing left to right and right to left search, which is essentially what LR check does.
@@ -66,7 +70,7 @@ stereo.initialConfig.algorithmControl.leftRightCheckThreshold = 10  # Set thresh
 
 ### Software Confidence
 Software Confidence filter takes disparity and confidence map (per-pixel 8‑bit confidence from the stereo hardware block) and applies a threshold value to filter out low-confidence pixels.
-This filtration is done on CPU and is applied after the hardware block generates the disparity. This filtering is performed on the CPU and is applied after the hardware block generates the disparity. 
+This filtering is performed on the CPU and is applied after the hardware block generates the disparity.
 When left–right (LR) check is enabled, both L→R and R→L disparities (with their corresponding confidence maps) are invalidated using the same threshold.
 
 **Values**:
@@ -197,7 +201,6 @@ It also helps with rectification "artifacts", especially when you have Wide FOV 
 
 #### Usage:
 ```python
-stereo.initialConfig.postProcessing.brightnessFilter.enable = True
 stereo.initialConfig.postProcessing.brightnessFilter.minBrightness = 0  # Minimum brightness threshold
 stereo.initialConfig.postProcessing.brightnessFilter.maxBrightness = 255  # Maximum brightness threshold
 ```
@@ -207,8 +210,8 @@ Threshold filter will filter out all depth pixels outside the configured min/max
 
 #### Usage:
 ```python
-stereo.initialConfig.postProcessing.thresholdFilter.minRange = 0  # Minimum depth in cm
-stereo.initialConfig.postProcessing.thresholdFilter.maxRange = 200  # Maximum depth in cm
+stereo.initialConfig.postProcessing.thresholdFilter.minRange = 0  # Minimum depth in mm
+stereo.initialConfig.postProcessing.thresholdFilter.maxRange = 2000  # Maximum depth in mm
 ```
 
 ### Decimation Filter
@@ -224,14 +227,13 @@ The order of the filters is important, as the output of one filter is the input 
 
 #### Usage:
 ```python
-config.postProcessing.filteringOrder = [
-    dai.RawStereoDepthConfig.PostProcessing.Filter.TEMPORAL,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.SPECKLE,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.SPATIAL,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.MEDIAN,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.DECIMATION
+stereo.initialConfig.postProcessing.filteringOrder = [
+    dai.StereoDepthConfig.PostProcessing.Filter.TEMPORAL,
+    dai.StereoDepthConfig.PostProcessing.Filter.SPECKLE,
+    dai.StereoDepthConfig.PostProcessing.Filter.SPATIAL,
+    dai.StereoDepthConfig.PostProcessing.Filter.MEDIAN,
+    dai.StereoDepthConfig.PostProcessing.Filter.DECIMATION
 ]
-stereo.initialConfig.set(config)
 ```
 
 ## Limitations
@@ -239,4 +241,5 @@ stereo.initialConfig.set(config)
 - **Median filter**: On RVC4, median filter is implemented in software (CPU) and only supports **3x3** or **5x5** kernel sizes. If 7x7 is requested, it is automatically downgraded to 5x5.
 - **Subpixel**: Fixed to 4 bits on RVC4 (cannot be changed to 3 or 5 bits).
 - **LR Check**: Runs purely in software on CPU (not hardware-accelerated like on RVC2).
+- **Input size**: 1280x800 inputs work. 1920x1080 inputs stop the node.
 

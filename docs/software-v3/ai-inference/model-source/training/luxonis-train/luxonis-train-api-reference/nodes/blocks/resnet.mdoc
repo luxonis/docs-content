@@ -10,66 +10,92 @@ Python API: `luxonis_train.nodes.blocks.resnet`
 
 The residual and bottleneck blocks of ResNet.
 
-## Classes
+## Classes {% id="resnet-Classes" %}
 
-### GenericResidualBlock
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-GenericResidualBlock" %}`GenericResidualBlock`{% /link %} | Residual block that adds a shortcut to the output of any block. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBlock" %}`ResNetBlock`{% /link %} | Basic ResNet block with two `3x3` convolutions. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBottleneck" %}`ResNetBottleneck`{% /link %} | ResNet bottleneck block of three convolutions. |
+
+### {% badge kind="class" %}class{% /badge %} `GenericResidualBlock` {% id="resnet-Classes-GenericResidualBlock" %}
+
+```python
+class GenericResidualBlock(nn.Module)
+```
 
 Residual block that adds a shortcut to the output of any block.
 
 The shortcut is `torch.nn.Identity` when `stride` is `1` and `in_channels` equals `expansion * hidden_channels`. Otherwise it is a `1x1` {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} with `stride`, a batch norm, and no activation. This projection maps the input to `expansion * hidden_channels` channels. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBlock" %}ResNetBlock{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBottleneck" %}ResNetBottleneck{% /link %} build on this class.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `block` | The residual branch. |
+| `final_relu` | `torch.nn.ReLU` or `torch.nn.Identity`. |
+| `shortcut` | The identity or the `1x1` projection. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-GenericResidualBlock-__init__" %}`__init__`{% /link %} | Store the branch and build the shortcut and the activation. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-GenericResidualBlock-forward" %}`forward`{% /link %} | Add the shortcut to the output of the branch. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="resnet-Classes-GenericResidualBlock-__init__" %}
 
 ```python
-def __init__(in_channels: int, hidden_channels: int, stride: int, expansion: int, final_relu: bool, block: nn.Module):
+def __init__(
+    in_channels: int,
+    hidden_channels: int,
+    stride: int,
+    expansion: int,
+    final_relu: bool,
+    block: nn.Module,
+)
 ```
 
 Store the branch and build the shortcut and the activation.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `hidden_channels` (`int`): The base width. The output has `expansion * hidden_channels` channels.
-- `stride` (`int`): The stride of the shortcut projection. The branch must reduce the size by the same factor.
-- `expansion` (`int`): The factor from `hidden_channels` to the number of output channels.
-- `final_relu` (`bool`): Whether a ReLU follows the sum.
-- `block` (`nn.Module`): The residual branch. Its output must have the shape of the shortcut output.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `hidden_channels` | `int` | The base width. The output has `expansion * hidden_channels` channels. | _required_ |
+| `stride` | `int` | The stride of the shortcut projection. The branch must reduce the size by the same factor. | _required_ |
+| `expansion` | `int` | The factor from `hidden_channels` to the number of output channels. | _required_ |
+| `final_relu` | `bool` | Whether a ReLU follows the sum. | _required_ |
+| `block` | `nn.Module` | The residual branch. Its output must have the shape of the shortcut output. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="resnet-Classes-GenericResidualBlock-forward" %}
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Add the shortcut to the output of the branch.
 
 The addition runs in place on the output of `block`.
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The input of shape `[B, in_channels, H, W]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The input of shape `[B, in_channels, H, W]`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The sum `block(x) + shortcut(x)`, after the ReLU when the constructor got `final_relu=True`. The shape is `[B, expansion * hidden_channels, H', W']`, where `stride` sets `H'` and `W'`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The sum `block(x) + shortcut(x)`, after the ReLU when the constructor got `final_relu=True`. The shape is `[B, expansion * hidden_channels, H', W']`, where `stride` sets `H'` and `W'`. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `ResNetBlock` {% id="resnet-Classes-ResNetBlock" %}
 
-##### block
-
-The residual branch.
-
-##### final_relu
-
-`torch.nn.ReLU` or `torch.nn.Identity`.
-
-##### shortcut
-
-The identity or the `1x1` projection.
-
-### ResNetBlock
+```python
+class ResNetBlock(GenericResidualBlock)
+```
 
 Basic ResNet block with two `3x3` convolutions.
 
@@ -88,26 +114,43 @@ torch.Size([1, 16, 4, 4])
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBlock-__init__" %}`__init__`{% /link %} | Build the residual branch of the block. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="resnet-Classes-ResNetBlock-__init__" %}
 
 ```python
-def __init__(in_channels: int, hidden_channels: int, stride: int = 1, expansion: int = 1, final_relu: bool = True, droppath_prob: float = 0.0):
+def __init__(
+    in_channels: int,
+    hidden_channels: int,
+    stride: int = 1,
+    expansion: int = 1,
+    final_relu: bool = True,
+    droppath_prob: float = 0.0,
+)
 ```
 
 Build the residual branch of the block.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `hidden_channels` (`int`): The number of output channels.
-- `stride` (`int`): The stride of the first convolution and of the shortcut.
-- `expansion` (`int`): The factor of the shortcut channels. The branch always gives `hidden_channels` channels, so only `1` works. With a value above `1`, `forward` raises `RuntimeError`.
-- `final_relu` (`bool`): Whether a ReLU follows the sum.
-- `droppath_prob` (`float`): The drop probability of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %} at the end of the branch.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `hidden_channels` | `int` | The number of output channels. | _required_ |
+| `stride` | `int` | The stride of the first convolution and of the shortcut. | `1` |
+| `expansion` | `int` | The factor of the shortcut channels. The branch always gives `hidden_channels` channels, so only `1` works. With a value above `1`, `forward` raises `RuntimeError`. | `1` |
+| `final_relu` | `bool` | Whether a ReLU follows the sum. | `True` |
+| `droppath_prob` | `float` | The drop probability of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %} at the end of the branch. | `0.0` |
 
-### ResNetBottleneck
+### {% badge kind="class" %}class{% /badge %} `ResNetBottleneck` {% id="resnet-Classes-ResNetBottleneck" %}
+
+```python
+class ResNetBottleneck(GenericResidualBlock)
+```
 
 ResNet bottleneck block of three convolutions.
 
@@ -123,21 +166,34 @@ torch.Size([1, 32, 4, 4])
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.resnet" scroll-to="resnet-Classes-ResNetBottleneck-__init__" %}`__init__`{% /link %} | Build the residual branch of the block. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="resnet-Classes-ResNetBottleneck-__init__" %}
 
 ```python
-def __init__(in_channels: int, hidden_channels: int, stride: int = 1, expansion: int = 4, final_relu: bool = True, droppath_prob: float = 0.0):
+def __init__(
+    in_channels: int,
+    hidden_channels: int,
+    stride: int = 1,
+    expansion: int = 4,
+    final_relu: bool = True,
+    droppath_prob: float = 0.0,
+)
 ```
 
 Build the residual branch of the block.
 
-**Parameters**
+**Args**
 
-- `in_channels` (`int`): The number of input channels.
-- `hidden_channels` (`int`): The number of channels of the `1x1` reduction and of the `3x3` convolution.
-- `stride` (`int`): The stride of the `3x3` convolution and of the shortcut.
-- `expansion` (`int`): The output has `expansion * hidden_channels` channels.
-- `final_relu` (`bool`): Whether a ReLU follows the sum.
-- `droppath_prob` (`float`): The drop probability of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %} at the end of the branch.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `in_channels` | `int` | The number of input channels. | _required_ |
+| `hidden_channels` | `int` | The number of channels of the `1x1` reduction and of the `3x3` convolution. | _required_ |
+| `stride` | `int` | The stride of the `3x3` convolution and of the shortcut. | `1` |
+| `expansion` | `int` | The output has `expansion * hidden_channels` channels. | `4` |
+| `final_relu` | `bool` | Whether a ReLU follows the sum. | `True` |
+| `droppath_prob` | `float` | The drop probability of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %} at the end of the branch. | `0.0` |

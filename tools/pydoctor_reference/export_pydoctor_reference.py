@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
-from urllib.parse import quote
 
 try:
     from pydoctor import astutils, driver, epydoc2stan, model, options
@@ -31,13 +30,27 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
     from pydoctor import model as pydoctor_model
 
 DEFAULT_SIDEBAR_NAME = "API Reference"
+SIGNATURE_MAX_WIDTH = 88
 SECTION_RANKS = {
     "Classes": 0,
     "Functions": 1,
     "Methods": 1,
     "Attributes": 2,
+    "Module Attributes": 2,
     "Members": 3,
 }
+# Inside a class, Ultralytics-style summary tables lead with data members.
+CLASS_SECTION_RANKS = {
+    "Attributes": 0,
+    "Properties": 1,
+    "Methods": 2,
+}
+FIELD_TABLE_TITLES = {
+    "Parameters": "Args",
+    "Keyword Parameters": "Keyword Args",
+}
+TYPE_ONLY_FIELD_HEADINGS = {"Returns", "Return", "Yields", "Raises"}
+ARGUMENT_FIELD_HEADINGS = {"Parameters", "Keyword Parameters"}
 
 
 @dataclass(frozen=True)
@@ -817,23 +830,66 @@ def render_member_sections(
     *,
     heading_level: int,
 ) -> list[str]:
-    sections: list[str] = []
+    """Render the members of a module or class.
+
+    Module members are grouped under headings (``## Classes``) with a summary
+    table followed by one section per member.  Class members are summarised in
+    bold-labelled tables and their sections follow directly at
+    ``heading_level``, matching the Ultralytics reference layout.
+    """
+    assert model is not None
     members = list(iter_page_members(owner, page_obj, page_lookup, page_members))
-    for heading, heading_members in group_page_members(owner, members):
-        sections.extend([f"{'#' * heading_level} {heading}", ""])
-        for member in heading_members:
-            sections.extend(
-                render_member_section(
-                    member,
-                    page_obj,
-                    page_lookup,
-                    page_members,
-                    current_page,
-                    config,
-                    reporter,
-                    heading_level=heading_level + 1,
-                )
-            )
+    groups = group_page_members(owner, members)
+    owner_is_class = isinstance(owner, model.Class)
+
+    def summary(group_members: list[pydoctor_model.Documentable]) -> str:
+        return render_member_summary_table(
+            group_members,
+            page_obj,
+            page_lookup,
+            current_page,
+            config,
+            reporter,
+        )
+
+    def detail(member: pydoctor_model.Documentable, level: int) -> list[str]:
+        return render_member_section(
+            member,
+            page_obj,
+            page_lookup,
+            page_members,
+            current_page,
+            config,
+            reporter,
+            heading_level=level,
+        )
+
+    sections: list[str] = []
+    if owner_is_class:
+        for heading, group_members in groups:
+            sections.extend([f"**{heading}**", "", summary(group_members), ""])
+        for _, group_members in groups:
+            for member in group_members:
+                if not is_table_only_member(member):
+                    sections.extend(detail(member, heading_level))
+        return sections
+
+    for heading, group_members in groups:
+        anchor = build_heading_id(
+            page_title(page_obj, config),
+            *heading_path_for_object(page_obj, owner, page_lookup),
+            heading,
+        )
+        sections.extend(
+            [
+                f"{'#' * heading_level} {heading}{heading_anchor(anchor)}",
+                "",
+                summary(group_members),
+                "",
+            ]
+        )
+        for member in group_members:
+            sections.extend(detail(member, heading_level + 1))
     return sections
 
 
@@ -849,15 +905,21 @@ def render_member_section(
     heading_level: int,
 ) -> list[str]:
     sections = [
-        f"{'#' * heading_level} {member.name}",
+        member_heading_markdown(
+            member,
+            heading_level,
+            anchor=scroll_id_for_object(page_obj, member, page_lookup, config),
+        ),
         "",
     ]
 
-    member_signature = render_signature(
-        member,
+    signature = (
+        signature_text(member)
+        or class_signature_text(member)
+        or attribute_signature_text(member)
     )
-    if member_signature:
-        sections.extend([member_signature, ""])
+    if signature:
+        sections.extend([f"```python\n{signature}\n```", ""])
 
     sections.extend(
         [
@@ -869,6 +931,9 @@ def render_member_section(
                 config,
                 reporter,
                 current_heading_level=heading_level,
+                parameter_defaults=signature_parameter_defaults(
+                    signature_text(member)
+                ),
             ),
             "",
         ]
@@ -886,6 +951,168 @@ def render_member_section(
         )
     )
     return sections
+
+
+def member_heading_markdown(
+    member: pydoctor_model.Documentable,
+    heading_level: int,
+    *,
+    anchor: str = "",
+) -> str:
+    """Return ``### {% badge kind="function" %}method{% /badge %} `name` ``.
+
+    ``anchor`` pins the heading id to the target that generated links use;
+    without it the runtime would derive a flat id from the heading text.
+    """
+    label = member_kind_label(member)
+    badge = f'{{% badge kind="{badge_kind(label)}" %}}{label}{{% /badge %}}'
+    return (
+        f"{'#' * heading_level} {badge} {inline_code(member.name)}"
+        f"{heading_anchor(anchor)}"
+    )
+
+
+def badge_kind(label: str) -> str:
+    """Map a member kind label to its badge colour group."""
+    if label in {"class", "exception"}:
+        return "class"
+    if label.endswith(("function", "method")):
+        return "function"
+    return "data"
+
+
+# pydoctor kinds collapsed into one badge label; others use their own name.
+KIND_LABEL_ALIASES = {
+    "INSTANCE_VARIABLE": "attribute",
+    "CLASS_VARIABLE": "attribute",
+    "SCHEMA_FIELD": "attribute",
+    "INTERFACE": "class",
+}
+
+
+def member_kind_label(obj: pydoctor_model.Documentable) -> str:
+    """Badge label such as ``class``, ``method``, ``property`` or ``constant``."""
+    assert model is not None
+    kind_name = getattr(getattr(obj, "kind", None), "name", None)
+    if isinstance(kind_name, str) and kind_name:
+        return KIND_LABEL_ALIASES.get(kind_name, kind_name.lower().replace("_", " "))
+    if isinstance(obj, model.Class):
+        return "class"
+    if isinstance(obj, model.Function):
+        return "method" if isinstance(obj.parent, model.Class) else "function"
+    if isinstance(obj, model.Attribute):
+        return "attribute"
+    return "member"
+
+
+def is_property(obj: pydoctor_model.Documentable) -> bool:
+    return getattr(getattr(obj, "kind", None), "name", "") == "PROPERTY"
+
+
+def is_table_only_member(obj: pydoctor_model.Documentable) -> bool:
+    """Whether a class attribute is fully described by its summary table row.
+
+    Plain class/instance attributes with a one-paragraph docstring render only
+    as an Attributes table row; anything richer keeps its own section.
+    """
+    assert model is not None
+    if not isinstance(obj, model.Attribute) or is_property(obj):
+        return False
+    if not isinstance(obj.parent, model.Class):
+        return False
+    docstring = (obj.docstring or "").strip()
+    return not any(marker in docstring for marker in ("\n\n", "```", "::", ">>>"))
+
+
+def render_member_summary_table(
+    members: list[pydoctor_model.Documentable],
+    page_obj: pydoctor_model.Documentable,
+    page_lookup: dict[str, PageTarget],
+    current_page: PurePosixPath,
+    config: ExportConfig,
+    reporter: IssueReporter,
+) -> str:
+    """Render a ``Name | [Type |] Description`` table linking to each member."""
+    rows: list[tuple[str, str, str]] = []
+    for member in members:
+        name = inline_code(member.name)
+        if not is_table_only_member(member):
+            target = page_lookup.get(member.fullName())
+            name = render_internal_link(
+                text=name,
+                article_path=(
+                    target.article_path
+                    if target is not None
+                    else article_path_for_object(page_obj, config)
+                ),
+                scroll_to=scroll_id_for_object(page_obj, member, page_lookup, config),
+            )
+        description = render_markdown(
+            member,
+            page_obj,
+            page_lookup,
+            current_page,
+            config,
+            reporter,
+            current_heading_level=6,
+        )
+        if is_table_only_member(member):
+            cell = table_cell_from_blocks(split_markdown_blocks(description))
+        else:
+            cell = summary_cell(description)
+        annotation, field_description = split_annotated(
+            getattr(member, "annotation", None)
+        )
+        if not cell and field_description:
+            cell = escape_table_cell(" ".join(field_description.split()))
+        type_cell = escape_table_cell(inline_code(annotation)) if annotation else ""
+        rows.append((name, type_cell, cell or ""))
+
+    if any(type_cell for _, type_cell, _ in rows):
+        return markdown_table(
+            ["Name", "Type", "Description"],
+            [list(row) for row in rows],
+        )
+    return markdown_table(
+        ["Name", "Description"],
+        [[name, description] for name, _, description in rows],
+    )
+
+
+def markdown_table(header: list[str], rows: list[list[str]]) -> str:
+    lines = [
+        "| " + " | ".join(header) + " |",
+        "| " + " | ".join(["---"] * len(header)) + " |",
+    ]
+    for row in rows:
+        lines.append("| " + " | ".join(row) + " |")
+    return "\n".join(lines)
+
+
+def split_markdown_blocks(markdown: str) -> list[str]:
+    return [block for block in re.split(r"\n{2,}", markdown.strip()) if block]
+
+
+def is_simple_block(block: str) -> bool:
+    """Whether a rendered block can live inside a single table cell."""
+    stripped = block.lstrip()
+    if re.match(r"\{%(?!\s*/?link\b)", stripped):
+        return False  # block-level tag such as an alert
+    return not (stripped.startswith(("```", "|", "#", ">")) or is_list_block(stripped))
+
+
+def table_cell_from_blocks(blocks: list[str]) -> str | None:
+    if not all(is_simple_block(block) for block in blocks):
+        return None
+    return escape_table_cell(" ".join(" ".join(blocks).split()))
+
+
+def summary_cell(markdown: str) -> str:
+    """First paragraph of a member description, flattened for a table cell."""
+    blocks = split_markdown_blocks(markdown)
+    if not blocks or not is_simple_block(blocks[0]):
+        return ""
+    return table_cell_from_blocks(blocks[:1]) or ""
 
 
 def member_sort_key(obj: pydoctor_model.Documentable) -> tuple[int, str, str]:
@@ -907,14 +1134,16 @@ def group_page_members(
     page_obj: pydoctor_model.Documentable,
     members: list[pydoctor_model.Documentable],
 ) -> list[tuple[str, list[pydoctor_model.Documentable]]]:
+    assert model is not None
     groups: dict[str, list[pydoctor_model.Documentable]] = defaultdict(list)
     for member in members:
         groups[member_heading(page_obj, member)].append(member)
 
+    ranks = CLASS_SECTION_RANKS if isinstance(page_obj, model.Class) else SECTION_RANKS
     ordered_headings = sorted(
         groups,
         key=lambda heading: (
-            section_rank(heading),
+            ranks.get(heading, 99),
             heading.lower(),
         ),
     )
@@ -933,7 +1162,11 @@ def member_heading(
             return "Methods"
         return "Functions"
     if isinstance(member, model.Attribute):
-        return "Attributes"
+        if isinstance(owner, model.Class):
+            return "Properties" if is_property(member) else "Attributes"
+        # Distinguish module-level attributes from the "Attributes" section
+        # rendered under each class on the same page.
+        return "Module Attributes"
     return "Members"
 
 
@@ -942,6 +1175,13 @@ def section_rank(heading: str) -> int:
 
 
 def render_signature(
+    obj: pydoctor_model.Documentable,
+) -> str:
+    signature = signature_text(obj)
+    return f"```python\n{signature}\n```" if signature else ""
+
+
+def signature_text(
     obj: pydoctor_model.Documentable,
 ) -> str:
     assert epydoc2stan is not None
@@ -958,13 +1198,172 @@ def render_signature(
     if not signature:
         return ""
 
-    signature = format_function_signature(
+    return format_function_signature(
         name=obj.name,
         full_name=obj.fullName(),
         signature=signature,
     )
 
-    return f"```python\n{signature}\n```"
+
+def class_signature_text(
+    obj: pydoctor_model.Documentable,
+) -> str:
+    """Render ``class Name(Base, ...)`` for a class."""
+    assert model is not None
+    if not isinstance(obj, model.Class):
+        return ""
+
+    bases: list[str] = []
+    for base in getattr(obj, "rawbases", None) or getattr(obj, "bases", None) or []:
+        if isinstance(base, tuple):
+            base = base[0]
+        if isinstance(base, ast.AST):
+            base = unparse_expression(base)
+        if isinstance(base, str) and base and base not in {"object", "builtins.object"}:
+            bases.append(base)
+    return format_class_signature(obj.name, bases)
+
+
+def format_class_signature(name: str, bases: list[str]) -> str:
+    if not bases:
+        return f"class {name}"
+    return wrap_bracketed(f"class {name}({', '.join(bases)})")
+
+
+def attribute_signature_text(
+    obj: pydoctor_model.Documentable,
+) -> str:
+    """Render ``name: annotation = value`` for an attribute when known."""
+    assert model is not None
+    if not isinstance(obj, model.Attribute):
+        return ""
+
+    annotation, _ = split_annotated(getattr(obj, "annotation", None))
+    value = None if is_property(obj) else unparse_expression(getattr(obj, "value", None))
+    return format_attribute_signature(obj.name, annotation, value)
+
+
+def format_attribute_signature(
+    name: str,
+    annotation: str | None,
+    value: str | None,
+) -> str:
+    if not annotation and not value:
+        return ""
+
+    declaration = name
+    if annotation:
+        declaration = f"{declaration}: {annotation}"
+    if not value:
+        return declaration
+
+    rendered = wrap_bracketed(f"{declaration} = {value}", search_from=len(declaration))
+    # Large literals (lookup tables, long strings) add noise rather than
+    # information; keep the declaration and elide the value.
+    if rendered.count("\n") > 12:
+        return f"{declaration} = ..."
+    return rendered
+
+
+def signature_parameter_defaults(signature: str) -> dict[str, str | None] | None:
+    """Map each parameter of a ``def`` signature to its default.
+
+    ``None`` marks a required parameter and ``""`` a variadic one.  Returns
+    ``None`` when the text is not a function signature.
+    """
+    if not signature:
+        return None
+    open_index = signature.find("(")
+    if open_index < 0:
+        return None
+    close_index = matching_bracket_index(signature, open_index)
+    if close_index is None:
+        return None
+
+    defaults: dict[str, str | None] = {}
+    for item in split_top_level(signature[open_index + 1 : close_index]):
+        if item in {"/", "*"}:
+            continue
+        if item.startswith("*"):
+            defaults[item.lstrip("*").split(":")[0].strip()] = ""
+            continue
+        equals = top_level_assignment_index(item)
+        head = item if equals is None else item[:equals]
+        name = head.split(":")[0].strip()
+        defaults[name] = None if equals is None else item[equals + 1 :].strip()
+    return defaults
+
+
+def top_level_assignment_index(code: str) -> int | None:
+    depth = 0
+    quote: str | None = None
+    index = 0
+    while index < len(code):
+        char = code[index]
+        if quote:
+            if char == "\\":
+                index += 1
+            elif char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif (
+            char == "="
+            and depth == 0
+            and code[index + 1 : index + 2] != "="
+            and code[index - 1 : index] not in {"=", "!", "<", ">"}
+        ):
+            return index
+        index += 1
+    return None
+
+
+def split_annotated(node: object) -> tuple[str, str]:
+    """Return ``(type, description)`` for an attribute annotation.
+
+    ``Annotated[T, Field(description="...")]`` (pydantic models) is shown as
+    ``T``; the metadata's ``description`` is returned for use when the
+    attribute has no docstring of its own.
+    """
+    if not isinstance(node, ast.Subscript):
+        return unparse_expression(node), ""
+    target = unparse_expression(node.value)
+    if target.rsplit(".", 1)[-1] != "Annotated" or not isinstance(node.slice, ast.Tuple):
+        return unparse_expression(node), ""
+    elements = node.slice.elts
+    if not elements:
+        return unparse_expression(node), ""
+    description = ""
+    for metadata in elements[1:]:
+        if not isinstance(metadata, ast.Call):
+            continue
+        for keyword in metadata.keywords:
+            if (
+                keyword.arg == "description"
+                and isinstance(keyword.value, ast.Constant)
+                and isinstance(keyword.value.value, str)
+            ):
+                description = keyword.value.value
+    return unparse_expression(elements[0]), description
+
+
+def unparse_expression(node: object) -> str:
+    if not isinstance(node, ast.AST):
+        return ""
+    try:
+        return ast.unparse(node)
+    except Exception:  # pragma: no cover - defensive against odd ASTs
+        return ""
+
+
+def inline_code(text: str) -> str:
+    fence = "``" if "`" in text else "`"
+    padding = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{padding}{text}{padding}{fence}"
 
 
 def render_markdown(
@@ -976,6 +1375,7 @@ def render_markdown(
     reporter: IssueReporter,
     *,
     current_heading_level: int,
+    parameter_defaults: dict[str, str | None] | None = None,
 ) -> str:
     assert epydoc2stan is not None
     rendered_html = restore_code_block_languages(
@@ -998,6 +1398,7 @@ def render_markdown(
         ),
         current_heading_path=heading_path_for_object(page_obj, obj, page_lookup),
         current_heading_level=current_heading_level,
+        parameter_defaults=parameter_defaults,
     )
 
     reporter.report_unresolved_targets(
@@ -1147,7 +1548,23 @@ def article_path_for_object(
 
 
 def build_heading_id(*titles: str) -> str:
-    return "-".join(quote(title, safe="") for title in titles if title)
+    """Build a heading anchor from its title path, e.g. ``mod-Classes-Foo-run``.
+
+    Only ``[A-Za-z0-9_.-]`` is kept: the runtime appends the id to links with
+    ``encodeURIComponent`` and matches the raw hash against the DOM id, so any
+    character that encoding changes would make the link miss its heading.
+    """
+    slugs = (heading_id_slug(title) for title in titles if title)
+    return "-".join(slug for slug in slugs if slug)
+
+
+def heading_id_slug(title: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "-", title).strip("-")
+
+
+def heading_anchor(anchor_id: str) -> str:
+    """Markdoc annotation that pins a heading's id to ``anchor_id``."""
+    return f' {{% id="{escape_markdoc_attr(anchor_id)}" %}}' if anchor_id else ""
 
 
 def heading_path_for_object(
@@ -1167,6 +1584,12 @@ def heading_path_for_object(
         return (member_heading(page_obj, obj), obj.name)
     if parent_target.rel_path != obj_target.rel_path:
         return (member_heading(page_obj, obj), obj.name)
+    assert model is not None
+    if is_table_only_member(obj):
+        # Rendered as a table row only: link to the owning class instead.
+        return heading_path_for_object(page_obj, parent, page_lookup)
+    if isinstance(parent, model.Class):
+        return (*heading_path_for_object(page_obj, parent, page_lookup), obj.name)
     return (
         *heading_path_for_object(page_obj, parent, page_lookup),
         member_heading(parent, obj),
@@ -1216,8 +1639,8 @@ def format_function_signature(*, name: str, full_name: str, signature: str) -> s
 
     if "." in full_name:
         signature = re.sub(
-            rf"^{re.escape(name)}\((self|cls),\s*",
-            f"{name}(",
+            rf"^{re.escape(name)}\((self|cls)(,\s*|\))",
+            lambda match: f"{name}(" + (")" if match.group(2) == ")" else ""),
             signature,
         )
 
@@ -1226,9 +1649,93 @@ def format_function_signature(*, name: str, full_name: str, signature: str) -> s
     else:
         rendered = f"def {signature}"
 
-    if not rendered.endswith(":"):
-        rendered = f"{rendered}:"
-    return rendered
+    return wrap_bracketed(rendered.removesuffix(":"))
+
+
+def wrap_bracketed(
+    code: str,
+    *,
+    search_from: int = 0,
+    max_width: int = SIGNATURE_MAX_WIDTH,
+) -> str:
+    """Put each top-level item of the first bracket pair on its own line.
+
+    Mirrors Black's "magic trailing comma" layout so long signatures and
+    literals stay readable instead of scrolling horizontally.
+    """
+    if len(code) <= max_width:
+        return code
+
+    open_index = next(
+        (i for i in range(search_from, len(code)) if code[i] in "([{"), None
+    )
+    if open_index is None:
+        return code
+    close_index = matching_bracket_index(code, open_index)
+    if close_index is None:
+        return code
+
+    items = split_top_level(code[open_index + 1 : close_index])
+    if not items:
+        return code
+
+    body = "".join(f"    {item},\n" for item in items)
+    return f"{code[: open_index + 1]}\n{body}{code[close_index:]}"
+
+
+BRACKET_PAIRS = {"(": ")", "[": "]", "{": "}"}
+
+
+def matching_bracket_index(code: str, open_index: int) -> int | None:
+    stack: list[str] = []
+    quote: str | None = None
+    index = open_index
+    while index < len(code):
+        char = code[index]
+        if quote:
+            if char == "\\":
+                index += 1
+            elif char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        elif char in BRACKET_PAIRS:
+            stack.append(BRACKET_PAIRS[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+            if not stack:
+                return index
+        index += 1
+    return None
+
+
+def split_top_level(code: str) -> list[str]:
+    items: list[str] = []
+    depth = 0
+    quote: str | None = None
+    start = 0
+    index = 0
+    while index < len(code):
+        char = code[index]
+        if quote:
+            if char == "\\":
+                index += 1
+            elif char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        elif char == "," and depth == 0:
+            items.append(code[start:index].strip())
+            start = index + 1
+        index += 1
+    tail = code[start:].strip()
+    if tail:
+        items.append(tail)
+    return items
 
 
 def escape_toml_string(value: str) -> str:
@@ -1309,7 +1816,9 @@ class MarkdownRenderer:
         current_article_path: str,
         current_heading_path: tuple[str, ...],
         current_heading_level: int,
+        parameter_defaults: dict[str, str | None] | None = None,
     ) -> None:
+        self.parameter_defaults = parameter_defaults
         self.page_lookup = page_lookup
         self.current_page_title = current_page_title
         self.current_article_path = current_article_path
@@ -1317,6 +1826,9 @@ class MarkdownRenderer:
         self.current_heading_level = current_heading_level
         self.unresolved_targets: list[str] = []
         self.docstring_heading_targets: dict[str, str] = {}
+        # (level, title) of the docstring headings rendered so far, mirroring
+        # index_docstring_headings so each heading gets the id links target.
+        self.rendered_heading_stack: list[tuple[int, str]] = []
 
     def render(self, source: str) -> RenderResult:
         parser = HtmlTreeBuilder()
@@ -1346,6 +1858,8 @@ class MarkdownRenderer:
                     continue
                 if node.tag in {"h2", "h3", "h4"}:
                     title = normalize_text(self.plain_text(node.children))
+                    if not title:
+                        continue
                     level = min(
                         4, max(2, self.current_heading_level + int(node.tag[1]) - 1)
                     )
@@ -1449,7 +1963,16 @@ class MarkdownRenderer:
             if not title:
                 return []
             level = min(4, max(2, heading_base + int(tag[1]) - 1))
-            return [f"{'#' * level} {title}"]
+            stack = self.rendered_heading_stack
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            stack.append((level, title))
+            anchor = build_heading_id(
+                self.current_page_title,
+                *self.current_heading_path,
+                *(text for _, text in stack),
+            )
+            return [f"{'#' * level} {title}{heading_anchor(anchor)}"]
 
         if tag == "pre":
             return [render_code_block(node)]
@@ -1763,6 +2286,10 @@ class MarkdownRenderer:
             return []
 
         heading = normalize_text(self.plain_text(rows[0].children))
+        table = self.render_field_rows_as_table(rows[1:], heading, heading_base)
+        if table is not None:
+            return table
+
         items: list[str] = []
         for row in rows[1:]:
             cells = html_cells(row)
@@ -1792,7 +2319,90 @@ class MarkdownRenderer:
 
         if not heading or not items:
             return items
-        return [f"**{heading}**", "\n".join(items)]
+        return [f"**{FIELD_TABLE_TITLES.get(heading, heading)}**", "\n".join(items)]
+
+    def render_field_rows_as_table(
+        self,
+        rows: list[HtmlElementNode],
+        heading: str,
+        heading_base: int,
+    ) -> list[str] | None:
+        """Render a docstring field list as an Ultralytics-style table.
+
+        Returns ``None`` when a description cannot fit in a table cell (lists,
+        code blocks), in which case the caller falls back to a bullet list.
+        """
+        entries: list[tuple[str, str, str]] = []
+        for row in rows:
+            cells = html_cells(row)
+            if not cells:
+                continue
+            if len(cells) == 1:
+                label, type_text = "", ""
+                description_cell = cells[0]
+            else:
+                label, type_text = field_label_and_type(cells[0], heading)
+                description_cell = cells[1]
+            description = table_cell_from_blocks(
+                self.render_blocks(
+                    description_cell.children, heading_base=heading_base
+                )
+            )
+            if description is None:
+                return None
+            entries.append(
+                (label.strip("`"), type_text.strip("`"), description)
+            )
+
+        if not heading or not entries:
+            return None
+        title = f"**{FIELD_TABLE_TITLES.get(heading, heading)}**"
+
+        def code(text: str) -> str:
+            return escape_table_cell(inline_code(text)) if text else ""
+
+        if heading in TYPE_ONLY_FIELD_HEADINGS:
+            rows_out = [
+                [code(type_text or label), description]
+                for label, type_text, description in entries
+            ]
+            return [title, markdown_table(["Type", "Description"], rows_out)]
+
+        if heading in ARGUMENT_FIELD_HEADINGS and self.parameter_defaults is not None:
+            defaults = self.parameter_defaults
+            rows_out = []
+            for label, type_text, description in entries:
+                name = label.lstrip("*")
+                if name not in defaults:
+                    default = ""
+                elif defaults[name] is None:
+                    default = "_required_"
+                else:
+                    default = code(defaults[name] or "")
+                rows_out.append([code(label), code(type_text), description, default])
+            return [
+                title,
+                markdown_table(["Name", "Type", "Description", "Default"], rows_out),
+            ]
+
+        if any(type_text for _, type_text, _ in entries):
+            return [
+                title,
+                markdown_table(
+                    ["Name", "Type", "Description"],
+                    [
+                        [code(label), code(type_text), description]
+                        for label, type_text, description in entries
+                    ],
+                ),
+            ]
+        return [
+            title,
+            markdown_table(
+                ["Name", "Description"],
+                [[code(label), description] for label, _, description in entries],
+            ),
+        ]
 
     def render_generic_table(
         self,
@@ -1904,6 +2514,7 @@ def render_docstring_html(
     current_article_path: str,
     current_heading_path: tuple[str, ...] = (),
     current_heading_level: int,
+    parameter_defaults: dict[str, str | None] | None = None,
 ) -> RenderResult:
     renderer = MarkdownRenderer(
         page_lookup=page_lookup,
@@ -1911,6 +2522,7 @@ def render_docstring_html(
         current_article_path=current_article_path,
         current_heading_path=current_heading_path,
         current_heading_level=current_heading_level,
+        parameter_defaults=parameter_defaults,
     )
     return renderer.render(source)
 

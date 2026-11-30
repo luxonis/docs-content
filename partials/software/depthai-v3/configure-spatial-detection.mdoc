@@ -2,9 +2,9 @@
 
 The pipeline of the SpatialDetectionNetwork node is described in the schema below:
 
-{% img src="software/depthai/nodes/spatial_detection_pipeline.excalidraw.png" /%}
+{% img src="software/depthai/nodes/spatial_detection_pipeline.excalidraw.png" alt="SpatialDetectionNetwork pipeline diagram" /%}
 
-Spatial Detection node is essentially just an abstraction of the Detection Network ({% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} and the {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}.
+Spatial Detection node is essentially just an abstraction of the Detection Network ({% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %}) and the {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}.
 
 It works by linking the bounding boxes of each detected object to the spatial location calculator. The process goes as follows:
 
@@ -24,7 +24,7 @@ The bounding box from the network is sent to SpatialLocationCalculator and is sc
 {% accordion-item title="Calculation of spatials" %}
 
 - **X** and **Y** coordinates are taken from the bounding box center. They are calculated based of the offset from the center of the frame and the depth at that point.
-- For depth (**Z**), each pixel inside the scaled bounding box (**ROI**) is taken into account. This gives us a set of depth values, which are then averaged to get the final depth value.
+- For depth (**Z**), pixels inside the scaled bounding box (**ROI**) are sampled with the step size set by `setSpatialCalculationStepSize`. By default the step is 1 pixel for Average, Min and Max, and 2 pixels for Mode and Median. This gives us a set of depth values, which are then combined with the selected method (Median by default) to get the final depth value.
 
 ### Averaging methods
 
@@ -43,7 +43,7 @@ Default method is **Median**.
 
 Most mistakes stem from incorrect bounding box overlap. The scaled bounding box may include parts of the background, which can skew the depth calculation.
 
-- Thin objects (like a pole) may will have inaccurate spatials since only a small portion of the bounding box actually lies on the detected object. In such cases, it is best to use a smaller `BoundingBoxScaleFactor` if possible.
+- Thin objects (like a pole) may have inaccurate spatials since only a small portion of the bounding box actually lies on the detected object. In such cases, it is best to use a smaller `BoundingBoxScaleFactor` if possible.
 - Objects with holes - hoops, rings, etc. To get the correct depth, the bounding box should include the entire object. Instead of median depth, use **MIN** depth method to exclude the background from calculation. Alternatively a **depth threshold** can be set to ignore the background in static environment.
 
-{% img src="software/depthai/nodes/BBox-scaling.webp" /%}
+{% img src="software/depthai/nodes/BBox-scaling.webp" alt="Bounding box scaling for spatial depth diagram" /%}

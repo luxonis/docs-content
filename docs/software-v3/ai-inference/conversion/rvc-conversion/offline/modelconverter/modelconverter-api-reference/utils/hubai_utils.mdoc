@@ -8,41 +8,87 @@ layout = "article"
 
 Python API: `modelconverter.utils.hubai_utils`
 
-Lookups against the HubAI model zoo.
+Resolve HubAI model slugs to one deployable benchmark instance.
 
-Commands such as benchmarking accept a HubAI model slug in place of a local file, so the slug has to be checked against the zoo before the model is pulled from it.
+## Classes {% id="hubai_utils-Classes" %}
 
-## Functions
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.hubai_utils" scroll-to="hubai_utils-Classes-ResolvedHubAIModel" %}`ResolvedHubAIModel`{% /link %} | A benchmark model pinned to one HubAI instance. |
 
-### create_hubai_client
+### {% badge kind="class" %}class{% /badge %} `ResolvedHubAIModel` {% id="hubai_utils-Classes-ResolvedHubAIModel" %}
 
 ```python
-def create_hubai_client() -> HubAIClient:
+class ResolvedHubAIModel
 ```
 
-Create a HubAI SDK client from the ModelConverter settings.
+A benchmark model pinned to one HubAI instance.
 
-The client is pointed at the configured HubAI URL and is authenticated with the configured API key.
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `instance` | `ModelInstanceResponse` |  |
+| `model_name` | `str` |  |
+| `slug` | `str` |  |
+| `variant_slug` | `str` |  |
+
+## Functions {% id="hubai_utils-Functions" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.hubai_utils" scroll-to="hubai_utils-Functions-create_hubai_client" %}`create_hubai_client`{% /link %} | Create an SDK client using the ModelConverter HubAI settings. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.hubai_utils" scroll-to="hubai_utils-Functions-is_hubai_model_variant_available" %}`is_hubai_model_variant_available`{% /link %} | Return whether an accessible model has this variant slug. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.hubai_utils" scroll-to="hubai_utils-Functions-resolve_hubai_benchmark_model" %}`resolve_hubai_benchmark_model`{% /link %} | Resolve a HubAI benchmark slug to exactly one platform instance. |
+
+### {% badge kind="function" %}function{% /badge %} `create_hubai_client` {% id="hubai_utils-Functions-create_hubai_client" %}
+
+```python
+def create_hubai_client() -> HubAIClient
+```
+
+Create an SDK client using the ModelConverter HubAI settings.
+
+### {% badge kind="function" %}function{% /badge %} `is_hubai_model_variant_available` {% id="hubai_utils-Functions-is_hubai_model_variant_available" %}
+
+```python
+def is_hubai_model_variant_available(model_identifier: str, model_variant: str) -> bool
+```
+
+Return whether an accessible model has this variant slug.
+
+### {% badge kind="function" %}function{% /badge %} `resolve_hubai_benchmark_model` {% id="hubai_utils-Functions-resolve_hubai_benchmark_model" %}
+
+```python
+def resolve_hubai_benchmark_model(identifier: str, platform: str) -> ResolvedHubAIModel
+```
+
+Resolve a HubAI benchmark slug to exactly one platform instance.
+
+The SDK first resolves `[team/]model`. An unqualified model name must identify one visible model. Selection then follows these rules:
+
+- `model`: require exactly one distinct variant slug, then search all its versions for instances deployable to `platform`.
+- `model:variant`: search all versions of that variant for instances deployable to `platform`.
+- `model:variant:version`: search only the exact version. The third segment is a version only if it contains exactly three integer SemVer components (`major.minor.patch`), without a prerelease or build suffix.
+- `model:variant:hash`: search all variant versions for an instance with that full or seven-character short MD5 hash. Any third segment that is not SemVer is interpreted as a hash.
+
+Every search must find exactly one matching platform instance. Precision and creation time never break ties. The returned slug includes the resolved team, variant, and full instance hash so the subsequent DepthAI download requests that selected artifact.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `identifier` | `str` | HubAI model slug in one of the forms above. | _required_ |
+| `platform` | `str` | Benchmark target, such as `RVC2` or `RVC4`. | _required_ |
 
 **Returns**
 
-- `HubAIClient`: The authenticated client.
+| Type | Description |
+| --- | --- |
+| `ResolvedHubAIModel` | The pinned download slug and selected SDK instance metadata. |
 
-### is_hubai_model_variant_available
+**Raises**
 
-```python
-def is_hubai_model_variant_available(model_identifier: str, model_variant: str) -> bool:
-```
-
-Check whether a model variant is published on HubAI.
-
-The variant is looked up with the configured API key, so a private variant counts as available only for a key that can see it.
-
-**Parameters**
-
-- `model_identifier` (`str`): Name of the model, the first part of its slug.
-- `model_variant` (`str`): Variant of the model, the part of the slug that follows the colon.
-
-**Returns**
-
-- `bool`: `True` if HubAI lists a variant with this slug, `False` otherwise.
+| Type | Description |
+| --- | --- |
+| `ValueError` | If the slug is invalid, a variant or instance is missing or ambiguous, or a complete result cannot be established from the SDK lists. |

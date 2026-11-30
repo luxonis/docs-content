@@ -62,8 +62,8 @@ with dai.Pipeline() as p:
     outR.link(stereo.right)
 
     filters = p.create(dai.node.ImageFilters)
-    filters.setRunOnHost(True)  # Required on RVC2
-    filters.build(stereo.disparity)  # build without preset
+    filters.setRunOnHost(True)  # Default; ImageFilters runs on the host
+    filters.build(stereo.disparity)  # Applies TOF_MID_RANGE, replaced below
 
     # Single Spatial filter enabled (all other params default)
     spatial = dai.node.ImageFilters.SpatialFilterParams()
@@ -78,14 +78,16 @@ with dai.Pipeline() as p:
 dai::Pipeline p;
 auto left  = p.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
 auto right = p.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_C);
-left->requestOutput({640,400}, 20);
-right->requestOutput({640,400}, 20);
+auto outL = left->requestOutput({640,400}, std::nullopt, dai::ImgResizeMode::CROP, 20);
+auto outR = right->requestOutput({640,400}, std::nullopt, dai::ImgResizeMode::CROP, 20);
 
 auto stereo = p.create<dai::node::StereoDepth>();
+outL->link(stereo->left);
+outR->link(stereo->right);
 
 auto filters = p.create<dai::node::ImageFilters>();
-filters->setRunOnHost(true); // Required on RVC2
-filters->build(stereo->disparity); // build without preset
+filters->setRunOnHost(true); // Default; ImageFilters runs on the host
+filters->build(stereo->disparity); // Applies TOF_MID_RANGE, replaced below
 
 // Single Spatial filter enabled
 std::vector<dai::FilterParams> params;
@@ -99,12 +101,12 @@ filters->initialConfig->filterParams = params;
 ## Presets
 
 `dai::ImageFiltersPresetMode` / `dai.ImageFiltersPresetMode` (currently ToF‑tuned presets only):
-- `TOF_LOW_RANGE` — stronger temporal + spatial smoothing for ~0.2–2 m
+- `TOF_LOW_RANGE` — longer temporal persistence and more spatial iterations for ~0.2–2 m
 - `TOF_MID_RANGE` — balanced defaults for ~0.2–5 m
 - `TOF_HIGH_RANGE` — aggressive persistence + median for longer ranges
 
 Notes:
-- These presets are named and tuned for ToF usage and are optional.
+- These presets are named and tuned for ToF usage. `build()` applies `TOF_MID_RANGE` when you do not pass a preset; set `initialConfig.filterParams` to replace it.
 - For general StereoDepth pipelines, prefer defining a custom pipeline (see Basic usage) and adjust parameters to your scene.
 
 ## Filter parameters
@@ -119,7 +121,7 @@ Available parameter types (same models as `StereoDepth` post‑processing):
 
 - Supported input types: `RAW8` and `RAW16` only.
 - Median kernel up to 5×5 in this node (7×7 is not accepted).
-- On RVC2, device execution is not supported; call `setRunOnHost(True)`.
+- The node runs on the host; `setRunOnHost(False)` is not supported on RVC2 or RVC4.
 - If no filters are configured, the node acts as a passthrough.
 
 ### Recommendation for StereoDepth (non‑ToF)

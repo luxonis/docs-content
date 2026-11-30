@@ -1,6 +1,6 @@
 ## Internal block diagram of StereoDepth node
 
-{% img src="software/depthai/nodes/depth_diagram.webp" alt="software/depthai/nodes/depth_diagram.webp" /%}
+{% img src="software/depthai/nodes/depth_diagram.webp" alt="StereoDepth block diagram: camera sync, rectification, stereo matching, post-processing" /%}
    <!-- :target: https://whimsical.com/stereo-node-EKcfcXGjGpNL6cwRPV6NPv -->
 
 
@@ -11,13 +11,12 @@ For detailed preset specifications including all parameter values, see {% link h
 
 | Stereo depth preset | Use case                       | Output resolution | Motion Blur | Range (meters) |
 | ------------------- | ------------------------------ | ----------------- | ----------- | -------------- |
-| Default             | General purpose                | 1/2 Input Resolution   | True        | 0–10           |
+| Default             | General purpose                | 1/2 Input Resolution   | True        | 0–15           |
 | Face                | Face tracking, biometrics      | 1/2 Input Resolution   | True        | 0–3            |
 | High Detail         | 3D scanning, object details    | 1/2 Input Resolution   | True        | 0–15           |
-| Robotics            | Navigation, obstacle detection | 1/2 Input Resolution   | False       | 0–15           |
-| Fast Accuracy       | General purpose                | Input Resolution   | False       | 0–65           |
-| Fast Density        | General purpose                | Input Resolution   | False       | 0–65           |
-| Fast Density No Subpixel  | General purpose             | Input Resolution   | False       | 0–65           |
+| Robotics            | Navigation, obstacle detection | 1/2 Input Resolution   | False       | 0–10           |
+| Accuracy            | General purpose                | Input Resolution   | False       | 0–65           |
+| Density             | General purpose                | Input Resolution   | False       | 0–65           |
 
 
 Output resolution can get reduced by half due to the use of decimation filter, meaning that if the input resolution is
@@ -45,6 +44,7 @@ The median filter supports a maximum disparity of 1024. With the default 96-pixe
 #### Usage:
 ```python
 stereo.setExtendedDisparity(True)
+stereo.initialConfig.setMedianFilter(dai.StereoDepthConfig.MedianFilter.MEDIAN_OFF)
 ```
 
 **Note:** On RVC2, companding (`costMatching.enableCompanding`) is an alternative to Extended Disparity: with companding the stereo block uses sparse matching so the disparity range extends to 176 values, meaning the range is [0..175]. Matching is dense (pixel-by-pixel) for the first part of the range and progressively sparser (every 2nd, then every 4th pixel) for higher disparities, and only the depth output uses this extended range—the disparity map itself stays in the normal range.
@@ -86,15 +86,15 @@ stereo.initialConfig.setLeftRightCheckThreshold(4)  # Set threshold value
 ```
 
 ### Confidence Threshold
-Confidence threshold: Stereo depth algorithm searches for the matching feature from the right camera point to the left image (along the 96 disparity levels). During this process, it computes the cost for each disparity level and chooses the minimal cost between two disparities and uses it to compute the confidence at each pixel. Stereo node will output disparity/depth pixels only where depth confidence is below the confidence threshold (lower the confidence value means better depth accuracy).
+Confidence threshold: Stereo depth algorithm searches for the matching feature from the right camera point to the left image (along the 96 disparity levels). During this process, it computes the cost for each disparity level and chooses the minimal cost between two disparities and uses it to compute the confidence at each pixel. Stereo node will output disparity/depth pixels only where depth confidence is above the confidence threshold (higher the confidence value means better depth accuracy).
 
-The confidence score is inverted:
-- **0** - maximum confidence that it holds a valid value
-- **255** - minimum confidence, so there is more chance that the value is incorrect
+The confidence score:
+- **255** - maximum confidence that it holds a valid value
+- **0** - minimum confidence, so there is more chance that the value is incorrect
 
 #### Usage:
 ```python
-stereo.initialConfig.setConfidenceThreshold(200)  # Lower value = better accuracy, less fill rate
+stereo.initialConfig.setConfidenceThreshold(200)  # Higher value = better accuracy, less fill rate
 ```
 
 ### Median Filter
@@ -147,7 +147,6 @@ It also helps with rectification "artifacts", especially when you have Wide FOV 
 
 #### Usage:
 ```python
-stereo.initialConfig.postProcessing.brightnessFilter.enable = True
 stereo.initialConfig.postProcessing.brightnessFilter.minBrightness = 0  # Minimum brightness threshold
 stereo.initialConfig.postProcessing.brightnessFilter.maxBrightness = 255  # Maximum brightness threshold
 ```
@@ -157,8 +156,8 @@ Threshold filter will filter out all depth pixels outside the configured min/max
 
 #### Usage:
 ```python
-stereo.initialConfig.postProcessing.thresholdFilter.minRange = 0  # Minimum depth in cm
-stereo.initialConfig.postProcessing.thresholdFilter.maxRange = 200  # Maximum depth in cm
+stereo.initialConfig.postProcessing.thresholdFilter.minRange = 0  # Minimum depth in mm
+stereo.initialConfig.postProcessing.thresholdFilter.maxRange = 2000  # Maximum depth in mm
 ```
 
 #### Decimation Filter
@@ -174,14 +173,13 @@ The order of the filters is important, as the output of one filter is the input 
 
 Usage:
 ```python
-config.postProcessing.filteringOrder = [
-    dai.RawStereoDepthConfig.PostProcessing.Filter.TEMPORAL,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.SPECKLE,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.SPATIAL,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.MEDIAN,
-    dai.RawStereoDepthConfig.PostProcessing.Filter.DECIMATION
+stereo.initialConfig.postProcessing.filteringOrder = [
+    dai.StereoDepthConfig.PostProcessing.Filter.TEMPORAL,
+    dai.StereoDepthConfig.PostProcessing.Filter.SPECKLE,
+    dai.StereoDepthConfig.PostProcessing.Filter.SPATIAL,
+    dai.StereoDepthConfig.PostProcessing.Filter.MEDIAN,
+    dai.StereoDepthConfig.PostProcessing.Filter.DECIMATION
 ]
-stereo.initialConfig.set(config)
 ```
 
 
@@ -191,3 +189,4 @@ stereo.initialConfig.set(config)
 - Median filtering is disabled when subpixel mode is set to 4 or 5 bits.
 - For RGB-depth alignment the RGB camera has to be placed on the same horizontal line as the stereo camera pair.
 - RGB-depth alignment doesn't work when using disparity shift.
+- The maximum input image width is 1280 pixels. Wider frames are skipped with an error.

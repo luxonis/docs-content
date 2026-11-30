@@ -7,7 +7,7 @@ description = "oakctl is a command-line tool for managing OAK devices. It allows
 
 `oakctl` is a command-line tool for OAK cameras. It can create, deploy, and manage apps on OAK4 devices and self-hosted systems running `oak-agent`. It also provides {% link href="article://software-v3.depthai.depthai-components.bootloader" scroll-to="Bootloader - RVC2 only-Manage with oakctl" %}RVC2 device management{% /link %} through `oakctl rvc2`.
 
-{% img src="software/tools/oakctl.excalidraw.png" /%}
+{% img src="software/tools/oakctl.excalidraw.png" alt="oakctl app deployment to oak-agent diagram" /%}
 
 Note that oak-agent is pre-installed on OAK4 devices (it's baked into the {% link href="article://software-v3.sw-stack.luxonis-os" %}**Luxonis OS**{% /link %}),
 so you can start using `oakctl` right away.
@@ -498,50 +498,15 @@ The report brings CPU usage, DSP utilization, SoC temperature, memory, power, fi
 
 #### Aux Connector
 
-On devices with an M8 or M16 aux connector, `oakctl device aux` shows what each pin of the connector carries and switches pins between their functions, such as GPIO, UART, I2C or FSYNC.
-
-Show the connector type, each pin's available functions and default, and the switches the board offers:
+On OAK4 devices with Luxonis OS 1.49.0 or later, `oakctl device aux` shows and changes the functions of the M8 connector pins and the USB2 route. {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" %}OAK4 M8 Control{% /link %} explains every command and the pin functions on each board.
 
 ```bash
-oakctl device aux info
-```
-
-Show each pin's current function and direction, and who holds it (a process on the device or a kernel driver):
-
-```bash
+# Show what each pin does now
 oakctl device aux status
-```
-
-Change a pin's function with `set <PIN> <FUNCTION>`. Pin labels and functions come from `info`:
-
-```bash
-# Make pin 1 a GPIO
-oakctl device aux set 1 gpio
 
 # Make pins 1 and 6 a UART
 oakctl device aux set 1 uart
 ```
-
-UART and I2C use a pair of pins. If `set` moves a pin into or out of a pair, its partner moves too, and the output lists every pin that changed. The change lasts until the next change or reboot. `set` doesn't lock the pin; it fails if the pin is busy, for example because a program or kernel driver holds it or something is plugged in, and the error says why.
-
-On boards that can route USB2 to the connector, switch the route between the USB-C port and the connector:
-
-```bash
-oakctl device aux usb set connector
-oakctl device aux usb set usb-c
-```
-
-`usb set <ROUTE>` is short for `switch set usb <ROUTE>`.
-
-A pin set to `gpio` is a line of the `aux-connector` gpiochip, named `aux-<PIN>`. Control it on the device with libgpiod, for example:
-
-```bash
-gpioset $(gpiofind aux-1)=1
-```
-
-While a program holds the line, the pin's function can't be changed.
-
-Use `-f json` in scripts: each command prints one JSON document. If the agent refuses a request, oakctl prints an `error` document with a `kind` (`busy`, `invalid`, `unavailable` or `failed`) and exits with code 1. A `busy` error also names the holder.
 
 #### Device Diagnostics
 

@@ -6,8 +6,8 @@ description = "Unified Color / Mono camera node for DepthAI v3 API (RVC2 & R
 # Camera
 
 `Camera` is a **single, unified source node** that replaces the separate
-[ColorCamera](article://software-v3.depthai.depthai-components.nodes.color_camera) and
-[MonoCamera](article://software-v3.depthai.depthai-components.nodes.mono_camera) nodes.
+[ColorCamera](article://software.depthai-components.nodes.color_camera) and
+[MonoCamera](article://software.depthai-components.nodes.mono_camera) nodes.
 It produces [`ImgFrame`](article://software-v3.depthai.depthai-components.messages.img_frame)
 messages which can be used for image processing and neural network inference.
 
@@ -19,8 +19,8 @@ messages which can be used for image processing and neural network inference.
 - **`requestOutput()`**
 
 ```py
-cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
-                resize_mode=dai.ImgResizeMode.CROP,
+cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
+                resizeMode=dai.ImgResizeMode.CROP,
                 enableUndistortion=True,
                 alphaScaling=0.0)
 ```
@@ -38,8 +38,9 @@ cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
 - **`setMockIsp()`** for synthetic or recorded inputs (attach a
   `ReplayVideo` node to feed pre‑captured frames).
 
-Upgrading from `ColorCamera` or `MonoCamera`? Just search‑and‑replace the node
-creation and delete any manual `setIspScale()` logic.
+Upgrading from `ColorCamera` or `MonoCamera`? Replace the node creation, use
+`requestOutput()` instead of the `preview` and `video` outputs and `requestIspOutput()`
+instead of `isp`, and delete any manual `setIspScale()` logic.
 
 ## Placing the node
 
@@ -50,7 +51,7 @@ creation and delete any manual `setIspScale()` logic.
 ```python
 with dai.Pipeline() as pipeline:
     cam = pipeline.create(dai.node.Camera)
-    cam.build(dai.CameraBoardSocket.CAM_A)  # optional — autodetects otherwise
+    cam.build(dai.CameraBoardSocket.CAM_A)  # socket is optional — autodetects otherwise
 ```
 
 {% /pp-content %}
@@ -73,18 +74,17 @@ cam->build(dai::CameraBoardSocket::CAM_A);
 titles=["Camera"]
 inputs=[
 {"title":"inputControl (CameraControl)", "url":"article://software-v3.depthai.depthai-components.messages.camera_control"},
-{"title":"inputConfig (ImageManipConfig)", "url":"article://software-v3.depthai.depthai-components.messages.image_manip_config"},
 {"title":"mockIsp (ReplayVideo)", "url":"article://software-v3.depthai.depthai-components.host_nodes.replay_video"}
 ]
 outputs=[
 {"title":"raw (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
-{"title":"out (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
+{"title":"requestOutput() (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
 ]
 /%}
 
 ### Resizing modes
 
-{% img src="software/depthai/resize_modes.excalidraw.png" preview=true max-width="1000" /%}
+{% img src="software/depthai/resize_modes.excalidraw.png" preview=true max-width="1000" alt="Crop, letterbox, and stretch resize modes diagram" /%}
 
 - **Crop**: No NN accuracy decrease. **Cons**: Frame is cropped, so it's not full FOV.
 - **Letterbox**: Preserves full FOV. **Cons**: Smaller "frame" means less features might decrease NN accuracy.
@@ -92,11 +92,11 @@ outputs=[
 
 ```python
 cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
-                resize_mode=dai.ImgResizeMode.CROP)
+                resizeMode=dai.ImgResizeMode.CROP)
 cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
-                resize_mode=dai.ImgResizeMode.RESIZE)
+                resizeMode=dai.ImgResizeMode.STRETCH)
 cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
-                resize_mode=dai.ImgResizeMode.LETTERBOX)
+                resizeMode=dai.ImgResizeMode.LETTERBOX)
 ```
 
 ## Usage Examples
@@ -115,10 +115,10 @@ cam.build(boardSocket=dai.CameraBoardSocket.CAM_A)
 nn_in = cam.requestOutput(size=(300,300), type=dai.ImgFrame.Type.NV12, fps=30)
 
 # 2) HD stream for recording
-hd_out = cam.requestOutput(size=(1280,720), type=dai.ImgFrame.Type.BGR888p, fps=30)
+hd_out = cam.requestOutput(size=(1280,720), type=dai.ImgFrame.Type.NV12, fps=30)
 
 # 3) Full‑res stills every second
-full = cam.requestFullResolutionOutput(type=dai.ImgFrame.Type.BGR888p, fps=1)
+full = cam.requestFullResolutionOutput(type=dai.ImgFrame.Type.NV12, fps=1)
 
 # Link to downstream nodes …
 ```
@@ -134,9 +134,9 @@ cam->build(dai::CameraBoardSocket::CAM_A);
 
 auto nnIn  = cam->requestOutput({300, 300}, dai::ImgFrame::Type::NV12,
                                 dai::ImgResizeMode::CROP, 30);
-auto hdOut = cam->requestOutput({1280,720}, dai::ImgFrame::Type::BGR888p,
+auto hdOut = cam->requestOutput({1280,720}, dai::ImgFrame::Type::NV12,
                                 dai::ImgResizeMode::STRETCH, 30);
-auto full  = cam->requestFullResolutionOutput(dai::ImgFrame::Type::BGR888p, 1);
+auto full  = cam->requestFullResolutionOutput(dai::ImgFrame::Type::NV12, 1);
 ```
 
 {% /pp-content %}
@@ -144,7 +144,7 @@ auto full  = cam->requestFullResolutionOutput(dai::ImgFrame::Type::BGR888p, 1);
 
 ## Auto exposure ISO ceiling
 
-When auto exposure is enabled, you can cap the maximum ISO that the camera is allowed to use. This is useful in low-light scenes where you want to limit sensor gain and keep image noise under control.
+When auto exposure is enabled, you can cap the maximum ISO that the camera is allowed to use. This is useful in low-light scenes where you want to limit sensor gain and keep image noise under control. On RVC4, this needs Luxonis OS 1.33.0 or newer. On RVC2, `setAutoExposureMaxISO()` currently has no effect.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -162,8 +162,8 @@ control_q.send(ctrl)
 ```cpp
 auto controlQ = cam->inputControl.createInputQueue();
 
-dai::CameraControl ctrl;
-ctrl.setAutoExposureMaxISO(800);
+auto ctrl = std::make_shared<dai::CameraControl>();
+ctrl->setAutoExposureMaxISO(800);
 controlQ->send(ctrl);
 ```
 {% /pp-content %}
@@ -175,15 +175,17 @@ controlQ->send(ctrl);
 {% option title="RVC2" /%}
 {% pp-content for="RVC2" %}
 
-ISP \~ **600 MP/s** sustained (≈ 4 K @ 30 fps) → budget accordingly when running
+ISP \~ **600 MP/s** sustained → budget accordingly when running
   heavy NNs and video encoder.
-3A runs on the embedded micro-DSP and tops out at \~ 250 fps aggregated across
+3A runs on the Leon CSS core and tops out at \~ 250 fps aggregated across
   all camera streams.
   {% /pp-content %}
 
 {% option title="RVC4" /%}
 {% pp-content for="RVC4" %}
 With Luxonis OS 1.44.0 or newer, IFE sharing supports up to five concurrent camera sensors at up to 2.3 Gpix/s aggregate processing. Configurations include two 48MP cameras at up to 6.5 FPS each plus three cameras at 20MP or lower, or one 48MP camera at up to 13.5 FPS plus four cameras at 20MP or lower.
+
+Each `Camera` node supports up to three outputs. For more streams from one sensor, add an `ImageManip` node.
 
 See {% link href="article://hardware.platform.rvc.rvc4" scroll-to="Robotics Vision Core 4 (RVC4)-Image Signal Processor" %}RVC4 ISP specifications{% /link %}
   {% /pp-content %}

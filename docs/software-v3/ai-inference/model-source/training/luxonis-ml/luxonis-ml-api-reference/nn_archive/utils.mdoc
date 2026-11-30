@@ -8,17 +8,28 @@ layout = "article"
 
 Python API: `luxonis_ml.nn_archive.utils`
 
-## Functions
+Helpers that detect NN Archive files and infer tensor layouts.
 
-### infer_layout
+## Functions {% id="utils-Functions" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.nn_archive.utils" scroll-to="utils-Functions-infer_layout" %}`infer_layout`{% /link %} | Infer a layout code for a tensor shape. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.nn_archive.utils" scroll-to="utils-Functions-is_nn_archive" %}`is_nn_archive`{% /link %} | Check whether a path points to a valid NN Archive. |
+
+### {% badge kind="function" %}function{% /badge %} `infer_layout` {% id="utils-Functions-infer_layout" %}
 
 ```python
-def infer_layout(shape: list[int]) -> str:
+def infer_layout(shape: list[int]) -> str
 ```
 
 Infer a layout code for a tensor shape.
 
 The function recognizes common image tensor layouts. For other shapes, it uses the first available letters starting at `C`.
+
+{% alert status="info" title="Note" %}
+A leading dimension of size `1` is always taken to be the batch dimension `N`. A three-dimensional shape such as `[1, 256, 256]` is therefore read as a batched 2D tensor rather than as a single-channel `CHW` image, as the two are indistinguishable from the shape alone. Pass an explicit layout instead of relying on inference when the distinction matters.
+{% /alert %}
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -28,35 +39,47 @@ The function recognizes common image tensor layouts. For other shapes, it uses t
 'HWC'
 >>> infer_layout([1, 19, 7, 8])
 'NCDE'
+>>> infer_layout([1, 256, 256])
+'NCD'
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `shape` (`list[int]`): Tensor shape to infer from.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `shape` | `list[int]` | Tensor shape to infer from. | _required_ |
 
 **Returns**
 
-- `str`: Layout code matching the number of dimensions in `shape`.
+| Type | Description |
+| --- | --- |
+| `str` | Layout code matching the number of dimensions in `shape`. |
 
 **Raises**
 
-- `ValueError`: If the shape has too many dimensions for automatic layout inference.
+| Type | Description |
+| --- | --- |
+| `ValueError` | If the shape is empty or has too many dimensions for automatic layout inference. At most 24 dimensions are supported when the leading dimension is the batch dimension; otherwise, at most 23 are supported. |
 
-### is_nn_archive
+### {% badge kind="function" %}function{% /badge %} `is_nn_archive` {% id="utils-Functions-is_nn_archive" %}
 
 ```python
-def is_nn_archive(path: PathType) -> bool:
+def is_nn_archive(path: PathType) -> bool
 ```
 
 Check whether a path points to a valid NN Archive.
 
 A valid archive must be a tar file and contain a top-level `config.json` member.
 
-**Parameters**
+**Args**
 
-- `path` (`PathType`): Path to the file to check.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `path` | `PathType` | Path to the file to check. | _required_ |
 
 **Returns**
 
-- `bool`: `True` if the file is a valid NN Archive, otherwise `False`.
+| Type | Description |
+| --- | --- |
+| `bool` | `True` if the file is a valid NN Archive, otherwise `False`. |
