@@ -8,7 +8,13 @@ Usage: tools/app_lifecycle/generate.py <path-to-oak-agent-repo> [--check]
 From the code:  statuses (the `AppStatus` enum) and guarded transitions
                 (the `change_status` guard table in
                 libraries/agent-state/src/entity/app.rs).
-Kept here:      node positions (LAYOUT) and transitions that have no guard (UNGUARDED).
+Kept here:      node positions (LAYOUT), transitions that have no guard (UNGUARDED)
+                and the few edges whose handle sides must not be picked
+                automatically (SIDES).
+
+Each edge leaves and enters its nodes on the sides that face each other. Two
+transitions between the same pair of statuses are drawn as one double-headed
+arrow.
 """
 
 import re
@@ -21,17 +27,28 @@ SRC = "libraries/agent-state/src/entity/app.rs"
 # Node positions (x, y). A status missing here is placed in a spare column and reported.
 LAYOUT = {
     "installing": (0, 0),
-    "building": (0, 130),
-    "ready": (200, 65),
-    "starting": (400, 65),
-    "running": (600, 65),
-    "restarting": (500, -80),
-    "stopping": (600, 210),
-    "stopped": (400, 210),
-    "failed": (200, 210),
-    "deleting": (200, 340),
-    "deleted": (0, 340),
-    "unknown": (400, 340),
+    "building": (0, 180),
+    "ready": (240, 90),
+    "failed": (240, 300),
+    "starting": (480, 90),
+    "running": (820, 90),
+    "restarting": (650, -90),
+    "stopped": (480, 300),
+    "stopping": (820, 300),
+    "deleting": (480, 480),
+    "deleted": (240, 480),
+    "unknown": (820, 480),
+}
+NODE_WIDTH = 110
+
+# Handle sides for edges whose automatic choice would cut through another node.
+# Keyed by the two statuses in alphabetical order; the value gives the side used
+# on each of them, in the same order.
+SIDES = {
+    ("restarting", "stopped"): ("bottom", "right"),  # passes between Starting and Running
+    ("restarting", "stopping"): ("bottom", "left"),  # passes between Starting and Running
+    ("deleting", "failed"): ("top", "bottom"),  # keeps the Deleting left side for Deleted
+    ("failed", "installing"): ("left", "right"),  # stays clear of Building
 }
 
 # Transitions that `change_status` does not guard, so they are not in the table.
@@ -70,27 +87,69 @@ def parse(code: str):
     return statuses, edges
 
 
-def render(statuses, edges) -> str:
-    parts = ["[config]\nheight = 480\n"]
-    spare = 0
+OPPOSITE = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}
+
+
+def facing_sides(src, dst):
+    """Sides of src and dst that face each other, along the axis with the larger gap."""
+    dx, dy = dst[0] - src[0], dst[1] - src[1]
+    if abs(dx) >= abs(dy):
+        side = "right" if dx >= 0 else "left"
+    else:
+        side = "bottom" if dy >= 0 else "top"
+    return side, OPPOSITE[side]
+
+
+def positions(statuses):
+    pos, spare = {}, 0
     for s in statuses:
-        pos = LAYOUT.get(s)
-        if pos is None:
+        if s not in LAYOUT:
             print(
                 f"No layout for new status '{s}': placed in a spare column, edit LAYOUT in {__file__}",
                 file=sys.stderr,
             )
-            pos = (800, 130 * spare)
+            pos[s] = (1000, 180 * spare)
             spare += 1
-        parts.append(
-            f'[[nodes]]\nid = "{s}"\ntype = "default"\nposition.x = {pos[0]}\nposition.y = {pos[1]}\n'
-            f'sourcePosition = "right"\ntargetPosition = "left"\nstyle.width = 110\n'
-            f'data.label = "{s.capitalize()}"\n'
+        else:
+            pos[s] = LAYOUT[s]
+    return pos
+
+
+def render(statuses, edges) -> str:
+    pos = positions(statuses)
+    parts = ["[config]\nheight = 560\n"]
+    for s in statuses:
+        handles = "".join(
+            f'\n[[nodes.handles]]\ntype = "{kind}"\nposition = "{side}"\nid = "{s}-{side}-{kind}"\n'
+            for side in ("top", "right", "bottom", "left")
+            for kind in ("source", "target")
         )
-    for s, t in edges:
         parts.append(
-            f'[[edges]]\nid = "{s}__{t}"\nsource = "{s}"\ntarget = "{t}"\ntype = "smoothstep"\n'
-            f'markerEnd = "arrowclosed"\nzIndex = 50\nstyle.strokeWidth = 1.5\nstyle.stroke = "#94a3b8"\n'
+            f'[[nodes]]\nid = "{s}"\ntype = "custom_handles"\nposition.x = {pos[s][0]}\nposition.y = {pos[s][1]}\n'
+            f'style.width = {NODE_WIDTH}\ndata.label = "{s.capitalize()}"\n{handles}'
+        )
+
+    # One line per pair of statuses; a pair with transitions both ways gets two arrowheads.
+    pairs = {}
+    for s, t in edges:
+        key = tuple(sorted((s, t)))
+        if key in pairs:
+            pairs[key]["both"] = True
+        else:
+            pairs[key] = {"edge": (s, t), "both": False}
+
+    for key, pair in pairs.items():
+        s, t = pair["edge"]
+        if key in SIDES:
+            first, second = SIDES[key]
+            src_side, dst_side = (first, second) if key == (s, t) else (second, first)
+        else:
+            src_side, dst_side = facing_sides(pos[s], pos[t])
+        start = 'markerStart = "arrowclosed"\n' if pair["both"] else ""
+        parts.append(
+            f'[[edges]]\nid = "{s}__{t}"\nsource = "{s}"\nsourceHandle = "{s}-{src_side}-source"\n'
+            f'target = "{t}"\ntargetHandle = "{t}-{dst_side}-target"\ntype = "default"\n'
+            f'{start}markerEnd = "arrowclosed"\nzIndex = 50\nstyle.strokeWidth = 1.5\nstyle.stroke = "#94a3b8"\n'
         )
     return "\n".join(parts)
 
