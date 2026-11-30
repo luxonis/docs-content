@@ -1,16 +1,16 @@
 ---
 title = "DetectionParser"
-description = "DetectionParser decodes YOLO and MobileNet-SSD outputs into ImgDetections, including instance masks and keypoints."
+description = "DetectionParser turns raw YOLO or MobileNet-SSD outputs into ImgDetections, so the model and the decoding can run in separate nodes."
 tags = ['rvc2','rvc4']
 ---
 
 # DetectionParser
 
-`DetectionParser` decodes the raw output of a YOLO or MobileNet-SSD model into {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}: bounding boxes, labels, and confidences, plus instance segmentation masks and keypoints if the model outputs them.
+A {% link href="article://software-v3.depthai.depthai-components.nodes.neural_network" %}NeuralNetwork{% /link %} node outputs raw tensors, not objects. `DetectionParser` decodes the tensors of a YOLO or MobileNet-SSD model into {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}: labels, confidences and bounding boxes. It also decodes segmentation masks and keypoints when the model outputs them.
 
-{% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} already contains a parser, available as `detectionParser`. Create a `DetectionParser` yourself when you run inference with a separate {% link href="article://software-v3.depthai.depthai-components.nodes.neural_network" %}NeuralNetwork{% /link %} node.
+{% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} already contains a parser, as `detectionParser`. Create a `DetectionParser` yourself when you run the model in a separate NeuralNetwork node.
 
-The node runs on the device on RVC4 and RVC2. On RVC2, models with instance segmentation run the parser on the host automatically. Call `setRunOnHost(True)` to run it on the host on any platform.
+The node runs on the device on RVC2 and RVC4. On RVC2, the parser of a segmentation model runs on the host automatically. Call `setRunOnHost(True)` to run it on the host on any platform.
 
 ## How to place it
 
@@ -37,104 +37,125 @@ auto parser = pipeline.create<dai::node::DetectionParser>();
 
 ## Usage
 
-`build()` links the network output to the parser and reads the model layout, classes, and thresholds from the NN Archive.
+`build()` links the model output to the parser. It reads the model layout, the class names and the thresholds from the NN Archive.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-with dai.Pipeline() as pipeline:
-    platform = pipeline.getDefaultDevice().getPlatformAsString()
-    archive = dai.NNArchive(dai.getModelFromZoo(dai.NNModelDescription("yolov6-nano", platform)))
-
-    camera = pipeline.create(dai.node.Camera).build()
-    nn = pipeline.create(dai.node.NeuralNetwork).build(camera, archive)
-    parser = pipeline.create(dai.node.DetectionParser).build(nn.out, archive)
-    queue = parser.out.createOutputQueue()
-
-    pipeline.start()
-    while pipeline.isRunning():
-        for detection in queue.get().detections:
-            print(detection.labelName, detection.confidence)
+pipeline = dai.Pipeline()
+camera = pipeline.create(dai.node.Camera).build()
+nn = pipeline.create(dai.node.NeuralNetwork).build(camera, dai.NNModelDescription("yolov6-nano"))
+parser = pipeline.create(dai.node.DetectionParser).build(nn.out, nn.getNNArchive())
 ```
 {% /pp-content %}
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
 dai::Pipeline pipeline;
-auto platform = pipeline.getDefaultDevice()->getPlatformAsString();
-dai::NNArchive archive(dai::getModelFromZoo(dai::NNModelDescription{"yolov6-nano", platform}));
-
 auto camera = pipeline.create<dai::node::Camera>()->build();
-auto nn = pipeline.create<dai::node::NeuralNetwork>()->build(camera, archive);
-auto parser = pipeline.create<dai::node::DetectionParser>()->build(nn->out, archive);
-auto queue = parser->out.createOutputQueue();
-
-pipeline.start();
-while(pipeline.isRunning()) {
-    for(const auto& detection : queue->get<dai::ImgDetections>()->detections) {
-        std::cout << detection.labelName << " " << detection.confidence << std::endl;
-    }
-}
+auto nn = pipeline.create<dai::node::NeuralNetwork>()->build(camera, dai::NNModelDescription{"yolov6-nano"});
+auto parser = pipeline.create<dai::node::DetectionParser>()->build(nn->out, nn->getNNArchive()->get());
 ```
 {% /pp-content %}
 {% /pick-panel %}
 
 ## Supported models
 
-The NN Archive head must use the `YOLO`, `YOLOExtendedParser`, `SSD`, or `MOBILENET` parser. For YOLO, the head's `subtype` selects the decoding:
+The head in the NN Archive must use the `YOLO`, `YOLOExtendedParser`, `SSD` or `MOBILENET` parser. For YOLO, the `subtype` of the head selects the decoding:
 
-| Model | `subtype` | Notes |
-| --- | --- | --- |
-| YOLOv6 (R1) | `yolov6`, `yolov6r1` | |
-| YOLOv6 R2, v8, v10, v11, v12 | `yolov6r2`, `yolov8`, `yolov10`, `yolov11`, `yolov12` | |
-| YOLOv3 | `yolov3`, `yolov3-tiny` | Requires anchors |
-| YOLOv5, v7, YOLO-P | `yolov5`, `yolov7`, `yolo-p` | Requires anchors |
-| YOLO26 | `yolo26` | End-to-end; no non-maximum suppression |
-| MobileNet-SSD | – | Single output with 7 values per detection |
+{% table %}
+- Model
+- `subtype`
+- Notes
+---
+- YOLOv6 (R1)
+- `yolov6`, `yolov6r1`
+- Anchor-free.
+---
+- YOLOv6 R2, v8, v10, v11, v12
+- `yolov6r2`, `yolov8`, `yolov10`, `yolov11`, `yolov12`
+- Anchor-free.
+---
+- YOLOv3
+- `yolov3`, `yolov3-tiny`
+- Needs anchors.
+---
+- YOLOv5, v7, YOLO-P
+- `yolov5`, `yolov7`, `yolo-p`
+- Needs anchors.
+---
+- YOLO26
+- `yolo26`
+- End-to-end, without non-maximum suppression.
+---
+- MobileNet-SSD
+- –
+- One output with 7 values per detection.
+{% /table %}
 
 ### YOLO output layout
 
-YOLO models need **one output per stride**, not one concatenated output:
+YOLO models need **one output per stride**, not one combined output:
 
-- The name of each output contains `_yolo`. With the default strides 8, 16, and 32, this is three outputs. If the model uses other strides, set `strides` in the head metadata; their count must match the number of outputs.
+- The name of each output contains `_yolo`. The default strides 8, 16 and 32 give three outputs. For other strides, set `strides` in the head metadata. Their count must match the number of outputs.
 - YOLO26 models have a single `_yolo` output.
 
-A model exported directly from Ultralytics has a single output (for example `[1, 84, 8400]`) and can't be decoded. On RVC4 and on the host, the parser reports `Number of strides does not match number of output layers`. Convert YOLO models with the tools described in {% link href="article://software-v3.ai-inference.conversion.onnx-conversion" %}Conversion to ONNX{% /link %}, or use a model from the Model Zoo.
+A model exported directly from Ultralytics has a single output, for example `[1, 84, 8400]`, and can't be decoded. On RVC4 and on the host, the parser reports `Number of strides does not match number of output layers`. Convert YOLO models with the tools in {% link href="article://software-v3.ai-inference.conversion.onnx-conversion" %}Conversion to ONNX{% /link %}, or use a model from the Model Zoo.
 
-### Instance segmentation and keypoints
+### Segmentation masks and keypoints
 
-- **Segmentation** is enabled when the head has `_masks` outputs (one per stride) and an output whose name contains `proto`. Read the mask with `getCvSegmentationMask()` on `ImgDetections`. Each pixel holds the index of its detection, and background pixels are 255.
-- **Keypoints** are enabled by `n_keypoints` or `keypoint_label_names` in the head metadata, with one `kpt_output` output per stride. Read them with `getKeypoints()` on each detection. If the metadata has `skeleton_edges`, `getEdges()` returns them.
+- **Segmentation masks** are decoded when the head has one `_masks` output per stride and an output whose name contains `proto`.
+- **Keypoints** are decoded when the head metadata has `n_keypoints` or `keypoint_label_names`, with one `kpt_output` output per stride. `getEdges()` returns the `skeleton_edges` of the metadata.
+
+{% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %} explains how the mask and the keypoints are stored, and how to map them to another image.
 
 ### NN Archives with several heads
 
-`build(nn.out, archive)` uses the last YOLO or SSD head and logs which head it selected. It ignores heads for other parsers, such as the segmentation heads of YOLO-P, and an archive can't mix YOLO and SSD heads. To select a head yourself, pass it to `build()`:
+`build()` with an NN Archive uses the last YOLO or SSD head, and logs which head it selected. It ignores heads for other parsers, such as the segmentation heads of YOLO-P. An archive can't mix YOLO and SSD heads. To select a head yourself, pass it to `build()`:
 
 ```python
-heads = archive.getConfigV1().model.heads  # select the detection head by index
+heads = nn.getNNArchive().getConfigV1().model.heads        # heads of the NN Archive
 parser = pipeline.create(dai.node.DetectionParser).build(nn.out, heads[0])
 ```
 
 ### Without an NN Archive
 
-For a model without an NN Archive, for example a blob from DepthAI v2, set the layout yourself with `setNNFamily()`, `setSubtype()`, `setNumClasses()` or `setClasses()`, and `setStrides()`. For anchor-based models, pass `setAnchors()` one list of `[width, height]` anchors per output; the flat anchor list from DepthAI v2 doesn't work on its own. The settings must match the model.
+A model without an NN Archive, for example a blob from DepthAI v2, carries no layout. Link the model output to the parser and set the layout yourself:
+
+```python
+parser = pipeline.create(dai.node.DetectionParser)
+nn.out.link(parser.input)
+parser.setNNFamily(dai.DetectionNetworkType.YOLO)
+parser.setSubtype("yolov6r2")
+parser.setNumClasses(80)                                   # or setClasses() with the class names
+parser.setStrides([8, 16, 32])                             # one stride per output
+parser.setCoordinateSize(4)                                # x, y, width and height
+parser.setConfidenceThreshold(0.5)
+parser.setIouThreshold(0.5)
+```
+
+With the yolov6-nano model, these settings give the same detections as `build()` with its NN Archive. For anchor-based models, pass `setAnchors()` one list of `[width, height]` anchors per output. For segmentation masks, call `setDecodeSegmentation(True)`. For keypoints, call `setNumKeypoints()`, and `setKeypointEdges()` for the skeleton.
+
+{% alert status="warning" title="Without an NN Archive, the settings start at 0" %}
+The coordinate size and both thresholds are 0 until you set them. With a coordinate size of 0, the parser returns no detections. With thresholds of 0, it returns at most one detection per image. Call `setCoordinateSize(4)`, `setConfidenceThreshold()` and `setIouThreshold()`. Don't set the flat anchor list or `setAnchorMasks()` from DepthAI v2: the parser on the host reads only the per-output anchor lists.
+{% /alert %}
 
 ## Runtime thresholds
 
-Set startup thresholds with `setConfidenceThreshold()` and `setIouThreshold()`, or through `initialConfig`. To change them while the pipeline runs, send {% link href="article://software-v3.depthai.depthai-components.messages.detection_parser_config" %}DetectionParserConfig{% /link %} messages to `inputConfig`:
+Set the thresholds before the pipeline starts with `setConfidenceThreshold()` and `setIouThreshold()`, or through `initialConfig`. To change them while the pipeline runs, send {% link href="article://software-v3.depthai.depthai-components.messages.detection_parser_config" %}DetectionParserConfig{% /link %} messages to `inputConfig`:
 
 ```python
-config_queue = parser.inputConfig.createInputQueue()
+configQueue = parser.inputConfig.createInputQueue()        # create before pipeline.start()
 pipeline.start()
 
 config = dai.DetectionParserConfig()
-config.setConfidenceThreshold(0.6)
-config.setIouThreshold(0.4)
-config_queue.send(config)
+config.setConfidenceThreshold(0.6)                         # 0 to 1
+config.setIouThreshold(0.4)                                # 0 to 1
+configQueue.send(config)
 ```
 
-Changes apply to the next detections. The IoU threshold is used only for YOLO non-maximum suppression, so MobileNet-SSD and YOLO26 models ignore it. `inputConfig` is a non-blocking queue of size 4, and the parser does not wait for a configuration message.
+Changes apply to the next detections. Only YOLO non-maximum suppression uses the IoU threshold, so MobileNet-SSD and YOLO26 models ignore it. `inputConfig` is a non-blocking queue of size 4, and the parser doesn't wait for a configuration message.
 
 ## Examples of functionality
 
