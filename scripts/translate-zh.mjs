@@ -15,8 +15,8 @@ const DOCS_DIR = 'docs';
 const PARTIALS_DIR = 'partials';
 const CACHE_DIR = process.env.TRANSLATION_CACHE_DIR ?? '.cache/translations';
 const MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-3.5-flash-lite';
-// Model name in the cache key. It stays at the previous default so that pages it already translated
-// are still served from the cache. Set it to MODEL to retranslate everything with the current model.
+// Model name in the cache key, not the model that runs. It stays at the previous default so that
+// existing translations are reused. Changing it looks up every page under a new key.
 const CACHE_KEY_MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-2.5-flash';
 const API_URL = process.env.TRANSLATION_API_URL ?? 'https://openrouter.ai/api/v1/chat/completions';
 const API_KEY = process.env.OPENROUTER_API_KEY ?? '';
