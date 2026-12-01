@@ -74,7 +74,7 @@ The head in the NN Archive must use the `YOLO`, `YOLOExtendedParser`, `SSD` or `
 - Anchor-free.
 ---
 - YOLOv6 R2, v8, v10, v11, v12
-- `yolov6r2`, `yolov8`, `yolov10`, `yolov11`, `yolov12`
+- `yolov6r2`, `yolov8`, `yolov8n`, `yolov10`, `yolov11`, `yolov12`
 - Anchor-free.
 ---
 - YOLOv3
@@ -82,7 +82,7 @@ The head in the NN Archive must use the `YOLO`, `YOLOExtendedParser`, `SSD` or `
 - Needs anchors.
 ---
 - YOLOv5, v7, YOLO-P
-- `yolov5`, `yolov7`, `yolo-p`
+- `yolov5`, `yolov5-u`, `yolov7`, `yolo-p`
 - Needs anchors.
 ---
 - YOLO26
@@ -93,6 +93,8 @@ The head in the NN Archive must use the `YOLO`, `YOLOExtendedParser`, `SSD` or `
 - –
 - One output with 7 values per detection.
 {% /table %}
+
+An unknown `subtype` logs an error, and the parser decodes the model like `yolov8`.
 
 ### YOLO output layout
 
@@ -112,11 +114,12 @@ A model exported directly from Ultralytics has a single output, for example `[1,
 
 ### NN Archives with several heads
 
-`build()` with an NN Archive uses the last YOLO or SSD head, and logs which head it selected. It ignores heads for other parsers, such as the segmentation heads of YOLO-P. An archive can't mix YOLO and SSD heads. To select a head yourself, pass it to `build()`:
+`build()` with an NN Archive uses the last YOLO or SSD head, and logs its choice at the `info` log level. It ignores heads for other parsers, such as the segmentation heads of YOLO-P. An archive can't mix YOLO and SSD heads. To select a head yourself, pass a YOLO or SSD head to `build()`:
 
 ```python
 heads = nn.getNNArchive().getConfigV1().model.heads        # heads of the NN Archive
-parser = pipeline.create(dai.node.DetectionParser).build(nn.out, heads[0])
+yoloHeads = [h for h in heads if h.parser in ("YOLO", "YOLOExtendedParser")]
+parser = pipeline.create(dai.node.DetectionParser).build(nn.out, yoloHeads[0])
 ```
 
 ### Without an NN Archive
@@ -130,20 +133,20 @@ parser.setNNFamily(dai.DetectionNetworkType.YOLO)
 parser.setSubtype("yolov6r2")
 parser.setNumClasses(80)                                   # or setClasses() with the class names
 parser.setStrides([8, 16, 32])                             # one stride per output
-parser.setCoordinateSize(4)                                # x, y, width and height
+parser.setCoordinateSize(4)                                # four values per box
 parser.setConfidenceThreshold(0.5)
 parser.setIouThreshold(0.5)
 ```
 
-With the yolov6-nano model, these settings give the same detections as `build()` with its NN Archive. For anchor-based models, pass `setAnchors()` one list of `[width, height]` anchors per output. For segmentation masks, call `setDecodeSegmentation(True)`. For keypoints, call `setNumKeypoints()`, and `setKeypointEdges()` for the skeleton.
+With the yolov6-nano model, these settings give the same labels, confidences and bounding boxes as `build()` with its NN Archive. `labelName` stays empty unless you pass the class names to `setClasses()`. For anchor-based models, pass `setAnchors()` one list of `[width, height]` anchors per output. For segmentation masks, call `setDecodeSegmentation(True)`. For keypoints, call `setNumKeypoints()`, and `setKeypointEdges()` for the skeleton.
 
 {% alert status="warning" title="Without an NN Archive, the settings start at 0" %}
-The coordinate size and both thresholds are 0 until you set them. With a coordinate size of 0, the parser returns no detections. With thresholds of 0, it returns at most one detection per image. Call `setCoordinateSize(4)`, `setConfidenceThreshold()` and `setIouThreshold()`. Don't set the flat anchor list or `setAnchorMasks()` from DepthAI v2: the parser on the host reads only the per-output anchor lists.
+The coordinate size and both thresholds are 0 until you set them. With a coordinate size of 0, the parser can't decode a YOLO model. On the host, it returns no detections. On an RVC2 device, it sends wrong detections once and then stops. With an IoU threshold of 0, non-maximum suppression keeps at most one detection per image. If the head of an NN Archive has no thresholds, set them after `build()`. Call `setCoordinateSize(4)`, `setConfidenceThreshold()` and `setIouThreshold()`. Don't set the flat anchor list or `setAnchorMasks()` from DepthAI v2: the parser on the host reads only the per-output anchor lists.
 {% /alert %}
 
 ## Runtime thresholds
 
-Set the thresholds before the pipeline starts with `setConfidenceThreshold()` and `setIouThreshold()`, or through `initialConfig`. To change them while the pipeline runs, send {% link href="article://software-v3.depthai.depthai-components.messages.detection_parser_config" %}DetectionParserConfig{% /link %} messages to `inputConfig`:
+Set the thresholds after `build()` and before the pipeline starts, with `setConfidenceThreshold()` and `setIouThreshold()` or through `initialConfig`. `build()` resets the confidence threshold to 0, then takes both thresholds from the NN Archive when it has them. To change them while the pipeline runs, send {% link href="article://software-v3.depthai.depthai-components.messages.detection_parser_config" %}DetectionParserConfig{% /link %} messages to `inputConfig`:
 
 ```python
 configQueue = parser.inputConfig.createInputQueue()        # create before pipeline.start()
@@ -155,7 +158,7 @@ config.setIouThreshold(0.4)                                # 0 to 1
 configQueue.send(config)
 ```
 
-Changes apply to the next detections. Only YOLO non-maximum suppression uses the IoU threshold, so MobileNet-SSD and YOLO26 models ignore it. `inputConfig` is a non-blocking queue of size 4, and the parser doesn't wait for a configuration message.
+Changes apply to the next detections. Each message sets both thresholds, and a threshold you don't set in it becomes 0. Only YOLO non-maximum suppression uses the IoU threshold, so MobileNet-SSD and YOLO26 models ignore it. `inputConfig` is a non-blocking queue of size 4, and the parser doesn't wait for a configuration message.
 
 ## Examples of functionality
 

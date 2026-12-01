@@ -9,9 +9,9 @@ A detection model doesn't see your preview. The camera crops and scales a small 
 
 {% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} and {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %} put this report in an `ImgDetections` message, one per inference. Read the message as **a report about the NN input**, the image the model saw. Every bounding box, keypoint and mask pixel refers to the NN input. The message also carries the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} of the NN input, so DepthAI can map each detection to any other image.
 
-{% img src="software/depthai/img-detections/anatomy.webp" alt="A 512 × 512 NN input with four numbered detections, a person, two potted plants and a suitcase, each covered by its colour in the segmentation mask, next to the structure of the ImgDetections message" /%}
+{% img src="software/depthai/img-detections/anatomy.webp" alt="A 512 × 512 NN input with four numbered detections, a person, two potted plants and a suitcase, each covered by its color in the segmentation mask, next to the structure of the ImgDetections message" /%}
 
-A segmentation model found four objects in the 512 × 512 NN input: a person, two potted plants and a suitcase. Each detection has an index, a bounding box and its own colour in the segmentation mask.
+A segmentation model found four objects in the 512 × 512 NN input: a person, two potted plants and a suitcase. Each detection has an index, a bounding box and its own color in the segmentation mask.
 
 With it you can:
 
@@ -35,7 +35,7 @@ With it you can:
 ---
 - Label
 - `label`, `labelName`
-- Class index of the detection, and its name when the model has class names.
+- Class index of the detection. YOLO detections also carry the class name when the model has class names.
 ---
 - Confidence
 - `confidence`
@@ -84,7 +84,7 @@ Bounding boxes are normalized to the NN input. Scaled by the preview size, they 
 
 {% img src="software/depthai/img-detections/draw-on-preview.webp" alt="Left, four detections in a 512 × 512 NN input. Right, the 1920 × 1080 preview: the area the model saw is narrower than the preview and reaches above and below it. The bounds scaled by the preview size miss the objects, while the bounding boxes mapped with transformTo enclose them" /%}
 
-The person's bounds in the NN input are [0.330, 0.328, 0.533, 0.754], normalized. Scaled to the preview, they span 390.00 × 459.84 px and cut off the person's head and legs. Mapped with `transformTo()`, they span 292.89 × 613.93 px and enclose the person.
+The person's bounds in the NN input are [0.330, 0.328, 0.533, 0.754], normalized. Scaled to the preview, they span 390 × 460 px and cut off the person's head and legs. Mapped with `transformTo()`, they span 293 × 614 px and enclose the person.
 
 ```python
 previewFrame = previewQueue.get()
@@ -116,9 +116,9 @@ An instance segmentation model finds the shape of each object, not only its boun
 - DetectionParser sets the pixels of a detection only inside its bounding box, rounded out to whole pixels.
 - Indices go from 0 to 254. Detection 254 and all later ones share the value 254.
 
-{% img src="software/depthai/img-detections/mask-values.webp" alt="Four views of one segmentation mask: the mask coloured by detection index, a zoom with the pixel values 0, 1 and 255 where the person stands in front of a plant, the white silhouette of detection 0 on black, and the black silhouettes of both potted plants on white" /%}
+{% img src="software/depthai/img-detections/mask-values.webp" alt="Four views of one segmentation mask: the mask colored by detection index, a zoom where the person's arm covers a plant, with the covered pixels outlined and set to 0, the white silhouette of detection 0 on black, and the black silhouettes of both potted plants on white" /%}
 
-In the zoom, the person's arm covers the plant. All 566 pixels where the two overlap have the value 0, because detection 0 comes first.
+In the zoom, the person's arm covers the plant. The outlined pixels belong to both objects. All 566 such pixels in the mask have the value 0, because detection 0 comes first.
 
 {% table %}
 - Function
@@ -143,14 +143,14 @@ In the zoom, the person's arm covers the plant. All 566 pixels where the two ove
 - Set the mask from a `uint8` array or a `GRAY8` `ImgFrame`.
 {% /table %}
 
-To colour each detection, look up the mask values in a colour table. Draw the result on the NN input, for example the `passthrough` output of the model node:
+To color each detection, look up the mask values in a color table. Draw the result on the NN input, for example the `passthrough` output of the model node:
 
 ```python
-colours = np.random.default_rng(0).integers(0, 255, (256, 3), dtype=np.uint8)
-colours[255] = 0                                           # background stays black
+colors = np.random.default_rng(0).integers(0, 255, (256, 3), dtype=np.uint8)
+colors[255] = 0                                           # background stays black
 mask = detections.getCvSegmentationMask()                  # same size as the NN input
 if mask is not None:
-    image = cv2.addWeighted(passthroughFrame.getCvFrame(), 1.0, colours[mask], 0.5, 0)
+    image = cv2.addWeighted(passthroughFrame.getCvFrame(), 1.0, colors[mask], 0.5, 0)
 ```
 
 {% alert status="warning" title="The class mask has the opposite values" %}
@@ -163,7 +163,7 @@ if mask is not None:
 
 {% img src="software/depthai/img-detections/mask-align.webp" alt="Two previews with the same bounding boxes. Left, the mask resized to the preview is stretched and misses the objects. Right, the mask from Align covers each object, and the strips outside the NN input have the value 255" /%}
 
-Resized to the preview, the mask misses the objects: only 58% of its person pixels land on the person. The Align node maps the mask into the preview. Columns 0 to 238 and 1681 to 1919 lie outside the NN input, so their value is 255.
+Resized to the preview, the mask misses the objects: only 58% of its person pixels land on the person. The Align node maps the mask into the preview. The strips at the left and right edges lie outside the NN input, so their value is 255.
 
 ```python
 align = pipeline.create(dai.node.Align)
@@ -182,15 +182,16 @@ Mask values are positions in `detections`. If you remove entries from the list, 
 
 ```python
 keep = [i for i, d in enumerate(detections.detections) if d.labelName == "person"]
+inMask = [i for i in keep if i < 254]                      # 254 and up share one value
 lut = np.full(256, 255, np.uint8)                          # old index -> new index
-lut[keep] = np.arange(len(keep))
+lut[inMask] = np.arange(len(inMask))
 detections.detections = [detections.detections[i] for i in keep]
 mask = detections.getCvSegmentationMask()
 if mask is not None:
     detections.setCvSegmentationMask(lut[mask])
 ```
 
-Inside the pipeline, the `ImgDetectionsFilter` node filters detections and renumbers the mask for you.
+Inside the pipeline, the `dai.node.ImgDetectionsFilter` node filters detections and renumbers the mask for you.
 
 ## Drawing a skeleton for each person
 
@@ -201,13 +202,15 @@ A pose model finds keypoints on each person, for example the eyes, shoulders and
 
 {% img src="software/depthai/img-detections/keypoints.webp" alt="A person with 17 numbered COCO keypoints joined by skeleton edges. Two keypoints are hollow because their confidence is 0.6 or below, and the edges that touch them are dashed. Next to it, a table of keypoint indices, names and confidences" /%}
 
-The pose model found the person with 17 keypoints. left_ear (0.55) and right_wrist (0.50) are at or below 0.6. The code below skips them and the 3 edges that touch them.
+The pose model found the person with 17 keypoints. left_ear (0.55) and right_wrist (0.50) are at or below 0.6. The code below draws the skeleton on the NN input. It skips these two keypoints and the 3 edges that touch them.
 
 A pose model also reports keypoints it can't see, for example a knee outside the image. Their position is a guess, and their confidence is lower. DetectionParser clamps keypoints to the NN input, so such a keypoint lies on the edge of the image. The confidence scale depends on the model. For the YOLOv8 pose models from the Model Zoo, hidden keypoints get about 0.5. Visible ones get 0.7 to 0.9.
 
 ```python
+image = passthroughFrame.getCvFrame()                      # the NN input
+h, w = image.shape[:2]
 minConfidence = 0.6                                        # depends on the model
-for detection in previewDetections.detections:
+for detection in detections.detections:
     keypoints = detection.getKeypoints()
     points = [(int(k.imageCoordinates.x * w), int(k.imageCoordinates.y * h)) for k in keypoints]
     for a, b in detection.getEdges():
@@ -219,7 +222,7 @@ for detection in previewDetections.detections:
 ```
 
 {% alert status="warning" title="Keypoints have no unit flag" %}
-`transformTo()` treats a keypoint as normalized only when 0 ≤ x ≤ 1 and 0 ≤ y ≤ 1. A keypoint exactly on a corner of the image counts as pixels. So a normalized keypoint outside the image, or on a corner, is mapped as if it were in pixels. Map such a keypoint with `remapPointTo()` and `dai.Point2f(x, y, True)`, which carries the unit flag.
+`transformTo()` treats a keypoint as normalized only when 0 ≤ x ≤ 1 and 0 ≤ y ≤ 1. A keypoint exactly on a corner of the image counts as pixels. So a normalized keypoint outside the image, or on a corner, is mapped as if it were in pixels. DetectionParser moves a keypoint past a corner onto that corner. To draw keypoints on another image, map each one with `remapPointTo()` and `dai.Point2f(x, y, True)`, which carries the unit flag.
 {% /alert %}
 
 ## Building detections in your own parser
