@@ -1,79 +1,88 @@
 ---
-title = "Calibration markers"
-description = "Choose, size, print, and place markers for DynamicCalibration. Includes a marker size calculator."
+title = "Marker-Assisted Calibration"
+description = "Give DynamicCalibration a real-world reference with printed markers. Choose, size, print, and place the markers, with a live marker size calculator."
 tags = ['rvc2', 'rvc4']
 ---
 
-# Calibration markers
+# Marker-Assisted Calibration
 
-Printed markers give DynamicCalibration a known size or distance to check against. Use them when you need depth measurements to agree with physical measurements in your scene.
-
-This page explains which markers to use and how to prepare them. Once they are in place, follow the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}DepthAI integration guide{% /link %}. For accuracy estimates and test results, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}Marker calibration accuracy{% /link %}.
-
-## Why use markers?
-
-{% link href="article://hardware.platform.depth.dynamic-calibration" %}DynamicCalibration{% /link %} normally uses matching features in camera images. It can restore stereo alignment without a printed target.
-
-However, good image alignment alone does not ensure accurate depth. A small change in the angle between the cameras can shift depth measurements while leaving little visible alignment error. A marker with a measured size, or a measured distance between markers, gives the calibration a physical reference for correcting this error.
-
-In DepthAI, these measurements are called **world constraints**. They refine camera orientations while keeping camera centers and baseline lengths fixed. They do not replace factory calibration or correct an incorrect baseline.
+**Marker-Assisted Calibration** gives {% link href="article://hardware.platform.depth.dynamic-calibration" %}DynamicCalibration{% /link %} a real-world reference. You place printed markers in the scene and tell DepthAI their measured size or the distance between them. DynamicCalibration then corrects the camera orientations so that **depth agrees with physical measurements** in your scene.
 
 {% video src="software/depthai/nodes/world-constraints/world-constraints-overview.webm" inline=true alt="Animated overview: Luxonis Markers placed on warehouse shelves, with a measured marker-to-marker distance, marker-to-camera distance, and marker size each giving depth a metric reference." caption="Markers on warehouse shelves give the depth a metric reference. Synthetic scene, illustrative values." /%}
 
+### Key capabilities
+
+- **Fix the depth scale** — correct the small camera turn that image features alone cannot detect but that shifts every depth value.
+- **Three kinds of measurement** — use a marker's size, the distance between two markers, or the distance from a marker to a camera.
+- **Purpose-built markers** — six Luxonis Markers with lower detection noise than ArUco in the reported tests. ArUco and AprilTag also work.
+- **Works with the normal calibration flow** — markers add to the image-based calibration; commands and results stay the same.
+- **Safe by design** — only camera orientations change. Camera centers and baseline lengths stay fixed.
+
 {% gap height=24 /%}
+
+## How it works
+
+DynamicCalibration normally matches features between camera images. That restores stereo alignment without a printed target, but good alignment alone does not ensure accurate depth. A small turn of the cameras toward each other leaves little visible alignment error, yet it scales every depth measurement.
+
+A marker with a measured size, or a measured distance between markers, gives the calibration a physical reference for correcting this turn. In DepthAI, these measurements are called **world constraints**. They do not replace factory calibration or correct an incorrect baseline.
+
+To prepare the scene:
+
+1. Choose a marker type.
+2. Calculate the print size.
+3. Print the markers and measure them.
+4. Place the markers in the scene.
+5. Pass the measurements to DepthAI.
 
 ## Choose a marker
 
-Use one marker type per world constraints configuration.
-
-| Marker | Supported IDs or dictionary | Size to measure |
-| --- | --- | --- |
-| **Luxonis Marker** | Six ring markers, IDs `0`–`5`. | Outer diameter of the ring. |
-| **ArUco** | One ArUco dictionary per configuration. Default: `DICT_4X4_50`. | Side length of the outer black square, excluding the white margin. |
-| **AprilTag** | An AprilTag dictionary supported by `dai.ArucoDictionary`, selected through the ArUco marker type. | Side length of the outer black square, excluding the white margin. |
-
-{% collapse title="Supported dictionaries" %}
-
-ArUco families: `DICT_4X4`, `DICT_5X5`, `DICT_6X6`, and `DICT_7X7`, each with `_50`, `_100`, `_250`, or `_1000` suffixes, plus `DICT_ARUCO_ORIGINAL`.
-
-AprilTag dictionaries: `DICT_APRILTAG_16h5`, `DICT_APRILTAG_25h9`, `DICT_APRILTAG_36h10`, and `DICT_APRILTAG_36h11`.
-
-IDs must belong to the selected dictionary.
-
-{% /collapse %}
-
 {% img src="software/depthai/nodes/world-constraints/luxonis-markers.webp" alt="The six Luxonis Markers, IDs 0 to 5. Each is the Luxonis lens logo; the pattern inside the ring encodes the ID." preview=true /%}
 
-**Prefer Luxonis Markers for the known-size constraint.** They produced lower detection noise in the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}reported comparison{% /link %}. ArUco and AprilTag are useful when your scene already uses those markers. Match the configured dictionary to the printed pattern; an ID alone does not identify a dictionary.
+Use one marker type per world constraints configuration.
 
-ArUco and AprilTag artwork can be generated with OpenCV's {% link href="https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html" %}marker generation tools{% /link %}. The image above identifies the IDs; use marker artwork rather than printing a screenshot of this page.
+| Marker | Supported IDs and dictionaries | Size to measure |
+| --- | --- | --- |
+| **Luxonis Marker** (recommended) | Six ring markers, IDs `0`–`5`. | Outer diameter of the ring. |
+| **ArUco** | One dictionary per configuration: `DICT_4X4`, `DICT_5X5`, `DICT_6X6`, or `DICT_7X7`, each with a `_50`, `_100`, `_250`, or `_1000` suffix, or `DICT_ARUCO_ORIGINAL`. Default: `DICT_4X4_50`. | Side length of the outer black square, excluding the white margin. |
+| **AprilTag** | One dictionary per configuration: `DICT_APRILTAG_16h5`, `DICT_APRILTAG_25h9`, `DICT_APRILTAG_36h10`, or `DICT_APRILTAG_36h11`. Selected through the ArUco marker type. | Side length of the outer black square, excluding the white margin. |
+
+**Prefer Luxonis Markers for the known-size constraint.** They produced lower detection noise in the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}reported comparison{% /link %}. ArUco and AprilTag are useful when your scene already uses those markers.
+
+IDs must belong to the selected dictionary, and the configured dictionary must match the printed pattern: an ID alone does not identify a dictionary. ArUco and AprilTag artwork can be generated with OpenCV's {% link href="https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html" %}marker generation tools{% /link %}. The image above identifies the Luxonis Marker IDs; print marker artwork, not a screenshot of this page.
 
 ## Calculate the marker size
 
-A marker must be **at least 25 pixels across in each camera image** used for the constraint. Smaller detections are ignored. This means the shortest square side for ArUco/AprilTag, or the smallest ring diameter for a Luxonis Marker.
+A marker must be **at least 25 px across in each camera image** used for the constraint. Smaller detections are ignored. For ArUco and AprilTag, this is the shortest square side; for a Luxonis Marker, the smallest ring diameter.
 
-Use the farthest planned marker distance and the focal length at the resolution sent to DynamicCalibration. For cameras with different focal lengths or viewpoints, calculate each view and use the largest required print size.
+Enter the farthest planned marker distance and the focal length at the resolution sent to DynamicCalibration. The calculator updates as you type.
 
-The calculator gives a geometric minimum and a print size for your chosen pixel target. The default target of **40 px** adds margin above the 25 px cutoff; it is a planning choice, not a measured accuracy guarantee. The reported setup guidance is **25–70 px**, with Luxonis Markers preferred for known-size measurements.
+{% marker-size-calculator /%}
+
+- **Minimum size** is the smallest print that reaches 25 px.
+- **Print size** reaches your pixel target. The default target of **40 px** adds margin above the 25 px cutoff. The reported setup guidance is **25–70 px**.
+
+For cameras with different focal lengths or viewpoints, calculate each view and use the largest print size.
 
 ### Calculator inputs and formula
 
 | Input | Meaning |
 | --- | --- |
 | Distance `Z` (m) | Marker distance along the camera's optical axis. Use the farthest planned position. |
-| Focal length `f` (px) | Use the smaller of `fx` and `fy` at the actual calibration input resolution. |
-| Pixel target `p` (px) | Desired size of the shortest side or smallest diameter in the image. Must be at least 25 px. |
-| Viewing angle `θ` (degrees) | Angle between the marker's normal and the viewing direction: 0° means facing the camera. |
+| Focal length `f` (px) | The smaller of `fx` and `fy` at the actual calibration input resolution. |
+| Pixel target `p` (px) | Desired size of the shortest side or smallest diameter in the image. At least 25 px. |
+| Viewing angle `θ` (°) | Angle between the marker's normal and the viewing direction. 0° means the marker faces the camera. |
 
-For a marker facing the camera, `S = p × Z / f`, where `S` is the printed size in meters. The calculator estimates tilt with `S ≈ p × Z / (f × cos θ)` and rounds the planned print size **up** to the next millimeter. The minimum uses `p = 25`; the planned print size uses your pixel target.
+The printed size `S` is calculated as follows and rounded **up** to the next millimeter:
 
-For example, at `Z = 2 m` and `f = 800 px`, a marker facing the camera needs to be at least **62.5 mm** across to reach 25 px. A **100 mm** marker reaches the default 40 px target.
+{% formula latex="S \\approx \\frac{p \\cdot Z}{f \\cdot \\cos\\theta}" /%}
 
-This projection estimate assumes a small, flat marker and does not model lens distortion, blur, glare, or occlusion. Keep markers facing the cameras where possible and check their actual image size after mounting. A larger marker is not automatically more accurate; see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}size-dependent test results{% /link %}.
+**Example:** at `Z = 2 m` and `f = 800 px`, a marker facing the camera must be at least **62.5 mm** across to reach 25 px. A **100 mm** marker reaches the default 40 px target.
+
+This estimate assumes a small, flat marker and does not model lens distortion, blur, glare, or occlusion. Check the actual image size after mounting. A larger marker is not automatically more accurate; see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}size-dependent test results{% /link %}.
 
 ### Find the focal length
 
-Read the intrinsics for the camera socket and image dimensions used by your calibration pipeline. Changing resolution or cropping changes the applicable focal length.
+Read the intrinsics for the camera socket and image size used by your calibration pipeline. Changing the resolution or cropping changes the focal length.
 
 ```python
 import depthai as dai
@@ -86,41 +95,46 @@ with dai.Device() as device:
     print("Focal length for the calculator:", min(intrinsics[0][0], intrinsics[1][1]))
 ```
 
-### Use the calculator
-
-{% marker-size-calculator /%}
-
-{% gap height=24 /%}
-
 ## Print and measure
 
 Print sharp, high-contrast artwork on flat, rigid material. Leave a white margin around the pattern and keep it free of glare, folds, or stretching.
 
-Disable **Fit to page** when printing, then measure the actual print. Enter that measured size in DepthAI. The nominal size in the file is not sufficient: printer scaling can introduce a shared error across every marker.
+{% alert status="warning" variant="left-accent" title="Measure the actual print" %}
+Disable **Fit to page** when printing, then measure the printed marker and enter that size in DepthAI. Printer scaling changes the size of every marker by the same amount, and that error carries straight into depth.
+{% /alert %}
 
-The required measurement precision depends on your depth accuracy target. For example, a marker at 2 m used to target at most 1% depth error at 8 m needs a size known to approximately **0.25%**. On a 100 mm marker, that is **0.25 mm**. This is the size-error contribution alone; detection noise adds another error. See the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}accuracy calculation{% /link %} before choosing a measurement tool.
+The required measurement precision depends on your depth accuracy target. For example, a marker at 2 m used to target at most 1 % depth error at 8 m needs a size known to about **0.25 %**. On a 100 mm marker, that is **0.25 mm**. Detection noise adds to this error; see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" scroll-to="Estimate the error for your setup" %}error estimate{% /link %} before you choose a measurement tool.
 
-You can provide any of these measurements. One is enough to define a constraint; several measurements are fitted together.
+You can provide any of these measurements. One is enough to define a constraint; several are fitted together.
 
 {% img src="software/depthai/nodes/world-constraints/measurements.svg" alt="Three supported measurements: marker center to marker center, marker center to a camera, and the printed size of a marker." /%}
 
 | Measurement | Measure between | DepthAI field |
 | --- | --- | --- |
-| Marker size | The edges defined in the marker table above. | `markerSizes` |
+| Marker size | The edges listed in the {% link href="scroll-to://Choose a marker" %}marker table{% /link %}. | `markerSizes` |
 | Marker to marker | The centers of two markers. | `markerDistances` |
-| Marker to camera | A marker center and the camera's optical center. The lens center is an accessible approximation; account for its offset when precision matters. | `socketDistances` |
+| Marker to camera | A marker center and the camera's optical center. The lens center is a practical approximation; account for its offset when precision matters. | `socketDistances` |
 
 ## Place the markers
+
+{% video src="software/depthai/nodes/world-constraints/marker-detection.webm" inline=true alt="ArUco and Luxonis Markers outlined in red below 25 pixels and green above the acceptance threshold." caption="Detection size changes with distance. Red markers are below the 25 px threshold; green markers are large enough to use." /%}
 
 - **Keep every configured marker visible in at least two calibration cameras at once.** An image set is used only when *every* marker named in the configuration is seen by two cameras in it; otherwise the whole set is skipped. Configure only the markers that stay in view.
 - **Check the smallest image.** Each participating view must reach 25 px. Use the calculator at the farthest distance and largest expected tilt.
 - **Use unique IDs.** If the same ID appears twice in one image, both detections are ignored.
 - **Keep the markers fixed during collection.** Secure the prints before starting calibration.
-- **Spread several markers across the shared field of view.** Multiple observations can reduce detection noise, but cannot remove a shared printing or measurement error.
-- **Keep useful scene texture visible.** Markers supplement the image-based calibration. Follow the {% link href="article://hardware.platform.depth.dynamic-calibration" scroll-to="Scenery guidelines" %}scene guidelines{% /link %} too.
+- **Spread several markers across the shared field of view.** Multiple observations reduce detection noise, but cannot remove a shared printing or measurement error.
+- **Keep useful scene texture visible.** Markers add to the image-based calibration. Also follow the {% link href="article://hardware.platform.depth.dynamic-calibration" scroll-to="Scenery guidelines" %}scenery guidelines{% /link %}.
 
-{% video src="software/depthai/nodes/world-constraints/marker-detection.webm" inline=true alt="ArUco and Luxonis Markers outlined in red below 25 pixels and green above the acceptance threshold." caption="Detection size changes with distance. Red markers are below the 25 px threshold; green markers are large enough to use. Keep markers fixed when collecting calibration data." /%}
+## Tested accuracy
+
+In the reported OAK-4-D-W tests, a single Luxonis Marker 25–45 px across improved **21 of 21** calibrations and lowered the depth error from 4.68 % to 1.49 %. For error estimates and the full results, see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}Marker-Assisted Calibration Specification{% /link %}.
 
 ## Pass the measurements to DepthAI
 
-Record each marker's type, ID, measured size, and any measured distances. Then follow {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}Use markers with DynamicCalibration{% /link %} to create the configuration and run calibration.
+{% large-card
+title="Use markers with DynamicCalibration"
+action={ text: "Continue to the integration guide", href: "article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" }
+%}
+Record each marker's type, ID, measured size, and any measured distances. Then create the world constraints configuration and run calibration.
+{% /large-card %}

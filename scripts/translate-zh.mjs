@@ -62,7 +62,7 @@ ABSOLUTE RULES — violating any of these will break the page:
    - The following tags are ALWAYS self-closing (use /%} syntax, NEVER add a closing tag for them):
      sdk-reference, partial, img, gap, divider, video, formula, connector, connectors,
      product-detail, product-catalog, product-group, peripheral-detail, link-button, home-link-button, swagger,
-     jupyter-notebook, features-item, urlParam, spacer, device-pick-panel, line-chart,
+     jupyter-notebook, features-item, urlParam, spacer, device-pick-panel, line-chart, marker-size-calculator,
      home-search, option, depthai-node, section-intro, large-nav-card, link-card,
      release-note, cg-file, support-link, decision-column, migration-change, library-version,
      robot-five, robot-five-hands-up, rh-changelog-entries, notFound, rh-device-row,
