@@ -103,18 +103,18 @@ YOLO models need **one output per stride**, not one combined output:
 - The name of each output contains `_yolo`. The default strides 8, 16 and 32 give three outputs. For other strides, set `strides` in the head metadata. Their count must match the number of outputs.
 - YOLO26 models have a single `_yolo` output.
 
-A model exported directly from Ultralytics has a single output, for example `[1, 84, 8400]`, and can't be decoded. On RVC4 and on the host, the parser reports `Number of strides does not match number of output layers`. Convert YOLO models with the tools in {% link href="article://software-v3.ai-inference.conversion.onnx-conversion" %}Conversion to ONNX{% /link %}, or use a model from the Model Zoo.
+A model exported directly from Ultralytics has a single output, for example `[1, 84, 8400]`. The parser can't decode it. On RVC4 and on the host, the parser reports `Number of strides does not match number of output layers`. Convert YOLO models with the tools in {% link href="article://software-v3.ai-inference.conversion.onnx-conversion" %}Conversion to ONNX{% /link %}, or use a model from the Model Zoo.
 
 ### Segmentation masks and keypoints
 
-- **Segmentation masks** are decoded when the head has one `_masks` output per stride and an output whose name contains `proto`.
-- **Keypoints** are decoded when the head metadata has `n_keypoints` or `keypoint_label_names`, with one `kpt_output` output per stride. `getEdges()` returns the `skeleton_edges` of the metadata.
+- **Segmentation masks** need one `_masks` output per stride and an output whose name contains `proto`.
+- **Keypoints** need `n_keypoints` or `keypoint_label_names` in the head metadata, and one `kpt_output` output per stride. `getEdges()` returns the `skeleton_edges` of the metadata.
 
 {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %} explains how the mask and the keypoints are stored, and how to map them to another image.
 
 ### NN Archives with several heads
 
-`build()` with an NN Archive uses the last YOLO or SSD head, and logs its choice at the `info` log level. It ignores heads for other parsers, such as the segmentation heads of YOLO-P. An archive can't mix YOLO and SSD heads. To select a head yourself, pass a YOLO or SSD head to `build()`:
+`build()` with an NN Archive uses the last YOLO or SSD head. It logs its choice at the `info` log level. It ignores heads for other parsers, such as the segmentation heads of YOLO-P. An archive can't mix YOLO and SSD heads. To select a head yourself, pass a YOLO or SSD head to `build()`:
 
 ```python
 heads = nn.getNNArchive().getConfigV1().model.heads        # heads of the NN Archive
@@ -138,10 +138,10 @@ parser.setConfidenceThreshold(0.5)
 parser.setIouThreshold(0.5)
 ```
 
-With the yolov6-nano model, these settings give the same labels, confidences and bounding boxes as `build()` with its NN Archive. `labelName` stays empty unless you pass the class names to `setClasses()`. For anchor-based models, pass `setAnchors()` one list of `[width, height]` anchors per output. For segmentation masks, call `setDecodeSegmentation(True)`. For keypoints, call `setNumKeypoints()`, and `setKeypointEdges()` for the skeleton.
+With the yolov6-nano model, these settings give the same labels, confidences and bounding boxes as `build()` with its NN Archive. `labelName` stays empty unless you pass the class names to `setClasses()`. For anchor-based models, pass `setAnchors()` one list of `[width, height]` anchors per output. Don't use the flat anchor list or `setAnchorMasks()` from DepthAI v2. The parser on the host ignores them. For segmentation masks, call `setDecodeSegmentation(True)`. For keypoints, call `setNumKeypoints()`, and `setKeypointEdges()` for the skeleton.
 
 {% alert status="warning" title="Without an NN Archive, the settings start at 0" %}
-The coordinate size and both thresholds are 0 until you set them. With a coordinate size of 0, the parser can't decode a YOLO model. On the host, it returns no detections. On an RVC2 device, it sends wrong detections once and then stops. With an IoU threshold of 0, non-maximum suppression keeps at most one detection per image. If the head of an NN Archive has no thresholds, set them after `build()`. Call `setCoordinateSize(4)`, `setConfidenceThreshold()` and `setIouThreshold()`. Don't set the flat anchor list or `setAnchorMasks()` from DepthAI v2: the parser on the host reads only the per-output anchor lists.
+The coordinate size and both thresholds are 0 until you set them. With a coordinate size of 0, the parser can't decode a YOLO model. On the host, it returns no detections. On an RVC2 device, it sends wrong detections once and then stops. With an IoU threshold of 0, non-maximum suppression keeps at most one detection per image. Call `setCoordinateSize(4)`, `setConfidenceThreshold()` and `setIouThreshold()`, as in the code above. If the head of an NN Archive has no thresholds, set them after `build()`.
 {% /alert %}
 
 ## Runtime thresholds
