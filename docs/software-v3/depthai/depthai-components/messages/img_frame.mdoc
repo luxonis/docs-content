@@ -5,20 +5,9 @@ description = "ImgFrame carries the pixels of an image together with the virtual
 
 # ImgFrame
 
-On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, the image you receive is rarely what the sensor captured. It is cropped, scaled and sometimes turned before it reaches you. A plain array of pixels cannot tell you any of this. It also cannot tell you which camera took it, when, or with which exposure.
-
-An `ImgFrame` is the message that carries an image through the pipeline. It holds the pixels, and next to them all that you need to use them: the virtual camera of the image (its `ImgTransformation`), the time of capture and the camera settings. Think of an `ImgFrame` as **a photo with its own camera attached**.
+An `ImgFrame` is the message that carries an image through the pipeline. It holds the pixels, the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} of the image, the capture timestamps and the camera settings. The {% link href="article://software-v3.depthai.depthai-components.nodes.camera" %}Camera{% /link %} node creates most frames. {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %}, {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %} and {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} send new frames with an updated transformation. You can also create frames on the host.
 
 {% img src="software/depthai/img-frame/img-frame-parts.webp" /%}
-
-The {% link href="article://software-v3.depthai.depthai-components.nodes.camera" %}Camera{% /link %} node creates most frames. Nodes such as {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %}, {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %} and {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} create new frames, and each node that changes an image also updates its transformation. You can also create frames on the host and send them into the pipeline.
-
-With it you can:
-
-- **Read the pixels as a NumPy array**, for example a 1920 × 1080 NV12 preview as a 1080 × 1920 × 3 BGR array for OpenCV.
-- **Know when and how the image was captured**, for example to pair it with IMU samples by timestamp, or to read the exposure time and ISO that auto exposure chose.
-- **Move points and boxes to other images** through its transformation, for example a box from the 512 × 512 NN input to the 1920 × 1080 preview.
-- **Send your own images into the pipeline**, for example an image from a file to a neural network, with a transformation that results can map back to.
 
 ## What an ImgFrame stores
 
@@ -57,27 +46,12 @@ With it you can:
 ---
 - Virtual camera
 - `getTransformation()`
-- The `ImgTransformation` of this image. It returns a copy.
+- The `ImgTransformation` of this image. Python returns a copy; C++ returns a reference.
 ---
 - Field of view
 - `getSourceHFov()`, `getSourceVFov()`, `getSourceDFov()`
 - Field of view of the source in degrees. For this image, use `getTransformation().getHFov()`.
 {% /table %}
-
-```python
-image = frame.getCvFrame()                           # BGR or one-channel NumPy array
-width, height = frame.getWidth(), frame.getHeight()  # size of this image in pixels
-imageType = frame.getType()                          # pixel format, for example NV12
-timestamp = frame.getTimestamp()                     # timedelta, host clock
-sequenceNum = frame.getSequenceNum()                 # frame counter of the source
-socket = frame.getInstanceNum()                      # board socket, CAM_A = 0
-exposure = frame.getExposureTime()                   # timedelta
-iso = frame.getSensitivity()                         # ISO
-transformation = frame.getTransformation()           # the virtual camera (a copy)
-hfov = transformation.getHFov()                      # horizontal FOV of this image in degrees
-```
-
-The source and the image have different fields of view. In the running example, the sensor image is 83.10° × 67.21°. The preview keeps the full width and crops the height, so it is 83.10° × 52.99°. The NN input is 55.89° × 55.88°. The values assume a lens without fisheye distortion.
 
 ## Reading the pixels
 
