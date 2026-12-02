@@ -53,11 +53,40 @@ An `ImgFrame` is the message that carries an image through the pipeline. It hold
 - Field of view of the source in degrees. For this image, use `getTransformation().getHFov()`.
 {% /table %}
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+previewQueue = camera.requestOutput((1920, 1080)).createOutputQueue()
+# ...
+frame = previewQueue.get()                  # dai.ImgFrame
+image = frame.getCvFrame()                  # 1080 × 1920 × 3, BGR
+timestamp = frame.getTimestamp()            # timedelta, host clock
+transformation = frame.getTransformation()  # ImgTransformation (a copy)
+cv2.imshow("preview", image)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto previewQueue = camera->requestOutput({1920, 1080})->createOutputQueue();
+// ...
+auto frame = previewQueue->get<dai::ImgFrame>();
+cv::Mat image = frame->getCvFrame();                 // 1080 × 1920, CV_8UC3, BGR
+auto timestamp = frame->getTimestamp();              // steady_clock time_point
+auto& transformation = frame->getTransformation();  // dai::ImgTransformation&
+cv::imshow("preview", image);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
 ## Reading the pixels
 
 `getCvFrame()` converts the frame to BGR (or keeps one channel) for OpenCV. `getFrame()` returns the buffer in its stored layout, without conversion.
 
 {% img src="software/depthai/img-frame/pixel-layouts.webp" /%}
+
+The same 640 × 360 preview stored as `BGR888i`, `BGR888p` and `NV12`.
 
 {% table %}
 - Type
@@ -161,7 +190,7 @@ cv::imshow("depth", colored.getCvFrame());
 
 ## Timestamps and camera settings
 
-Each frame carries three timestamps:
+To pair a frame with frames of other cameras or with IMU samples, use its timestamps. Each frame carries three:
 
 {% table %}
 - Function
