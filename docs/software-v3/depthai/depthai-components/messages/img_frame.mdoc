@@ -204,51 +204,25 @@ Frames created on the host carry no camera settings. For how DepthAI syncs the c
 
 ## Moving points and boxes to other images
 
-In the running example, a network finds the person in the 512 × 512 NN input, and you draw on the 1920 × 1080 preview. Both frames carry their transformation. You can map between them with the `ImgTransformation` methods, or with helpers on `ImgFrame`:
+Use the `ImgTransformation` of each frame: `getTransformation().remapRectTo()` and `remapPointTo()`. They keep the `RotatedRect` and its angle. See {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} and {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
 
-{% img src="software/depthai/img-frame/remap-helpers.webp" /%}
-
-The person's box is 227 × 337 px in the NN input. `remapRectTo()` returns it turned by −20°, 478.83 × 710.86 px, around the person. `ImgFrame.remapRectBetweenFrames()` returns the axis-aligned rectangle around that, 693 × 832 px, in whole pixels. It covers 1.69 × the area of the person's box. The head maps to (1008.0, 271.2) px with both functions.
-
-```python
-nnTransformation = nnFrame.getTransformation()
-previewTransformation = previewFrame.getTransformation()
-rect = dai.Rect(166, 89, 227, 337, False)  # pixels of the NN input
-
-box = nnTransformation.remapRectTo(previewTransformation, dai.RotatedRect(rect, 0))
-outer = dai.ImgFrame.remapRectBetweenFrames(rect, nnFrame, previewFrame)
-# box: RotatedRect, 478.83 × 710.86 px, −20°. outer: Rect, 693 × 832 px.
-```
+`ImgFrame` also has shortcut helpers. The rectangle helpers return the axis-aligned outer `Rect` in whole pixels, so a turned box gets larger and loses its angle.
 
 {% table %}
 - Frame helper
 - Same as
-- Difference
 ---
-- `remapPointBetweenFrames(point, fromFrame, toFrame)`
-- `remapPointTo()`
-- Checks the instance numbers first (see the warning below).
----
-- `remapRectBetweenFrames(rect, fromFrame, toFrame)`
-- `remapRectTo()`
-- Takes and returns an axis-aligned `Rect`: the outer rectangle, in whole pixels. Also checks the instance numbers.
+- `remapPointBetweenFrames(point, fromFrame, toFrame)`, `remapRectBetweenFrames(rect, fromFrame, toFrame)`
+- `remapPointTo()`, `remapRectTo()`
 ---
 - `remapPointFromSource(point)`, `remapPointToSource(point)`
-- `transformPoint()`, `invTransformPoint()`
-- Pixels only: a normalized point raises "Point must be denormalized".
+- `transformPoint()`, `invTransformPoint()`, pixel coordinates only
 ---
 - `remapRectFromSource(rect)`, `remapRectToSource(rect)`
 - `transformRect()`, `invTransformRect()`
-- Axis-aligned `Rect`: the outer rectangle, in whole pixels.
 {% /table %}
 
-{% alert status="warning" title="The frame helpers lose the angle" %}
-The rectangle helpers return an axis-aligned `Rect`. After a turn, it is larger than the object, and the angle is lost. `remapPointBetweenFrames()` and `remapRectBetweenFrames()` also raise "Frames have the same instance numbers, but different source dimensions and/or FOVs." when both frames have the same instance number but different sources. All frames that you create on the host have instance number 0, so a 1280 × 800 mono frame and the color preview raise this error until you call `setInstanceNum()`. Use `remapRectTo()` and `remapPointTo()` of `getTransformation()`: they keep the `RotatedRect` and its angle. For the details of turned boxes, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
-{% /alert %}
-
-### Moving the image itself
-
-An `ImgFrame` has no `transformTo()`. Detections, tracklets and other results are points and boxes, so `transformTo()` can map them. An image is a grid of pixels: to show it as another virtual camera sees it, each pixel must be resampled. Use {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %} to crop, scale or turn an image of one camera. Use {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} to resample an image into the virtual camera of another image, for example depth into the color camera. Both send a new frame with an updated transformation.
+To move the pixels of an image to another image, use {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %} within one camera or {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} between cameras. `ImgFrame` has no `transformTo()`.
 
 ## Creating a frame on the host
 
