@@ -176,9 +176,12 @@ stitching->setMaxPanoramaSize(4096, 2048);                    // reject canvases
 
 ### Cameras mounted apart
 
-A calibrated panorama treats all cameras as if they shared one center. When the cameras are mounted apart and the scene is close, this assumption fails: a nearby point is seen from different positions, so each camera puts it in a different place in the panorama. On a 5-camera field rig with cameras 57 to 157 cm apart, mounted about 2 m above the ground, a rail on the ground landed 60 to 100 pixels apart in neighbouring cameras. Seams cut through such content, and blending only turns the offset into a ghost image.
+A calibrated panorama treats all cameras as if they shared one center. When the cameras are mounted apart and the scene is close, this assumption fails: a nearby point is seen from different positions, so each camera puts it in a different place in the panorama. For example, in a simulated street with five cameras mounted 0.6 to 1.1 m apart, about 2 m above the ground (1280x800 inputs, 100° horizontal field of view), the road markings 3 to 8 m from the rig land 29 to 148 pixels apart in different cameras. Seams cut through such content, and blending only turns the offset into a ghost image.
 
-<!-- TODO(Matic): before/after image pair of the 5-camera field rig: rail doubled at the seams without a plane (before), rail continuous with setPlane() (after). -->
+{% img src="software/depthai/nodes/stitching_ground_plane_comparison.webp" preview=true alt="Cylindrical panorama of a simulated street from five cameras mounted apart, without a ground plane (top) and with a ground plane (bottom)" /%}
+
+- **Top · No plane:** The zebra crossing is cut at a seam, the road edge line is doubled, and the parking aisle line breaks.
+- **Bottom · `setPlane()`:** All markings on the ground run continuously across the seams. With the wall at 20 m, the buildings 16 to 25 m away still line up.
 
 #### Ground-plane projection
 
@@ -412,12 +415,12 @@ Exposure compensation applies a separate gain to each color channel of each inpu
 
 With `stitching.setContinuous(True)`, the panorama from image content is registered and composed again for every group, and uses OpenCV's exposure compensator and multi-band blender instead.
 
-{% img src="software/depthai/nodes/stitching_seam_finder_comparison.webp" preview=true alt="Panorama comparison with the discontinuities at input boundaries circled in red without seam finding (top) and in green with graph-cut seam finding (bottom)" /%}
+{% img src="software/depthai/nodes/stitching_seam_finder_comparison.webp" preview=true alt="Panorama of five cameras with different exposure and white balance, without seam finding (top) and with graph-cut seam finding (bottom)" /%}
 
-- **Top · No seam finding:** Red circles highlight abrupt transitions between camera images.
-- **Bottom · Graph cut:** Green circles show the corresponding regions with seam finding, exposure compensation and blending.
+- **Top · `NONE`:** Each camera keeps its own exposure and white balance, so the panorama shows bands with hard edges at the cuts.
+- **Bottom · `GRAPHCUT_COLOR`:** The per-channel gains even out the cameras, and the seams are feathered.
 
-<!-- TODO(Matic): this comparison was captured with the earlier multi-band blender; replace it with a capture from the fixed blender (depthai-core #2265). -->
+Both panoramas use the ground plane from {% link href="scroll-to://Cameras mounted apart" %}Cameras mounted apart{% /link %}.
 
 
 ### No seam
@@ -453,23 +456,21 @@ On RVC2 the node cannot run on the device and falls back to the host automatical
 - **On RVC4 the node uses the CPU only.** With `setRunOnHost(False)`, the stitching runs on the device CPU, not on an accelerator.
 - **The seam finder affects start-up only.** See {% link href="scroll-to://Seam finder" %}Seam finder{% /link %}.
 
-The following numbers were measured on one 5-camera field rig with a cylindrical calibrated panorama and the `GRAPHCUT_COLOR` seam finder, before and after the fixed blender. They show the order of magnitude on that rig and are not guaranteed for other setups.
+DepthAI **v3.13.0** prepares the seams and blend weights once, which makes a calibrated panorama several times faster than in **v3.12.1**. The table shows example measurements for five inputs, a cylindrical calibrated panorama and the `GRAPHCUT_COLOR` seam finder. Use them as an order of magnitude: actual throughput depends on the host, the input size and the overlap between the cameras.
 
 {% table %}
 - Setup
-- Before
-- After
+- v3.12.1
+- v3.13.0
 ---
-- Host, 5 × 1280x960 inputs
+- Host, five 1280x960 inputs
 - 17.7 FPS
 - 98 FPS
 ---
-- RVC4 device, 5 × 960x720 inputs
+- RVC4 device, five 960x720 inputs
 - 5.7 FPS
 - 15.5 FPS, 108 ms latency, 38 % CPU at 10 FPS
 {% /table %}
-
-<!-- TODO(Matic): name the DepthAI version for "Before" and "After" once the release that contains depthai-core #2265 is known. -->
 
 
 ## Synchronization
