@@ -1,35 +1,243 @@
 ---
 title='SegmentationMask'
-description = "SegmentationMask carries per-pixel class labels produced by the SegmentationParser node."
+description = "SegmentationMask gives every pixel of an image a label, so you can find, measure and draw the exact pixels of an object."
 ---
 
 # SegmentationMask
 
-SegmentationParser node outputs this message. It contains a single-channel segmentation mask, where each pixel value corresponds to the class label of the segmented object at that location.
-The mask is represented as a byte array where the value **255** is reserved for the pixels that do not belong to any class, and the values from 0 to 254 are used for the actual class labels.
-For example, in a binary segmentation task, the "background" class would be represented by 255 and the "object" class would be represented by 0.
+On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, a detection network found the person in its 512 × 512 input and reported a box. A box tells you where the person is, but not which pixels are the person. The smallest box around the person is 173 × 312 px, and the person covers only 29105 of its 53976 pixels (53.9 %). The rest is wall and floor.
+
+A segmentation network answers the question for each pixel. Its output, the `SegmentationMask`, is a **label image**: it has the layout of an image, but each pixel holds a label number instead of a color.
+
+{% img src="software/depthai/segmentation-mask/label-image.webp" /%}
+
+The network labels the person 0, the plant 1 and the parcel 2. Pixels that belong to none of them get 255. The zoom shows the bottom edge of the person's head: each pixel is either 0 or 255.
+
+With it you can:
+
+- **Find the pixels of one label**, for example paint only the person and not the wall behind it.
+- **Measure a region**, for example the area, the center, the outline and the bounding box of the plant.
+- **Show the mask on another image**, for example on the 1920 × 1080 preview instead of the 512 × 512 NN input.
+
+## What a SegmentationMask stores
+
+{% table %}
+- Data
+- Read with
+- Meaning
+---
+- Pixels
+- `getCvMask()`, `getMaskData()`, `getFrame()`
+- One byte per pixel. A value from 0 to 254 is a label. 255 means no label.
+---
+- Size
+- `getWidth()`, `getHeight()`
+- Size of the mask in pixels. It can be smaller than the NN input.
+---
+- Labels
+- `getLabels()`
+- Names of the labels: value `i` is `getLabels()[i]`. The list can be empty.
+---
+- Transformation
+- `getTransformation()`
+- The virtual camera of the mask, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %}.
+---
+- Timestamps, sequence number
+- `getTimestamp()`, `getSequenceNum()`
+- Those of the network output, so you can pair the mask with the image the network saw.
+{% /table %}
+
+```python
+mask = maskQueue.get()                     # dai.SegmentationMask
+values = mask.getCvMask()                  # numpy uint8, 512 × 512
+labels = mask.getLabels()                  # ['person', 'plant', 'parcel']
+present = mask.getUniqueIndices()          # [0, 1, 2], 255 is not listed
+transformation = mask.getTransformation()  # size 512 × 512, like the mask
+```
+
+`getCvMask()` and `getMaskData()` both return a copy of the pixels as a numpy array. `getFrame()` returns them as a `GRAY8` {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %} with the same transformation. To create a mask yourself, use `setCvMask()` or `setMask()`, then `setLabels()` and `setTransformation()`. `setCvMask()` accepts only a single-channel `uint8` array, and it does not set a transformation.
+
+{% alert status="info" title="Where the values come from" %}
+The {% link href="article://software-v3.depthai.depthai-components.nodes.segmentation_parser" %}SegmentationParser{% /link %} writes, for each pixel, the index of the network output channel with the highest score, and copies the labels from the model. Some models, such as DeepLabv3+, have a background class in channel 0. With `setBackgroundClass(True)`, `getLabels()[0]` is the name of that class, its pixels get 255, and the value 0 does not occur. A pixel whose highest score is not above the confidence threshold also gets 255. With a step size of 2, the mask is half the size of the NN input, and its transformation describes the smaller image.
+{% /alert %}
+
+## Finding the pixels of one label
+
+To paint the person, you need a mask that is true only for the person's pixels:
+
+{% table %}
+- Function
+- Returns
+---
+- `getMaskByLabel("person")`
+- A numpy array with 1 for the pixels of that label and 0 for all other pixels. Empty if the label is not in `getLabels()`.
+---
+- `getMaskByIndex(0)`
+- The same, for the value 0.
+---
+- `getCvMaskByIndex(0)`
+- The same pixels, but with **255** for the label and 0 for all other pixels, like an OpenCV mask.
+---
+- `getUniqueIndices()`
+- The sorted values that occur in the mask, without 255.
+{% /table %}
+
+```python
+person = mask.getMaskByLabel("person") == 1  # bool, 512 × 512
+image = nnFrame.getCvFrame()                 # the NN input, 512 × 512
+image[person] = (0, 0, 255)                  # paint the person red
+```
+
+The mask and the image must have the same size. Use the NN passthrough image, or move the mask first (see Showing a mask on another image below).
+
+## Measuring a region
+
+A label can cover more than one region. The person's head and body don't touch in the NN input, so the label "person" has two regions:
+
+{% img src="software/depthai/segmentation-mask/regions.webp" /%}
+
+The functions below measure the pixels of one value. Look at the person: one area and one centroid for all of its pixels, but one contour and one box for each region.
+
+{% table %}
+- Function
+- Returns
+- Unit
+---
+- `getArea(0)`
+- The number of pixels with the value 0, or `None` when there are none.
+- px
+---
+- `getCentroid(0)`
+- The mean position of these pixels, or `None` when there are none.
+- normalized
+---
+- `getContour(0)`
+- The outer contour of each region, as a list of points.
+- px
+---
+- `getBoundingBoxes(0)`
+- One axis-aligned `RotatedRect` for each region.
+- normalized
+---
+- `getBoundingBoxes(0, True)`
+- One turned `RotatedRect` for each region: the smallest rectangle around it.
+- normalized
+{% /table %}
+
+```python
+W, H = mask.getWidth(), mask.getHeight()
+area = mask.getArea(0)                          # 29105 px
+c = mask.getCentroid(0)                         # (0.5308, 0.5410), normalized
+contours = mask.getContour(0)                   # 2 regions, points in px
+for box in mask.getBoundingBoxes(0, True):      # 2 regions, normalized
+    corners = box.denormalize(W, H).getPoints() # px
+```
+
+The person covers 29105 px. Its centroid is at (271.77, 276.99) px, in the body, because the body has more pixels than the head. The axis-aligned box of the body is 164 × 246 px. The turned box is 127.81 × 228.69 px at 20.1°: the person is turned in the NN input, and the turned box follows it. The plant is one region with one box of each kind.
+
+{% alert status="warning" title="The units and the defaults differ" %}
+- `getCentroid()` and `getBoundingBoxes()` return normalized values. `getContour()` returns pixels. Multiply by `getWidth()` and `getHeight()`, or call `denormalize(W, H)` on a box.
+- `getMaskByIndex()` marks the label with 1. `getCvMaskByIndex()` marks it with 255.
+- In Python, `getBoundingBoxes(index)` returns axis-aligned boxes. In C++, the default is turned boxes. Pass the second argument in both languages.
+- A turned normalized box of a mask that is not square gives wrong corners with `getPoints()`. Call `denormalize(W, H)` first, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
+{% /alert %}
+
+## Masks of detections
+
+A detection network with a segmentation head, such as YOLOv8 instance segmentation, sends {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %} with a mask of their own. That mask is not a `SegmentationMask` message, and its values mean something else:
+
+{% table %}
+- Mask
+- A value means
+- Name of a value
+---
+- `SegmentationMask`
+- A class. Two persons have the same value.
+- `getLabels()[value]`
+---
+- Mask of `ImgDetections` and `SpatialImgDetections`
+- A detection: the index in `detections`. Two persons have two values.
+- `detections[value].labelName`
+{% /table %}
+
+255 means no class or no detection in both. To measure each detection with the functions above, copy its mask into a `SegmentationMask`. `getSegmentationMask()` returns the mask without a transformation, so set it yourself:
+
+```python
+instances = dai.SegmentationMask()
+instances.setMask(detections.getSegmentationMask())     # values = detection indices
+instances.setTransformation(detections.getTransformation())
+for i, detection in enumerate(detections.detections):
+    area = instances.getArea(i)                          # px of detection i
+```
+
+## Showing a mask on another image
+
+The mask has the size and the turn of the NN input. To show it on the 1920 × 1080 preview, you can't scale it: the NN input is a turned square that covers only part of the preview.
+
+`SegmentationMask.transformTo()` does not help. It returns an unchanged copy: the copy is still 512 × 512, has the same pixels and keeps the transformation of the NN input. The mask must be resampled instead, and there are two ways:
+
+- **On the host, within one camera:** combine the 2D matrices of both transformations and warp the mask with nearest-neighbor interpolation. Fill the area outside the NN input with 255.
+- **In the pipeline:** the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node resamples the mask into the image on `inputAlignTo`. It always uses nearest neighbor, so labels never mix. It fills the area outside the source with 255 and keeps the labels. It also works between cameras.
+
+```python
+maskTransformation = mask.getTransformation()
+previewTransformation = previewFrame.getTransformation()
+M = np.array(previewTransformation.getMatrix()) @ np.array(maskTransformation.getMatrixInv())
+previewMask = cv2.warpPerspective(mask.getCvMask(), M, (1920, 1080),
+                                  flags=cv2.INTER_NEAREST, borderValue=255)
+```
+
+```python
+align = pipeline.create(dai.node.Align)
+segmentationParser.out.link(align.input)
+camera.requestOutput((1920, 1080)).link(align.inputAlignTo)
+alignedMaskQueue = align.outputAligned.createOutputQueue()  # SegmentationMask, 1920 × 1080
+```
+
+{% img src="software/depthai/segmentation-mask/mask-to-preview.webp" /%}
+
+The NN input covers 52.8 % of the preview, and the rest of the mapped mask is 255. In the middle, the mask from the host lines up with the scene: 99.6 % of the pixels inside the NN input area have the right label. On the right, the Align node put the mask in the wrong place, because the NN input is turned.
+
+{% alert status="warning" title="Align is wrong for a mask from a turned image" %}
+In DepthAI 3.12.2, Align resamples a mask from a turned image to the wrong place. In the figure, only 70.5 % of the pixels inside the NN input area have the right label, and the plant's centroid lands at (613.8, 304.3) px instead of (596.8, 577.4) px. For a mask from an image that is only cropped and scaled, Align gives the same result as the host warp. For a mask from a turned image, use the host warp.
+
+The output of Align is undistorted. When the image on `inputAlignTo` has lens distortion, Align logs a warning, and the mask does not match that image near its edges. With the distortion of an OAK 4 D color camera, the person's centroid in the middle moves 1.5 px, and the parcel's centroid near the edge moves 32.4 px. Within one camera, the host warp does not need the distortion, so it matches the preview.
+{% /alert %}
+
+## Where SegmentationMask is used
+
+{% table %}
+- Node or message
+- Use
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.segmentation_parser" %}SegmentationParser{% /link %}
+- Creates a `SegmentationMask` from the output of a segmentation network: one class for each pixel.
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %}
+- Resamples a `SegmentationMask` into the image of another stream or camera.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}, {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
+- Carry a mask of their own, with one detection for each pixel.
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}
+- Can use the mask of `ImgDetections` to measure depth only on the pixels of each detection.
+{% /table %}
 
 ## Saving and loading
 
-`SegmentationMask` messages can be saved to a file with `save()` and read back with `load()`. The saved file is a binary protobuf envelope.
+`SegmentationMask` messages can be saved to a file with `save()` and read back with `load()`. The saved file is a binary protobuf envelope. It keeps the pixels, the labels and the transformation.
 
 See {% link href="article://software-v3.depthai.depthai-components.messages" scroll-to="Messages-Message save and load functions" %}Message `save` and `load` functions{% /link %} for usage.
 
-## Remapping
-
-`SegmentationMask` is transformable, which means it can be remapped into another frame's coordinate system. See {% link href="article://software-v3.depthai.depthai-components.messages" scroll-to="Messages-Remapping transformable messages" %}`Remapping transformable messages`{% /link %} for details.
-
-For how its rectangles change during remapping, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" scroll-to="Boxes Across Frames-Where rotated rectangles are used" %}Where rotated rectangles are used{% /link %}.
-
 ## Examples of functionality
 
-- [Segmentation Parser](article://software-v3.depthai.depthai-components.nodes.segmentation_parser) - Run a DeepLabv3+ segmentation model and display the resulting segmentation mask on a video stream.
+- {% link href="article://software-v3.depthai.depthai-components.nodes.segmentation_parser" %}Segmentation Parser{% /link %}: run a DeepLabv3+ segmentation model and show the mask on a video stream.
+- [Semantic segmentation (Python)](https://github.com/luxonis/depthai-core/blob/main/examples/python/Segmentation/semantic_segmentation.py): colors each label of the mask and lists the labels that occur.
 
 ## Reference
 
 {% library-context library="depthai-core" %}
 {% sdk-reference start-with="dai::SegmentationMask" /%}
 {% /library-context %}
-
 
 {% partial file="software/footer-short" /%}
