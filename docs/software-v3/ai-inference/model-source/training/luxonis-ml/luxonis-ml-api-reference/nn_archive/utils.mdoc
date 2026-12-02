@@ -8,6 +8,8 @@ layout = "article"
 
 Python API: `luxonis_ml.nn_archive.utils`
 
+Helpers that detect NN Archive files and infer tensor layouts.
+
 ## Functions {% id="utils-Functions" %}
 
 | Name | Description |
@@ -25,6 +27,10 @@ Infer a layout code for a tensor shape.
 
 The function recognizes common image tensor layouts. For other shapes, it uses the first available letters starting at `C`.
 
+{% alert status="info" title="Note" %}
+A leading dimension of size `1` is always taken to be the batch dimension `N`. A three-dimensional shape such as `[1, 256, 256]` is therefore read as a batched 2D tensor rather than as a single-channel `CHW` image, as the two are indistinguishable from the shape alone. Pass an explicit layout instead of relying on inference when the distinction matters.
+{% /alert %}
+
 {% alert status="info" title="Example" %}
 ```pycon
 >>> infer_layout([1, 3, 256, 256])
@@ -33,6 +39,8 @@ The function recognizes common image tensor layouts. For other shapes, it uses t
 'HWC'
 >>> infer_layout([1, 19, 7, 8])
 'NCDE'
+>>> infer_layout([1, 256, 256])
+'NCD'
 ```
 {% /alert %}
 
@@ -52,7 +60,7 @@ The function recognizes common image tensor layouts. For other shapes, it uses t
 
 | Type | Description |
 | --- | --- |
-| `ValueError` | If the shape has too many dimensions for automatic layout inference. |
+| `ValueError` | If the shape is empty or has too many dimensions for automatic layout inference. At most 24 dimensions are supported when the leading dimension is the batch dimension; otherwise, at most 23 are supported. |
 
 ### {% badge kind="function" %}function{% /badge %} `is_nn_archive` {% id="utils-Functions-is_nn_archive" %}
 

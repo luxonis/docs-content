@@ -8,6 +8,8 @@ layout = "article"
 
 Python API: `luxonis_ml.data.datasets.base_dataset`
 
+Abstract dataset interface and the registry of dataset classes.
+
 ## Classes {% id="base_dataset-Classes" %}
 
 | Name | Description |
@@ -235,7 +237,7 @@ Return task names and task types.
 
 ```python
 def make_splits(
-    splits: Mapping[str, Sequence[PathType]] | Mapping[str, float] | tuple[float, float, float] | None = None,
+    splits: SplitDefinition | None = None,
     *,
     replace_old_splits: bool = False,
 )
@@ -249,7 +251,7 @@ Although `"train"`, `"val"`, and `"test"` are the conventional split names, you 
 
 **Args**
 
-- `splits` (`Mapping[str, Sequence[PathType]] | Mapping[str, float] | tuple[float, float, float] | None`):
+- `splits` (`SplitDefinition | None`):
   A mapping defining the splits. Can be one of the following:
   - A mapping of split names to lists of file paths.
   - A mapping of split names to ratios.
@@ -261,7 +263,8 @@ Although `"train"`, `"val"`, and `"test"` are the conventional split names, you 
 
 | Type | Description |
 | --- | --- |
-| `TypeError` | If the mapping values are neither ratios nor filepath lists. The method warns and skips each element of a filepath list that is not a filepath. |
+| `TypeError` | If the mapping values are neither ratios nor filepath lists. |
+| `TypeCheckError` | If `splits` does not match its type, for example a filepath list with an element that is not a filepath. |
 | `ValueError` | If `splits` is provided but is empty. |
 | `ValueError` | If the ratios are outside the range from 0 to 1 or do not sum to 1. |
 | `ValueError` | If split ratios are used but all the data already belongs to a split while `replace_old_splits` is `False`. |
@@ -351,6 +354,7 @@ Update the dataset source definition.
 | --- | --- | --- |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.base_dataset" scroll-to="base_dataset-Module-Attributes-DatasetIterator" %}`DatasetIterator`{% /link %} | `TypeAlias` |  |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.base_dataset" scroll-to="base_dataset-Module-Attributes-DATASETS_REGISTRY" %}`DATASETS_REGISTRY`{% /link %} | `Registry[type[BaseDataset]]` |  |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.datasets.base_dataset" scroll-to="base_dataset-Module-Attributes-SplitDefinition" %}`SplitDefinition`{% /link %} | `TypeAlias` |  |
 
 ### {% badge kind="data" %}type alias{% /badge %} `DatasetIterator` {% id="base_dataset-Module-Attributes-DatasetIterator" %}
 
@@ -364,4 +368,15 @@ DatasetIterator: TypeAlias = Iterator[dict | DatasetRecord]
 
 ```python
 DATASETS_REGISTRY: Registry[type[BaseDataset]] = Registry(name='datasets')
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `SplitDefinition` {% id="base_dataset-Module-Attributes-SplitDefinition" %}
+
+```python
+SplitDefinition: TypeAlias = Mapping[
+    str,
+    Sequence[PathType],
+] | Mapping[str, float] | tuple[float, float, float]
 ```

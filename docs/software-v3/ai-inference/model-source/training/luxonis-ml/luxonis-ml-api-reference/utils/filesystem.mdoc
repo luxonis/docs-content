@@ -8,6 +8,10 @@ layout = "article"
 
 Python API: `luxonis_ml.utils.filesystem`
 
+Common file interface for local, S3, GCS, and MLflow storage.
+
+The `PUT_FILE_REGISTRY` holds custom upload functions.
+
 ## Classes {% id="filesystem-Classes" %}
 
 | Name | Description |
@@ -105,7 +109,7 @@ fs.put_file("model.ckpt", "best.ckpt")
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-exists" %}`exists`{% /link %} | Check whether the given remote path exists. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-get_dir" %}`get_dir`{% /link %} | Copy many files from remote storage to local storage. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-get_file" %}`get_file`{% /link %} | Copy a single file from remote storage. |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-get_file_uuid" %}`get_file_uuid`{% /link %} | Read a file and returns the (unique) UUID generated from file bytes. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-get_file_uuid" %}`get_file_uuid`{% /link %} | Read a file and return the UUID generated from its bytes. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-get_file_uuids" %}`get_file_uuids`{% /link %} | Compute the UUIDs for all files stored in the filesystem. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-get_protocol" %}`get_protocol`{% /link %} | Extract the detected protocol from a path. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.filesystem" scroll-to="filesystem-Classes-LuxonisFileSystem-init_fsspec_filesystem" %}`init_fsspec_filesystem`{% /link %} | Initialize an `fsspec` filesystem for the configured protocol. |
@@ -232,6 +236,7 @@ MLflow tracking URI.
 ```python
 def __init__(
     path: str,
+    *,
     allow_active_mlflow_run: bool | None = False,
     allow_local: bool | None = True,
     cache_storage: str | None = None,
@@ -266,7 +271,7 @@ Initialize the `LuxonisFileSystem`.
 #### {% badge kind="function" %}method{% /badge %} `delete_dir` {% id="filesystem-Classes-LuxonisFileSystem-delete_dir" %}
 
 ```python
-def delete_dir(remote_dir: PosixPathType = '', allow_delete_parent: bool = False)
+def delete_dir(remote_dir: PosixPathType = '', *, allow_delete_parent: bool = False)
 ```
 
 Delete a directory and all its contents from remote storage.
@@ -450,10 +455,10 @@ An MLflow download is staged next to the destination, so a large artifact needs 
 #### {% badge kind="function" %}method{% /badge %} `get_file_uuid` {% id="filesystem-Classes-LuxonisFileSystem-get_file_uuid" %}
 
 ```python
-def get_file_uuid(path: PathType, local: bool = False) -> str
+def get_file_uuid(path: PathType, *, local: bool = False) -> str
 ```
 
-Read a file and returns the (unique) UUID generated from file bytes.
+Read a file and return the UUID generated from its bytes.
 
 {% alert status="info" title="Note" %}
 The file is hashed in chunks, so memory use does not grow with its size. MLflow is the exception: its artifacts are downloaded through `read_to_byte_buffer`, which holds the whole file in memory before hashing begins.
@@ -481,7 +486,7 @@ The file is hashed in chunks, so memory use does not grow with its size. MLflow 
 #### {% badge kind="function" %}method{% /badge %} `get_file_uuids` {% id="filesystem-Classes-LuxonisFileSystem-get_file_uuids" %}
 
 ```python
-def get_file_uuids(paths: Iterable[PathType], local: bool = False) -> dict[str, str]
+def get_file_uuids(paths: Iterable[PathType], *, local: bool = False) -> dict[str, str]
 ```
 
 Compute the UUIDs for all files stored in the filesystem.
@@ -605,6 +610,7 @@ def put_dir(
     remote_dir: PosixPathType,
     uuid_dict: dict[str, str] | None = None,
     mlflow_instance: ModuleType | None = None,
+    *,
     copy_contents: bool = False,
 ) -> dict[str, str] | None
 ```
@@ -768,6 +774,7 @@ Useful for uploading a single local object without having to create a {% link hr
 ```python
 def walk_dir(
     remote_dir: PosixPathType,
+    *,
     recursive: bool = True,
     typ: Literal['file', 'directory', 'all'] = 'file',
 ) -> Iterator[str]

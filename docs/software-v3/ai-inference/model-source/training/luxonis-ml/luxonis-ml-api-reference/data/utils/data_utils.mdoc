@@ -8,17 +8,19 @@ layout = "article"
 
 Python API: `luxonis_ml.data.utils.data_utils`
 
+Dataframe helpers for task inference, duplicates and statistics.
+
 ## Functions {% id="data_utils-Functions" %}
 
 | Name | Description |
 | --- | --- |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-find_duplicates" %}`find_duplicates`{% /link %} | Collect duplicate UUID and annotation information. |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-get_class_distributions" %}`get_class_distributions`{% /link %} | Return class distribution information for non-classification tasks. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-get_class_distributions" %}`get_class_distributions`{% /link %} | Return the class distribution of the non-classification tasks. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-get_duplicates_info" %}`get_duplicates_info`{% /link %} | Return duplicate UUID and annotation information. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-get_heatmaps" %}`get_heatmaps`{% /link %} | Generate heatmaps for boxes, keypoints, and segmentation masks. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-get_missing_annotations" %}`get_missing_annotations`{% /link %} | Return file paths that have no annotations. |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-infer_task" %}`infer_task`{% /link %} |  |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-merge_uuids" %}`merge_uuids`{% /link %} | Merge multiple UUIDs into a single deterministic UUID, independent of order. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-infer_task" %}`infer_task`{% /link %} | Return the task that holds a class. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-merge_uuids" %}`merge_uuids`{% /link %} | Merge UUIDs into one deterministic UUID, independent of order. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-rgb_to_bool_masks" %}`rgb_to_bool_masks`{% /link %} | Convert an RGB segmentation mask to boolean class masks. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.utils.data_utils" scroll-to="data_utils-Functions-warn_on_duplicates" %}`warn_on_duplicates`{% /link %} | Log warnings for duplicate UUIDs and annotations. |
 
@@ -50,7 +52,7 @@ def get_class_distributions(
 ) -> dict[str, dict[str, list[dict[str, Any]]]]
 ```
 
-Return class distribution information for non-classification tasks.
+Return the class distribution of the non-classification tasks.
 
 **Args**
 
@@ -142,7 +144,23 @@ def infer_task(
 ) -> str
 ```
 
+Return the task that holds a class.
 
+It logs each result only once for each class and task.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `old_task` | `str` | Task to return when no single task holds the class. | _required_ |
+| `class_name` | `str \| None` | Name of the class. | _required_ |
+| `current_classes` | `dict[str, dict[str, int]]` | Class IDs keyed by task name and class name. | _required_ |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `str` | The only task whose classes hold `class_name`, or `old_task` if no task or more than one task holds it. |
 
 ### {% badge kind="function" %}function{% /badge %} `merge_uuids` {% id="data_utils-Functions-merge_uuids" %}
 
@@ -150,7 +168,7 @@ def infer_task(
 def merge_uuids(uuids: Iterable[str]) -> uuid.UUID
 ```
 
-Merge multiple UUIDs into a single deterministic UUID, independent of order.
+Merge UUIDs into one deterministic UUID, independent of order.
 
 {% alert status="info" title="Examples" %}
 ```pycon
@@ -181,6 +199,7 @@ True
 def rgb_to_bool_masks(
     segmentation_mask: np.ndarray,
     class_colors: dict[str, RGB],
+    *,
     add_background_class: bool = False,
 ) -> Iterator[tuple[str, np.ndarray]]
 ```
@@ -230,7 +249,13 @@ blue       [[False, False, False],
 
 | Type | Description |
 | --- | --- |
-| `Iterator[tuple[str, np.ndarray]]` | Iterator of class names and their boolean masks. |
+| `Iterator[tuple[str, np.ndarray]]` |  |
+
+**Yields**
+
+| Type | Description |
+| --- | --- |
+|  | The name and the boolean mask of each class. |
 
 ### {% badge kind="function" %}function{% /badge %} `warn_on_duplicates` {% id="data_utils-Functions-warn_on_duplicates" %}
 

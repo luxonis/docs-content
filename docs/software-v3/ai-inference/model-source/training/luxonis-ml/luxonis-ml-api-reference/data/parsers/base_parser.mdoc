@@ -8,6 +8,8 @@ layout = "article"
 
 Python API: `luxonis_ml.data.parsers.base_parser`
 
+Base class and shared steps of the dataset parsers.
+
 ## Classes {% id="base_parser-Classes" %}
 
 | Name | Description |
@@ -27,10 +29,10 @@ Base class for dataset-format parsers.
 | Name | Description |
 | --- | --- |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-__init__" %}`__init__`{% /link %} | Create a parser for a target dataset. |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-discover_dir_splits" %}`discover_dir_splits`{% /link %} | Return present and valid split directories keyed by their canonical split names. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-discover_dir_splits" %}`discover_dir_splits`{% /link %} | Return the present and valid split directories. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-from_dir" %}`from_dir`{% /link %} | Parse all data in a source dataset directory. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-from_split" %}`from_split`{% /link %} | Parse data from one split subdirectory. |
-| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-get_parser_issue_messages" %}`get_parser_issue_messages`{% /link %} | Return parser issue messages collected during the last parse. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-get_parser_issue_messages" %}`get_parser_issue_messages`{% /link %} | Return the parser issue messages of the last parse. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-parse_dir" %}`parse_dir`{% /link %} | Parse an entire dataset directory into the target dataset. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-parse_split" %}`parse_split`{% /link %} | Parse one split subdirectory into the target dataset. |
 | {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser-reset_parser_issue_messages" %}`reset_parser_issue_messages`{% /link %} | Clear collected parser issue messages. |
@@ -44,6 +46,7 @@ def __init__(
     dataset: BaseDataset,
     dataset_type: DatasetType,
     task_name: str | dict[str, str] | None,
+    *,
     full_warnings: bool = False,
 )
 ```
@@ -57,7 +60,7 @@ Create a parser for a target dataset.
 | `dataset` | `BaseDataset` | Dataset to populate with parsed records. | _required_ |
 | `dataset_type` | `DatasetType` | Source dataset format. | _required_ |
 | `task_name` | `str \| dict[str, str] \| None` | Optional task naming rule. A string is used for all records. A mapping uses class names as keys and task names as values. | _required_ |
-| `full_warnings` | `bool` | Whether to log every skipped-annotation warning. When `False`, only the first 50 warnings are logged and the rest are summarized. | `False` |
+| `full_warnings` | `bool` | Whether to log every skipped-annotation warning. When `False`, only the first 10 warnings are logged and the rest are summarized. | `False` |
 
 #### {% badge kind="function" %}class method{% /badge %} `discover_dir_splits` {% id="base_parser-Classes-BaseParser-discover_dir_splits" %}
 
@@ -65,7 +68,19 @@ Create a parser for a target dataset.
 def discover_dir_splits(dataset_dir: Path) -> dict[str, dict[str, Any]]
 ```
 
-Return present and valid split directories keyed by their canonical split names.
+Return the present and valid split directories.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `dataset_dir` | `Path` | Source dataset directory. | _required_ |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `dict[str, dict[str, Any]]` | The keyword arguments for `from_split`, keyed by canonical split name. |
 
 #### {% badge kind="function" %}method{% /badge %} `from_dir` {% id="base_parser-Classes-BaseParser-from_dir" %}
 
@@ -122,7 +137,13 @@ if split_kwargs is not None:
 def get_parser_issue_messages() -> list[ParserIssueMessage]
 ```
 
-Return parser issue messages collected during the last parse.
+Return the parser issue messages of the last parse.
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `list[ParserIssueMessage]` | A new list with each distinct message once, in the order the parser first saw them. |
 
 #### {% badge kind="function" %}method{% /badge %} `parse_dir` {% id="base_parser-Classes-BaseParser-parse_dir" %}
 
@@ -149,13 +170,14 @@ Parse an entire dataset directory into the target dataset.
 
 | Type | Description |
 | --- | --- |
-| `ValueError` | If a parser that expects top-level splits cannot find a `train` directory. |
+| `ValueError` | If no split directory has the expected format, or if no split holds a sample. |
 
 #### {% badge kind="function" %}method{% /badge %} `parse_split` {% id="base_parser-Classes-BaseParser-parse_split" %}
 
 ```python
 def parse_split(
     split: str | None = None,
+    *,
     random_split: bool = False,
     split_ratios: dict[str, float | int] | None = None,
     **kwargs,
@@ -226,6 +248,25 @@ Validate whether a split directory has the expected format.
 | Type | Description |
 | --- | --- |
 | `dict[str, Any] \| None` | Keyword arguments for `from_split`, or `None` if the split is not in the expected format. |
+
+## Functions {% id="base_parser-Functions" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.data.parsers.base_parser" scroll-to="base_parser-Functions-yolo_box_to_ldf" %}`yolo_box_to_ldf`{% /link %} | Convert a normalized YOLO center box to an LDF corner box. |
+
+### {% badge kind="function" %}function{% /badge %} `yolo_box_to_ldf` {% id="base_parser-Functions-yolo_box_to_ldf" %}
+
+```python
+def yolo_box_to_ldf(
+    x_center: Any,
+    y_center: Any,
+    width: Any,
+    height: Any,
+) -> dict[str, float]
+```
+
+Convert a normalized YOLO center box to an LDF corner box.
 
 ## Module Attributes {% id="base_parser-Module-Attributes" %}
 

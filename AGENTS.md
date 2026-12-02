@@ -228,6 +228,7 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
  - Reserve the docs homepage hero stack for `docs/index.mdoc` only: `{% mobile-hidden %}` → nested `{% vertical align="center" %}` with media + `{% headline %}`, followed by `{% home-search /%}` and a CTA `{% link-button %}`. Do not reuse this pattern on other landing pages, including section fronts and `_demo` examples, unless the docs homepage design itself is being changed.
  - Any structural change under `docs/` (adding/moving pages or sections) must be mirrored in the closest `_data.toml` by updating `children_order` and `hidden_children` so navigation stays in sync.
  - Use `{% gap height=<n> /%}` for vertical spacing between sections instead of blank paragraphs to ensure predictable rhythm.
+ - Store images in `assets/static/images/` as WebP (GIFs as animated WebP, under 10 MB) and reference them by their path inside that folder, for example `hardware/oak-1.webp`. Do not link images from other sites; `npm run validate` fails on them. Only files in Luxonis GitHub repositories (`raw.githubusercontent.com/luxonis/...`) may stay linked, so examples follow their source.
  - For feature/main section pages, use `layout = "page"` in the frontmatter. Use grid and large-card components for the content.
 
 ## Important notes
