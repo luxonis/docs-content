@@ -55,55 +55,60 @@ An `ImgFrame` is the message that carries an image through the pipeline. It hold
 
 ## Reading the pixels
 
-Cameras send images in formats that save memory and bandwidth, such as NV12. OpenCV expects BGR. Each type stores its pixels in a different layout, so the same image gives arrays of different shapes.
+`getCvFrame()` converts the frame to BGR (or keeps one channel) for OpenCV. `getFrame()` returns the buffer in its stored layout, without conversion.
 
 {% img src="software/depthai/img-frame/pixel-layouts.webp" /%}
 
-The figure shows the same 640 × 360 preview in three types. `getFrame()` returns the stored buffer: for `BGR888p` the three planes one above the other (1080 × 640), and for `NV12` the Y plane with the UV plane below it (540 × 640). `getCvFrame()` returns the same 360 × 640 × 3 BGR array for all three.
-
 {% table %}
 - Type
-- `getCvFrame()` returns
-- `getFrame()` returns
+- dtype
+- `getCvFrame()`
+- `getFrame()`
 ---
-- `BGR888i`, `RGB888i` (interleaved)
-- H × W × 3, uint8, BGR
-- H × W × 3, uint8, in the stored channel order
+- `BGR888i`, `RGB888i`
+- uint8
+- H × W × 3, BGR
+- H × W × 3, stored channel order
 ---
-- `BGR888p`, `RGB888p` (planar)
-- H × W × 3, uint8, BGR
-- 3H × W, uint8, one plane after the other
+- `BGR888p`, `RGB888p`
+- uint8
+- H × W × 3, BGR
+- 3H × W, planes stacked
 ---
 - `NV12`, `YUV420p`
-- H × W × 3, uint8, BGR
-- 1.5H × W, uint8, the Y plane and then the chroma
+- uint8
+- H × W × 3, BGR
+- 1.5H × W, Y plane, then chroma
 ---
 - `GRAY8`, `RAW8`
-- H × W, uint8
-- H × W, uint8
+- uint8
+- H × W
+- H × W
 ---
 - `RAW16`
-- H × W, uint16
-- H × W, uint16
+- uint16
+- H × W
+- H × W
 ---
 - `GRAYF16`
-- H × W, float16
-- H × W, float16
+- float16
+- H × W
+- H × W
 ---
-- `RGBF16F16F16i`, `BGRF16F16F16p` (FP16 network inputs)
-- H × W × 3, float16, BGR
-- H × W × 3 (interleaved) or 3H × W (planar), float16
+- `RGBF16F16F16i`, `BGRF16F16F16p`
+- float16
+- H × W × 3, BGR
+- H × W × 3 or 3H × W
 ---
 - `RAW32`
-- H × W, int32
-- H × W, int32
+- int32
+- H × W
+- H × W
 {% /table %}
 
-In Python, both functions return a new NumPy array, so changing the array does not change the frame. Both skip the padding at the end of each row: a `GRAY8` frame 100 px wide with a stride of 128 bytes gives a 10 × 100 array. `getData()` returns the raw bytes, padding included.
-
-{% alert status="warning" title="getFrame() keeps the stored layout" %}
-`getFrame()` does not convert. For `RGB888i`, a pixel that `getCvFrame()` returns as [10, 120, 230] (B, G, R) comes from `getFrame()` as [230, 120, 10]. For planar types and NV12, the array is not an image: its planes are stacked. Use `getCvFrame()` for OpenCV and for display. It converts NV12, YUV420p, RGB and planar frames to BGR on every call, so call it once for each frame and keep the result.
-{% /alert %}
+- Use `getCvFrame()` for OpenCV and display. It converts on every call, so call it once per frame.
+- `getCvFrame()` always returns a new array. `getFrame()` returns a copy in Python; in C++ it shares the frame's memory unless you call `getFrame(true)`.
+- Both skip the padding at the end of each row. `getData()` returns the raw bytes, padding included.
 
 ## Depth and disparity frames
 
