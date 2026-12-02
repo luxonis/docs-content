@@ -161,7 +161,7 @@ cv::imshow("depth", colored.getCvFrame());
 
 ## Timestamps and camera settings
 
-To pair a frame with a frame of another camera or with IMU samples, you need to know when it was captured. Each frame carries three timestamps:
+Each frame carries three timestamps:
 
 {% table %}
 - Function
@@ -177,18 +177,30 @@ To pair a frame with a frame of another camera or with IMU samples, you need to 
 - The system clock of the device, which PTP can sync. `None` when the device does not set it.
 {% /table %}
 
-All three mark the end of the exposure. Pass `dai.CameraExposureOffset.START` or `MIDDLE` for another moment of the exposure. With an exposure of 10 ms and a timestamp of 5.000 s, `START` gives 4.990 s and `MIDDLE` gives 4.995 s. For fast motion, the middle of the exposure is closest to what the image shows.
+All three mark the end of the exposure. Pass `CameraExposureOffset.START` or `MIDDLE` to get another moment. For fast motion, `MIDDLE` is closest to what the image shows.
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
-offset = dai.CameraExposureOffset.MIDDLE
-timestamp = frame.getTimestamp(offset)              # timedelta, host clock
-deviceTimestamp = frame.getTimestampDevice(offset)  # timedelta, device clock
-exposure = frame.getExposureTime()                  # timedelta
-lensPosition = frame.getLensPosition()              # 0–255, getLensPositionRaw(): 0.0–1.0
-temperature = frame.getSensorTemperature()          # °C, None when not available
+timestamp = frame.getTimestamp(dai.CameraExposureOffset.MIDDLE)  # timedelta, host clock
+exposure = frame.getExposureTime()                                # timedelta
+lensPosition = frame.getLensPosition()                            # 0–255
+temperature = frame.getSensorTemperature()                        # °C, None when not available
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto timestamp = frame->getTimestamp(dai::CameraExposureOffset::MIDDLE);  // steady_clock time_point
+auto exposure = frame->getExposureTime();                                 // std::chrono::microseconds
+int lensPosition = frame->getLensPosition();                              // 0–255
+std::optional<float> temperature = frame->getSensorTemperature();         // °C
+```
+{% /pp-content %}
+{% /pick-panel %}
 
-Only frames from a camera carry real camera settings. A frame that you create on the host keeps the defaults: exposure 0 µs, lens position 0, FPS −1, sensor mode −1 and no sensor temperature. For how DepthAI syncs the clocks, see {% link href="article://software-v3.depthai.depthai-components.device" scroll-to="Device-Clock" %}Clock{% /link %}.
+Frames created on the host carry no camera settings. For how DepthAI syncs the clocks, see {% link href="article://software-v3.depthai.depthai-components.device" scroll-to="Device-Clock" %}Clock{% /link %}.
 
 ## Moving points and boxes to other images
 
