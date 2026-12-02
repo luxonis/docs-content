@@ -9,7 +9,7 @@ tags=['rvc2','rvc4']
 Combines N time-synchronized image streams into a single stitched image. Typical sources are the camera modules of {% link href="article://hardware.platform.deploy.ffc" %}OAK FFC{% /link %} and {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC{% /link %} devices pointed in different directions, or cameras of several devices in one pipeline.
 
 {% alert %}
-Runs on the **host** by default. On **RVC4** you can offload it to the device with `setRunOnHost(False)`. On **RVC2** only host-side processing is supported. Host execution requires DepthAI built with OpenCV support (`DEPTHAI_OPENCV_SUPPORT`, enabled by default). Added in DepthAI **v3.10.0**, Stitching remains a beta node in **v3.11.0** (`dai.beta.node.Stitching` in Python, `dai::beta::node::Stitching` in C++). It is planned to leave beta in **v3.12.0** and move to `dai.node.Stitching` / `dai::node::Stitching`. Until then, its API may change between releases.
+Runs on the **host** by default. On **RVC4** you can offload it to the device with `setRunOnHost(False)`. On **RVC2** only host-side processing is supported. Host execution requires DepthAI built with OpenCV support (`DEPTHAI_OPENCV_SUPPORT`, enabled by default). Added as a beta node in DepthAI **v3.10.0**, Stitching left beta in **v3.12.0** and is now `dai.node.Stitching` in Python and `dai::node::Stitching` in C++. `dai.beta.node.Stitching` is deprecated.
 {% /alert %}
 
 ## Stitching modes
@@ -36,7 +36,7 @@ The central hole is the ground directly beneath the rig, outside all cameras' vi
 
 ## How to place it
 
-Build the node with the camera outputs it should stitch. The number of inputs is fixed at build time. This minimal setup uses the default image-content panorama registration, which requires overlapping views with enough texture.
+Build the node with the camera outputs it should stitch. The number of inputs is fixed at build time. This minimal setup uses the default panorama composition from the camera calibration, which needs undistorted inputs.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -48,10 +48,10 @@ import depthai as dai
 with dai.Pipeline() as pipeline:
     camB = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
     camC = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
-    outB = camB.requestOutput((640, 400))
-    outC = camC.requestOutput((640, 400))
+    outB = camB.requestOutput((640, 400), enableUndistortion=True)
+    outC = camC.requestOutput((640, 400), enableUndistortion=True)
 
-    stitching = pipeline.create(dai.beta.node.Stitching).build([outB, outC])
+    stitching = pipeline.create(dai.node.Stitching).build([outB, outC])
 ```
 
 {% /pp-content %}
@@ -63,10 +63,10 @@ with dai.Pipeline() as pipeline:
 dai::Pipeline pipeline;
 auto camB = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
 auto camC = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_C);
-auto* outB = camB->requestOutput(std::make_pair(640, 400));
-auto* outC = camC->requestOutput(std::make_pair(640, 400));
+auto* outB = camB->requestOutput(std::make_pair(640, 400), std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
+auto* outC = camC->requestOutput(std::make_pair(640, 400), std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
 
-auto stitching = pipeline.create<dai::beta::node::Stitching>()->build({outB, outC});
+auto stitching = pipeline.create<dai::node::Stitching>()->build({outB, outC});
 ```
 
 {% /pp-content %}
@@ -86,15 +86,17 @@ inputs=[
   { "title": "..." }
 ]
 outputs=[
-  { "title": "out (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" }
+  { "title": "out (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" },
+  { "title": "outSourceMasks (ImgFrame)", "url": "article://software-v3.depthai.depthai-components.messages.img_frame" }
 ] /%}
 
-- **`inputs`** - a map with one input per stitched source, named `input0` to `inputN-1` in the order of the outputs passed to `build()`. The inputs are time-aligned by an internal {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} subnode, see {% link href="scroll-to://Synchronization" %}Synchronization{% /link %}.
+- **`inputs`** - a map with one input per stitched source, named `input0` to `inputN-1` in the order of the outputs passed to `build()`. The inputs are time-aligned by an internal {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} subnode, see {% link href="scroll-to://Synchronization" %}Synchronization{% /link %}. Inputs with 16-bit or floating-point pixels, such as `RGB161616`, are converted to 8 bits before stitching.
 - **`out`** - the stitched image, an `ImgFrame` of type `BGR888i`. Its {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} describes the virtual camera that rendered the image, so the panorama or the bird's-eye view can be placed in space like any other camera frame, see {% link href="scroll-to://Output camera model" %}Output camera model{% /link %}.
+- **`outSourceMasks`** - an optional map of `GRAY8` masks, keyed `input0` to `inputN-1`, one per source. Nonzero pixels mark the panorama region taken from that source. A linked mask is sent once when the composition is prepared and again after each {% link href="scroll-to://Resetting the composition" %}reset{% /link %}. Available on the host in `PANORAMA` mode with input calibration. Link each mask to `ImgDetectionsFilter.inputSourceMasks` under the key of the detections from the same camera, so that an object seen by two cameras is reported once in the panorama. See the [multi-device detections panorama example](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/multi_device_detections_panorama.py).
 
 ## Panorama
 
-`dai.beta.node.Stitching.Mode.PANORAMA` (the default) warps every input onto a common projection surface and combines the images into one panorama. Choose the projection surface with `stitching.setCameraModel()`, then choose how to position the inputs: {% link href="scroll-to://Panorama from calibration" %}from calibration{% /link %} or {% link href="scroll-to://Panorama from image content" %}from image content{% /link %}.
+`dai.node.Stitching.Mode.PANORAMA` (the default) warps every input onto a common projection surface and combines the images into one panorama. Choose the projection surface with `stitching.setCameraModel()`, then choose how to position the inputs: {% link href="scroll-to://Panorama from calibration" %}from calibration{% /link %} or {% link href="scroll-to://Panorama from image content" %}from image content{% /link %}.
 
 ### Camera model
 
@@ -122,7 +124,7 @@ outputs=[
 
 {% img src="software/depthai/nodes/stitching_projection_surfaces.svg" preview=true alt="Comparison of spherical, cylindrical and perspective panorama projection surfaces, followed by planar projection onto a ground plane" /%}
 
-The first three diagrams are the panorama surfaces selected by `stitching.setCameraModel()`. The fourth shows the separate `dai.beta.node.Stitching.Mode.PLANAR_PROJECTION` mode, which projects the inputs onto a physical plane in the scene and then renders that plane through a virtual camera.
+The first three diagrams are the panorama surfaces selected by `stitching.setCameraModel()`. The fourth shows the separate `dai.node.Stitching.Mode.PLANAR_PROJECTION` mode, which projects the inputs onto a physical plane in the scene and then renders that plane through a virtual camera.
 
 {% img src="software/depthai/nodes/stitching_panorama_cylindrical.webp" preview=true alt="Cylindrical panorama of an office stitched from five cameras" /%}
 
@@ -130,11 +132,11 @@ Five OAK4 devices in a ring, composed from their calibration onto a cylinder (`d
 
 ### Panorama from calibration
 
-With `stitching.setUseInputCalibration(True)`, the node reads the intrinsics and rotation from each input's `dai.ImgTransformation`. The first synchronized group produces a panorama without feature matching, and the composition is reused for following groups.
+With `stitching.setUseInputCalibration(True)` (the default), the node reads the intrinsics and rotation from each input's `dai.ImgTransformation`. The first synchronized group produces a panorama without feature matching. The warp maps, seams and blend weights computed from that group stay fixed for the session, see {% link href="scroll-to://Seam finder" %}Seam finder{% /link %}.
 
 Cameras do not need to overlap during stitching, but they must be calibrated with respect to each other. Inputs must be **undistorted**, as shown by `enableUndistortion=True` in the output requests below.
 
-Camera translation is ignored: all camera centers are treated as coincident. This approximation works well when the scene is far away compared with the distance between cameras; nearby objects can remain misaligned.
+By default, camera translation is ignored: all camera centers are treated as coincident. This approximation works well when the scene is far away compared with the distance between cameras; nearby objects can remain misaligned. For cameras mounted apart, see {% link href="scroll-to://Cameras mounted apart" %}Cameras mounted apart{% /link %}.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -143,12 +145,12 @@ Camera translation is ignored: all camera centers are treated as coincident. Thi
 ```python
 outB = camB.requestOutput((640, 400), enableUndistortion=True)
 outC = camC.requestOutput((640, 400), enableUndistortion=True)
-stitching = pipeline.create(dai.beta.node.Stitching).build([outB, outC])
+stitching = pipeline.create(dai.node.Stitching).build([outB, outC])
 
-stitching.setMode(dai.beta.node.Stitching.Mode.PANORAMA)
+stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
 stitching.setUseInputCalibration(True)
 stitching.setCameraModel(dai.CameraModel.Cylindrical)        # Equirectangular (default), Cylindrical or Perspective
-stitching.setSeamFinder(dai.beta.node.Stitching.SeamFinder.GRAPHCUT_COLOR)
+stitching.setSeamFinder(dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR)
 stitching.setMaxPanoramaSize(4096, 2048)                      # reject canvases larger than this
 ```
 
@@ -160,21 +162,109 @@ stitching.setMaxPanoramaSize(4096, 2048)                      # reject canvases 
 ```cpp
 auto* outB = camB->requestOutput(std::make_pair(640, 400), std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
 auto* outC = camC->requestOutput(std::make_pair(640, 400), std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
-auto stitching = pipeline.create<dai::beta::node::Stitching>()->build({outB, outC});
+auto stitching = pipeline.create<dai::node::Stitching>()->build({outB, outC});
 
-stitching->setMode(dai::beta::node::Stitching::Mode::PANORAMA);
+stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
 stitching->setUseInputCalibration(true);
 stitching->setCameraModel(dai::CameraModel::Cylindrical);     // Equirectangular (default), Cylindrical or Perspective
-stitching->setSeamFinder(dai::beta::node::Stitching::SeamFinder::GRAPHCUT_COLOR);
+stitching->setSeamFinder(dai::node::Stitching::SeamFinder::GRAPHCUT_COLOR);
 stitching->setMaxPanoramaSize(4096, 2048);                    // reject canvases larger than this
 ```
 
 {% /pp-content %}
 {% /pick-panel %}
 
+### Cameras mounted apart
+
+A calibrated panorama treats all cameras as if they shared one center. When the cameras are mounted apart and the scene is close, this assumption fails: a nearby point is seen from different positions, so each camera puts it in a different place in the panorama. On a 5-camera field rig with cameras 57 to 157 cm apart, mounted about 2 m above the ground, a rail on the ground landed 60 to 100 pixels apart in neighbouring cameras. Seams cut through such content, and blending only turns the offset into a ghost image.
+
+<!-- TODO(Matic): before/after image pair of the 5-camera field rig: rail doubled at the seams without a plane (before), rail continuous with setPlane() (after). -->
+
+#### Ground-plane projection
+
+To align content on the ground, give the node the ground plane with `stitching.setPlane()`, in `PANORAMA` mode with `stitching.setUseInputCalibration(True)`. The node then uses the camera positions:
+
+- The panorama is levelled with the plane: its Y axis is the downward normal of the plane, for every output camera model.
+- Each panorama direction is traced from the mean camera center. It hits the ground up to `stitching.setMaxRange()` away, and beyond that a vertical wall at that distance. That point is then projected into every camera with its full pose.
+
+Everything that lies on the ground lines up across cameras, at the same per-frame cost: only the warp maps change. Without a plane, the panorama is unchanged.
+
+The ground plane does not remove parallax for things that rise above the ground. Posts, people or vehicles that stand close to the rig still show doubled edges or cuts at the seams.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+handler = dai.beta.MultiDeviceCalibrationHandler("multi_device_calibration.json")
+pipeline = dai.Pipeline(createImplicitDevice=False)
+pipeline.setMultiDeviceCalibration(handler.getGraph())
+# Add the devices and request undistorted outputs as in the multi-device example below
+
+stitching = pipeline.create(dai.node.Stitching).build(outputs)
+stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
+stitching.setUseInputCalibration(True)
+stitching.setPlane(
+    dai.Point3f(0, 2.0, 0),  # the ground 2 m below the common origin camera, assuming that camera is level
+    dai.Point3f(0, 1, 0),    # plane normal in the common origin frame (Y points down)
+    dai.LengthUnit.METER,
+)
+stitching.setMaxRange(20.0, dai.LengthUnit.METER)  # wall distance: the typical distance of the background
+stitching.setCameraModel(dai.CameraModel.Cylindrical)
+stitching.setSeamFinder(dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::beta::MultiDeviceCalibrationHandler handler(std::filesystem::path("multi_device_calibration.json"));
+dai::Pipeline pipeline(false);
+pipeline.setMultiDeviceCalibration(handler.getGraph());
+// Add the devices and request undistorted outputs as in the multi-device example below
+
+auto stitching = pipeline.create<dai::node::Stitching>()->build(outputs);
+stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
+stitching->setUseInputCalibration(true);
+stitching->setPlane(
+    dai::Point3f(0, 2.0f, 0),  // the ground 2 m below the common origin camera, assuming that camera is level
+    dai::Point3f(0, 1, 0),     // plane normal in the common origin frame (Y points down)
+    dai::LengthUnit::METER);
+stitching->setMaxRange(20.0f, dai::LengthUnit::METER);  // wall distance: the typical distance of the background
+stitching->setCameraModel(dai::CameraModel::Cylindrical);
+stitching->setSeamFinder(dai::node::Stitching::SeamFinder::GRAPHCUT_COLOR);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+{% alert status="warning" title="Give the plane in the common origin frame" %}
+`stitching.setPlane()` takes the plane in the common origin frame of the inputs. For a single device, that is the origin camera of the device. With a multi-device calibration graph loaded through `MultiDeviceCalibrationHandler`, it is the camera of the **lowest device ID** in the graph. A plane given in another camera's frame is not rejected: the node silently projects onto the wrong plane, and the seams stay misaligned.
+{% /alert %}
+
+#### Wall distance
+
+`stitching.setMaxRange()` (default 10 m) sets the distance to the wall. The node treats everything that is not on the ground as standing at that distance. Set it to the typical distance of the background, not to the extent of the ground you want to see. Content farther than the wall is doubled at the seams by about the camera spacing divided by the wall distance, in radians. For example, with cameras 70 cm apart, the 10 m default misplaces a distant background by about 4°, which is worse than setting no plane. A wall at 60 m keeps the error within 0.7°.
+
+#### Checks and errors
+
+The node rejects a ground setup it cannot render, and the error names the setter to fix:
+
+- A camera on the other side of the plane than the mean camera center: check the plane of `setPlane()`.
+- A wall closer to the mean camera center than one of the cameras: increase `setMaxRange()`.
+- With a plane set, a synchronized group whose camera positions differ from the prepared composition is rejected. Call `stitching.resetTransform()` after a recalibration, see {% link href="scroll-to://Resetting the composition" %}Resetting the composition{% /link %}.
+
+The plane normal may point either way. If the plane lies above the cameras, such as a ceiling, the panorama comes out upside down.
+
+#### Output size
+
+Cylindrical and equirectangular ground panoramas are limited to one full turn, so a 360° ring does not repeat a strip at its ends. A levelled perspective panorama can grow very large when the cameras are tilted far from horizontal, and `stitching.setMaxPanoramaSize()` then rejects it. For such rigs, use `dai.CameraModel.Cylindrical` or `dai.CameraModel.Equirectangular`.
+
 ### Panorama from image content
 
-With `stitching.setUseInputCalibration(False)` (the default), the node wraps OpenCV's `cv::Stitcher`, detects features in the overlaps and estimates the camera rotations from them. No calibration is needed, but neighbouring cameras must overlap and the scene must have enough texture.
+With `stitching.setUseInputCalibration(False)`, the node wraps OpenCV's `cv::Stitcher`, detects features in the overlaps and estimates the camera rotations from them. No calibration is needed, but neighbouring cameras must overlap and the scene must have enough texture.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -183,12 +273,12 @@ With `stitching.setUseInputCalibration(False)` (the default), the node wraps Ope
 ```python
 outB = camB.requestOutput((640, 400))
 outC = camC.requestOutput((640, 400))
-stitching = pipeline.create(dai.beta.node.Stitching).build([outB, outC])
+stitching = pipeline.create(dai.node.Stitching).build([outB, outC])
 
-stitching.setMode(dai.beta.node.Stitching.Mode.PANORAMA)
+stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
 stitching.setUseInputCalibration(False)
 stitching.setCameraModel(dai.CameraModel.Cylindrical)        # Equirectangular (default), Cylindrical or Perspective
-stitching.setSeamFinder(dai.beta.node.Stitching.SeamFinder.GRAPHCUT_COLOR)
+stitching.setSeamFinder(dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR)
 stitching.setContinuous(False)                               # estimate once, then reuse the best transform
 stitching.setEstimationFrames(10)
 stitching.setPanoConfidenceThreshold(1.0)
@@ -203,12 +293,12 @@ stitching.setMaxPanoramaSize(4096, 2048)                     # reject degenerate
 ```cpp
 auto* outB = camB->requestOutput(std::make_pair(640, 400));
 auto* outC = camC->requestOutput(std::make_pair(640, 400));
-auto stitching = pipeline.create<dai::beta::node::Stitching>()->build({outB, outC});
+auto stitching = pipeline.create<dai::node::Stitching>()->build({outB, outC});
 
-stitching->setMode(dai::beta::node::Stitching::Mode::PANORAMA);
+stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
 stitching->setUseInputCalibration(false);
 stitching->setCameraModel(dai::CameraModel::Cylindrical);     // Equirectangular (default), Cylindrical or Perspective
-stitching->setSeamFinder(dai::beta::node::Stitching::SeamFinder::GRAPHCUT_COLOR);
+stitching->setSeamFinder(dai::node::Stitching::SeamFinder::GRAPHCUT_COLOR);
 stitching->setContinuous(false);                              // estimate once, then reuse the best transform
 stitching->setEstimationFrames(10);
 stitching->setPanoConfidenceThreshold(1.0);
@@ -227,7 +317,7 @@ These settings control how often feature registration runs and which candidates 
 - `stitching.setEstimationFrames(10)`: sets how many complete, valid registration candidates to evaluate before fixing the transform (default 10). Only applies when continuous registration is disabled. Failed registrations, oversized candidates and candidates that omit an input do not count.
 - `stitching.setPanoConfidenceThreshold(1.0)`: sets the confidence threshold used by OpenCV when selecting matching inputs (default 1.0). Continuous registration can produce a panorama from the confidently matched subset. With continuous registration disabled, a candidate that omits any input is rejected instead.
 
-Registration can fail when overlap or texture is insufficient. A wide camera baseline and nearby objects can also cause problems. Calibrated composition avoids feature matching, but its coincident-camera-center assumption still limits alignment of nearby objects.
+Registration can fail when overlap or texture is insufficient. A wide camera baseline and nearby objects can also cause problems. Calibrated composition avoids feature matching, but without a {% link href="scroll-to://Cameras mounted apart" %}ground plane{% /link %} its coincident-camera-center assumption still limits alignment of nearby objects.
 
 The shared {% link href="scroll-to://Panorama size limit" %}panorama size limit{% /link %} also applies to these registrations. To repeat a fixed registration after moving the cameras, see {% link href="scroll-to://Resetting the composition" %}Resetting the composition{% /link %}.
 
@@ -239,7 +329,7 @@ This setting does not apply to planar projection. Use `stitching.setMaxViewSize(
 
 ## Planar projection
 
-`dai.beta.node.Stitching.Mode.PLANAR_PROJECTION` projects every input onto a plane given in the common origin frame of the inputs and renders the plane from a virtual pinhole camera that looks straight at it. The usual plane is the ground, which gives a bird's-eye (top-down) view of the surroundings of a robot or a vehicle. The projection is driven purely by the calibration carried in the frames, so the cameras do not need to overlap, and the inputs are projected through their full camera model, so they do not need to be undistorted.
+`dai.node.Stitching.Mode.PLANAR_PROJECTION` projects every input onto a plane given in the common origin frame of the inputs and renders the plane from a virtual pinhole camera that looks straight at it. The usual plane is the ground, which gives a bird's-eye (top-down) view of the surroundings of a robot or a vehicle. The projection is driven purely by the calibration carried in the frames, so the cameras do not need to overlap, and the inputs are projected through their full camera model, so they do not need to be undistorted.
 
 {% img src="software/depthai/nodes/stitching_planar_projection_inputs.webp" preview=true alt="Six camera inputs of three OAK4 devices looking at the floor from different sides" /%}
 
@@ -260,9 +350,9 @@ Using the cameras from {% link href="scroll-to://How to place it" %}How to place
 ```python
 outB = camB.requestOutput((640, 400))
 outC = camC.requestOutput((640, 400))
-stitching = pipeline.create(dai.beta.node.Stitching).build([outB, outC])
+stitching = pipeline.create(dai.node.Stitching).build([outB, outC])
 
-stitching.setMode(dai.beta.node.Stitching.Mode.PLANAR_PROJECTION)
+stitching.setMode(dai.node.Stitching.Mode.PLANAR_PROJECTION)
 stitching.setPlane(
     dai.Point3f(0, 1.0, 0),  # a point on the plane: the floor 1 m below the origin camera (Y points down)
     dai.Point3f(0, 1, 0),    # plane normal, any length
@@ -281,9 +371,9 @@ stitching.setMaxViewSize(1280, 1280)              # upper bound of the automatic
 ```cpp
 auto* outB = camB->requestOutput(std::make_pair(640, 400));
 auto* outC = camC->requestOutput(std::make_pair(640, 400));
-auto stitching = pipeline.create<dai::beta::node::Stitching>()->build({outB, outC});
+auto stitching = pipeline.create<dai::node::Stitching>()->build({outB, outC});
 
-stitching->setMode(dai::beta::node::Stitching::Mode::PLANAR_PROJECTION);
+stitching->setMode(dai::node::Stitching::Mode::PLANAR_PROJECTION);
 stitching->setPlane(
     dai::Point3f(0, 1.0f, 0),  // a point on the plane: the floor 1 m below the origin camera (Y points down)
     dai::Point3f(0, 1, 0),     // plane normal, any length
@@ -304,49 +394,83 @@ stitching->setMaxViewSize(1280, 1280);                 // upper bound of the aut
 
 By default, the node intersects each input's field of view with the plane and places a virtual camera so that all footprints fit. The output resolution is derived from the inputs and bounded by `stitching.setMaxViewSize(width, height)` (default 1920x1920).
 
-To render a fixed region at a fixed resolution, pass a `dai.beta.node.Stitching.VirtualCamera` to `stitching.setView(view)`. It defines the pose relative to the origin frame, intrinsics, width and height. Use `stitching.setViewAuto()` to return to automatic view selection.
+To render a fixed region at a fixed resolution, pass a `dai.node.Stitching.VirtualCamera` to `stitching.setView(view)`. It defines the pose relative to the origin frame, intrinsics, width and height. Use `stitching.setViewAuto()` to return to automatic view selection.
 
 #### Range and grazing angles
 
-`stitching.setMaxRange()` (default 10 m) and `stitching.setMinIncidenceAngle()` (default 5°) cut off the part of the plane near the horizon, where a few image pixels would be stretched over a large area.
+`stitching.setMaxRange()` (default 10 m) and `stitching.setMinIncidenceAngle()` (default 5°) cut off the part of the plane near the horizon, where a few image pixels would be stretched over a large area. In a {% link href="scroll-to://Cameras mounted apart" %}ground-plane panorama{% /link %}, `stitching.setMaxRange()` sets the wall distance instead.
 
 Overlapping inputs use the {% link href="scroll-to://Seam finder" %}seam finder{% /link %} selected by `stitching.setSeamFinder()`.
 
 ## Seam finder
 
-`stitching.setSeamFinder()` controls how the node handles overlapping inputs. The node either copies them in input order or estimates a seam through the overlap. Any seam finder other than `dai.beta.node.Stitching.SeamFinder.NONE` also enables exposure compensation and multiband blending, which hides brightness differences between the cameras. Seam estimation costs processing time: in our measurements a five-camera 640x400 cylindrical panorama ran at the camera frame rate without seams and at roughly 60 % of that with seams.
+`stitching.setSeamFinder()` controls how the node handles overlapping inputs, in a calibrated panorama, a panorama from image content and a planar projection. The node either copies them in input order or estimates a seam through the overlap. Any seam finder other than `dai.node.Stitching.SeamFinder.NONE` also enables exposure compensation and blending.
+
+The seams, the blend weights and the warp maps are computed once, from the first synchronized group (after registration for a panorama from image content), and stay fixed for the session. Per frame, the node only warps each input and blends the narrow strips around the seams, feathering one input into the other. The choice of seam finder therefore changes the start-up time, not the cost per frame.
+
+Exposure compensation applies a separate gain to each color channel of each input, so it also evens out white balance differences between the cameras. Each gain is limited to the range 0.5 to 2 and is updated on every synchronized group, so the gains follow auto exposure after start-up. The gain is uniform across an image: vignetting inside one image is not corrected.
+
+With `stitching.setContinuous(True)`, the panorama from image content is registered and composed again for every group, and uses OpenCV's exposure compensator and multi-band blender instead.
 
 {% img src="software/depthai/nodes/stitching_seam_finder_comparison.webp" preview=true alt="Panorama comparison with the discontinuities at input boundaries circled in red without seam finding (top) and in green with graph-cut seam finding (bottom)" /%}
 
 - **Top · No seam finding:** Red circles highlight abrupt transitions between camera images.
 - **Bottom · Graph cut:** Green circles show the corresponding regions with seam finding, exposure compensation and blending.
 
+<!-- TODO(Matic): this comparison was captured with the earlier multi-band blender; replace it with a capture from the fixed blender (depthai-core #2265). -->
+
+
 ### No seam
 
-`dai.beta.node.Stitching.SeamFinder.NONE` copies the inputs directly, without exposure compensation or blending. Later inputs replace earlier ones in overlapping regions. This is the fastest option.
+`dai.node.Stitching.SeamFinder.NONE` copies the inputs directly, without exposure compensation or blending. Later inputs replace earlier ones in overlapping regions. This is the fastest option, but brightness steps between cameras and doubled nearby objects stay visible at the cut.
 
 ### Voronoi
 
-`dai.beta.node.Stitching.SeamFinder.VORONOI` finds a seam from the Voronoi diagram of the overlapping images: each pixel goes to the input whose border is further away. It is inexpensive and works well when the calibration is accurate.
+`dai.node.Stitching.SeamFinder.VORONOI` finds a seam from the Voronoi diagram of the overlapping images: each pixel goes to the input whose border is further away. It is inexpensive and works well when the calibration is accurate.
 
 ### Dynamic programming
 
-`dai.beta.node.Stitching.SeamFinder.DP_COLOR` finds a seam along the path where the two inputs differ least in color. `dai.beta.node.Stitching.SeamFinder.DP_COLOR_GRAD` also considers the image gradients.
+`dai.node.Stitching.SeamFinder.DP_COLOR` finds a seam along the path where the two inputs differ least in color. `dai.node.Stitching.SeamFinder.DP_COLOR_GRAD` also considers the image gradients.
 
 ### Graph cut
 
-`dai.beta.node.Stitching.SeamFinder.GRAPHCUT_COLOR` (the default) minimizes the color difference across the whole overlap. `dai.beta.node.Stitching.SeamFinder.GRAPHCUT_COLOR_GRAD` also considers the image gradients. These options provide the best quality but are the most expensive.
+`dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR` (the default) minimizes the color difference across the whole overlap. `dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR_GRAD` also considers the image gradients. These options provide the best quality and take the longest to prepare. Because the seams are computed once, a graph-cut seam costs the same per frame as a Voronoi seam.
 
 ## Running on the device
 
 By default the node runs on the host, where it needs DepthAI built with OpenCV support. On RVC4 devices `setRunOnHost(False)` moves the stitching and its Sync subnode onto the device, so the cameras never leave the device as separate streams:
 
 ```python
-stitching = pipeline.create(dai.beta.node.Stitching).build(outputs)
+stitching = pipeline.create(dai.node.Stitching).build(outputs)
 stitching.setRunOnHost(False)
 ```
 
 On RVC2 the node cannot run on the device and falls back to the host automatically. Inputs from several devices can only be stitched on the host.
+
+## Performance
+
+- **Input size sets the cost.** The node warps every input pixel it uses, and the panorama resolution follows from the input resolution. A panorama has no output-scale setting: to reduce the cost, request smaller camera outputs; to get a smaller panorama, scale it down after the node.
+- **On RVC4 the node uses the CPU only.** With `setRunOnHost(False)`, the stitching runs on the device CPU, not on an accelerator.
+- **The seam finder affects start-up only.** See {% link href="scroll-to://Seam finder" %}Seam finder{% /link %}.
+
+The following numbers were measured on one 5-camera field rig with a cylindrical calibrated panorama and the `GRAPHCUT_COLOR` seam finder, before and after the fixed blender. They show the order of magnitude on that rig and are not guaranteed for other setups.
+
+{% table %}
+- Setup
+- Before
+- After
+---
+- Host, 5 × 1280x960 inputs
+- 17.7 FPS
+- 98 FPS
+---
+- RVC4 device, 5 × 960x720 inputs
+- 5.7 FPS
+- 15.5 FPS, 108 ms latency, 38 % CPU at 10 FPS
+{% /table %}
+
+<!-- TODO(Matic): name the DepthAI version for "Before" and "After" once the release that contains depthai-core #2265 is known. -->
+
 
 ## Synchronization
 
@@ -397,9 +521,9 @@ with dai.Pipeline() as pipeline:
         # Calibrated composition needs undistorted inputs
         outputs.append(camera.requestOutput((640, 400), fps=FPS, enableUndistortion=True))
 
-    stitching = pipeline.create(dai.beta.node.Stitching).build(outputs)
+    stitching = pipeline.create(dai.node.Stitching).build(outputs)
     stitching.setRunOnHost(False)  # stitch on the RVC4 device
-    stitching.setMode(dai.beta.node.Stitching.Mode.PANORAMA)
+    stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
     stitching.setUseInputCalibration(True)
     stitching.setCameraModel(dai.CameraModel.Perspective)
     stitching.setMaxPanoramaSize(4096, 2048)
@@ -432,9 +556,9 @@ int main() {
         outputs.push_back(camera->requestOutput(std::make_pair(640, 400), std::nullopt, dai::ImgResizeMode::CROP, FPS, true));
     }
 
-    auto stitching = pipeline.create<dai::beta::node::Stitching>()->build(outputs);
+    auto stitching = pipeline.create<dai::node::Stitching>()->build(outputs);
     stitching->setRunOnHost(false);  // stitch on the RVC4 device
-    stitching->setMode(dai::beta::node::Stitching::Mode::PANORAMA);
+    stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
     stitching->setUseInputCalibration(true);
     stitching->setCameraModel(dai::CameraModel::Perspective);
     stitching->setMaxPanoramaSize(4096, 2048);
@@ -458,7 +582,7 @@ int main() {
 The node can also stitch cameras that belong to different devices, as long as all of them are part of the same pipeline and the stitching runs on the host. The devices need a common clock. For calibrated panorama and planar projection, the frames also need extrinsics expressed in one common coordinate system instead of each device's own origin camera. The following setup uses a calibrated panorama.
 
 {% alert status="warning" title="Beta API" %}
-Cross-device calibration (`dai.beta.MultiDeviceCalibrationHandler`, `dai.beta.node.MultiDeviceCalibration`, `Pipeline.setMultiDeviceCalibration()`) is a {% link href="article://software-v3.depthai.examples.beta-features" %}Beta feature{% /link %}. Its API may still change between releases. The Stitching node is also in beta through DepthAI **v3.11.0** and is planned to leave beta in **v3.12.0**.
+Cross-device calibration (`dai.beta.MultiDeviceCalibrationHandler`, `dai.beta.node.MultiDeviceCalibration`, `Pipeline.setMultiDeviceCalibration()`) is a {% link href="article://software-v3.depthai.examples.beta-features" %}Beta feature{% /link %}. Its API may still change between releases.
 {% /alert %}
 
 1. **Shared clock.** Synchronize the devices over {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}PTP{% /link %} and enable `TIME_PTP` frame sync on every camera, so the frames of all devices carry comparable timestamps and are captured in the same slots. Set the Sync subnode to the `SYSTEM` timestamp source, which is the one PTP aligns.
@@ -510,8 +634,8 @@ for ip in IPS:
     camera.initialControl.setFrameSyncMode(dai.CameraControl.FrameSyncMode.TIME_PTP)
     outputs.append(camera.requestOutput((640, 400), dai.ImgFrame.Type.NV12, fps=FPS, enableUndistortion=True))
 
-stitching = pipeline.create(dai.beta.node.Stitching).build(outputs)  # runs on the host
-stitching.setMode(dai.beta.node.Stitching.Mode.PANORAMA)
+stitching = pipeline.create(dai.node.Stitching).build(outputs)  # runs on the host
+stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
 stitching.setUseInputCalibration(True)
 stitching.setCameraModel(dai.CameraModel.Cylindrical)
 stitching.setMaxPanoramaSize(8192, 4096)
@@ -552,8 +676,8 @@ int main() {
         outputs.push_back(camera->requestOutput(std::make_pair(640, 400), dai::ImgFrame::Type::NV12, dai::ImgResizeMode::CROP, FPS, true));
     }
 
-    auto stitching = pipeline.create<dai::beta::node::Stitching>()->build(outputs);  // runs on the host
-    stitching->setMode(dai::beta::node::Stitching::Mode::PANORAMA);
+    auto stitching = pipeline.create<dai::node::Stitching>()->build(outputs);  // runs on the host
+    stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
     stitching->setUseInputCalibration(true);
     stitching->setCameraModel(dai::CameraModel::Cylindrical);
     stitching->setMaxPanoramaSize(8192, 4096);
@@ -584,7 +708,7 @@ int main() {
 `stitching.resetTransform()` clears the cached registration and composition state in **all stitching modes**. The node rebuilds the state when it processes the next synchronized input group:
 
 - **Image-content panorama:** the node runs feature registration again. With continuous registration disabled, it evaluates the configured number of valid candidates before emitting another panorama.
-- **Calibrated panorama:** the node rebuilds its projection maps and, when enabled, seams and exposure compensation from the calibration carried by the input frames.
+- **Calibrated panorama:** the node rebuilds its projection maps and, when enabled, seams and exposure compensation from the calibration carried by the input frames. Until then, it rejects groups whose calibration changed after preparation; with a {% link href="scroll-to://Cameras mounted apart" %}ground plane{% /link %}, a changed camera position also counts.
 - **Planar projection:** the node rebuilds its plane projection maps, seams and exposure compensation using the current configuration and input transformations.
 
 Use this after moving the cameras or when the cached composition needs refreshing. For calibrated panorama and planar projection, the input frames must carry calibration that reflects the new camera poses; resetting does not recalibrate the cameras.
@@ -593,7 +717,7 @@ Use this after moving the cameras or when the cached composition needs refreshin
 
 The stitched `ImgFrame` carries an {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} that describes the virtual camera which rendered it:
 
-- **`PANORAMA`**: `getDistortionModel()` returns the value of `setCameraModel()` (`Equirectangular`, `Cylindrical` or `Perspective`). `fx = fy` is the radius of the sphere or cylinder in pixels and `(cx, cy)` is the pixel the panorama Z axis projects to. With calibrated composition the extrinsics refer to the destination frame of the inputs (the origin camera of the device, or the common origin of a multi-device calibration), centered at the mean of the camera centers. With visual registration the panorama is only known relative to its inputs, so the extrinsics are expressed through the first contributing input.
+- **`PANORAMA`**: `getDistortionModel()` returns the value of `setCameraModel()` (`Equirectangular`, `Cylindrical` or `Perspective`). `fx = fy` is the radius of the sphere or cylinder in pixels and `(cx, cy)` is the pixel the panorama Z axis projects to. With calibrated composition the extrinsics refer to the destination frame of the inputs (the origin camera of the device, or the common origin of a multi-device calibration), centered at the mean of the camera centers: the output describes the panorama as seen from the mean camera center. With a {% link href="scroll-to://Cameras mounted apart" %}ground plane{% /link %}, the panorama is also levelled with the plane, so its Y axis is the downward plane normal. With visual registration the panorama is only known relative to its inputs, so the extrinsics are expressed through the first contributing input.
 - **`PLANAR_PROJECTION`**: `getDistortionModel()` returns `Perspective`, the intrinsics are those of the virtual pinhole camera of `setView()`, and the extrinsics give the pose of that camera with respect to the common origin of the inputs.
 
 A `dai.CameraModel` names a projection surface together with a lens distortion model. The panorama is rendered straight onto its surface, so the output never carries distortion coefficients and `getDistortionModel()` tells the consumer which surface to wrap the image onto rather than describing a lens. For a cylindrical panorama with `fx = 286` pixels, one pixel column therefore spans `1 / 286` radians, and a full 360° ring is `2 * pi * 286 = 1797` pixels wide. This metadata lets you place the panorama next to a {% link href="article://software-v3.depthai.depthai-components.host_nodes.pointcloud" %}PointCloud{% /link %} of the same cameras or map directions in the scene to panorama pixels.
