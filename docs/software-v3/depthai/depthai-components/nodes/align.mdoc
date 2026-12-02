@@ -6,13 +6,13 @@ tags = ['rvc2', 'rvc4']
 
 # Align
 
-A pipeline often makes a result in one image and uses it in another. A detection network reports boxes in its 512 × 512 input, but you draw them on a 1920 × 1080 preview. StereoDepth computes depth for the left mono camera, but you want the depth of each pixel of the color camera. The {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page shows how `transformTo()` moves points and boxes on the host. It cannot move pixels: an image or a depth map must be resampled.
+The **Align node** moves a message into the image of another camera or another camera output. Use it to draw NN detections on a full-size preview, or to get the depth of each pixel of the color camera.
 
-The **Align node** does both inside the pipeline. You send the message to move to `input`, and any message of the target image to `inputAlignTo`. Align reads only the `ImgTransformation` of the target: its size, its virtual camera and the position of that camera on the device. Then it **redraws the input as the virtual camera of the target would see it**. The result has the content of the input and the geometry of the target.
+Send the message to move to `input`, and any frame of the target image to `inputAlignTo`. Align uses only the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} of the target, not its pixels. Unlike `transformTo()`, Align also moves pixels, so it works for images, depth maps and masks too.
 
 {% img src="software/depthai/align/align-inputs.webp" /%}
 
-Here the depth of the left mono camera (`CAM_B`) is aligned to the color camera (`CAM_A`). The output is 1280 × 800 px like the target, and the person's depth lies inside the person's outline in the color image.
+Here the depth of the left mono camera is aligned to the color camera. The output has the size of the color image, and the person's depth lies inside the person's outline.
 
 With it you can:
 
@@ -108,37 +108,34 @@ Align moves a message with the same rules as `transformTo()`. In addition, it re
 - Not supported, the node stops. Align the depth before the PointCloud node.
 {% /table %}
 
-The output keeps the sequence number and the timestamps of the input message, not those of the target. Each message page describes how its fields move. For detections, see also {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Moving whole messages" %}Moving whole messages{% /link %}.
+Each message page describes how its fields move. For detections, see also {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Moving whole messages" %}Moving whole messages{% /link %}.
 
-## Aligning depth to another camera
+### Aligning depth to another camera
 
-The figures use the calibration of an OAK4-D Pro W. Its left mono camera sits 3.7 cm from the color camera, and it has a wider lens. Drawn as it is on the color image, the depth does not fit the objects:
+The stereo cameras see the scene from a slightly different point than the color camera. Drawn as it is on the color image, the depth does not fit the objects. Align moves each depth pixel by an amount that depends on its depth, so near objects move more than far ones:
 
 {% img src="software/depthai/align/align-depth.webp" /%}
 
-On row 300, the person's depth covers x = 570–732 px, but the person covers x = 537–747 px. Align moves each depth pixel by the parallax of its own depth, so a near pixel moves more than a far one. After Align, the person's depth covers x = 536–748 px, and 99.4 % of the aligned pixels are within 1 % of the true depth of the color camera. Next to the person, a band 6 px wide has no depth (0). The color camera sees this part of the wall, but the mono camera does not: the person hides it.
+After Align, the depth fits the objects of the color image. Next to near objects, a thin band has no depth (0): the color camera sees that part of the background, but the stereo cameras do not, because the object hides it.
 
 ```python
 align = pipeline.create(dai.node.Align)
 stereo.depth.link(align.input)
 colorOutput = colorCamera.requestOutput((1280, 800), enableUndistortion=True)
 colorOutput.link(align.inputAlignTo)
-alignedDepthQueue = align.outputAligned.createOutputQueue()  # RAW16, depth in mm, 1280 × 800
+alignedDepthQueue = align.outputAligned.createOutputQueue()
+# depth = alignedDepthQueue.get().getFrame(); depth[y, x] is the depth of color pixel (x, y), in mm
 ```
 
-The aligned depth has the size of the target. So with `depth = alignedDepthQueue.get().getFrame()`, the depth of the color pixel (x, y) is `depth[y, x]` mm.
-
-{% alert status="warning" title="Align reads every RAW16 frame as depth in millimeters" %}
-Align moves each pixel of a `RAW16` frame by the value of that pixel, read as millimeters. A depth map in centimeters lands 134 px off: on row 300, the person's depth covers x = 403–614 px instead of 536–748 px. A subpixel disparity map is also `RAW16`, and Align moves it by its disparity values. Align the depth output in millimeters, which is the default of StereoDepth, not the disparity output.
+{% alert status="warning" title="Align the depth output, not the disparity" %}
+Align reads every `RAW16` frame as depth in millimeters. Link `stereo.depth` with its default unit (mm), not the disparity output, or the aligned pixels land in the wrong place.
 {% /alert %}
 
-## Aligning at one fixed depth
+### Aligning an image without depth
 
-An image has no depth for each pixel. Align then moves the whole image as if everything were at one distance from the camera. This distance is `staticDepthPlane`, in millimeters. The default, 0, means very far away.
+To place each pixel correctly in another camera, Align needs its depth. A depth map has it, but a color or mono image does not. For such an image, set `staticDepthPlane` to the distance, in millimeters, of the objects that matter: they line up, and nearer or farther objects are a little off. The default, 0, treats everything as very far away.
 
 {% img src="software/depthai/align/align-static-depth-plane.webp" /%}
-
-The image of the mono camera `CAM_B` is aligned to `CAM_A`. With 0, the person is 16 px off and the window 8 px. With 1800 mm, the person's distance, the person lines up and the window is 7 px off. With 3500 mm, the wall's distance, the window lines up and the person is 8 px off.
 
 ```python
 align.initialConfig.staticDepthPlane = 1800  # mm, before the pipeline starts
@@ -149,7 +146,7 @@ config.staticDepthPlane = 3500               # mm, while the pipeline runs
 configQueue.send(config)
 ```
 
-A value other than 0 also replaces the per-pixel shift of a depth map. The whole depth map then moves as if it were at that distance: with 3500 mm, the person's depth is 8 px off, and no pixels without depth appear. Two outputs of one camera see the scene from the same point, so `staticDepthPlane` has no effect between them.
+Leave it at 0 when you align a depth map: any other value replaces the depth of each pixel. Between two outputs of the same camera, `staticDepthPlane` has no effect.
 
 ## Interpolation
 
@@ -173,23 +170,19 @@ Align calculates each output pixel from the input pixels around it. Call `setInt
 align.setInterpolation(dai.Interpolation.BILINEAR)
 ```
 
-Depth (`RAW16`), `SegmentationMask` and the masks of detections always use nearest neighbor. So no new depth or label values appear at the edges of objects.
+Depth (`RAW16`), `SegmentationMask` and the masks of detections always use nearest neighbor, so no new depth or label values appear at the edges of objects.
 
-{% alert status="warning" title="A mask in an ImgFrame is an image to Align" %}
-Align knows a mask only from its message type. A mask in a plain `GRAY8` `ImgFrame` is resampled as an image: pixels that the input does not cover get 0, which is also the first class, and `BILINEAR` mixes labels at edges. In a test with the person, plant and parcel of the scene, 36,167 pixels of the 1920 × 1080 result had a value that is not a label. Send masks as a `SegmentationMask`. It always uses nearest neighbor, and it gets 255 where the input has no pixels.
+{% alert status="warning" title="Send masks as a SegmentationMask" %}
+Align resamples a mask in a `GRAY8` `ImgFrame` as an image: pixels that the input does not cover get 0, which is also the first class, and `BILINEAR` mixes labels at edges.
 {% /alert %}
 
 ## Lens distortion
 
-Align removes the lens distortion from every image and mask that it resamples. The transformation of the output has distortion coefficients of 0, so you can map points to and from it as usual. When the target image is distorted, Align logs a warning once: "The input connected to inputAlignTo is distorted. The aligned image / segmentation mask will still be undistorted, meaning it won't be perfectly aligned." The output then does not line up exactly with the target image, mostly near the corners.
-
-Request the target output without distortion, as in the depth example above:
+The output of Align is always undistorted. When the target image is distorted, the output does not line up with it exactly, mostly near the corners, and Align logs a warning. Request the target output without distortion:
 
 ```python
 colorOutput = colorCamera.requestOutput((1280, 800), enableUndistortion=True)
 ```
-
-Detections that carry a mask are moved to the same undistorted image as the mask, so the boxes and the mask stay together. Detections without a mask are moved to the target image as it is.
 
 ## Which messages Align pairs
 
@@ -206,9 +199,9 @@ Align does not compare timestamps. For each output, it takes the next message fr
 - Each input message gives an output at once. Align uses the last target transformation that arrived.
 {% /table %}
 
-Both queues drop the oldest message when they are full. So when the target is slower than the input, the default drops input messages. When only the geometry of the target matters, for example a camera output whose size and crop do not change, use `setWaitForMessage(False)`.
+Both queues drop the oldest message when they are full, so with the default a slow target drops input messages. When the size and crop of the target do not change, use `setWaitForMessage(False)`.
 
-The output has the sequence number and the timestamps of the input. Two outputs of one camera have the same sequence number for the same capture. So to draw aligned detections on the right preview image, match them with the preview frames by sequence number.
+The output has the sequence number and the timestamps of the input. Two outputs of one camera have the same sequence number for the same capture, so match aligned results with the preview frames by sequence number.
 
 ## Where Align runs
 
@@ -234,7 +227,7 @@ To align images, masks and, on the host, also detections, Align reads the camera
 
 ## Aligning your own messages
 
-You can also move a message that you make in Python, for example a line between two points of the NN input. Derive it from `dai.TransformableBuffer`, set the transformation of the image that its points refer to, and override `transformTo(target)`:
+You can also move a message that you make yourself, for example a line between two points of the NN input. Derive it from `TransformableBuffer`, set the transformation of the image that its points refer to, and override `transformTo(target)`:
 
 ```python
 class Line(dai.TransformableBuffer):
@@ -246,7 +239,7 @@ class Line(dai.TransformableBuffer):
     def transformTo(self, target):
         source = self.getTransformation()
         out = Line()
-        out.setBufferMetadataFrom(self)  # sequence number and timestamps
+        out.setBufferMetadataFrom(self)  # without it, the sequence number and timestamps are 0
         out.start = source.remapPointTo(target, self.start)
         out.end = source.remapPointTo(target, self.end)
         out.setTransformation(target)
@@ -266,14 +259,8 @@ line = Line()
 line.start, line.end = dai.Point2f(150, 60, False), dai.Point2f(330, 420, False)
 line.setTransformation(nnFrame.getTransformation())
 lineQueue.send(line)
-alignedLine = alignedQueue.get()  # a Line in the preview
+alignedLine = alignedQueue.get()  # a Line, with its points in preview pixels
 ```
-
-A line from (150, 60) to (330, 420) px in the 512 × 512 NN input of the scene comes out from (608.49, 227.97) to (1225.00, 811.69) px in the 1920 × 1080 preview. The output is your Python class, with your fields.
-
-{% alert status="warning" title="transformTo() makes a new message" %}
-Copy the metadata with `out.setBufferMetadataFrom(self)`. Without it, the sequence number and the timestamps of the aligned message are 0, and you cannot match it with frames. Align calls only `transformTo()`, so set every field of the new message there, including the target transformation.
-{% /alert %}
 
 ## When Align stops
 
