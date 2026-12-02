@@ -118,6 +118,9 @@ The stereo cameras see the scene from a slightly different point than the color 
 
 After Align, the depth fits the objects of the color image. Next to near objects, a thin band has no depth (0): the color camera sees that part of the background, but the stereo cameras do not, because the object hides it.
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 align = pipeline.create(dai.node.Align)
 stereo.depth.link(align.input)
@@ -126,6 +129,19 @@ colorOutput.link(align.inputAlignTo)
 alignedDepthQueue = align.outputAligned.createOutputQueue()
 # depth = alignedDepthQueue.get().getFrame(); depth[y, x] is the depth of color pixel (x, y), in mm
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto align = pipeline.create<dai::node::Align>();
+stereo->depth.link(align->input);
+auto* colorOutput = colorCamera->requestOutput({1280, 800}, std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
+colorOutput->link(align->inputAlignTo);
+auto alignedDepthQueue = align->outputAligned.createOutputQueue();
+// cv::Mat depth = alignedDepthQueue->get<dai::ImgFrame>()->getFrame(); depth.at<uint16_t>(y, x) is the depth of color pixel (x, y), in mm
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 {% alert status="warning" title="Align the depth output, not the disparity" %}
 Align reads every `RAW16` frame as depth in millimeters. Link `stereo.depth` with its default unit (mm), not the disparity output, or the aligned pixels land in the wrong place.
@@ -137,6 +153,9 @@ To place each pixel correctly in another camera, Align needs its depth. A depth 
 
 {% img src="software/depthai/align/align-static-depth-plane.webp" /%}
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 align.initialConfig.staticDepthPlane = 1800  # mm, before the pipeline starts
 
@@ -145,6 +164,19 @@ config = dai.AlignConfig()
 config.staticDepthPlane = 3500               # mm, while the pipeline runs
 configQueue.send(config)
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+align->initialConfig->staticDepthPlane = 1800;  // mm, before the pipeline starts
+
+auto configQueue = align->inputConfig.createInputQueue();
+auto config = std::make_shared<dai::AlignConfig>();
+config->staticDepthPlane = 3500;                // mm, while the pipeline runs
+configQueue->send(config);
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 Leave it at 0 when you align a depth map: any other value replaces the depth of each pixel. Between two outputs of the same camera, `staticDepthPlane` has no effect.
 
@@ -166,9 +198,20 @@ Align calculates each output pixel from the input pixels around it. Call `setInt
 - As set.
 {% /table %}
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 align.setInterpolation(dai.Interpolation.BILINEAR)
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+align->setInterpolation(dai::Interpolation::BILINEAR);
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 Depth (`RAW16`), `SegmentationMask` and the masks of detections always use nearest neighbor, so no new depth or label values appear at the edges of objects.
 
@@ -180,9 +223,20 @@ Align resamples a mask in a `GRAY8` `ImgFrame` as an image: pixels that the inpu
 
 The output of Align is always undistorted. When the target image is distorted, the output does not line up with it exactly, mostly near the corners, and Align logs a warning. Request the target output without distortion:
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 colorOutput = colorCamera.requestOutput((1280, 800), enableUndistortion=True)
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto* colorOutput = colorCamera->requestOutput({1280, 800}, std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 ## Which messages Align pairs
 
@@ -195,7 +249,7 @@ Align does not compare timestamps. For each output, it takes the next message fr
 - Default
 - Each output needs one new message on each input. When a second input message arrives before a new target message, Align waits for the next target message.
 ---
-- `align.inputAlignTo.setWaitForMessage(False)`
+- `align.inputAlignTo.setWaitForMessage(False)` (C++: `align->inputAlignTo.setWaitForMessage(false)`)
 - Each input message gives an output at once. Align uses the last target transformation that arrived.
 {% /table %}
 
@@ -229,6 +283,9 @@ To align images, masks and, on the host, also detections, Align reads the camera
 
 You can also move a message that you make yourself, for example a line between two points of the NN input. Derive it from `TransformableBuffer`, set the transformation of the image that its points refer to, and override `transformTo(target)`:
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 class Line(dai.TransformableBuffer):
     def __init__(self):
@@ -245,9 +302,33 @@ class Line(dai.TransformableBuffer):
         out.setTransformation(target)
         return out
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+class Line : public dai::TransformableBuffer {
+   public:
+    dai::Point2f start, end;  // pixels
+
+    std::shared_ptr<dai::TransformableBuffer> transformTo(const dai::ImgTransformation& target) const override {
+        auto source = getTransformation();
+        auto out = std::make_shared<Line>();
+        out->setBufferMetadataFrom(this);  // without it, the sequence number and timestamps are 0
+        out->start = source->remapPointTo(target, start);
+        out->end = source->remapPointTo(target, end);
+        out->setTransformation(target);
+        return out;
+    }
+};
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 Run Align on the host and send the line to `input`:
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 align = pipeline.create(dai.node.Align)
 align.setRunOnHost(True)
@@ -261,6 +342,25 @@ line.setTransformation(nnFrame.getTransformation())
 lineQueue.send(line)
 alignedLine = alignedQueue.get()  # a Line, with its points in preview pixels
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto align = pipeline.create<dai::node::Align>();
+align->setRunOnHost(true);
+previewOutput->link(align->inputAlignTo);
+auto lineQueue = align->input.createInputQueue();
+auto alignedQueue = align->outputAligned.createOutputQueue();
+
+auto line = std::make_shared<Line>();
+line->start = dai::Point2f(150, 60, false);
+line->end = dai::Point2f(330, 420, false);
+line->setTransformation(nnFrame->transformation);
+lineQueue->send(line);
+auto alignedLine = alignedQueue->get<Line>();  // a Line, with its points in preview pixels
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 ## When Align stops
 
