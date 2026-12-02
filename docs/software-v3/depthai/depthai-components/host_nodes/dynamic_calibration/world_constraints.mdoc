@@ -1,26 +1,36 @@
 ---
-title = "Use markers with DynamicCalibration"
+title = "Marker-Assisted Calibration"
 description = "Pass measured marker sizes and distances to DepthAI world constraints, run DynamicCalibration, and read the validation messages."
 tags = ['rvc2', 'rvc4']
 ---
 
-# Use markers with DynamicCalibration
+# Marker-Assisted Calibration
 
 Load your measured marker sizes or distances with `setWorldConstraintsFromFile()` before the pipeline starts. These measurements are called **world constraints**. DepthAI detects the markers in synchronized camera images and uses the measurements to fix the depth scale of the calibration.
 
 Image features alone fix the relative pose of a stereo pair except for a small turn of the cameras toward each other (vergence). That turn barely changes the image alignment, but it changes the depth scale. A known marker size or distance fixes it. Camera centers and baseline lengths are never changed.
 
-This guide starts with markers already printed, measured, and mounted. For marker types, placement, and the size calculator, see {% link href="article://hardware.platform.depth.dynamic-calibration.calibration-markers" %}Marker-Assisted Calibration{% /link %}. For expected accuracy and measured results, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}Marker-Assisted Calibration Specification{% /link %}.
+This guide starts with markers already printed, measured, and mounted. For marker types, placement, and the size calculator, see {% link href="article://hardware.platform.depth.dynamic-calibration.calibration-markers" %}Marker-Assisted Calibration{% /link %}. For expected accuracy and measured results, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints_specification" %}Marker-Assisted Specification{% /link %}.
 
 ## Before you start
 
-- Use a DepthAI build **newer than `3.12.0`**. World constraints are on the `develop` branch of {% link href="https://github.com/luxonis/depthai-core/tree/develop" %}depthai-core{% /link %} and are not available in `3.12.0` itself.
 - Start with a working {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}DynamicCalibration pipeline{% /link %} and valid camera calibration.
 - Place the markers as described in {% link href="article://hardware.platform.depth.dynamic-calibration.calibration-markers" scroll-to="Place the markers" %}Marker-Assisted Calibration{% /link %}.
 
 ## 1. Save the measurements
 
-Create `world_constraints.json`. This minimal configuration describes **Luxonis Marker 0**, measured as **100 mm across its outer ring**:
+Create `world_constraints.json` with the measurements you took. Each measurement type has its own list. **Every size and distance is in meters**: enter what you measured on the actual print and in the scene.
+
+{% img src="software/depthai/nodes/world-constraints/measurements.svg" alt="Three supported measurements: marker center to marker center, marker center to a camera, and the printed size of a marker." /%}
+
+{% pick-panel default="Marker size" %}
+{% option title="Marker size" /%}
+{% option title="Marker to marker" /%}
+{% option title="Marker to camera" /%}
+{% option title="Combined" /%}
+{% pp-content for="Marker size" %}
+
+Luxonis Marker 0, measured as **100 mm across its outer ring**. One marker size is enough to define a constraint.
 
 ```json
 {
@@ -31,7 +41,60 @@ Create `world_constraints.json`. This minimal configuration describes **Luxonis 
 }
 ```
 
-**Every size and distance is in meters.** Replace the size with your measurement of the actual print. A marker size is enough to define a constraint. You can also supply distances between markers or from markers to cameras; see the configuration reference below.
+{% /pp-content %}
+{% pp-content for="Marker to marker" %}
+
+Luxonis Markers 0 and 1, whose **centers are 1.20 m apart**. Measure center to center, along a straight line.
+
+```json
+{
+    "markerType": "luxonis",
+    "markerDistances": [
+        {"markers": [0, 1], "distance": 1.20}
+    ]
+}
+```
+
+{% /pp-content %}
+{% pp-content for="Marker to camera" %}
+
+Luxonis Marker 0, whose **center is 2.50 m from the optical center of `CAM_A`**. The lens center is a practical approximation of the optical center. The socket can be any calibrated camera of the device, even one that is not an input to DynamicCalibration.
+
+```json
+{
+    "markerType": "luxonis",
+    "socketDistances": [
+        {"marker": 0, "socket": "CAM_A", "distance": 2.50}
+    ]
+}
+```
+
+{% /pp-content %}
+{% pp-content for="Combined" %}
+
+All three types in one file. Each measurement adds to the fit. This is the `world_constraints.json` file shipped with the example; it uses two ArUco markers from `DICT_4X4_50`:
+
+```json
+{
+    "markerType": "aruco",
+    "arucoDictionary": "DICT_4X4_50",
+    "markerDistances": [
+        {"markers": [37, 43], "distance": 0.84}
+    ],
+    "socketDistances": [
+        {"marker": 37, "socket": "CAM_A", "distance": 1.68}
+    ],
+    "markerSizes": [
+        {"marker": 37, "size": 0.15},
+        {"marker": 43, "size": 0.15}
+    ]
+}
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+All the fields are described in the {% link href="scroll-to://Configuration reference" %}configuration reference{% /link %}.
 
 ## 2. Configure and run the pipeline
 
@@ -45,7 +108,7 @@ dyn_calib.setWorldConstraintsFromFile("world_constraints.json")
 The complete {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" scroll-to="Examples" %}world constraints example{% /link %} (Python and C++) calibrates `CAM_B` and `CAM_C`, prints marker coverage while it collects data, and prints the rotation change of the result. Next to it in the repository are `world_constraints.json` (ArUco) and `world_constraints_luxonis.json` (Luxonis Markers). Run it from its folder, so the relative `--constraints` path resolves:
 
 ```bash
-git clone -b develop https://github.com/luxonis/depthai-core.git
+git clone https://github.com/luxonis/depthai-core.git
 cd depthai-core/examples/python/DynamicCalibration
 python3 calibration_dynamic_world_constraints.py --constraints world_constraints_luxonis.json
 ```
@@ -116,30 +179,9 @@ A rejected candidate produces a result without `calibrationData`. Its `info` nam
 - A camera used in `socketDistances` can be any calibrated socket of the device, even if it is not an input to DynamicCalibration. For example, use `CAM_A` as a distance reference while calibrating `CAM_B` and `CAM_C`. Its current calibration is used.
 - The values of `markerType`, `arucoDictionary` and `socket` are matched regardless of case. Keys are case-sensitive. JSON comments are not accepted.
 
-### Combine measurement types
-
-This is the `world_constraints.json` file shipped with the example. It uses two ArUco markers from `DICT_4X4_50`:
-
-```json
-{
-    "markerType": "aruco",
-    "arucoDictionary": "DICT_4X4_50",
-    "markerDistances": [
-        {"markers": [37, 43], "distance": 0.84}
-    ],
-    "socketDistances": [
-        {"marker": 37, "socket": "CAM_A", "distance": 1.68}
-    ],
-    "markerSizes": [
-        {"marker": 37, "size": 0.15},
-        {"marker": 43, "size": 0.15}
-    ]
-}
-```
-
 ### Configure in code
 
-The following object is equivalent to the JSON example above. Values are stored in meters. Each entry constructor takes an optional unit to convert from, such as `dai.LengthUnit.MILLIMETER`.
+The following object is equivalent to the **Combined** JSON example in {% link href="scroll-to://1. Save the measurements" %}step 1{% /link %}. Values are stored in meters. Each entry constructor takes an optional unit to convert from, such as `dai.LengthUnit.MILLIMETER`.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -198,8 +240,6 @@ Set world constraints before the pipeline is built. They cannot be changed after
 {% /alert %}
 
 ## Validation and error messages
-
-The messages below are as of depthai-core `develop` in November 2026.
 
 ### When the configuration is set
 
