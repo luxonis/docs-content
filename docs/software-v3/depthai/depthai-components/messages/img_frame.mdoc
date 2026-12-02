@@ -112,30 +112,52 @@ An `ImgFrame` is the message that carries an image through the pipeline. It hold
 
 ## Depth and disparity frames
 
-The type says how the pixels are stored, not what they mean. `RAW16` stores 16 bits for each pixel, and different nodes put different values into it:
+A `RAW16` frame can hold depth or disparity. The type does not say which, so check the output it comes from:
 
 {% table %}
 - Output
-- Values
+- Type
+- Value
+- Unit
 ---
 - StereoDepth `depth`
-- Depth in depth units, millimeters by default (`StereoDepthConfig.setDepthUnit()`). 0 marks a pixel without depth.
+- `RAW16`
+- Depth. 0 means no depth.
+- mm by default (`StereoDepthConfig.setDepthUnit()`)
 ---
-- StereoDepth `disparity`, with subpixel
-- Disparity × 2ⁿ, where n is the number of fractional bits (`setSubpixelFractionalBits()`). Without subpixel, the output is `RAW8`.
+- StereoDepth `disparity`, subpixel
+- `RAW16`
+- Disparity × 2ⁿ, n = `setSubpixelFractionalBits()`
+- px × 2ⁿ
+---
+- StereoDepth `disparity`, no subpixel
+- `RAW8`
+- Disparity
+- px
 {% /table %}
 
-Check which output a `RAW16` frame comes from before you use its values. Nodes that use depth expect depth: for example, {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} moves each pixel of a `RAW16` frame by its depth in millimeters, so a disparity frame lands in the wrong place.
+Nodes that take depth, such as {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %}, expect the `depth` output. `colorizeDepthFrame()` returns a colored `BGR888i` frame for display, with a log scale from 300 to 12000 mm by default.
 
-To show depth, `dai.utility.colorizeDepthFrame()` returns a colored `BGR888i` frame. By default it uses a log scale from 300 to 12000 depth units:
-
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
-depth = depthFrame.getCvFrame()                       # H × W, uint16, depth in mm
-height, width = depth.shape
-centerDepth = depth[height // 2, width // 2]           # mm, 0 = no depth
+depth = depthFrame.getCvFrame()                       # H × W, uint16, mm
+centerDepth = depth[depth.shape[0] // 2, depth.shape[1] // 2]
 colored = dai.utility.colorizeDepthFrame(depthFrame)  # BGR888i ImgFrame
 cv2.imshow("depth", colored.getCvFrame())
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+cv::Mat depth = depthFrame->getCvFrame();                          // CV_16UC1, mm
+uint16_t centerDepth = depth.at<uint16_t>(depth.rows / 2, depth.cols / 2);
+dai::ImgFrame colored = dai::utility::colorizeDepthFrame(*depthFrame);  // BGR888i
+cv::imshow("depth", colored.getCvFrame());
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 ## Timestamps and camera settings
 
