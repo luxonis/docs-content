@@ -174,97 +174,6 @@ stitching->setMaxPanoramaSize(4096, 2048);                    // reject canvases
 {% /pp-content %}
 {% /pick-panel %}
 
-### Cameras mounted apart
-
-A calibrated panorama treats all cameras as if they shared one center. When the cameras are mounted apart and the scene is close, this assumption fails: a nearby point is seen from different positions, so each camera puts it in a different place in the panorama. For example, in a simulated street with five cameras mounted 0.6 to 1.1 m apart, about 2 m above the ground (1280x800 inputs, 100° horizontal field of view), the road markings 3 to 8 m from the rig land 29 to 148 pixels apart in different cameras. Seams cut through such content, and blending only turns the offset into a ghost image.
-
-{% img src="software/depthai/nodes/stitching_ground_plane_comparison.webp" preview=true alt="Cylindrical panorama of a simulated street from five cameras mounted apart, without a ground plane (top) and with a ground plane (bottom)" /%}
-
-- **Top · No plane:** The zebra crossing is cut at a seam, the road edge line is doubled, and the parking aisle line breaks.
-- **Bottom · `setPlane()`:** All markings on the ground run continuously across the seams. With the wall at 20 m, the buildings 16 to 25 m away still line up.
-
-#### Ground-plane projection
-
-To align content on the ground, give the node the ground plane with `stitching.setPlane()`, in `PANORAMA` mode with `stitching.setUseInputCalibration(True)`. The node then uses the camera positions:
-
-- The panorama is levelled with the plane: its Y axis is the downward normal of the plane, for every output camera model.
-- Each panorama direction is traced from the mean camera center. It hits the ground up to `stitching.setMaxRange()` away, and beyond that a vertical wall at that distance. That point is then projected into every camera with its full pose.
-
-Everything that lies on the ground lines up across cameras, at the same per-frame cost: only the warp maps change. Without a plane, the panorama is unchanged.
-
-The ground plane does not remove parallax for things that rise above the ground. Posts, people or vehicles that stand close to the rig still show doubled edges or cuts at the seams.
-
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% pp-content for="Python" %}
-
-```python
-handler = dai.beta.MultiDeviceCalibrationHandler("multi_device_calibration.json")
-pipeline = dai.Pipeline(createImplicitDevice=False)
-pipeline.setMultiDeviceCalibration(handler.getGraph())
-# Add the devices and request undistorted outputs as in the multi-device example below
-
-stitching = pipeline.create(dai.node.Stitching).build(outputs)
-stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
-stitching.setUseInputCalibration(True)
-stitching.setPlane(
-    dai.Point3f(0, 2.0, 0),  # the ground 2 m below the common origin camera, assuming that camera is level
-    dai.Point3f(0, 1, 0),    # plane normal in the common origin frame (Y points down)
-    dai.LengthUnit.METER,
-)
-stitching.setMaxRange(20.0, dai.LengthUnit.METER)  # wall distance: the typical distance of the background
-stitching.setCameraModel(dai.CameraModel.Cylindrical)
-stitching.setSeamFinder(dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR)
-```
-
-{% /pp-content %}
-
-{% option title="C++" /%}
-{% pp-content for="C++" %}
-
-```cpp
-dai::beta::MultiDeviceCalibrationHandler handler(std::filesystem::path("multi_device_calibration.json"));
-dai::Pipeline pipeline(false);
-pipeline.setMultiDeviceCalibration(handler.getGraph());
-// Add the devices and request undistorted outputs as in the multi-device example below
-
-auto stitching = pipeline.create<dai::node::Stitching>()->build(outputs);
-stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
-stitching->setUseInputCalibration(true);
-stitching->setPlane(
-    dai::Point3f(0, 2.0f, 0),  // the ground 2 m below the common origin camera, assuming that camera is level
-    dai::Point3f(0, 1, 0),     // plane normal in the common origin frame (Y points down)
-    dai::LengthUnit::METER);
-stitching->setMaxRange(20.0f, dai::LengthUnit::METER);  // wall distance: the typical distance of the background
-stitching->setCameraModel(dai::CameraModel::Cylindrical);
-stitching->setSeamFinder(dai::node::Stitching::SeamFinder::GRAPHCUT_COLOR);
-```
-
-{% /pp-content %}
-{% /pick-panel %}
-
-{% alert status="warning" title="Give the plane in the common origin frame" %}
-`stitching.setPlane()` takes the plane in the common origin frame of the inputs. For a single device, that is the origin camera of the device. With a multi-device calibration graph loaded through `MultiDeviceCalibrationHandler`, it is the camera of the **lowest device ID** in the graph. A plane given in another camera's frame is not rejected: the node silently projects onto the wrong plane, and the seams stay misaligned.
-{% /alert %}
-
-#### Wall distance
-
-`stitching.setMaxRange()` (default 10 m) sets the distance to the wall. The node treats everything that is not on the ground as standing at that distance. Set it to the typical distance of the background, not to the extent of the ground you want to see. Content farther than the wall is doubled at the seams by about the camera spacing divided by the wall distance, in radians. For example, with cameras 70 cm apart, the 10 m default misplaces a distant background by about 4°, which is worse than setting no plane. A wall at 60 m keeps the error within 0.7°.
-
-#### Checks and errors
-
-The node rejects a ground setup it cannot render, and the error names the setter to fix:
-
-- A camera on the other side of the plane than the mean camera center: check the plane of `setPlane()`.
-- A wall closer to the mean camera center than one of the cameras: increase `setMaxRange()`.
-- With a plane set, a synchronized group whose camera positions differ from the prepared composition is rejected. Call `stitching.resetTransform()` after a recalibration, see {% link href="scroll-to://Resetting the composition" %}Resetting the composition{% /link %}.
-
-The plane normal may point either way. If the plane lies above the cameras, such as a ceiling, the panorama comes out upside down.
-
-#### Output size
-
-Cylindrical and equirectangular ground panoramas are limited to one full turn, so a 360° ring does not repeat a strip at its ends. A levelled perspective panorama can grow very large when the cameras are tilted far from horizontal, and `stitching.setMaxPanoramaSize()` then rejects it. For such rigs, use `dai.CameraModel.Cylindrical` or `dai.CameraModel.Equirectangular`.
-
 ### Panorama from image content
 
 With `stitching.setUseInputCalibration(False)`, the node wraps OpenCV's `cv::Stitcher`, detects features in the overlaps and estimates the camera rotations from them. No calibration is needed, but neighbouring cameras must overlap and the scene must have enough texture.
@@ -329,6 +238,99 @@ The shared {% link href="scroll-to://Panorama size limit" %}panorama size limit{
 `stitching.setMaxPanoramaSize(width, height)` limits the output canvas in pixels for **both calibrated and image-content panoramas**. A canvas that exceeds either dimension is rejected before composition allocates it; the node does not resize it to fit. The size is unbounded by default. Setting a limit is especially useful for image-content registration, where a degenerate feature match can otherwise produce a huge canvas.
 
 This setting does not apply to planar projection. Use `stitching.setMaxViewSize(width, height)` to bound its automatically computed view.
+
+### Cameras mounted apart
+
+A calibrated panorama treats all cameras as if they shared one center. When the cameras are mounted apart and the scene is close, this assumption fails: a nearby point is seen from different positions, so each camera puts it in a different place in the panorama. For example, in a simulated street with five cameras mounted 0.6 to 1.1 m apart, about 2 m above the ground (1280x800 inputs, 100° horizontal field of view), the road markings 3 to 8 m from the rig land 29 to 148 pixels apart in different cameras. Seams cut through such content, and blending only turns the offset into a ghost image.
+
+{% img src="software/depthai/nodes/stitching_ground_plane_comparison.webp" preview=true alt="Cylindrical panorama of a simulated street from five cameras mounted apart, without a ground plane (top) and with a ground plane (bottom)" /%}
+
+- **Top · No plane:** The zebra crossing is cut at a seam, the road edge line is doubled, and the parking aisle line breaks.
+- **Bottom · `setPlane()`:** All markings on the ground run continuously across the seams. With the wall at 20 m, the buildings 16 to 25 m away still line up.
+
+#### Ground-plane projection
+
+To align content on the ground, give the node the ground plane with `stitching.setPlane()`, in `PANORAMA` mode with `stitching.setUseInputCalibration(True)`. Everything that lies on the ground then lines up across cameras, at the same per-frame cost. Without a plane, the panorama is unchanged.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+import math
+
+handler = dai.beta.MultiDeviceCalibrationHandler("multi_device_calibration.json")
+pipeline = dai.Pipeline(createImplicitDevice=False)
+pipeline.setMultiDeviceCalibration(handler.getGraph())
+# Add the devices and request undistorted outputs as in the multi-device example below
+
+stitching = pipeline.create(dai.node.Stitching).build(outputs)
+stitching.setMode(dai.node.Stitching.Mode.PANORAMA)
+stitching.setUseInputCalibration(True)
+# The common origin camera is 2 m above flat ground and pitched down by 20 degrees
+height, pitch = 2.0, math.radians(20)
+down = dai.Point3f(0, math.cos(pitch), math.sin(pitch))  # downward direction in that camera's frame (X right, Y down, Z forward)
+stitching.setPlane(dai.Point3f(0, height * down.y, height * down.z), down, dai.LengthUnit.METER)
+stitching.setMaxRange(20.0, dai.LengthUnit.METER)  # wall distance: the typical distance of the background
+stitching.setCameraModel(dai.CameraModel.Cylindrical)
+stitching.setSeamFinder(dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR)
+```
+
+{% /pp-content %}
+
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+
+```cpp
+dai::beta::MultiDeviceCalibrationHandler handler(std::filesystem::path("multi_device_calibration.json"));
+dai::Pipeline pipeline(false);
+pipeline.setMultiDeviceCalibration(handler.getGraph());
+// Add the devices and request undistorted outputs as in the multi-device example below
+
+auto stitching = pipeline.create<dai::node::Stitching>()->build(outputs);
+stitching->setMode(dai::node::Stitching::Mode::PANORAMA);
+stitching->setUseInputCalibration(true);
+// The common origin camera is 2 m above flat ground and pitched down by 20 degrees
+const float height = 2.0f, pitch = 20.0f * 3.14159265f / 180.0f;
+const dai::Point3f down(0, std::cos(pitch), std::sin(pitch));  // downward direction in that camera's frame (X right, Y down, Z forward)
+stitching->setPlane(dai::Point3f(0, height * down.y, height * down.z), down, dai::LengthUnit::METER);
+stitching->setMaxRange(20.0f, dai::LengthUnit::METER);  // wall distance: the typical distance of the background
+stitching->setCameraModel(dai::CameraModel::Cylindrical);
+stitching->setSeamFinder(dai::node::Stitching::SeamFinder::GRAPHCUT_COLOR);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+The plane is the ground point directly below the origin camera, with the downward direction as its normal. For a level camera, the pitch is 0 and the plane is `(0, height, 0)` with the normal `(0, 1, 0)`.
+
+{% alert status="warning" title="Give the plane in the common origin frame" %}
+`stitching.setPlane()` takes the plane in the common origin frame of the inputs. For a single device, that is the origin camera of the device. With a multi-device calibration graph loaded through `MultiDeviceCalibrationHandler`, it is the camera of the **lowest device ID** in the graph. A plane given in another camera's frame is not rejected: the node silently projects onto the wrong plane, and the seams stay misaligned.
+{% /alert %}
+
+The node levels the panorama with the plane, so its Y axis is the downward plane normal for every output camera model. It traces each panorama direction from the mean camera center to the ground, up to `stitching.setMaxRange()` away, and beyond that to a vertical wall at that distance. It then projects the point it hits into every camera with its full pose. Only the warp maps change, so the cost per frame stays the same.
+
+The ground plane does not remove parallax for things that rise above the ground. Posts, people or vehicles that stand close to the rig still show doubled edges or cuts at the seams.
+
+#### Wall distance
+
+`stitching.setMaxRange()` sets the distance to the wall. The node treats everything that is not on the ground as standing at that distance, so set it to the typical distance of the background, not to the extent of the ground you want to see. Content farther than the wall is doubled at the seams by about the camera spacing divided by the wall distance, in radians. For example, with cameras about 1 m apart and the wall at 20 m, a distant background is off by up to about 3°.
+
+Always set the wall distance for a ground-plane panorama. The default of 10 m suits planar projection; in a panorama with a distant background, it can misplace that background by several degrees.
+
+#### Checks and errors
+
+The node rejects a ground setup it cannot render, and the error names the setter to fix:
+
+- A camera on the opposite side of the plane from the rest of the rig: check the plane of `setPlane()`.
+- A wall closer to the mean camera center than one of the cameras: increase `setMaxRange()`.
+- With a plane set, a synchronized group whose camera positions differ from the prepared composition is rejected. Call `stitching.resetTransform()` after a recalibration, see {% link href="scroll-to://Resetting the composition" %}Resetting the composition{% /link %}.
+
+The plane normal may point either way. If the plane lies above the cameras, such as a ceiling, the panorama comes out upside down.
+
+#### Output size
+
+Cylindrical and equirectangular ground panoramas are limited to one full turn, so a 360° ring does not repeat a strip at its ends. A levelled perspective panorama can grow very large when the cameras are tilted far from horizontal, and `stitching.setMaxPanoramaSize()` then rejects it. For such rigs, use `dai.CameraModel.Cylindrical` or `dai.CameraModel.Equirectangular`.
 
 ## Planar projection
 
@@ -437,7 +439,7 @@ Both panoramas use the ground plane from {% link href="scroll-to://Cameras mount
 
 ### Graph cut
 
-`dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR` (the default) minimizes the color difference across the whole overlap. `dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR_GRAD` also considers the image gradients. These options provide the best quality and take the longest to prepare. Because the seams are computed once, a graph-cut seam costs the same per frame as a Voronoi seam.
+`dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR` (the default) minimizes the color difference across the whole overlap. `dai.node.Stitching.SeamFinder.GRAPHCUT_COLOR_GRAD` also considers the image gradients. These options provide the best quality and take the longest to prepare.
 
 ## Running on the device
 
@@ -469,9 +471,10 @@ DepthAI **v3.13.0** prepares the seams and blend weights once, which makes a cal
 ---
 - RVC4 device, five 960x720 inputs
 - 5.7 FPS
-- 15.5 FPS, 108 ms latency, 38 % CPU at 10 FPS
+- 15.5 FPS
 {% /table %}
 
+On RVC4, v3.13.0 had 108 ms latency and used 38 % CPU when limited to 10 FPS.
 
 ## Synchronization
 
