@@ -1,35 +1,27 @@
 ---
 title = 'Align'
-description = "Align transforms ImgFrame and Transformable messages into another message's coordinate system on RVC4 or the host."
+description = "Align moves images, depth maps, masks and detections into the image of another camera or output, inside the pipeline."
 tags = ['rvc2', 'rvc4']
 ---
 
 # Align
 
-The **Align node** provides a generic way to align {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}`ImgFrame`{% /link %} and {% link href="article://software-v3.depthai.api.cpp" scroll-to="dai::Transformable" %}`Transformable`{% /link %} messages with each other. Either type can be the source or the alignment target, including aligning an `ImgFrame` to any transformable message type.
+A pipeline often makes a result in one image and uses it in another. A detection network reports boxes in its 512 × 512 input, but you draw them on a 1920 × 1080 preview. StereoDepth computes depth for the left mono camera, but you want the depth of each pixel of the color camera. The {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page shows how `transformTo()` moves points and boxes on the host. It cannot move pixels: an image or a depth map must be resampled.
 
-Align runs on {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} devices by default and can also run on the host. On {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %} devices, Align always runs on the host. **Custom message alignment requires host execution** and an override of `transformTo()`.
+The **Align node** does both inside the pipeline. You send the message to move to `input`, and any message of the target image to `inputAlignTo`. Align reads only the `ImgTransformation` of the target: its size, its virtual camera and the position of that camera on the device. Then it **redraws the input as the virtual camera of the target would see it**. The result has the content of the input and the geometry of the target.
 
-## How to place it
+{% img src="software/depthai/align/align-inputs.webp" /%}
 
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% pp-content for="Python" %}
-```python
-with dai.Pipeline() as pipeline:
-    align = pipeline.create(dai.node.Align)
-```
-{% /pp-content %}
-{% option title="C++" /%}
-{% pp-content for="C++" %}
-```cpp
-dai::Pipeline pipeline;
-auto align = pipeline.create<dai::node::Align>();
-```
-{% /pp-content %}
-{% /pick-panel %}
+Here the depth of the left mono camera (`CAM_B`) is aligned to the color camera (`CAM_A`). The output is 1280 × 800 px like the target, and the person's depth lies inside the person's outline in the color image.
 
-## Inputs and Outputs
+With it you can:
+
+- **Draw detections on another image**, for example boxes from a 512 × 512 NN input on a 1920 × 1080 preview.
+- **Align depth to the color camera**, for example to read the depth of each pixel of a 1280 × 800 color image.
+- **Align images and segmentation masks** to another camera, or to another output of the same camera.
+- **Align your own messages** on the host, for example a line that you compute in Python.
+
+## Inputs and outputs
 
 {% depthai-node titles=["Align"]
 inputs=[
@@ -42,21 +34,31 @@ outputs=[
   { "title": "passthroughInput (ImgFrame / Transformable)" }
 ] /%}
 
-- `input`: The message to transform.
-- `inputAlignTo`: The message whose `ImgTransformation` defines the target coordinate system.
-- `inputConfig`: Accepts `AlignConfig` messages to update alignment settings at runtime. Use `initialConfig` to configure the node before starting the pipeline.
-- `outputAligned`: The aligned message, with the same type as the message on `input`.
-- `passthroughInput`: The original input message used for the alignment.
-
-## How it works
-
-Align uses the `ImgTransformation` metadata carried by the source and target messages to map the source into the target coordinate system. The source and target do not need to have the same message type. For example, you can align detections to an image, an image to detections, or two transformable messages to each other.
-
-For {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}`ImgDetections`{% /link %}, this lets you map detections from a neural network's input image onto a resized, cropped, rotated, or undistorted image for display.
-
-## Usage
-
-To align detections to an image, connect the output of an existing {% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} to `input` and the target image stream to `inputAlignTo`. In this snippet, `manip` is an existing {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %} node that produces the target image.
+{% table %}
+- Input or output
+- Message
+- Meaning
+---
+- `input`
+- `ImgFrame` or a transformable message
+- The message to move. The queue keeps 4 messages and does not block.
+---
+- `inputAlignTo`
+- `ImgFrame` or a transformable message
+- Gives the target transformation. Its content is not used. The queue keeps 1 message and does not block.
+---
+- `inputConfig`
+- `AlignConfig`
+- Changes `staticDepthPlane` while the pipeline runs.
+---
+- `outputAligned`
+- Same type as `input`
+- The input, moved into the target image.
+---
+- `passthroughInput`
+- Same type as `input`
+- The original input message.
+{% /table %}
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -64,9 +66,8 @@ To align detections to an image, connect the output of an existing {% link href=
 ```python
 align = pipeline.create(dai.node.Align)
 detectionNetwork.out.link(align.input)
-manip.out.link(align.inputAlignTo)
-
-alignedDetectionsQueue = align.outputAligned.createOutputQueue()
+previewOutput.link(align.inputAlignTo)  # for example camera.requestOutput((1920, 1080))
+alignedQueue = align.outputAligned.createOutputQueue()
 ```
 {% /pp-content %}
 {% option title="C++" /%}
@@ -74,56 +75,244 @@ alignedDetectionsQueue = align.outputAligned.createOutputQueue()
 ```cpp
 auto align = pipeline.create<dai::node::Align>();
 detectionNetwork->out.link(align->input);
-manip->out.link(align->inputAlignTo);
-
-auto alignedDetectionsQueue = align->outputAligned.createOutputQueue();
+previewOutput->link(align->inputAlignTo);  // for example camera->requestOutput({1920, 1080})
+auto alignedQueue = align->outputAligned.createOutputQueue();
 ```
 {% /pp-content %}
 {% /pick-panel %}
 
-The output queue contains `ImgDetections` messages in the target image's coordinate system. To align the image to the detections instead, swap the streams connected to `input` and `inputAlignTo`; the aligned output will then contain `ImgFrame` messages.
+## What Align does with each message
+
+Align moves a message with the same rules as `transformTo()`. In addition, it resamples the pixels of images and masks:
+
+{% table %}
+- Message on `input`
+- Align
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %}
+- Resamples the pixels into the target image. The output has the size of the target and no lens distortion. A `RAW16` frame is treated as depth in millimeters.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}, {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
+- Calls `transformTo()`. A segmentation mask of the detections is resampled too.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.segmentation_mask" %}SegmentationMask{% /link %}
+- Resamples the mask. Pixels that the input does not cover get 255 (no class).
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}, {% link href="article://software-v3.depthai.depthai-components.messages.april_tags" %}AprilTags{% /link %}
+- Calls `transformTo()`.
+---
+- Your own `TransformableBuffer`
+- Calls your `transformTo()`. Only on the host.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.pointcloud_data" %}PointCloudData{% /link %}
+- Not supported, the node stops. Align the depth before the PointCloud node.
+{% /table %}
+
+The output keeps the sequence number and the timestamps of the input message, not those of the target. Each message page describes how its fields move. For detections, see also {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Moving whole messages" %}Moving whole messages{% /link %}.
+
+{% alert status="warning" title="Images and masks from a turned image land in the wrong place" %}
+In DepthAI 3.12.2, Align resamples an image or a mask wrongly when its own transformation contains a turn, for example an NN input that ImageManip turned by 20°. A mask of the scene in such an NN input, aligned to the preview, had only 70.6 % of its pixels with the right label. Without the turn, 100 % were right. The same happens on the RVC4 device. Boxes, keypoints and the other results of `transformTo()` move correctly. A turned target image, a mirror, a crop and a scale are also correct.
+
+Align the image before you turn it. Within one camera, you can also warp it on the host, with `source` and `target` the transformations of the two images. For a mask, fill the area outside the source with 255 (no class):
+
+```python
+H = np.array(target.getMatrix()) @ np.array(source.getMatrixInv())  # source px -> target px
+size = target.getSize()                                             # (width, height)
+aligned = cv2.warpPerspective(mask, H, size, flags=cv2.INTER_NEAREST, borderValue=255)
+```
+{% /alert %}
+
+## Aligning depth to another camera
+
+The figures use the calibration of an OAK4-D Pro W. Its left mono camera sits 3.7 cm from the color camera, and it has a wider lens. Drawn as it is on the color image, the depth does not fit the objects:
+
+{% img src="software/depthai/align/align-depth.webp" /%}
+
+On row 300, the person's depth covers x = 570–732 px, but the person covers x = 537–747 px. Align moves each depth pixel by the parallax of its own depth, so a near pixel moves more than a far one. After Align, the person's depth covers x = 536–748 px, and 99.4 % of the aligned pixels are within 1 % of the true depth of the color camera. Next to the person, a band 6 px wide has no depth (0). The color camera sees this part of the wall, but the mono camera does not: the person hides it.
+
+```python
+align = pipeline.create(dai.node.Align)
+stereo.depth.link(align.input)
+colorOutput = colorCamera.requestOutput((1280, 800), enableUndistortion=True)
+colorOutput.link(align.inputAlignTo)
+alignedDepthQueue = align.outputAligned.createOutputQueue()  # RAW16, depth in mm, 1280 × 800
+```
+
+The aligned depth has the size of the target. So with `depth = alignedDepthQueue.get().getFrame()`, the depth of the color pixel (x, y) is `depth[y, x]` mm.
+
+{% alert status="warning" title="Align reads every RAW16 frame as depth in millimeters" %}
+Align moves each pixel of a `RAW16` frame by the value of that pixel, read as millimeters. A depth map in centimeters lands 134 px off: on row 300, the person's depth covers x = 403–614 px instead of 536–748 px. A subpixel disparity map is also `RAW16`, and Align moves it by its disparity values. Align the depth output in millimeters, which is the default of StereoDepth, not the disparity output.
+{% /alert %}
+
+## Aligning at one fixed depth
+
+An image has no depth for each pixel. Align then moves the whole image as if everything were at one distance from the camera. This distance is `staticDepthPlane`, in millimeters. The default, 0, means very far away.
+
+{% img src="software/depthai/align/align-static-depth-plane.webp" /%}
+
+The image of the mono camera `CAM_B` is aligned to `CAM_A`. With 0, the person is 16 px off and the window 8 px. With 1800 mm, the person's distance, the person lines up and the window is 7 px off. With 3500 mm, the wall's distance, the window lines up and the person is 8 px off.
+
+```python
+align.initialConfig.staticDepthPlane = 1800  # mm, before the pipeline starts
+
+configQueue = align.inputConfig.createInputQueue()
+config = dai.AlignConfig()
+config.staticDepthPlane = 3500               # mm, while the pipeline runs
+configQueue.send(config)
+```
+
+A value other than 0 also replaces the per-pixel shift of a depth map. The whole depth map then moves as if it were at that distance: with 3500 mm, the person's depth is 8 px off, and no pixels without depth appear. Two outputs of one camera see the scene from the same point, so `staticDepthPlane` has no effect between them.
 
 ## Interpolation
 
-Call `setInterpolation()` before starting the pipeline to choose how Align resamples images: `AUTO` (default), `NEAREST_NEIGHBOR`, `BILINEAR`, or `BICUBIC`. With `AUTO`, Align uses nearest-neighbor on the device. On the host, `AUTO` uses bilinear for NV12 and YUV420p frames and nearest-neighbor for other formats. RAW16 depth frames and the segmentation masks in `SegmentationMask`, `ImgDetections`, and `SpatialImgDetections` messages always use nearest-neighbor. To align a mask that is a plain `ImgFrame`, set `NEAREST_NEIGHBOR`.
+Align calculates each output pixel from the input pixels around it. Call `setInterpolation()` before the pipeline starts to choose how:
 
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% pp-content for="Python" %}
+{% table %}
+- Setting
+- ImgFrame on RVC4
+- ImgFrame on the host
+---
+- `AUTO` (default)
+- Nearest neighbor.
+- Bilinear for NV12 and YUV420p, nearest neighbor for the other types.
+---
+- `NEAREST_NEIGHBOR`, `BILINEAR`, `BICUBIC`
+- As set.
+- As set.
+{% /table %}
+
 ```python
 align.setInterpolation(dai.Interpolation.BILINEAR)
 ```
-{% /pp-content %}
-{% option title="C++" /%}
-{% pp-content for="C++" %}
-```cpp
-align->setInterpolation(dai::Interpolation::BILINEAR);
-```
-{% /pp-content %}
-{% /pick-panel %}
 
-## Custom messages
+Depth (`RAW16`), `SegmentationMask` and the masks of detections always use nearest neighbor. So no new depth or label values appear at the edges of objects.
 
-Custom messages can derive from `TransformableBuffer` and override `transformTo(target)` to return a transformed copy. Attach the source `ImgTransformation` to each message, transform its custom fields inside `transformTo()`, and set the target transformation on the returned message.
+{% alert status="warning" title="A mask in an ImgFrame is an image to Align" %}
+Align knows a mask only from its message type. A mask in a plain `GRAY8` `ImgFrame` is resampled as an image: pixels that the input does not cover get 0, which is also the first class, and `BILINEAR` mixes labels at edges. In a test with the person, plant and parcel of the scene, 36,167 pixels of the 1920 × 1080 result had a value that is not a label. Send masks as a `SegmentationMask`. It always uses nearest neighbor, and it gets 255 where the input has no pixels.
+{% /alert %}
 
-Set Align to run on the host before starting the pipeline:
+## Lens distortion
 
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% pp-content for="Python" %}
+Align removes the lens distortion from every image and mask that it resamples. The transformation of the output has distortion coefficients of 0, so you can map points to and from it as usual. When the target image is distorted, Align logs a warning once: "The input connected to inputAlignTo is distorted. The aligned image / segmentation mask will still be undistorted, meaning it won't be perfectly aligned." The output then does not line up exactly with the target image, mostly near the corners.
+
+Request the target output without distortion, as in the depth example above:
+
 ```python
-align.setRunOnHost(True)
+colorOutput = colorCamera.requestOutput((1280, 800), enableUndistortion=True)
 ```
-{% /pp-content %}
-{% option title="C++" /%}
-{% pp-content for="C++" %}
-```cpp
-align->setRunOnHost(true);
-```
-{% /pp-content %}
-{% /pick-panel %}
 
-The custom message examples below define a line with two endpoints and override `transformTo()` to remap those endpoints into the target image's coordinate system.
+Detections that carry a mask are moved to the same undistorted image as the mask, so the boxes and the mask stay together. Detections without a mask are moved to the target image as it is.
+
+## Which messages Align pairs
+
+Align does not compare timestamps. For each output, it takes the next message from `input` and the newest message from `inputAlignTo`:
+
+{% table %}
+- Setting
+- Behavior
+---
+- Default
+- Each output needs one new message on each input. When a second input message arrives before a new target message, Align waits for the next target message.
+---
+- `align.inputAlignTo.setWaitForMessage(False)`
+- Each input message gives an output at once. Align uses the last target transformation that arrived.
+{% /table %}
+
+Both queues drop the oldest message when they are full. So when the target is slower than the input, the default drops input messages. When only the geometry of the target matters, for example a camera output whose size and crop do not change, use `setWaitForMessage(False)`.
+
+The output has the sequence number and the timestamps of the input. Two outputs of one camera have the same sequence number for the same capture. So to draw aligned detections on the right preview image, match them with the preview frames by sequence number.
+
+## Where Align runs
+
+{% table %}
+- Platform
+- Default
+- Notes
+---
+- {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %}
+- On the device.
+- `setRunOnHost(True)` moves the node to the host.
+---
+- {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %}
+- On the host.
+- The node moves to the host by itself and logs "Align is not supported on the RVC2 device, running on host instead."
+{% /table %}
+
+On the host, Align uses the CPU of the host, and the messages travel to the host and back. To align depth or images on an RVC2 device, use the {% link href="article://software-v3.depthai.depthai-components.nodes.image_align" %}ImageAlign{% /link %} node. Your own message types work only on the host: on the device, Align stops with "Cannot parse custom Transformable on device".
+
+{% alert status="warning" title="Align needs the camera of both transformations" %}
+To align images, masks and, on the host, also detections, Align reads the camera socket in the extrinsics of both transformations. Messages from camera pipelines have it. A transformation that you make on the host with `dai.ImgTransformation(width, height)` does not, and Align stops with "Cannot get extrinsics between different target coordinate systems". Start from the transformation of a camera frame and add your steps, as in {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Keeping the transformation when you process on the host" %}Keeping the transformation when you process on the host{% /link %}.
+{% /alert %}
+
+## Aligning your own messages
+
+You can also move a message that you make in Python, for example a line between two points of the NN input. Derive it from `dai.TransformableBuffer`, set the transformation of the image that its points refer to, and override `transformTo(target)`:
+
+```python
+class Line(dai.TransformableBuffer):
+    def __init__(self):
+        super().__init__()
+        self.start = None  # dai.Point2f, pixels
+        self.end = None
+
+    def transformTo(self, target):
+        source = self.getTransformation()
+        out = Line()
+        out.setBufferMetadataFrom(self)  # sequence number and timestamps
+        out.start = source.remapPointTo(target, self.start)
+        out.end = source.remapPointTo(target, self.end)
+        out.setTransformation(target)
+        return out
+```
+
+Run Align on the host and send the line to `input`:
+
+```python
+align = pipeline.create(dai.node.Align)
+align.setRunOnHost(True)
+previewOutput.link(align.inputAlignTo)
+lineQueue = align.input.createInputQueue()
+alignedQueue = align.outputAligned.createOutputQueue()
+
+line = Line()
+line.start, line.end = dai.Point2f(150, 60, False), dai.Point2f(330, 420, False)
+line.setTransformation(nnFrame.getTransformation())
+lineQueue.send(line)
+alignedLine = alignedQueue.get()  # a Line in the preview
+```
+
+A line from (150, 60) to (330, 420) px in the 512 × 512 NN input of the scene comes out from (608.49, 227.97) to (1225.00, 811.69) px in the 1920 × 1080 preview. The output is your Python class, with your fields.
+
+{% alert status="warning" title="transformTo() makes a new message" %}
+Copy the metadata with `out.setBufferMetadataFrom(self)`. Without it, the sequence number and the timestamps of the aligned message are 0, and you cannot match it with frames. Align calls only `transformTo()`, so set every field of the new message there, including the target transformation.
+{% /alert %}
+
+## When Align stops
+
+Align stops at the first message that it cannot align, and its output queues close. Look for "Node threw exception, stopping the node" in the log:
+
+{% table %}
+- Log message
+- Cause and fix
+---
+- `Missing ImgTransformation on Align input`
+- A transformable message has no transformation. Call `setTransformation()` before you send it.
+---
+- `Cannot get extrinsics between different target coordinate systems`
+- A transformation has no camera socket, or the two come from different devices. Start from the transformation of a camera frame.
+---
+- `Input frame size ... does not match ...`
+- The size of an `ImgFrame` differs from the size in its transformation. `ImgFrame.validateTransformations()` finds this before you send the frame.
+---
+- `TransformableBuffer::transformTo() is not implemented ...`
+- Your message class does not override `transformTo()`.
+---
+- `Cannot parse custom Transformable on device ...`
+- Your message type was sent to Align on the device. Call `setRunOnHost(True)`.
+---
+- `Align node does not support PointCloudData alignment.`
+- Align the depth before the PointCloud node.
+{% /table %}
 
 ## Examples of functionality
 
