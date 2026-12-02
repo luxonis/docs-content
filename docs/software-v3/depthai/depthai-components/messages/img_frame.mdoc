@@ -226,45 +226,63 @@ To move the pixels of an image to another image, use {% link href="article://sof
 
 ## Creating a frame on the host
 
-To send your own image into the pipeline, for example an image from a file to a neural network, you create an `ImgFrame`. Results computed from it carry its transformation, so the transformation must describe the image.
+To send your own image into the pipeline, create an `ImgFrame`. Results computed from it carry its transformation, so set a transformation that describes the image.
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
-image = cv2.imread("parcel.png")                    # BGR, 500 × 800
+image = cv2.imread("parcel.png")                    # BGR, 800 × 500
 frame = dai.ImgFrame()
 frame.setCvFrame(image, dai.ImgFrame.Type.BGR888i)  # copies the pixels, sets type and size
-frame.setSourceSize(800, 500)                       # source size and a new transformation
+frame.setSourceSize(800, 500)                       # sets a new 800 × 500 transformation
 frame.setTimestamp(dai.Clock.now())
-frame.setSequenceNum(0)
 inputQueue.send(frame)
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+cv::Mat image = cv::imread("parcel.png");             // BGR, 800 × 500
+auto frame = std::make_shared<dai::ImgFrame>();
+frame->setCvFrame(image, dai::ImgFrame::Type::BGR888i);  // copies the pixels, sets type and size
+frame->setSourceSize(800, 500);                       // sets a new 800 × 500 transformation
+frame->setTimestamp(dai::Clock::now());
+inputQueue->send(frame);
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 {% table %}
 - Function
 - Behavior
 ---
 - `setCvFrame(array, type)`
-- Converts a BGR or one-channel array to `type` and copies it. Sets the type, the size and the stride.
+- Converts a BGR or one-channel array to `type` and copies it. Sets the type, the size and the stride. Leaves the transformation empty.
 ---
 - `setFrame(array)`
-- Copies the bytes of the array as they are. You set the type, the size and the stride.
+- Copies the bytes as they are. You set the type, the size and the stride.
 ---
 - `setSourceSize(width, height)`
 - Sets the source size and replaces the transformation with a new one of that size.
 ---
 - `setTransformation(transformation)`
-- Sets the virtual camera of the image.
+- Sets the transformation of the image.
 ---
 - `setMetadata(otherFrame)`
 - Copies all metadata of another frame, including the timestamps and the transformation. Keeps the pixels.
 ---
+- `setInstanceNum(num)`
+- Sets the camera socket. Host frames default to 0, and `remapPointBetweenFrames()` and `remapRectBetweenFrames()` raise an error for two frames with the same number but different sources.
+---
 - `validateTransformations()`
-- `True` when the frame and its transformation agree on the size and on the source size.
+- `True` when the frame and its transformation agree on the size and the source size.
 {% /table %}
 
-After `setCvFrame()` alone, the transformation is empty: 0 × 0, and `validateTransformations()` returns `False`. `setSourceSize(800, 500)` gives a plain 800 × 500 transformation, and it returns `True`. When your image comes from a DepthAI frame, for example after a crop with OpenCV, start from the transformation of that frame and add your step to it. See {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Keeping the transformation when you process on the host" %}Keeping the transformation when you process on the host{% /link %}.
+When the image comes from a DepthAI frame, for example after a crop with OpenCV, start from that frame's transformation and add your step. See {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Keeping the transformation when you process on the host" %}Keeping the transformation when you process on the host{% /link %}.
 
 {% alert status="warning" title="Set the source size before the transformation" %}
-`setSourceSize()` replaces the transformation. If you call it after `setTransformation()`, the preview of the running example gets a plain 4000 × 3000 transformation, and `validateTransformations()` returns `False`. Also, `getTransformation()` returns a copy: a step that you add to the copy reaches the frame only when you pass the copy to `setTransformation()`.
+`setSourceSize()` replaces the transformation, so call it before `setTransformation()`. In Python, `getTransformation()` returns a copy: pass the changed copy back with `setTransformation()`.
 {% /alert %}
 
 ## Saving and loading
