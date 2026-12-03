@@ -55,10 +55,25 @@ present = mask.getUniqueIndices()          # [0, 1, 2], 255 is not listed
 transformation = mask.getTransformation()  # size 512 × 512, like the mask
 ```
 
-`getCvMask()` and `getMaskData()` both return a copy of the pixels as a numpy array. `getFrame()` returns them as a `GRAY8` {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %} with the same transformation. To create a mask yourself, use `setCvMask()` or `setMask()`, then `setLabels()` and `setTransformation()`. `setCvMask()` accepts only a single-channel `uint8` array, and it does not set a transformation.
+## Naming the labels
 
-{% alert status="info" title="Where the values come from" %}
-The {% link href="article://software-v3.depthai.depthai-components.nodes.segmentation_parser" %}SegmentationParser{% /link %} writes, for each pixel, the index of the network output channel with the highest score, and copies the labels from the model. Some models, such as DeepLabv3+, have a background class in channel 0. With `setBackgroundClass(True)`, `getLabels()[0]` is the name of that class, its pixels get 255, and the value 0 does not occur. A pixel whose highest score is not above the confidence threshold also gets 255. With a step size of 2, the mask is half the size of the NN input, and its transformation describes the smaller image.
+The pixels hold only values. The names are in a separate list: the value `i` has the name `getLabels()[i]`. `getMaskByLabel()` looks up a name in this list, so it finds nothing when the list is empty.
+
+The {% link href="article://software-v3.depthai.depthai-components.nodes.segmentation_parser" %}SegmentationParser{% /link %} writes, for each pixel, the index of the network output channel with the highest score. It gets the names from the NNArchive of the model: `build()` reads the `classes` list of the segmentation head, and the parser puts that list in every mask that it sends.
+
+Call `setLabels()` on the parser after `build()` when the NNArchive has no `classes` list, or when you want other names. Give one name for each output channel, in the same order. When the number of names is not equal to the number of channels, the parser stops with an error at the first network output. For a mask that you create yourself, call `setLabels()` on the mask.
+
+```python
+segmentationParser = pipeline.create(dai.node.SegmentationParser).build(nn.out, nnArchive)
+segmentationParser.getLabels()                               # ['person', 'plant', 'parcel'], from the NNArchive
+segmentationParser.setLabels(["person", "plant", "parcel"])  # one name for each output channel
+
+mask = dai.SegmentationMask()                                # a mask that you create yourself
+mask.setLabels(["person", "plant", "parcel"])                # value 0 is "person"
+```
+
+{% alert status="info" title="Background class, threshold and step size" %}
+Some models, such as DeepLabv3+, have a background class in channel 0. The NNArchive marks it with `background_class`, or you call `setBackgroundClass(True)`. Then the list of labels starts with the name of the background class, its pixels get 255, and the value 0 does not occur. A pixel whose highest score is not above the confidence threshold also gets 255. With a step size of 2, the mask is half the size of the NN input, and its transformation describes the smaller image.
 {% /alert %}
 
 ## Finding the pixels of one label
@@ -70,7 +85,7 @@ To paint the person, you need a mask that is true only for the person's pixels:
 - Returns
 ---
 - `getMaskByLabel("person")`
-- A numpy array with 1 for the pixels of that label and 0 for all other pixels. Empty if the label is not in `getLabels()`.
+- An array with 1 for the pixels of that label and 0 for all other pixels. Empty if the label is not in `getLabels()`.
 ---
 - `getMaskByIndex(0)`
 - The same, for the value 0.
@@ -88,7 +103,7 @@ image = nnFrame.getCvFrame()                 # the NN input, 512 × 512
 image[person] = (0, 0, 255)                  # paint the person red
 ```
 
-The mask and the image must have the same size. Use the NN passthrough image, or move the mask first (see Showing a mask on another image below).
+The mask and the image must have the same size. Use the NN passthrough image. For any other image, see Showing a mask on another image below.
 
 ## Measuring a region
 
@@ -177,7 +192,7 @@ The mask has the size and the turn of the NN input. To show it on the 1920 × 10
 `SegmentationMask.transformTo()` does not help. It returns an unchanged copy: the copy is still 512 × 512, has the same pixels and keeps the transformation of the NN input. The mask must be resampled instead, and there are two ways:
 
 - **On the host, within one camera:** combine the 2D matrices of both transformations and warp the mask with nearest-neighbor interpolation. Fill the area outside the NN input with 255.
-- **In the pipeline:** the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node resamples the mask into the image on `inputAlignTo`. It always uses nearest neighbor, so labels never mix. It fills the area outside the source with 255 and keeps the labels. It also works between cameras.
+- **In the pipeline:** the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node aligns the mask to the image on `inputAlignTo`. It always uses nearest neighbor, so labels never mix. It fills the area outside the source with 255 and keeps the labels. It also works between cameras.
 
 ```python
 maskTransformation = mask.getTransformation()
@@ -196,13 +211,7 @@ alignedMaskQueue = align.outputAligned.createOutputQueue()  # SegmentationMask, 
 
 {% img src="software/depthai/segmentation-mask/mask-to-preview.webp" /%}
 
-The NN input covers 52.8 % of the preview, and the rest of the mapped mask is 255. In the middle, the mask from the host lines up with the scene: 99.6 % of the pixels inside the NN input area have the right label. On the right, the Align node put the mask in the wrong place, because the NN input is turned.
-
-{% alert status="warning" title="Align is wrong for a mask from a turned image" %}
-In DepthAI 3.12.2, Align resamples a mask from a turned image to the wrong place. In the figure, only 70.5 % of the pixels inside the NN input area have the right label, and the plant's centroid lands at (613.8, 304.3) px instead of (596.8, 577.4) px. For a mask from an image that is only cropped and scaled, Align gives the same result as the host warp. For a mask from a turned image, use the host warp.
-
-The output of Align is undistorted. When the image on `inputAlignTo` has lens distortion, Align logs a warning, and the mask does not match that image near its edges. With the distortion of an OAK 4 D color camera, the person's centroid in the middle moves 1.5 px, and the parcel's centroid near the edge moves 32.4 px. Within one camera, the host warp does not need the distortion, so it matches the preview.
-{% /alert %}
+The NN input covers 52.8 % of the preview, and the rest of the warped mask is 255. Inside the NN input area, the mask lines up with the scene: 99.6 % of its pixels have the right label.
 
 ## Where SegmentationMask is used
 
@@ -214,7 +223,7 @@ The output of Align is undistorted. When the image on `inputAlignTo` has lens di
 - Creates a `SegmentationMask` from the output of a segmentation network: one class for each pixel.
 ---
 - {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %}
-- Resamples a `SegmentationMask` into the image of another stream or camera.
+- Aligns a `SegmentationMask` to the image of another camera, or of another output of the same camera.
 ---
 - {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}, {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
 - Carry a mask of their own, with one detection for each pixel.
