@@ -1,14 +1,14 @@
 ---
 title = 'Align'
-description = "Align moves images, depth maps, masks and detections into the image of another camera or output, inside the pipeline."
+description = "Align takes images, depth maps, masks and detections from the coordinate space of one camera and aligns them to the coordinate space of another camera, inside the pipeline."
 tags = ['rvc2', 'rvc4']
 ---
 
 # Align
 
-The **Align node** moves a message into the image of another camera or another camera output. Use it to draw NN detections on a full-size preview, or to get the depth of each pixel of the color camera.
+The **Align node** takes a message from the coordinate space of one camera and aligns it to the coordinate space of another camera. Either camera can be a {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}virtual camera{% /link %}, such as a camera output after crops and resizes. For example, you can align NN detections to their source frame, or a depth map to the color camera.
 
-Send the message to move to `input`, and any frame of the target image to `inputAlignTo`. Align uses only the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} of the target, not its pixels. Unlike `transformTo()`, Align also moves pixels, so it works for images, depth maps and masks too.
+Link the message that you want to align to `input`, and any frame from the target camera to `inputAlignTo`. Align reads only the `ImgTransformation` of that frame, not its pixels. Unlike `transformTo()`, which aligns only coordinates, Align also aligns the pixels of images, depth maps and masks.
 
 {% img src="software/depthai/align/align-inputs.webp" /%}
 
@@ -41,11 +41,11 @@ outputs=[
 ---
 - `input`
 - `ImgFrame` or a transformable message
-- The message to move. The queue keeps 4 messages and does not block.
+- The message to align. The queue keeps 4 messages and does not block.
 ---
 - `inputAlignTo`
 - `ImgFrame` or a transformable message
-- Gives the target transformation. Its content is not used. The queue keeps 1 message and does not block.
+- Any frame from the target camera. The queue keeps 1 message and does not block.
 ---
 - `inputConfig`
 - `AlignConfig`
@@ -53,7 +53,7 @@ outputs=[
 ---
 - `outputAligned`
 - Same type as `input`
-- The input, moved into the target image.
+- The input, aligned to the coordinate space of the target camera.
 ---
 - `passthroughInput`
 - Same type as `input`
@@ -83,7 +83,7 @@ auto alignedQueue = align->outputAligned.createOutputQueue();
 
 ## What Align does with each message
 
-Align moves a message with the same rules as `transformTo()`. In addition, it resamples the pixels of images and masks:
+Align calls `transformTo()` for messages with coordinates, and resamples the pixels of images and masks:
 
 {% table %}
 - Message on `input`
@@ -103,20 +103,29 @@ Align moves a message with the same rules as `transformTo()`. In addition, it re
 ---
 - Your own `TransformableBuffer`
 - Calls your `transformTo()`. Only on the host.
----
-- {% link href="article://software-v3.depthai.depthai-components.messages.pointcloud_data" %}PointCloudData{% /link %}
-- Not supported, the node stops. Align the depth before the PointCloud node.
 {% /table %}
 
-Each message page describes how its fields move. For detections, see also {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Moving whole messages" %}Moving whole messages{% /link %}.
+Each message page describes how `transformTo()` maps its fields. For detections, see also {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Moving whole messages" %}Moving whole messages{% /link %}.
 
 ### Aligning depth to another camera
 
-The stereo cameras see the scene from a slightly different point than the color camera. Drawn as it is on the color image, the depth does not fit the objects. Align moves each depth pixel by an amount that depends on its depth, so near objects move more than far ones:
+A stereo depth map is in the coordinate space of a mono camera. The color camera sits a few centimeters away from it, so it sees each object from a slightly different direction. If you draw the depth on the color image without alignment, it does not line up with the objects.
+
+To align the depth, Align first rectifies the two cameras, so that they differ only by a horizontal offset. It then shifts each depth pixel along its row by the disparity of that pixel:
+
+{% formula latex="x_{target} = x_{depth} + \\frac{B \\cdot f_x}{Z}" /%}
+
+where:
+
+- *B* is the horizontal distance between the two cameras, in mm.
+- *fₓ* is the focal length of the mono camera, in pixels.
+- *Z* is the depth of the pixel, in mm.
+
+Near pixels shift more than far ones. Finally, Align maps the result to the target camera, at the size of the target image.
 
 {% img src="software/depthai/align/align-depth.webp" /%}
 
-After Align, the depth fits the objects of the color image. Next to near objects, a thin band has no depth (0): the color camera sees that part of the background, but the stereo cameras do not, because the object hides it.
+After alignment, the depth lines up with the objects in the color image. On row 300, the person covers x = 537–747 px in the color image. The aligned depth of the person covers x = 536–748 px, and without Align it covers x = 570–732 px. Next to near objects, a thin band has no depth (0). This is background that the color camera sees but the mono camera does not, because the near object hides it.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -149,9 +158,11 @@ Align reads every `RAW16` frame as depth in millimeters. Link `stereo.depth` wit
 
 ### Aligning an image without depth
 
-To place each pixel correctly in another camera, Align needs its depth. A depth map has it, but a color or mono image does not. For such an image, set `staticDepthPlane` to the distance, in millimeters, of the objects that matter: they line up, and nearer or farther objects are a little off. The default, 0, treats everything as very far away.
+A color or mono image has no depth, so Align cannot compute a shift for each pixel. Instead, it treats the whole scene as a plane at the distance `staticDepthPlane`, in mm, and shifts all pixels by the same amount. Objects at that distance line up exactly, and nearer or farther objects are a few pixels off. The default, 0, gives no shift, which fits objects that are far away. Two outputs of the same camera have no distance between them, so `staticDepthPlane` has no effect there.
 
 {% img src="software/depthai/align/align-static-depth-plane.webp" /%}
+
+The figure aligns a mono image to the color camera with three values. With 0, the person is 16 px off and the window 8 px off. At 1800 mm the person lines up, and at 3500 mm the window does.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -178,7 +189,9 @@ configQueue->send(config);
 {% /pp-content %}
 {% /pick-panel %}
 
-Leave it at 0 when you align a depth map: any other value replaces the depth of each pixel. Between two outputs of the same camera, `staticDepthPlane` has no effect.
+{% alert status="warning" title="staticDepthPlane overrides the depth of a depth map" %}
+When `staticDepthPlane` is not 0, Align uses it for a depth map too: it ignores the depth of each pixel and shifts the whole map as one plane. Keep `staticDepthPlane` at 0 when you align depth.
+{% /alert %}
 
 ## Interpolation
 
@@ -215,13 +228,13 @@ align->setInterpolation(dai::Interpolation::BILINEAR);
 
 Depth (`RAW16`), `SegmentationMask` and the masks of detections always use nearest neighbor, so no new depth or label values appear at the edges of objects.
 
-{% alert status="warning" title="Send masks as a SegmentationMask" %}
-Align resamples a mask in a `GRAY8` `ImgFrame` as an image: pixels that the input does not cover get 0, which is also the first class, and `BILINEAR` mixes labels at edges.
+{% alert status="warning" title="Send segmentation masks as a SegmentationMask, not as an ImgFrame" %}
+Align cannot tell that a `GRAY8` `ImgFrame` holds class labels, so it processes it like any other image. Output pixels that the input does not cover get 0, which is the label of the first class, not 255 (no class). With `BILINEAR` or `BICUBIC`, Align also averages the labels at the edges between classes, so for example class 2 can appear between class 1 and class 3. Send the mask as a `SegmentationMask`: Align then fills uncovered pixels with 255 and always uses nearest neighbor.
 {% /alert %}
 
 ## Lens distortion
 
-The output of Align is always undistorted. When the target image is distorted, the output does not line up with it exactly, mostly near the corners, and Align logs a warning. Request the target output without distortion:
+The output of Align is always undistorted. When the `inputAlignTo` frame is in the coordinate space of a camera with lens distortion, the output does not line up with that frame exactly, mostly near the corners. Align then logs a warning. To avoid this, request the target output with undistortion:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -266,11 +279,11 @@ The output has the sequence number and the timestamps of the input. Two outputs 
 ---
 - {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %}
 - On the device.
-- `setRunOnHost(True)` moves the node to the host.
+- `setRunOnHost(True)` runs the node on the host.
 ---
 - {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %}
 - On the host.
-- The node moves to the host by itself and logs "Align is not supported on the RVC2 device, running on host instead."
+- The node switches to the host by itself and logs "Align is not supported on the RVC2 device, running on host instead."
 {% /table %}
 
 On the host, Align uses the CPU of the host, and the messages travel to the host and back. To align depth or images on an RVC2 device, use the {% link href="article://software-v3.depthai.depthai-components.nodes.image_align" %}ImageAlign{% /link %} node. Your own message types work only on the host: on the device, Align stops with "Cannot parse custom Transformable on device".
@@ -281,7 +294,7 @@ To align images, masks and, on the host, also detections, Align reads the camera
 
 ## Aligning your own messages
 
-You can also move a message that you make yourself, for example a line between two points of the NN input. Derive it from `TransformableBuffer`, set the transformation of the image that its points refer to, and override `transformTo(target)`:
+You can also align a message that you make yourself, for example a line between two points of the NN input. Derive it from `TransformableBuffer`, set the transformation of the image that its points refer to, and override `transformTo(target)`:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
