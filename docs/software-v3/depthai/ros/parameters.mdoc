@@ -12,7 +12,7 @@ Since ROS driver version `3.2.1`, pipeline {% link href="article://software-v3.d
 The driver can be configured by a large number of parameters. Description of all parameters for each node can be found below, most of them mirror DepthAI C++/Python API.
 Parameters that begin with `r_` can be freely modified during runtime, for example with rqt.
 
-Parameters that begin with `i_` are set when camera is initializing, to change them you have to call `stop` and `start`
+Parameters that begin with `i_` are set when camera is initializing, to change them you have to call `stop_driver` and `start_driver`
 services. This can be used to hot swap NNs during runtime, changing resolutions, etc.
 
 
@@ -22,7 +22,7 @@ services. This can be used to hot swap NNs during runtime, changing resolutions,
 - `driver.i_publish_tf_from_calibration: true` <bool> - setting this to true launches TFPublisher
 - `driver.i_tf_device_name: [NODE_NAME]` <string> - if not set, defaults to the node name
 - `driver.i_tf_device_model: ''` <string> - if not set, it will be automatically detected. If the node is unable to detect STL file
-for the device it is set to `OAK-D-S2`. To explicitly set it in `driver.launch.py`, set `override_cam_model:=true`
+for the device it is set to `OAK-D-S2`. To explicitly set it in `driver.launch.py`, set `override_cam_model:=true` and `camera_model:=<model>`
 - `driver.i_tf_base_frame: oak` <string> - Frame that is used as an the root for camera frames, usually in the same place as CAM_A (center sensor for OAK-D lineup)
 - `driver.i_tf_parent_frame: oak_parent_frame` <string> - Set to the frame that you want to connect the camera to (for example robot end effector)
 - `driver.i_tf_cam_pos_x: '0.0'` <string> - Position of base frame w.r.t parent frame
@@ -39,13 +39,13 @@ Outside of TF-publishing related parameters `driver` has additional parameters
     * SUPER (USB3)
     * SUPER_PLUS - for connecting with a high speed interface (like Thunderbolt), can be unstable in certain scenarios
 * `i_device_id: ""` <string> - Used to connect to a device with a specific ID
-* `i_ip ""` <string> - Used to connect to a device with specific IP
+* `i_ip: ""` <string> - Used to connect to a device with specific IP
 * `i_usb_port_id: ""` <string> - Used to connect to devices on specific USB port
 * `i_pipeline_dump: false` <bool> - Whether to dump created pipeline to a JSON file (used for debugging)
 * `i_calibration_dump: false` <bool> - Whether to dump calibration to a JSON file
 * `i_external_calibration_path: ""` <string> - Used to override device calibration
 * `i_pipeline_auto_calibration_mode: ""` <string or bool> - Pipeline auto-calibration mode. Empty leaves the DepthAI pipeline default unchanged. Set to `OFF` to disable auto-calibration. Valid string values are `OFF`, `ON_START`, and `CONTINUOUS`. Boolean values are also accepted for backwards-compatible configuration: `true` maps to `ON_START`, and `false` maps to `OFF`.
-* `i_enable_ir : true` <bool> - Whether to enable IR projector
+* `i_enable_ir: true` <bool> - Whether to enable IR projector
 * `i_restart_on_diagnostics_error: false` <bool> - If diagnostics publishing is enabled in the pipeline and it reports an error, driver will be restarted
 * `i_rs_compat: false` <bool> - Turn on Realsense compatibility. Topic, frame names and param names will be changed to reflect RS cameras.
 * `r_laser_dot_intensity: 0.6` <float> <0.0-1.0> - Sets laser dot projector intensity. Additional power might be required via Y-adapter in USB cameras
@@ -67,7 +67,7 @@ Parameters start with name `pipeline_gen`
     * `StereoToF` - Publishes Stereo + TOF streams, specific to OAK-D-SR-POE, NN can be set on stereo node via parameter
     * `RGBToF` - Publishes RGB + TOF streams, specific to OAK-D-SR-POE, NN can be set on stereo node via parameter
     * `Thermal` - Targeted towards OAK-T cameras, publishes RGB + Thermal stream.
-* `i_nn_type: spatial` <string> - Type of NN to be created with pipelines
+* `i_nn_type: none` <string> - Type of NN to be created with pipelines
 * `i_enable_imu: true` <bool> - Whether to enable IMU node in certain pipelines
 * `i_enable_diagnostics: false` <bool> - Whether to enable diagnostics node
 * `i_enable_rgbd: false` <bool> - Whether to enable RGBD node in certain pipelines
@@ -100,7 +100,7 @@ Sensor parameters begin with `sensor_name.[PARAMETER_NAME]`, for example `rgb.i_
     * MIDDLE
     * END
 * `i_reverse_stereo_socket_order: false` <bool> - See `Stereo socket order` section below for more information
-* `i_synced: :false` <bool> - Whether to add the output to the synced outputs group, all publishers synced will publish images with the same timestamps
+* `i_synced: false` <bool> - Whether to add the output to the synced outputs group, all publishers synced will publish images with the same timestamps
 * `i_publish_topic: true/false` <bool> - Whether to publish on ROS topic, by default true on sensors on CAM_A socket, false otherwise
 * `i_publish_full_resolution: false` <bool> - Whether to publish full resolution image
 * `i_use_max_resolution_possible: false` <bool> - Whether to use maximum resolution possible
@@ -113,7 +113,7 @@ Sensor parameters begin with `sensor_name.[PARAMETER_NAME]`, for example `rgb.i_
     * LETTERBOX
     * STRETCH
 * `i_fsync_continuous: false` <bool> - Whether to set Frame Sync mode. If enabled, `i_fsync_mode` parameter is used for the mode
-* `i_fsync_mode: "INPUT` <string> - Type of FSync mode, can be:
+* `i_fsync_mode: "INPUT"` <string> - Type of FSync mode, can be:
     * OFF
     * OUTPUT
     * INPUT
@@ -146,10 +146,10 @@ Sensor parameters begin with `sensor_name.[PARAMETER_NAME]`, for example `rgb.i_
 ## Stereo parameters
 {% video src="articles/depthai-ros/param_stereo.webm" inline=true alt="Stereo Params" /%}
 ### Depth alignment
-When setting `stereo.aligned: true`, stereo output is aligned to board socket specified by
+When setting `stereo.i_aligned: true`, stereo output is aligned to board socket specified by
 `stereo.i_board_socket_id` parameter (by default 0/CAM_A)
 
-You can enable rectified Stereo streams by setting, for example in the case of right stream `i_publish_right_rect:
+You can enable rectified Stereo streams by setting, for example in the case of right stream `i_right_rect_publish_topic:
 true`.
 
 ### Stereo socket order
@@ -166,7 +166,7 @@ instead of one of the given pairs you will need to build a custom pipeline for t
 
 ### Parameters
 For more information on filters, visit [Configuring Stereo Depth](article://software-v3.depthai.depthai-components.nodes.stereo_depth)
-* `i_max_q_size: 30` <int> - Sets DAI queue size
+* `i_max_q_size: 8` <int> - Sets DAI queue size
 * `i_fps: 30.0` <float> - Stereo FPS
 * `i_low_bandwidth: false` <bool> - Refer to the parameter description in `Sensor` node. **NOTE** This parameter is incompatible with `i_subpixel` parameter.
 * `i_low_bandwidth_profile: 4` <int> - Type of encoder used. Following types are available:
@@ -188,7 +188,7 @@ For more information on filters, visit [Configuring Stereo Depth](article://soft
     * MIDDLE
     * END
 * `i_reverse_stereo_socket_order: false` <bool> - See `Stereo socket order` section below for more information
-* `i_synced: :false` <bool> - Whether to add the output to the synced outputs group, all publishers synced will publish images with the same timestamps
+* `i_synced: false` <bool> - Whether to add the output to the synced outputs group, all publishers synced will publish images with the same timestamps
 * `i_publish_topic: true/false` <bool> - Whether to publish on ROS topic, by default true on sensors on CAM_A socket, false otherwise
 * `i_output_disparity: false` <bool> - Whether to output disparity instead of depth
 * `i_enable_left_spatial_nn: false` <bool> - Whether to create spatial NN with left sensor as RGB source
@@ -233,19 +233,19 @@ For more information on filters, visit [Configuring Stereo Depth](article://soft
     * PERSISTENCY_INDEFINITELY
 * `i_enable_speckle_filter: false` <bool> - Enable speckle filter.
 * `i_speckle_filter_speckle_range: 50` <int> - Speckle search range.
-* `i_enable_disparity_shift: false` <bool> - Shift input frame by a number of pixels to increase minimum depth. For example shifting by 48 will change effective disparity search range from (0,95] to [48,143]. An alternative approach to reducing the minZ. We normally only recommend doing this when it is known that there will be no objects farther away than MaxZ, such as having a depth camera mounted above a table pointing down at the table surface.
+* `i_enable_disparity_shift: false` <bool> - Shift input frame by a number of pixels to reduce minimum depth. For example shifting by 48 will change effective disparity search range from (0,95] to [48,143]. An alternative approach to reducing the minZ. We normally only recommend doing this when it is known that there will be no objects farther away than MaxZ, such as having a depth camera mounted above a table pointing down at the table surface.
 * `i_disparity_shift: 0` <int> - Disparity shift value.
 * `i_enable_spatial_filter: false` <bool> - Enable spatial filter.
 * `i_spatial_filter_hole_filling_radius: 2` <int> - An in-place heuristic symmetric hole-filling mode applied horizontally during the filter passes. Intended to rectify minor artefacts with minimal performance impact. Search radius for hole filling.
 * `i_spatial_filter_alpha: 0.5` <float> - The Alpha factor in an exponential moving average with Alpha=1 - no filter. Alpha = 0 - infinite filter. Determines the amount of smoothing.
 * `i_spatial_filter_delta: 20` <int> - Similar to delta in temporal filter.
-* `i_spatial_filter_num_iterations: 1` <int> - Number of iterations over the image in both horizontal and vertical direction.
+* `i_spatial_filter_iterations: 1` <int> - Number of iterations over the image in both horizontal and vertical direction.
 * `i_enable_threshold_filter: false` <bool> - Enable threshold filter
 * `i_threshold_filter_min_range: 400` <int> - Minimum range in depth units(mm). Depth values under this value are invalidated.
 * `i_threshold_filter_max_range: 15000` <int> - Maximum range in depth units. Depth values over this value are invalidated.
 * `i_enable_brightness_filter: false` <bool> - Enable brightness filter
 * `i_brightness_filter_min_brightness: 0` <int> - Minimum pixel brightness. If input pixel is less or equal than this value the depth value is invalidated.
-* `i_brightness_filter_max_brightness: 255` <int> - Maximum pixel brightness. If input pixel is more or equal than this value the depth value is invalidated.
+* `i_brightness_filter_max_brightness: 256` <int> - Maximum pixel brightness. If input pixel is more or equal than this value the depth value is invalidated.
 * `i_enable_decimation_filter: false` <bool> - Enable decimation filter. Affects final image size.
 * `i_decimation_filter_decimation_mode: PIXEL_SKIPPING` <string> - Decimation algorithm type. Available values:
     * PIXEL_SKIPPING
@@ -262,8 +262,8 @@ For more information on filters, visit [Configuring Stereo Depth](article://soft
 * `r_confidence_threshold: 125` <int> - Confidence threshold for Neural Depth
 
 * Following parameters are for the same for left and right rectified streams, below are parameters for left for the sake of brevity
-    * `i_publish_left_rect: false` <bool> - Whether to publish rectified left stream
-    * `i_left_rect_low_bandwidth: false` <bool> - Left rect low bandwidth provile
+    * `i_left_rect_publish_topic: false` <bool> - Whether to publish rectified left stream
+    * `i_left_rect_low_bandwidth: false` <bool> - Left rect low bandwidth profile
     * `i_left_rect_low_bandwidth_profile: 4` <int> - Left Rect LB profile
     * `i_left_rect_low_bandwidth_frame_freq: 30` <int> - Left Rect LB frame frequency
     * `i_left_rect_low_bandwidth_bitrate: 0` <int> - Left Rect LB bitrate
@@ -277,14 +277,17 @@ For more information on filters, visit [Configuring Stereo Depth](article://soft
 
 ## Feature Tracker
 
+<!-- TODO(docs-check, team: DepthAI, Q-1): With the Kilted apt package (depthai-ros 3.3.0), `rgb.i_enable_feature_tracker: true` stops the driver with "Default output is disabled!" and `rgb.i_enable_default_output: true` does not help. Is a Kilted release with the fix planned, and what should Kilted users do until then? -->
+<!-- TODO(docs-check, team: DepthAI, Q-2): On OAK4-D (RVC4, Jazzy 3.5.0) the feature tracker with default 640x400 stops with "Width must be a positive multiple of 128 ... height must be a positive multiple of 32", and stereo stops too. Which sensor sizes should RVC4 users set for the feature tracker, or should the driver handle this? -->
 Each sensor node (and rectified streams from Stereo node) has the option to add FeatureTracker node, which publishes
 `depthai_ros_msgs/msg/TrackedFeatures` messages.
 To enable features on, for example rgb node, set `rgb: i_enable_feature_tracker: true`. To enable publishing on
 rectified streams, set for example `stereo: i_left_rect_enable_feature_tracker`
 
 ### Parameters
-* `i_motion_estimation_type: LUKAS_KANADE_OPTICAL_FLOW` <string> - Motion estimator type, can be:
-    * LUKAS_KANADE_OPTICAL_FLOW
+Parameters begin with the name of the feature tracker node, for example `rgb_feature_tracker.i_motion_estimator` or `left_rect_feature_tracker.i_motion_estimator`.
+* `i_motion_estimator: LUCAS_KANADE_OPTICAL_FLOW` <string> - Motion estimator type, can be:
+    * LUCAS_KANADE_OPTICAL_FLOW
     * HW_MOTION_ESTIMATION
 * `i_update_ros_base_time_on_ros_msg: false` <bool> - Enable if you experience timeshifts in your system (for example in the case where system clock is externally controlled
 * `i_get_base_device_timestamp: false` <bool> - Controls whether DAI timestamps obtained for data are synchronized to host (Timestamps themselves are still aligned to ROS time)
@@ -295,8 +298,10 @@ rectified streams, set for example `stereo: i_left_rect_enable_feature_tracker`
 * `i_acc_freq: 480` <int> - Accelerometer sensor frequency
 * `i_acc_cov: 0.0` <float> - Accelerometer covariance
 * `i_batch_report_threshold: 5` <int> - Batch report size
-* `i_enable_rotation: false` <bool> - Whether to enable rotation vector & magnetometer data (available when using
-IMU_WITH_MAGN/ IMU_WITH_MAGN_SPLIT message type and BNO086 sensor)
+* `i_enable_rotation: true` <bool> - Whether to enable rotation vector data. Available on RVC4 devices and on RVC2 devices with
+the BNO086 sensor; on other devices the default is `false`
+* `i_enable_mag: true` <bool> - Whether to enable magnetometer data. Available on RVC4 devices and on RVC2 devices with the
+BNO086 sensor; on other devices the default is `false`
 * `i_gyro_cov: 0.0` <float> - Gyroscope covariance
 * `i_gyro_freq: 400` <int> - Gyroscope frequency
 * `i_mag_cov: 0.0` <float> - Magnetometer covariance
@@ -306,13 +311,13 @@ IMU_WITH_MAGN/ IMU_WITH_MAGN_SPLIT message type and BNO086 sensor)
     * `IMU` - sensor_msgs/Imu
     * `IMU_WITH_MAG` - depthai_ros_msgs/ImuWithMagneticField
     * `IMU_WITH_MAG_SPLIT` - two publishers - sensor_msgs/Imu & sensor_msgs/MagneticField
-* `i_rot_cov: -1.0` <float> - Rotation covariance
-* `i_rot_freq: 400` <int> - Rotation frequency
+* `i_rot_cov: 0.0` <float> - Rotation covariance
+* `i_rot_freq: 400` <int> - Rotation frequency. RVC4 devices support at most 200. If `i_rot_freq` is 400 on an RVC4 device, set it to 200, otherwise the IMU topic publishes no data
 * `i_sync_method: COPY` <string> - sync method. Available options (**WARNING** RVC4 Devices only support COPY for now):
     * `COPY`
     * `LINEAR_INTERPOLATE_GYRO`
     * `LINEAR_INTERPOLATE_ACCEL`
-* `i_rotation_vector_type` <string> - type of rotation vector, for more information, refer to [this
+* `i_rot_mode: ROTATION_VECTOR` <string> - type of rotation vector, for more information, refer to [this
 link](article://software-v3.depthai.depthai-components.nodes.imu). Available options:
     * `ROTATION_VECTOR`
     * `GAME_ROTATION_VECTOR`
@@ -323,17 +328,17 @@ link](article://software-v3.depthai.depthai-components.nodes.imu). Available opt
 * `i_get_base_device_timestamp: false` <bool> - Controls whether DAI timestamps obtained for data are synchronized to host (Timestamps themselves are still aligned to ROS time)
 ## Neural networks
 In most of the pipeline types there is an option to easily turn enable Neural Networks.
-* `camera.i_nn_type` can be either `none` (no NN), `rgb` or `spatial`. This is responsible for whether the NN that we load
-should also take depth information (and for example provide detections in 3D format). Default set to `spatial`
+* `pipeline_gen.i_nn_type` can be either `none` (no NN), `rgb` or `spatial`. This is responsible for whether the NN that we load
+should also take depth information (and for example provide detections in 3D format). Default set to `none`
 
 ### Parameters
 * `i_nn_family: detection` <string>  - sets what kind of NN we want to have. Currently available options are:
-    *`detection`
+    * `detection`
     * `segmentation` (for now only on RVC2)
 * `i_nn_model: yolov6-nano` <string> - Which model we want to load, models are downloaded from the web automatically when the driver is started, similarly to DepthAI C++/Python examples.
 * `i_nn_confidence_threshold: 0.5` <float> - Confidence threshold for NN
-* `i_nn_depth_lower_threshold: 100` <int> - (Spatial only) lower depth threshold for detections (in mm)
-* `i_nn_depth_upper_threshold: 10000` <int> - (Spatial only) upper depth threshold for detections (in mm)
+* `i_depth_lower_threshold: 100` <int> - (Spatial only) lower depth threshold for detections (in mm)
+* `i_upper_depth_threshold: 10000` <int> - (Spatial only) upper depth threshold for detections (in mm)
 * `i_enable_passthrough: false` <bool> - Whether to publish RGB passthrough image
 * `i_enable_passthrough_depth: false` <bool> - Whether to publish depth passthrough image
 * `i_update_ros_base_time_on_ros_msg: false` <bool> - Enable if you experience timeshifts in your system (for example in the case where system clock is externally controlled
@@ -342,18 +347,18 @@ should also take depth information (and for example provide detections in 3D for
 * `i_max_q_size: 8` <int> - Sets DAI queue size
 
 You can also choose to run NN on a specific sensor by setting `sensor_name.i_enable_nn` to `true`. After that, you can
-similarly set `sensor_name_nn.i_nn_model` to a path to a config file.
+similarly set `sensor_name_nn.i_nn_model` to the name of a model.
 You can also set up spatial NN for Stereo node and use one of its left/right streams as rgb input. This can be enabled
 in cameras with RGB side sensors such as OAK-D-SR and OAK-D-LR. Setting up is also similar:
 * `stereo.i_enable_left_spatial_nn` - set to true to enable spatial NN with left sensor as input
 
 
 ## Sync
-Currently you can sync any number of image topics with a sync node wrapper. To create a sync node, set `pipeline_gen: i_enable_sync: true`, and, for example `rgb.i_synced: true` and `stereo.i_synced: true`.
-This example configuration is applied when running `driver.launch.py` with `pointcloud.enable:=true` argument.
+Currently you can sync any number of image topics with a sync node wrapper. A sync node is created when at least one output has `i_synced: true`, for example `rgb.i_synced: true` and `stereo.i_synced: true`.
+Sync is enabled this way when running `driver.launch.py` with `rs_compat:=true` argument.
 ### Parameters
-* `i_sync_threshold: 10` <int> - Set maximal interval between messages in a group in milliseconds.
-* `i_sync_attempts: 10` <int> - Number of attempts for syncing
+* `sync_threshold: 10` <int> - Set maximal interval between messages in a group in milliseconds.
+* `sync_attempts: 10` <int> - Number of attempts for syncing
 
 ## ToF
 ToF node is available on ToF, RgbTof, StereoToF and DepthTof pipelines. Its parameters are similar to regular camera node
@@ -370,12 +375,11 @@ ToF node is available on ToF, RgbTof, StereoToF and DepthTof pipelines. Its para
     * MJPEG (default)
 * `i_low_bandwidth_frame_freq: 30` <int> - Frame frequency of the Encoder, used in H26X types
 * `i_low_bandwidth_bitrate: 0` <int> - Bitrate of the Encoder, used in H26X types
-* `i_low_bandwidth_quality: 50` <int> - Quality of the MJPEG Encoder
+* `i_low_bandwidth_quality: 80` <int> - Quality of the MJPEG Encoder
 * `i_get_base_device_timestamp: false` <bool> - Controls whether DAI timestamps obtained for data are synchronized to host (Timestamps themselves are still aligned to ROS time)
 * `i_calibration_file: ""` <string> - Used to override DAI calibration with ROS calibration
 * `i_update_ros_base_time_on_ros_msg: false` <bool> - Enable if you experience timeshifts in your system (for example in the case where system clock is externally controlled
-* `i_enable_lazy_publisher: true` <bool> - Whether to publish data only in the case where a subscription is detected on an image/camera_info topic
-* `i_publish_compressed: false` <bool> - Whether to publish compressed images
+* `i_enable_lazy_publisher: false` <bool> - Whether to publish data only in the case where a subscription is detected on an image/camera_info topic
 * `i_update_ros_base_time_on_ros_msg: false` <bool> - Enable if you experience timeshifts in your system (for example in the case where system clock is externally controlled
 * `i_get_base_device_timestamp: false` <bool> - Controls whether DAI timestamps obtained for data are synchronized to host (Timestamps themselves are still aligned to ROS time)
 * `i_add_exposure_offset: false` <bool> - Whether to add exposure offset to ROS timestamp
@@ -385,11 +389,11 @@ ToF node is available on ToF, RgbTof, StereoToF and DepthTof pipelines. Its para
     * END
 * `i_width: 640` <int> - Width of the image
 * `i_height: 400` <int> - Height of the image
-* `i_fps: 30` <int> - FPS of the image
-* `i_aligned :false` <bool> - Whether to align the image to the other sensor
-* `i_aligned_socket_id: ""` <string> - Socket to align the image to
+* `i_fps: 30.0` <float> - FPS of the image
+* `i_aligned: false` <bool> - Whether to align the image to the other sensor
+* `i_aligned_socket_id: 1` <int> - Socket to align the image to
 * `i_run_align_on_host: true` <bool> - Whether to run align node on host (this is only in case of RVC4)
-* `i_synced: :false` <bool> - Whether to add the output to the synced outputs group, all publishers synced will publish images with the same timestamps
+* `i_synced: false` <bool> - Whether to add the output to the synced outputs group, all publishers synced will publish images with the same timestamps
 * `i_preset_mode: TOF_MID_RANGE` <string> - Preset mode for image filtering
 
 ## Thermal
@@ -420,13 +424,10 @@ Thermal camera similarly operates as camera node with the option to set some add
     * START
     * MIDDLE
     * END
-* `i_width: 640` <int> - Width of the image
-* `i_height: 400` <int> - Height of the image
-* `i_fps: 30.0` <float> - FPS of the image
-* `i_aligned :false` <bool> - Whether to align the image to the other sensor
-* `i_aligned_socket_id: ""` <string> - Socket to align the image to
-* `i_run_align_on_host: true` <bool> - Whether to run align node on host (this is only in case of RVC4)
-* `i_synced: :false` <bool> - Whether to add the output to the synced outputs group, all publishers synced will publish images with the same timestamps
+* `i_width: 256` <int> - Width of the image
+* `i_height: 162` <int> - Height of the image
+* `i_fps: 30` <int> - FPS of the image
+* `i_synced: false` <bool> - Whether to add the output to the synced outputs group, all publishers synced will publish images with the same timestamps
 * `i_orientation: NORMAL` <string> - Orientation of the image. Available options:
     * NORMAL
     * MIRROR
@@ -460,7 +461,7 @@ VIO node can be turned on in some pipelines by turning on `pipeline_gen.i_enable
 * `i_width: 640` <int> - Width of the images
 * `i_height: 400` <int> - Height of the images
 * `i_fps: 60.0` <float> - FPS of the images
-* `i_config_path: 'depthai_ros_driver_default.json'` <string> - Full path to config.json used, when default value is used, config from depthai_ros_driver/config/custom is used
+* `i_config_path: 'depthai_ros_driver_default_vio.json'` <string> - Full path to config.json used, when default value is used, config from depthai_ros_driver/config/custom is used
 * `i_override_local_transform: false` <bool> - Whether to override local transform, when enabled, following parameters can be set
     * `i_local_transform_x: 0.0` <float> - X position
     * `i_local_transform_y: 0.0` <float> - Y position
@@ -468,7 +469,7 @@ VIO node can be turned on in some pipelines by turning on `pipeline_gen.i_enable
     * `i_local_transform_qx: 0.0` <float> - X component of quaternion
     * `i_local_transform_qy: 0.0` <float> - Y component of quaternion
     * `i_local_transform_qz: 0.0` <float> - Z component of quaternion
-    * `i_local_transform_qw: 0.0` <float> - w component of quaternion
+    * `i_local_transform_qw: 1.0` <float> - w component of quaternion
 * `i_override_imu_extrinsics: false` <bool> - Whether to override IMU extrinsics with other values
     * `i_imu_extr_x: 0.0` <float> - X position
     * `i_imu_extr_y: 0.0` <float> - Y position
@@ -476,13 +477,13 @@ VIO node can be turned on in some pipelines by turning on `pipeline_gen.i_enable
     * `i_imu_extr_qx: 0.0` <float> - X component of quaternion
     * `i_imu_extr_qy: 0.0` <float> - Y component of quaternion
     * `i_imu_extr_qz: 0.0` <float> - Z component of quaternion
-    * `i_imu_extr_qw: 0.0` <float> - w component of quaternion
+    * `i_imu_extr_qw: 1.0` <float> - w component of quaternion
 * `i_set_acc_bias: false` <bool> - Override default accelerometer bias
-* `i_accel_bias: 9x0.0` <vector<double>> - Accelerometer bias
+* `i_acc_bias: 9x0.0` <vector<double>> - Accelerometer bias
 * `i_set_acc_noise_std: false` <bool> - Override standard noise for accelerometer
 * `i_acc_noise_std: 3x0.0` <vector<double>> - Accelerometer standard noise
 * `i_set_gyro_bias: false` <bool> - Override default gyroscope bias
-* `i_gyro_bias: 9x0.0` <vector<double>> - Gyroscope bias
+* `i_gyro_bias: 12x0.0` <vector<double>> - Gyroscope bias
 * `i_set_gyro_noise_std: false` <bool> - Override standard noise for gyroscope
 * `i_gyro_noise_std: 3x0.0` <vector<double>> - Gyroscope standard noise
 * `i_publish_tf: true` <bool> - Whether to publish TF frame as well
