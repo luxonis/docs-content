@@ -17,14 +17,14 @@ In the DepthAI framework, a pipeline consists of various nodes and connections b
 At this point, the pipeline configuration is serialized to JSON and sent to the OAK device. If you set the environment variable `DEPTHAI_LEVEL=debug` before running your code, the JSON configuration will be printed to the console:
 
 ```bash
-[2022-06-01 16:47:33.721] [debug] Schema dump: {"connections":[{"node1Id":8,"node1Output":"passthroughDepth","node1OutputGroup":"","node2Id":10,"node2Input":"in","node2InputGroup":""},...]
+[2026-12-04 16:35:34.358] [depthai] [debug] Full schema dump: {"bridges":[[2,3]],"connections":[{"node1Id":1,"node1Output":"out","node1OutputGroup":"","node2Id":2,"node2Input":"in","node2InputGroup":""},...]
 ```
 
 The `pipeline_graph` tool performs the following steps:
-- Sets `DEPTHAI_LEVEL=debug`
+- Sets `DEPTHAI_LEVEL=trace`
 - Executes your code
 - Captures the schema dump from the output
-- Parses the schema to create a visual graph using a modified version of [NodeGraphQt](https://github.com/jchanvfx/NodeGraphQt)
+- Parses the schema to create a visual graph using [NodeGraphQt](https://github.com/jchanvfx/NodeGraphQt)
 
 ## Installation
 
@@ -34,11 +34,7 @@ To install the tool, run:
 pip install git+https://github.com/luxonis/depthai_pipeline_graph.git
 ```
 
-If a Qt binding (e.g., PySide2) is missing, you'll get an error. You can resolve this by installing PySide2:
-
-```bash
-pip install PySide2
-```
+The command also installs the Qt binding the tool needs (PyQt5).
 
 ## Running the Tool
 
@@ -57,11 +53,9 @@ This will show you the available actions, including `run`, `from_file`, and `loa
 ```bash
 pipeline_graph run "python your_script.py"
 ```
-Use the `-dnk` option to allow your script to continue running after the schema has been captured:
-```bash
-pipeline_graph run "python your_script.py" -dnk
-```
+Your script keeps running after the schema has been captured.
 
+<!-- TODO(docs-check, team: DepthAI, Q-1): In depthai_pipeline_graph 0.0.7 (main), `pipeline_graph from_file` always stops with "AttributeError: 'Namespace' object has no attribute 'verbose'", for a DEPTHAI_LEVEL=debug log and for a pipeline.serializeToJson() file. Can the tool be fixed, or should this action be removed from the page? -->
 * **From File**: Generate a pipeline graph from a log file or JSON schema:
 
 ```bash
@@ -78,7 +72,8 @@ pipeline_graph load path/to/your/saved_graph.json
 
 ### Node Naming
 
-By default, nodes are named based on their type (e.g., `ColorCamera (0)`), with an index indicating the order of creation.
+<!-- TODO(docs-check, team: DepthAI, Q-2): In depthai_pipeline_graph 0.0.7 (main), `-var` and `-p` do not change the node names: the graph shows `Camera(0)`, `ImageManip(1)` with and without `-var`. Can the tool be fixed, or should this section and its image be removed? -->
+By default, nodes are named based on their type (e.g., `Camera(0)`), with an index indicating the order of creation.
 If there are many nodes of the same type, use the `-var` or `--use_variable_names` option to replace the index with the variable name from your code for better clarity.
 
 
@@ -93,6 +88,7 @@ The tool must know the variable name of the pipeline. "pipeline" is the default.
 pipeline_graph run "python your_script.py" -var -p custom_pipeline_name
 ```
 
+<!-- TODO(docs-check, team: DepthAI, Q-3): In depthai_pipeline_graph 0.0.7 (main, stock NodeGraphQt 0.6.43), the right-click menu has no actions and double-click on a node opens no properties window, so users cannot save a graph for `pipeline_graph load`. Can the save/load menu and the node properties window come back, or should these items be removed? -->
 ### Interacting with the Graph
 
 Once the graph is displayed, you can perform several actions to customize it:
