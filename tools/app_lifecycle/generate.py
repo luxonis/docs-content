@@ -21,6 +21,7 @@ curve avoids other boxes and crosses the fewest other arrows, using the same
 bezier shape React Flow draws.
 """
 
+import itertools
 import math
 import re
 import sys
@@ -38,11 +39,11 @@ LAYOUT = {
     "ready": (240, 70),
     "starting": (520, 70),
     "running": (760, 70),
-    "restarting": (1000, -60),
+    "restarting": (920, -60),
     "stopping": (1000, 200),
-    "stopped": (400, 330),
-    "deleting": (240, 520),
-    "deleted": (480, 520),
+    "stopped": (520, 330),
+    "deleting": (360, 600),
+    "deleted": (600, 600),
     "unknown": (760, 430),
 }
 NODE_WIDTH = 110
@@ -77,11 +78,13 @@ MAIN = {
     ("failed", "deleting"),
     ("deleting", "deleted"),
 }
-# main: (stroke, width, zIndex, arrowhead size). The arrowhead scales with the width.
+# main: (stroke, width, zIndex). React Flow scales the arrowhead with the line
+# width, so the marker size is divided by it to keep all arrowheads equal.
 STYLE = {
-    True: ("#475569", 1.75, 60, 22),
-    False: ("#cbd5e1", 1.25, 40, 22),
+    True: ("#475569", 1.75, 60),
+    False: ("#cbd5e1", 1.25, 40),
 }
+ARROWHEAD = 36  # marker size times line width
 
 SIDES = ("left", "right", "top", "bottom")
 
@@ -203,6 +206,68 @@ def _crossings(pts_a, pts_b):
     )
 
 
+def _cross_weight(a, b):
+    """Any crossing costs more than a longer or curvier arrow; main x main is the worst."""
+    return {2: 400, 1: 250, 0: 150}[(a in MAIN) + (b in MAIN)]
+
+
+def _edge_cost(pos, edge, pts, sides):
+    """Cost of one arrow on its own: passing through boxes, skewed arrowhead,
+    leaving or entering on a side that faces away from the other box, length."""
+    total = 0.0
+    for name, p in pos.items():
+        inner = pts if name not in edge else pts[2:-2]
+        if any(_inside(pt, p, 8 if name not in edge else -2) for pt in inner):
+            total += 5000
+    total += 300 * (1 - _approach(pts, sides[1]))  # skewed arrowhead
+    s, t = (pos[n] for n in edge)
+    dx, dy = t[0] - s[0], t[1] - s[1]
+    norm = math.hypot(dx, dy) or 1
+    for side, sign in ((sides[0], -1), (sides[1], 1)):  # outward normal at source, inward at target
+        nx, ny = INWARD[side]
+        total += 30 * (1 - sign * (nx * dx + ny * dy) / norm)
+    total += 0.05 * sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+    return total
+
+
+def _closeness(pts_a, pts_b, gap=20, skip=30):
+    """Points of one arrow running within `gap` of the other, ignoring both arrows' ends."""
+    ends = (pts_a[0], pts_a[-1], pts_b[0], pts_b[-1])
+    fa = [p for p in pts_a if all(math.dist(p, e) >= skip for e in ends)]
+    fb = [q for q in pts_b if all(math.dist(q, e) >= skip for e in ends)]
+    if not fa or not fb:
+        return 0
+    if (
+        max(p[0] for p in fa) + gap < min(q[0] for q in fb)
+        or max(q[0] for q in fb) + gap < min(p[0] for p in fa)
+        or max(p[1] for p in fa) + gap < min(q[1] for q in fb)
+        or max(q[1] for q in fb) + gap < min(p[1] for p in fa)
+    ):
+        return 0
+    return sum(1 for p in fa if any(math.dist(p, q) < gap for q in fb))
+
+
+def _pair_cost(a, pts_a, b, pts_b):
+    """Crossings first, then arrows running too close to each other."""
+    return _cross_weight(a, b) * _crossings(pts_a, pts_b) + 15 * _closeness(pts_a, pts_b)
+
+
+INWARD = {"left": (1, 0), "right": (-1, 0), "top": (0, 1), "bottom": (0, -1)}
+
+
+def _approach(pts, side, reach=45):
+    """How straight the arrow enters `side` over its last `reach` units: 1 straight, -1 backwards.
+
+    The arrowhead follows the last stretch of the curve, so a curve that runs
+    along the side and turns in at the last moment gets a skewed arrowhead.
+    """
+    end = pts[-1]
+    start = next((p for p in reversed(pts[:-1]) if math.dist(p, end) >= reach), pts[0])
+    length = math.dist(start, end) or 1
+    nx, ny = INWARD[side]
+    return ((end[0] - start[0]) * nx + (end[1] - start[1]) * ny) / length
+
+
 def route(pos, edges, samples=16, passes=3):
     """Pick (source side, target side) for every edge.
 
@@ -212,9 +277,6 @@ def route(pos, edges, samples=16, passes=3):
     """
     chosen = {}
 
-    def cross_weight(a, b):
-        return {2: 40, 1: 15, 0: 5}[(a in MAIN) + (b in MAIN)]
-
     def pts_of(edge, sides):
         s, t = edge
         return curve(side_point(pos[s], sides[0]), sides[0], side_point(pos[t], sides[1]), sides[1], samples)
@@ -222,20 +284,15 @@ def route(pos, edges, samples=16, passes=3):
     def cost(edge, sides):
         s, t = edge
         pts = pts_of(edge, sides)
-        total = 0.0
-        for name, p in pos.items():
-            inner = pts if name not in edge else pts[2:-2]
-            if any(_inside(pt, p, 8 if name not in edge else -2) for pt in inner):
-                total += 1000
+        total = _edge_cost(pos, edge, pts, sides)
         for other, other_sides in chosen.items():
             if other == edge:
                 continue
-            total += cross_weight(edge, other) * _crossings(pts, pts_of(other, other_sides))
+            total += _pair_cost(edge, pts, other, pts_of(other, other_sides))
             crowd = 3 if other in MAIN or edge not in MAIN else 0  # light arrows yield sides
             for node, side in ((s, sides[0]), (t, sides[1])):
                 if (other[0], other_sides[0]) == (node, side) or (other[1], other_sides[1]) == (node, side):
                     total += crowd
-        total += 0.05 * sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
         return total
 
     options = [(a, b) for a in SIDES for b in SIDES]
@@ -246,25 +303,106 @@ def route(pos, edges, samples=16, passes=3):
     return chosen
 
 
-def attachments(pos, edges):
-    """Spread the arrows on each box side: {(edge, "src"|"dst"): (point, side)}.
-
-    Arrows on one side are ordered by where their other end is, so they do not
-    cross right next to the box.
-    """
-    sides = route(pos, edges)
+def _group(pos, sides):
+    """{(node, side): [(edge, "src"|"dst", other node)]}, ordered by where the other end is."""
     per_side = {}
     for edge, (src_side, dst_side) in sides.items():
         s, t = edge
         per_side.setdefault((s, src_side), []).append((edge, "src", t))
         per_side.setdefault((t, dst_side), []).append((edge, "dst", s))
-
-    result = {}
     for (node, side), items in per_side.items():
         axis = 1 if side in ("left", "right") else 0
         items.sort(key=lambda it: (pos[it[2]][axis], it[0]))
+    return per_side
+
+
+def _spread(pos, sides, samples=12):
+    """Curves of all edges with the arrows spread along each side."""
+    ends = {}
+    for (node, side), items in _group(pos, sides).items():
+        for i, (edge, end, _) in enumerate(items):
+            ends[(edge, end)] = (side_point(pos[node], side, (i + 1) / (len(items) + 1)), side)
+    return {e: curve(*ends[(e, "src")], *ends[(e, "dst")], samples) for e in sides}
+
+
+def _refine(pos, edges, sides, passes=2):
+    """Re-pick each edge's sides using the spread-out attachment points."""
+    options = [(a, b) for a in SIDES for b in SIDES]
+
+    def local(trial, focus):
+        curves = _spread(pos, trial)
+        total = 0.0
+        for a in focus:
+            total += _edge_cost(pos, a, curves[a], trial[a])
+            for b in edges:
+                if b != a and (b not in focus or a < b):
+                    total += _pair_cost(a, curves[a], b, curves[b])
+        return total
+
+    sides = dict(sides)
+    order = sorted(edges, key=lambda e: (e not in MAIN, math.dist(pos[e[0]], pos[e[1]])))
+    for _ in range(passes):
+        for edge in order:
+            s, t = edge
+            best = (0.0, sides[edge])
+            for opt in options:
+                if opt == sides[edge]:
+                    continue
+                trial = dict(sides)
+                trial[edge] = opt
+                keys = {(s, sides[edge][0]), (t, sides[edge][1]), (s, opt[0]), (t, opt[1])}
+                focus = {e for e, (a, b) in sides.items() if (e[0], a) in keys or (e[1], b) in keys}
+                focus |= {e for e, (a, b) in trial.items() if (e[0], a) in keys or (e[1], b) in keys}
+                delta = local(trial, focus) - local(sides, focus)
+                if delta < best[0] - 1e-6:
+                    best = (delta, opt)
+            sides[edge] = best[1]
+    return sides
+
+
+def attachments(pos, edges):
+    """Spread the arrows on each box side: {(edge, "src"|"dst"): (point, side)}.
+
+    route() picks sides as if every arrow started in the middle of a side. Here
+    the sides are checked again with the arrows spread along each side, then
+    arrows sharing a side are ordered so they cross as little as possible.
+    """
+    sides = _refine(pos, edges, route(pos, edges))
+    per_side = _group(pos, sides)
+
+    def place(node, side, items):
         for i, (edge, end, _) in enumerate(items):
             result[(edge, end)] = (side_point(pos[node], side, (i + 1) / (len(items) + 1)), side)
+
+    def pts_of(edge, samples=16):
+        return curve(*result[(edge, "src")], *result[(edge, "dst")], samples)
+
+    def weighted_crossings(group):
+        touched = {it[0] for it in group}
+        total = 0
+        for a in touched:
+            pa = pts_of(a)
+            for b in edges:
+                if b != a and (b not in touched or a < b):
+                    total += _pair_cost(a, pa, b, pts_of(b))
+        return total
+
+    result = {}
+    for (node, side), items in per_side.items():
+        place(node, side, items)
+    # Then try every order on each shared side and keep the one with the fewest crossings.
+    for _ in range(2):
+        for (node, side), items in sorted(per_side.items()):
+            if len(items) < 2:
+                continue
+            best = None
+            for perm in itertools.permutations(items):
+                place(node, side, perm)
+                score = weighted_crossings(perm)
+                if best is None or score < best[0]:
+                    best = (score, perm)
+            per_side[(node, side)] = list(best[1])
+            place(node, side, best[1])
     return result
 
 
@@ -306,7 +444,8 @@ def render(statuses, edges) -> str:
             point, side = ends[((s, t), end)]
             parts.append(_port_node(f"{s}__{t}__{end}", point, side, kind))
     for s, t in ordered:
-        stroke, width, z, head = STYLE[(s, t) in MAIN]
+        stroke, width, z = STYLE[(s, t) in MAIN]
+        head = round(ARROWHEAD / width, 1)
         parts.append(
             f'[[edges]]\nid = "{s}__{t}"\nsource = "{s}__{t}__src"\nsourceHandle = "h"\n'
             f'target = "{s}__{t}__dst"\ntargetHandle = "h"\ntype = "default"\nzIndex = {z}\n'
