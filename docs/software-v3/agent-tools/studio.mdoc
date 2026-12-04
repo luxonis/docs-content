@@ -6,7 +6,7 @@ layout = "article"
 
 # Luxonis Studio
 
-**Luxonis Studio** is the new Luxonis desktop app for working with OAK cameras. Plug in a camera and Studio checks it, shows you what it sees, and runs ready-made apps from the App Library. When you want something new, describe it in plain language. Studio's built-in agent writes the app, runs it on your camera, checks the output, and keeps going until it does what you asked.
+**Luxonis Studio** is the new Luxonis desktop app for working with OAK cameras. Plug in a camera and Studio sets it up, shows you what it sees, and runs ready-made apps from the App Library. When you want something new, describe it in plain language. Studio's built-in agent writes the app, runs it on your camera, checks the output, and keeps going until it does what you asked.
 
 Think of it as having your own forward-deployed engineer who knows OAK, sitting next to your camera.
 
@@ -227,9 +227,43 @@ Some App Library apps are built to run only on an OAK4. When you select **Run ap
 
 For what differs between the two platforms, see {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %} and {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %}.
 
-## Continue in your own coding agent
+## Work with your own coding agent
 
-Studio has already set up what your coding agent needs to use your camera. Copy the hand-off, paste it into Claude Code, Codex, or any other agent, and extend the app, edit it, or connect it to the rest of your system.
+Studio's agent and your coding agent (Claude Code, Codex, Cursor, or another) can work on the same project and the same camera. There are two ways to use them together:
+
+- **Build the vision part in Studio, then hand it off.** Build and test the camera app in Studio, then hand the project to your coding agent to edit it or connect it to the rest of your system. You can keep both open and switch between them.
+- **Work entirely in your coding agent.** Keep your own tools and workflow, and keep your code and data on your machine. Your agent drives the camera through Studio's `oak` command and uses the same skills Studio's agent uses. Studio only needs to be open in the background.
+
+Both work through two things Studio installs on your computer: the `oak` command and the Studio skill.
+
+### The `oak` command
+
+`oak` is a command-line tool that talks to the running Studio app. Your coding agent runs it in a terminal, the same way it runs `git` or `npm`. It gives your agent the same camera tools Studio's agent has:
+
+- **Camera**: `oak status`, `oak devices`, `oak check` (health check), `oak update`, `oak reboot`
+- **Apps**: `oak run`, `oak stop`, `oak deploy` (OAK4), `oak logs`, `oak metrics`
+- **Seeing the result**: `oak snapshot`, `oak record`, `oak replay`
+- **Looking things up**: `oak docs`, `oak api`, `oak models`, `oak examples`, `oak skills`
+- **Projects and feedback**: `oak projects`, `oak new`, `oak open`, `oak feedback`
+
+Run `oak --help`, or `oak <command> --help`, for the full list and options.
+
+Studio adds the command to your PATH when **Settings → Coding agents → Let coding agents use the oak command** is on:
+
+- **macOS and Linux**: `~/.local/bin/oak`. Studio also adds `~/.local/bin` to your shell profile if it is not there yet.
+- **Windows**: `oak.cmd`, in a folder Studio adds to your user PATH.
+
+Open a new terminal after turning it on. Camera commands need Studio to be running. If it is not, `oak` says so and nothing happens on the camera. Camera actions your agent starts through `oak` follow the same **Settings → Agent** permissions as Studio's own agent, and anything that needs your OK asks you first.
+
+### The Studio skill
+
+A skill is a short instruction file your coding agent reads when a task needs it. The Studio skill tells your agent that Studio is there, when to use it, and how to use `oak`. From there, your agent reads the same built-in skills Studio's agent uses (apps, depth, imaging, models, pipelines, data, troubleshooting) with `oak skills`.
+
+The skill is off by default. Turn on **Settings → Coding agents → Install skills for coding agents**, and Studio writes `oak-builder/SKILL.md` into the skills folder of each coding agent it finds in your home folder, such as `~/.claude/skills`, `~/.codex/skills`, `~/.cursor/skills`, or `~/.agents/skills`. Studio only uses folders that already exist, so it does not set up agents you do not have. Turning the switch off removes the files Studio wrote and leaves any you edited.
+
+### Hand off a project
+
+To move a project from Studio to your coding agent with everything it needs to pick up where you left off:
 
 1. Open the project's **⋯** menu and select **Hand off to your coding agent…**. You can also do this from **My projects** in the App Library.
 2. Under **Include**, choose **Include a summary of this chat** (on by default) and **Include recent logs** (turn it on when something is broken).
@@ -240,18 +274,12 @@ The hand-off is plain text. It tells your agent:
 
 - **The project**: its name, its folder, and which file is the camera app.
 - **Whether the app is running** in Studio right now.
-- **How to reach the camera**: which camera is connected, and the `oak` command your agent uses to run the app, check status, and read logs and snapshots through Studio.
+- **How to reach the camera**: which camera is connected, and the `oak` commands to run the app, check status, and read logs and snapshots.
 - **What you did so far**: a short summary of the chat, with your goal, what is built, what works, and what is still open.
 - **The latest logs** the camera app printed, if you included them.
 - **The rules**: Studio keeps control of the camera, the app runs on Studio's own toolkit so your agent should not install Python or DepthAI, and your agent asks you before it changes the camera.
 
-Camera actions your agent starts through `oak` follow the same **Settings → Agent** permissions as Studio's own agent.
-
-To let coding agents find Studio without a hand-off, turn on **Settings → Coding agents → Install skills for coding agents**. **Let coding agents use the oak command** must be on for the hand-off to work.
-
-{% alert status="info" title="Studio or the Agent Toolkit?" %}
-If you build in your own coding agent from the start and do not use Studio, install the {% link href="article://software-v3.agent-tools.agent-skills" %}Luxonis Agent Toolkit{% /link %} instead.
-{% /alert %}
+The hand-off needs **Let coding agents use the oak command** to be on. It does not need the skill.
 
 ## Send feedback
 
