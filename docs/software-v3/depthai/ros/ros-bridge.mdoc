@@ -8,23 +8,31 @@ description = "DepthAI Bridge allows creating pipelines in a more controlled way
 ## Introduction
 DepthAI ROS Bridge (depthai_bridge package) is a ROS package that allows creating pipelines in a more controlled way using C++ DepthAI API and ROS message converters.
 
+On **Humble** and **Jazzy**, the package names use the `_v3` suffix, for example `depthai_bridge_v3` and `depthai_examples_v3`. The include paths in the code below are the same on all distributions.
+
 ## Available Converters
 
 | **Converter** | **Description** |
 |---------------|-----------------|
 | Disparity converter | Converts stereo disparity messages |
+| Grid Map converter | Converts DAI map data to `nav_msgs/OccupancyGrid` |
 | Image converter | Used to convert various types of Image messages to/from DAI/OpenCV formats |
 | IMG Detections converter | Converts 2D Detections |
 | IMU converter | Converts IMU data, has the possibility to interpolate IMU readings |
+| Point Cloud converter | Converts DAI point clouds to `sensor_msgs/PointCloud2` |
 | Spatial Detections converter | Converts 3D Spatial detections |
 | Tracked Features converter | Converts Tracked Features |
 | Track Detections converter | Converts DAI Tracklets |
+| Track Spatial Detections converter | Converts DAI Tracklets with spatial coordinates |
+| Transform Data converter | Converts DAI transform data to odometry, transform and pose messages |
 | TF Publisher | It is used to convert DAI calibration data and publish it as ROS Transform data |
 
 ## Usage
 
 You can refer to `depthai_examples` package on how to set up pipeline and use BridgePublisher class and ImageConverters to publish data in ROS format. 
 Below is a simple example for RGB publishing
+
+`TFPublisher` loads the camera model description from the `depthai_descriptions` package. If you installed only `ros-$ROS_DISTRO-depthai-bridge`, also install `ros-$ROS_DISTRO-depthai-descriptions`, or the example stops with `package 'depthai_descriptions' not found`.
 
 ```cpp
 #include <cstdio>
@@ -43,7 +51,7 @@ int main(int argc, char** argv) {
     int height = 720;
     std::string tfPrefix = "oak";
     rclcpp::init(argc, argv);
-    auto node = rclcpp::Node::make_shared("rgb_publisher");
+    auto node = rclcpp::Node::make_shared(tfPrefix);
 
     auto device = std::make_shared<dai::Device>();
     dai::Pipeline pipeline(device);
