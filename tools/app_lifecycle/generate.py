@@ -5,20 +5,44 @@ Usage: tools/app_lifecycle/generate.py <path-to-oak-agent-repo> [--check]
   (no flag)  rewrite the flow file
   --check    do not write; exit 1 if the file is out of date (for CI)
 
-From the code:  statuses (the `AppStatus` enum) and guarded transitions
-                (the `change_status` guard table in
-                libraries/agent-state/src/entity/app.rs).
-Kept here:      node positions (LAYOUT), transitions that have no guard (UNGUARDED)
-                and which transitions are the main lifecycle (MAIN). The other
-                transitions are drawn in a lighter color, so a new transition in
-                the code shows up light until it is added to MAIN.
+What comes from where
+---------------------
+From the code:  statuses (the `AppStatus` enum) and guarded transitions (the
+                `change_status` guard table in libraries/agent-state/src/entity/app.rs).
+Kept here:      box positions (LAYOUT), transitions that have no guard (UNGUARDED)
+                and which transitions are the main lifecycle (MAIN). Other
+                transitions are drawn in a lighter color, so a transition that is
+                new in the code shows up light until someone adds it to MAIN.
 
-Every arrow gets its own attachment point on the border of a status box, so
-arrows never meet in one spot. An attachment point is a tiny invisible node
-carrying a single handle; the status boxes themselves have no handles, so no
-dots are drawn. For each transition the script picks the pair of sides whose
-curve avoids other boxes and crosses the fewest other arrows, using the same
-bezier shape React Flow draws.
+How the drawing works
+---------------------
+The page renders the flow with React Flow (@xyflow/react v12) through the
+docs-runtime Flow component. That component's source is private, but its
+compiled code on the public site shows what the TOML may contain:
+  - edges: `style` keeps only `stroke` and `strokeWidth`; `markerEnd` may be
+    {type, width, height, color};
+  - nodes: `style` is passed through as inline CSS; handles take only
+    id/type/position (no offset along a side);
+  - `config.height` is a minimum height and the diagram is fit to the width.
+
+Several handles on the same side would all sit in the middle of it, so instead
+every arrow end gets its own tiny invisible node (opacity 0) placed on the box
+border, carrying a single handle. The status boxes have no handles at all, so no
+dots are drawn and no two arrows meet in one spot.
+
+Routing pipeline (attachments()):
+  1. route()     pick (source side, target side) per arrow, greedily, as if every
+                 arrow started in the middle of a side;
+  2. _refine()   re-pick sides with the real, spread-out attachment points; also
+                 move the two arrows of a two-way pair together;
+  3. ordering    try every order of the points on each shared side.
+Every step minimizes the same cost (see "Scoring"), computed on the exact cubic
+bezier React Flow draws ("default" edge type), so the preview math matches the
+page. Crossings dominate the cost: the reviewer prefers a curvier arrow to an
+extra crossing.
+
+Tuning: render candidates with a throwaway previewer that imports this module
+(curve(), attachments()) and draws a PNG; the docs PR preview shows the real one.
 """
 
 import itertools
@@ -30,24 +54,42 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parents[2] / "flows" / "software-v3.oak-apps.app-lifecycle.toml"
 SRC = "libraries/agent-state/src/entity/app.rs"
 
-# Node positions (x, y) of the top-left corner. A status missing here is placed
-# in a spare column and reported.
+# --- Hand-kept input ------------------------------------------------------------
+
+# Box positions (x, y) of the top-left corner. A status missing here is placed in
+# a spare column and reported. The main path reads left to right along the
+# Ready -> Starting row and then down. Things that were tuned against each other:
+#   - Running is lower than Starting so Starting -> Stopping can arc over it
+#     instead of crossing the arrows around Running.
+#   - Restarting sits right below Running, inside the Running/Stopping/Stopped
+#     loop, so Running <-> Restarting is a straight vertical pair and
+#     Restarting -> Stopped stays short.
+#   - Unknown sits below and left of Restarting, so its arrows reach Stopped
+#     and Running from below: under Restarting, Unknown -> Running would have to
+#     bend around it; far right, Unknown -> Stopped would enter sideways.
+#     Its exact spot is sensitive: at (660, 640) its two top arrows cross, and
+#     at (640, 620) Starting -> Stopping flips to a hook off Starting's top.
+#   - Stopping is about level with Stopped: higher up, Stopping -> Stopped hooks
+#     into Stopped's side with a skewed arrowhead. Stopped sits up and left of
+#     the gap under Restarting, so the arrows into it do not crowd together.
+#   - Deleted is right below Deleting, leaving Deleting's right side free for
+#     the arrow from Unknown.
 LAYOUT = {
     "installing": (0, 150),
     "building": (0, 310),
     "failed": (160, 470),
     "ready": (240, 70),
     "starting": (520, 70),
-    "running": (760, 70),
-    "restarting": (760, -90),
-    "stopping": (1000, 200),
-    "stopped": (520, 330),
+    "running": (820, 200),
+    "restarting": (820, 360),
+    "stopping": (1180, 440),
+    "stopped": (500, 430),
     "deleting": (360, 600),
-    "deleted": (600, 600),
-    "unknown": (760, 430),
+    "deleted": (360, 720),
+    "unknown": (640, 610),
 }
 NODE_WIDTH = 110
-NODE_HEIGHT = 54  # rendered height of a one-line node, used for routing only
+NODE_HEIGHT = 54  # rendered height of a one-line box (measured from a screenshot), used for routing only
 CONTAINER_WIDTH = 820  # approximate article column width in px, to size config.height
 
 # Transitions that `change_status` does not guard, so they are not in the table.
@@ -58,19 +100,19 @@ UNGUARDED = [
     ("deleting", "deleted"),  # files removed
 ]
 
-# The lifecycle a reader should follow first. Everything else (recovery from
-# Unknown, aborts while starting or restarting, failed stops) is drawn lighter.
+# The lifecycle a reader should follow first. Everything else (failed installs
+# and builds, recovery from Unknown, aborts while starting or restarting, failed
+# stops) is drawn lighter.
 MAIN = {
     ("installing", "ready"),
-    ("installing", "failed"),
     ("building", "ready"),
-    ("building", "failed"),
     ("ready", "starting"),
     ("starting", "running"),
     ("running", "stopping"),
     ("running", "stopped"),  # the app exits on its own
     ("running", "restarting"),
     ("restarting", "running"),
+    ("restarting", "stopped"),  # the relaunch failed and the restart policy gives up
     ("stopping", "stopped"),
     ("stopped", "starting"),
     ("ready", "deleting"),
@@ -78,8 +120,10 @@ MAIN = {
     ("failed", "deleting"),
     ("deleting", "deleted"),
 }
-# main: (stroke, width, zIndex). React Flow scales the arrowhead with the line
-# width, so the marker size is divided by it to keep all arrowheads equal.
+
+# Edge look, keyed by "is main": (stroke, line width, zIndex). Main arrows are
+# drawn on top. React Flow scales the arrowhead with the line width, so the
+# marker size is ARROWHEAD / width to keep every arrowhead the same size.
 STYLE = {
     True: ("#475569", 1.75, 60),
     False: ("#cbd5e1", 1.25, 40),
@@ -87,14 +131,39 @@ STYLE = {
 ARROWHEAD = 26  # marker size times line width
 
 SIDES = ("left", "right", "top", "bottom")
+INWARD = {"left": (1, 0), "right": (-1, 0), "top": (0, 1), "bottom": (0, -1)}  # direction into the box
+
+# --- Scoring weights ----------------------------------------------------------------
+# Rough order of importance: box hit >> crossing > arrowhead angle > sharp turn /
+# S-shape / facing > closeness > length. Changing one weight can flip several
+# routes; re-render the preview after any change.
+
+W_BOX_HIT = 5000  # arrow passes through a box that is not one of its ends
+W_CROSS = {2: 400, 1: 250, 0: 150}  # per crossing, keyed by how many of the two arrows are main
+W_APPROACH = 300  # last ~45 units not heading into the box (skewed arrowhead)
+W_KINK = 2000  # line meeting its arrowhead at an angle within the last ~25 units ...
+KINK_OK = 0.2  # ... beyond this misalignment (1 - cos, 0.2 is about 37 degrees); below it looks fine
+W_DEPART = 300  # first ~25 units not leaving the box (curve hugs the edge it starts from)
+W_COUNTER_TURN = 60  # per radian turned against the main bend (S-shapes)
+W_SHARP = 1000  # bending energy: tight hooks cost far more than wide arcs
+W_FACING = 100  # leaving/entering on a side that faces away from the other box
+W_CLOSE = 25  # per sample point running within 20 units of another arrow
+PAIR_GAP = 16  # ... or within this many units, for the two arrows of a two-way pair
+W_LENGTH = 0.05  # per unit of length, a tie breaker
+W_UNMIRRORED_PAIR = 100  # two-way pair not using the same two sides
+W_ROUTE_SHARE = 3  # route() only: sharing a side midpoint with an earlier arrow
+
+# --- Parsing the agent code -----------------------------------------------------------
 
 
 def parse(code: str):
+    """Return (statuses, transitions) from app.rs. Statuses are lowercase."""
     enum = re.search(r"pub enum AppStatus \{(.*?)\}", code, re.S)
     if not enum:
         sys.exit(f"AppStatus enum not found in {SRC}")
     statuses = [s.lower() for s in re.findall(r"^\s*(\w+),", enum.group(1), re.M)]
 
+    # The guard table is `let condition = match new_status { Target => Some(&[sources]), ... };`
     table = re.search(
         r"pub fn change_status\(.*?let condition.*?= match new_status \{(.*?)\n        \};",
         code,
@@ -104,6 +173,7 @@ def parse(code: str):
         sys.exit(f"change_status guard table not found in {SRC}")
 
     edges = []
+    # Arms may be wrapped in braces (`X => { Some(&[...]) }`), hence the optional `\{`.
     for to, froms in re.findall(r"AppStatus::(\w+)\s*=>\s*\{?\s*Some\(\s*&\[(.*?)\]\s*\)", table.group(1), re.S):
         edges += [(f.lower(), to.lower()) for f in re.findall(r"AppStatus::(\w+)", froms)]
     edges += UNGUARDED
@@ -132,7 +202,7 @@ def positions(statuses):
     return pos
 
 
-# --- Geometry -----------------------------------------------------------------
+# --- Geometry -------------------------------------------------------------------------
 
 
 def side_point(p, side, frac=0.5):
@@ -147,12 +217,14 @@ def side_point(p, side, frac=0.5):
 
 
 def _control_offset(distance, curvature=0.25):
-    # React Flow's calculateControlOffset
+    # React Flow's calculateControlOffset: half the distance when the target lies
+    # ahead of the handle, a short sqrt-based hook when it lies behind it.
     return 0.5 * distance if distance >= 0 else curvature * 25 * math.sqrt(-distance)
 
 
 def _control(side, x1, y1, x2, y2):
-    # React Flow's getControlWithCurvature
+    # React Flow's getControlWithCurvature: the control point sticks out of the
+    # handle perpendicular to its side.
     if side == "left":
         return x1 - _control_offset(x1 - x2), y1
     if side == "right":
@@ -163,7 +235,7 @@ def _control(side, x1, y1, x2, y2):
 
 
 def curve(src, src_side, dst, dst_side, samples=48):
-    """Points along the bezier React Flow draws between two handle points."""
+    """Points along the cubic bezier React Flow draws between two handle points."""
     (sx, sy), (tx, ty) = src, dst
     c1 = _control(src_side, sx, sy, tx, ty)
     c2 = _control(dst_side, tx, ty, sx, sy)
@@ -181,6 +253,7 @@ def curve(src, src_side, dst, dst_side, samples=48):
 
 
 def _inside(pt, p, margin):
+    """Is `pt` inside the box at `p`, grown by `margin` on every side?"""
     return (
         p[0] - margin < pt[0] < p[0] + NODE_WIDTH + margin
         and p[1] - margin < pt[1] < p[1] + NODE_HEIGHT + margin
@@ -195,6 +268,7 @@ def _segments_cross(a, b, c, d):
 
 
 def _crossings(pts_a, pts_b):
+    """Number of times two polylines cross (bounding-box check first, it is the hot path)."""
     xa, ya = [p[0] for p in pts_a], [p[1] for p in pts_a]
     xb, yb = [p[0] for p in pts_b], [p[1] for p in pts_b]
     if max(xa) < min(xb) or max(xb) < min(xa) or max(ya) < min(yb) or max(yb) < min(ya):
@@ -206,9 +280,43 @@ def _crossings(pts_a, pts_b):
     )
 
 
+# --- Scoring --------------------------------------------------------------------------
+# Single-arrow terms feed _edge_cost(); terms between two arrows feed _pair_cost().
+# Single-arrow terms need a fine curve (48 samples): at 12 samples a curve can skip
+# over a box corner and a tight hook looks mild. Pair terms are quadratic in the
+# number of samples, so the search computes them on a coarse curve.
+
+
 def _cross_weight(a, b):
-    """Any crossing costs more than a longer or curvier arrow; main x main is the worst."""
-    return {2: 400, 1: 250, 0: 150}[(a in MAIN) + (b in MAIN)]
+    return W_CROSS[(a in MAIN) + (b in MAIN)]
+
+
+def _approach(pts, side, reach=45):
+    """How straight the arrow enters `side` over its last `reach` units: 1 straight, -1 backwards."""
+    end = pts[-1]
+    start = next((p for p in reversed(pts[:-1]) if math.dist(p, end) >= reach), pts[0])
+    length = math.dist(start, end) or 1
+    nx, ny = INWARD[side]
+    return ((end[0] - start[0]) * nx + (end[1] - start[1]) * ny) / length
+
+
+def _entry_kink(pts, side, reach=25):
+    """Worst misalignment (1 - cos) of the last `reach` units with the side's inward direction.
+
+    The arrowhead always points straight into the side, so a curve that still
+    turns within its last few units meets the head at a visible angle. _approach()
+    alone misses this: averaged over 45 units such a curve still looks straight.
+    """
+    nx, ny = INWARD[side]
+    worst, run = 0.0, 0.0
+    for a, b in zip(reversed(pts[:-1]), reversed(pts[1:])):
+        length = math.dist(a, b)
+        if length:
+            worst = max(worst, 1 - ((b[0] - a[0]) * nx + (b[1] - a[1]) * ny) / length)
+        run += length
+        if run >= reach:
+            break
+    return worst
 
 
 def _counter_turn(pts):
@@ -244,28 +352,33 @@ def _sharpness(pts):
 
 
 def _edge_cost(pos, edge, pts, sides):
-    """Cost of one arrow on its own: passing through boxes, skewed arrowhead,
-    S-shape, leaving or entering on a side that faces away from the other box, length."""
+    """Cost of one arrow on its own (see the weights for what each term means)."""
     total = 0.0
     for name, p in pos.items():
+        # Near its own boxes the curve starts/ends on the border, so skip its ends there.
         inner = pts if name not in edge else pts[2:-2]
         if any(_inside(pt, p, 8 if name not in edge else -2) for pt in inner):
-            total += 5000
-    total += 300 * (1 - _approach(pts, sides[1]))  # skewed arrowhead
-    total += 60 * _counter_turn(pts)  # S-shapes look worse than single bends
-    total += 1000 * _sharpness(pts)  # tight hooks look worse than wide arcs
+            total += W_BOX_HIT
+    total += W_APPROACH * (1 - _approach(pts, sides[1]))
+    total += W_KINK * max(0.0, _entry_kink(pts, sides[1]) - KINK_OK)
+    # Reversed, _approach() measures how straight the arrow leaves its source side.
+    total += W_DEPART * (1 - _approach(pts[::-1], sides[0], reach=25))
+    total += W_COUNTER_TURN * _counter_turn(pts)
+    total += W_SHARP * _sharpness(pts)
+    # Facing: the source side should point toward the target box, the target side toward the source.
     s, t = (pos[n] for n in edge)
     dx, dy = t[0] - s[0], t[1] - s[1]
     norm = math.hypot(dx, dy) or 1
-    for side, sign in ((sides[0], -1), (sides[1], 1)):  # outward normal at source, inward at target
+    for side, sign in ((sides[0], -1), (sides[1], 1)):  # outward normal at the source, inward at the target
         nx, ny = INWARD[side]
-        total += 100 * (1 - sign * (nx * dx + ny * dy) / norm)
-    total += 0.05 * sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
+        total += W_FACING * (1 - sign * (nx * dx + ny * dy) / norm)
+    total += W_LENGTH * sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
     return total
 
 
 def _closeness(pts_a, pts_b, gap=20, skip=15):
-    """Points of one arrow running within `gap` of the other, ignoring both arrows' ends."""
+    """Points of one arrow running within `gap` of the other, ignoring both arrows' ends
+    (arrows sharing a box legitimately start or end close to each other)."""
     ends = (pts_a[0], pts_a[-1], pts_b[0], pts_b[-1])
     fa = [p for p in pts_a if all(math.dist(p, e) >= skip for e in ends)]
     fb = [q for q in pts_b if all(math.dist(q, e) >= skip for e in ends)]
@@ -282,32 +395,40 @@ def _closeness(pts_a, pts_b, gap=20, skip=15):
 
 
 def _pair_cost(a, pts_a, b, pts_b):
-    """Crossings first, then arrows running too close to each other."""
-    return _cross_weight(a, b) * _crossings(pts_a, pts_b) + 25 * _closeness(pts_a, pts_b)
+    """Cost between two arrows: crossings first, then running too close to each other.
 
-
-INWARD = {"left": (1, 0), "right": (-1, 0), "top": (0, 1), "bottom": (0, -1)}
-
-
-def _approach(pts, side, reach=45):
-    """How straight the arrow enters `side` over its last `reach` units: 1 straight, -1 backwards.
-
-    The arrowhead follows the last stretch of the curve, so a curve that runs
-    along the side and turns in at the last moment gets a skewed arrowhead.
+    The two arrows of a two-way pair are meant to run side by side, so for them
+    only a tighter gap counts as "too close".
     """
-    end = pts[-1]
-    start = next((p for p in reversed(pts[:-1]) if math.dist(p, end) >= reach), pts[0])
-    length = math.dist(start, end) or 1
-    nx, ny = INWARD[side]
-    return ((end[0] - start[0]) * nx + (end[1] - start[1]) * ny) / length
+    close = W_CLOSE * _closeness(pts_a, pts_b, gap=PAIR_GAP if b == a[::-1] else 20)
+    return _cross_weight(a, b) * _crossings(pts_a, pts_b) + close
+
+
+def _crowding(sides, min_gap=20):
+    """Penalty for attachment points closer than `min_gap` on a side, growing fast as they squeeze.
+
+    Two arrows on a short (54) side are fine (18 apart); three or more are not,
+    while a long (110) side takes four comfortably.
+    """
+    counts = {}
+    for (s, t), (a, b) in sides.items():
+        counts[(s, a)] = counts.get((s, a), 0) + 1
+        counts[(t, b)] = counts.get((t, b), 0) + 1
+    total = 0.0
+    for (_, side), n in counts.items():
+        gap = (NODE_HEIGHT if side in ("left", "right") else NODE_WIDTH) / (n + 1)
+        total += (n - 1) * max(0.0, min_gap - gap) ** 2
+    return total
+
+
+# --- Routing --------------------------------------------------------------------------
 
 
 def route(pos, edges, samples=16, passes=3):
-    """Pick (source side, target side) for every edge.
+    """Step 1: pick (source side, target side) for every edge, with ends at side midpoints.
 
-    Cost, in order of weight: passing through a box, crossing another arrow
-    (main arrows crossing each other weigh most), crowding a side with other
-    arrows, length. Main arrows are routed first so they get the cleanest paths.
+    Greedy: main arrows first, shortest first, each against the arrows already
+    placed; later passes revisit every arrow with all others known.
     """
     chosen = {}
 
@@ -323,22 +444,23 @@ def route(pos, edges, samples=16, passes=3):
             if other == edge:
                 continue
             total += _pair_cost(edge, pts, other, pts_of(other, other_sides))
-            crowd = 3 if other in MAIN or edge not in MAIN else 0  # light arrows yield sides
+            share = W_ROUTE_SHARE if other in MAIN or edge not in MAIN else 0  # light arrows yield sides
             for node, side in ((s, sides[0]), (t, sides[1])):
                 if (other[0], other_sides[0]) == (node, side) or (other[1], other_sides[1]) == (node, side):
-                    total += crowd
+                    total += share
         return total
 
     options = [(a, b) for a in SIDES for b in SIDES]
     order = sorted(edges, key=lambda e: (e not in MAIN, math.dist(pos[e[0]], pos[e[1]])))
-    for _ in range(passes):  # first pass greedy, then refine with all other edges known
+    for _ in range(passes):
         for edge in order:
             chosen[edge] = min(options, key=lambda sides: (cost(edge, sides), sides))
     return chosen
 
 
 def _group(pos, sides):
-    """{(node, side): [(edge, "src"|"dst", other node)]}, ordered by where the other end is."""
+    """{(node, side): [(edge, "src"|"dst", other node)]}, first guess at the order
+    along each side: by where the other box is."""
     per_side = {}
     for edge, (src_side, dst_side) in sides.items():
         s, t = edge
@@ -351,59 +473,67 @@ def _group(pos, sides):
 
 
 def _spread(pos, sides, samples=12):
-    """Curves of all edges with the arrows spread along each side."""
+    """Curves of all edges with the arrows spread evenly along each side (first-guess order)."""
     ends = {}
-    for (node, side), items in _group(pos, sides).items():
+    groups = _group(pos, sides)
+    for (node, side), items in groups.items():
         for i, (edge, end, _) in enumerate(items):
             ends[(edge, end)] = (side_point(pos[node], side, (i + 1) / (len(items) + 1)), side)
     curves = {e: curve(*ends[(e, "src")], *ends[(e, "dst")], samples) for e in sides}
-    # A two-way pair on the same two sides must not cross itself: swap its points on one side.
-    for e in sides:
-        rev = e[::-1]
-        if rev in sides and e < rev and sides[rev] == sides[e][::-1] and _crossings(curves[e], curves[rev]):
-            ends[(e, "dst")], ends[(rev, "src")] = ends[(rev, "src")], ends[(e, "dst")]
-            for x in (e, rev):
-                curves[x] = curve(*ends[(x, "src")], *ends[(x, "dst")], samples)
+
+    def redraw(*es):
+        for x in es:
+            curves[x] = curve(*ends[(x, "src")], *ends[(x, "dst")], samples)
+
+    # The first-guess order only looks at where the other box is, not at which
+    # side the arrow reaches it on. Two arrows sharing a side can then come out
+    # crossed: the two arrows of a mirrored two-way pair (same other box), or an
+    # arrow arcing over a nearer box to reach a farther one. The final ordering
+    # step would fix that, but scoring it crossed here would reject a good choice
+    # of sides, so swap such points when that untangles them.
+    for items in groups.values():
+        for (e1, end1, _), (e2, end2, _) in itertools.combinations(items, 2):
+            if e1 == e2:
+                continue
+            before = _crossings(curves[e1], curves[e2])
+            if not before:
+                continue
+            ends[(e1, end1)], ends[(e2, end2)] = ends[(e2, end2)], ends[(e1, end1)]
+            redraw(e1, e2)
+            if _crossings(curves[e1], curves[e2]) >= before:
+                ends[(e1, end1)], ends[(e2, end2)] = ends[(e2, end2)], ends[(e1, end1)]
+                redraw(e1, e2)
     return curves
 
 
-def _crowding(sides, min_gap=20):
-    """Penalty for attachment points closer than `min_gap` on a side, growing fast as they squeeze."""
-    counts = {}
-    for (s, t), (a, b) in sides.items():
-        counts[(s, a)] = counts.get((s, a), 0) + 1
-        counts[(t, b)] = counts.get((t, b), 0) + 1
-    total = 0.0
-    for (_, side), n in counts.items():
-        gap = (NODE_HEIGHT if side in ("left", "right") else NODE_WIDTH) / (n + 1)
-        total += (n - 1) * max(0.0, min_gap - gap) ** 2
-    return total
-
-
 def _refine(pos, edges, sides, passes=2):
-    """Re-pick each edge's sides using the spread-out attachment points."""
+    """Step 2: re-pick sides with the arrows spread along each side.
+
+    Local search: for each unit (one arrow, or both arrows of a two-way pair) try
+    every side combination and keep the best. Only arrows on the affected sides
+    are re-scored, because only their points move.
+    """
     options = [(a, b) for a in SIDES for b in SIDES]
 
     def local(trial, focus):
-        # Box hits and sharp turns need a fine curve; crossings are fine (and much cheaper) coarse.
         fine = _spread(pos, trial, 48)
-        curves = _spread(pos, trial)
+        coarse = _spread(pos, trial)
         total = 0.0
         for a in focus:
             total += _edge_cost(pos, a, fine[a], trial[a])
             for b in edges:
                 if b != a and (b not in focus or a < b):
-                    total += _pair_cost(a, curves[a], b, curves[b])
+                    total += _pair_cost(a, coarse[a], b, coarse[b])
             # A two-way pair reads as one connection when both arrows use the same two sides.
             rev = a[::-1]
             if rev in trial and (rev not in focus or a < rev) and trial[rev] != trial[a][::-1]:
-                total += 100
+                total += W_UNMIRRORED_PAIR
         return total + _crowding(trial)
 
     sides = dict(sides)
     order = sorted(edges, key=lambda e: (e not in MAIN, math.dist(pos[e[0]], pos[e[1]])))
-    # Move each edge alone, and the two edges of a two-way pair together: moving
-    # only one of them usually makes them cross, so the better pair is not reachable.
+    # Moving only one arrow of a two-way pair usually makes the pair cross, so the
+    # clean pair (e.g. two parallel vertical arrows) is only reachable by moving both.
     units = [(e,) for e in order] + [(e, e[::-1]) for e in order if e[::-1] in sides and e < e[::-1]]
     for _ in range(passes):
         for unit in units:
@@ -424,11 +554,10 @@ def _refine(pos, edges, sides, passes=2):
 
 
 def attachments(pos, edges):
-    """Spread the arrows on each box side: {(edge, "src"|"dst"): (point, side)}.
+    """Where every arrow starts and ends: {(edge, "src"|"dst"): (point, side)}.
 
-    route() picks sides as if every arrow started in the middle of a side. Here
-    the sides are checked again with the arrows spread along each side, then
-    arrows sharing a side are ordered so they cross as little as possible.
+    Runs the three routing steps; step 3 tries every order of the points on each
+    shared side (sides hold at most ~4 arrows, so permutations are cheap).
     """
     sides = _refine(pos, edges, route(pos, edges))
     per_side = _group(pos, sides)
@@ -440,10 +569,13 @@ def attachments(pos, edges):
     def pts_of(edge, samples=16):
         return curve(*result[(edge, "src")], *result[(edge, "dst")], samples)
 
-    def weighted_crossings(group):
+    def order_cost(group):
+        # Moving a point along a side changes the whole curve, so check the arrow
+        # itself (box hits, arrowhead angle, sharp turns) as well as its crossings.
         touched = {it[0] for it in group}
-        total = 0
+        total = 0.0
         for a in touched:
+            total += _edge_cost(pos, a, pts_of(a, 48), sides[a])
             pa = pts_of(a)
             for b in edges:
                 if b != a and (b not in touched or a < b):
@@ -453,15 +585,14 @@ def attachments(pos, edges):
     result = {}
     for (node, side), items in per_side.items():
         place(node, side, items)
-    # Then try every order on each shared side and keep the one with the fewest crossings.
-    for _ in range(2):
+    for _ in range(2):  # a second pass, since reordering one side changes the best order on others
         for (node, side), items in sorted(per_side.items()):
             if len(items) < 2:
                 continue
             best = None
             for perm in itertools.permutations(items):
                 place(node, side, perm)
-                score = weighted_crossings(perm)
+                score = order_cost(perm)
                 if best is None or score < best[0]:
                     best = (score, perm)
             per_side[(node, side)] = list(best[1])
@@ -469,18 +600,21 @@ def attachments(pos, edges):
     return result
 
 
-# --- Output -------------------------------------------------------------------
+# --- Output ---------------------------------------------------------------------------
 
 PORT = 2  # size of the invisible attachment node
 
 
 def _port_node(port_id, point, side, kind):
+    """An invisible 2x2 node whose single handle lands exactly on `point`."""
     px, py = point
-    # place the node so its handle (the middle of `side`) lands on `point`
+    # React Flow puts a handle in the middle of its side; shift the node so that middle is `point`.
     dx, dy = {"left": (0, -PORT / 2), "right": (-PORT, -PORT / 2), "top": (-PORT / 2, 0), "bottom": (-PORT / 2, -PORT)}[side]
     return (
         f'[[nodes]]\nid = "{port_id}"\ntype = "custom_handles"\n'
         f"position.x = {round(px + dx, 1)}\nposition.y = {round(py + dy, 1)}\n"
+        # Inline styles override the site's node CSS; opacity hides the node and its
+        # handle dot but not the edge, which React Flow draws in a separate layer.
         f'style.width = {PORT}\nstyle.height = {PORT}\nstyle.minWidth = 0\nstyle.minHeight = 0\n'
         f'style.padding = 0\nstyle.border = "none"\nstyle.opacity = 0\n'
         f'\n[[nodes.handles]]\ntype = "{kind}"\nposition = "{side}"\nid = "h"\n'
@@ -494,9 +628,11 @@ def render(statuses, edges) -> str:
     xs, ys = [p[0] for p in pos.values()], [p[1] for p in pos.values()]
     width = max(xs) - min(xs) + NODE_WIDTH
     height = max(ys) - min(ys) + NODE_HEIGHT
-    # The diagram is fit to the column width; match the aspect ratio to avoid empty bands.
+    # config.height is a minimum height and the diagram is fit to the column width:
+    # match the diagram's aspect ratio to avoid empty bands above and below.
     parts = [f"[config]\nheight = {math.ceil(CONTAINER_WIDTH * height / width)}\n"]
     for s in statuses:
+        # Status boxes carry no handles, so the renderer draws no dots on them.
         parts.append(
             f'[[nodes]]\nid = "{s}"\ntype = "custom_handles"\nposition.x = {pos[s][0]}\nposition.y = {pos[s][1]}\n'
             f'style.width = {NODE_WIDTH}\ndata.label = "{s.capitalize()}"\n'
