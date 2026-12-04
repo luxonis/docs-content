@@ -39,8 +39,9 @@ ros2 launch depthai_ros_driver_v3 driver.launch.py use_rviz:=true
 ```
 
 For running the composable driver package as a separate node:
+<!-- TODO(docs-check, team: DepthAI, Q-1): `ros2 run depthai_ros_driver_v3 driver` (apt 3.5.0, Humble and Jazzy) stops with "The plugin failed to load for some reason. Error: MultiLibraryClassLoader: Could not create object of class type depthai_ros_driver::pipeline_gen::RGBD as no factory exists for it", while `driver.launch.py` works. Is this a bug in the `driver` executable, and what command should users run until it is fixed? -->
 ```bash
-ros2 run depthai_ros_driver_v3 driver_node
+ros2 run depthai_ros_driver_v3 driver
 ```
 {% /pp-content %}
 
@@ -61,6 +62,7 @@ ros2 launch depthai_ros_driver driver.launch.py use_rviz:=true
 ```
 
 For running the composable driver package as a separate node:
+<!-- TODO(docs-check, team: DepthAI, Q-2): On Kilted (apt 3.3.0) `ros2 run depthai_ros_driver driver_node` works. On Lyrical (apt 3.4.0) there is no `driver_node`; the executable is `driver`, and it stops with the same plugin error as Q-1. What command should this "Kilted and newer" block give? -->
 ```bash
 ros2 run depthai_ros_driver driver_node
 ```
@@ -81,7 +83,7 @@ Each launch file starts the ROS driver as a composable node inside its own compo
 
 You can also use our prebuilt Docker images, while they are mostly intended for testing and debugging they can serve as a point of reference between different project versions.
 
-They can also be used to publish data between different ROS versions. i.e. data from driver running in Kitled container should be accessible in host that uses Jazzy distribution (although this functionatlity depends on the difference between distros and might not work in all cases)
+They can also be used to publish data between different ROS versions. i.e. data from driver running in Kilted container should be accessible in host that uses Jazzy distribution (although this functionality depends on the difference between distros and might not work in all cases)
 
 To run driver with Rviz support you first need to run following command so that GUI window is spawned
 
@@ -89,7 +91,7 @@ To run driver with Rviz support you first need to run following command so that 
 xhost +local:docker
 ```
 
-Then, run the containers similarly as describer in {% link href="article://software-v3.depthai.ros.build-from-source" %}Build article{% /link %}
+Then, run the containers similarly as described in {% link href="article://software-v3.depthai.ros.build-from-source" %}Build article{% /link %}
 
 
 ```bash
@@ -118,7 +120,7 @@ docker run -it -v /dev/:/dev/ --privileged -e DISPLAY -v /tmp/.X11-unix:/tmp/.X1
 You can also pass external YAML file as a configuration for the driver. You can either edit them inside the container itself, or you can make a .yaml file on your host (let's say `/home/YOUR_USERNAME_HERE/params/example_config.yaml`) and pass it as an argument to the executable, as follows:
 
 ```bash
-docker run -it -v /dev/:/dev/ -v /home/YOUR_USERNAME_HERE/params:/params --network host --privileged -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix depthai-ros ros2 launch depthai_ros_driver driver.launch.py params_file:=/params/example_config.yaml
+docker run -it -v /dev/:/dev/ -v /home/YOUR_USERNAME_HERE/params:/params --network host --privileged -e DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix luxonis/depthai-ros:kilted-latest ros2 launch depthai_ros_driver driver.launch.py params_file:=/params/example_config.yaml
 ```
 
 
@@ -128,12 +130,12 @@ Full list of parameters can be found {% link href="article://software-v3.depthai
 
 ## Launch files
 
-* `driver.launch.py` launches camera in RGBD, and NN in spatial mode (using Yolo V6).
-* `rgbd_pcl.launch.py` launches camera in basic RGBD configuration, doesn't load any NNs. Also loads ROS depth
-processing nodes for RGBD pointcloud.
+* `driver.launch.py` launches camera in RGBD mode, without NN.
+* `rgbd_pcl.launch.py` launches camera in basic RGBD configuration, doesn't load any NNs. Also publishes RGBD
+pointcloud on `/oak/rgbd/points`.
 * `example_multicam.launch.py` launches several cameras at once, each one in different container. Edit the
 `multicam_example.yaml` config file in `config` directory to change parameters (currently only for RVC2)
-* `example_segmentation.launch.py` launches camera in RGBD + semantic segmentation (pipeline type=RGBD, nn_type=rgb)
+* `example_segmentation.launch.py` launches camera in RGB + semantic segmentation (pipeline type=RGB, nn_type=rgb). Segmentation does not run on OAK4 cameras.
 * `pointcloud.launch.py` - similar to `rgbd_pcl.launch.py`, but doesn't use RGB component for pointcloud. Note, pointcloud here is published on a different topic.
 * `rtabmap.launch.py` launches camera and RTAB-MAP RGBD SLAM (you need to install it first - `sudo apt install
 ros-$ROS_DISTRO-rtabmap-ros`). You might need to set manual focus via parameters here.
@@ -155,12 +157,12 @@ In driver, all frames are prepended with node name to allow easier distinguishin
 
 By default, camera transforms are published from based on Device's camera calibration data.
 
-When using `driver.launch.py`, you can set `pass_tf_args_as_params:=true` so that TF arguments are used to fill those
-parameters. For example `ros2 launch depthai_ros_driver driver.launch.py pass_tf_args_as_params:=true parent_frame:=map
+When using `driver.launch.py`, TF arguments are used to fill those
+parameters. For example `ros2 launch depthai_ros_driver driver.launch.py parent_frame:=map
 cam_pos_x:=1.0 imu_from_descr:=true`
 
 It is also possible to set custom URDF path (for now only absolute path works) and custom xacro arguments using
-`driver.i_tf_custom_urdf_path` and `driver.i_tf_custom_xacro_args`. Please note that robot_state_publisher must be
+`driver.i_tf_custom_urdf_location` and `driver.i_tf_custom_xacro_args`. Please note that robot_state_publisher must be
 running.
 
 {% alert status="info" title="Note on Extrinsics" %}
@@ -213,7 +215,7 @@ PLUGINLIB_EXPORT_CLASS(dai_ros_plugins::DaiRosPlugins, depthai_ros_driver::pipel
 </library>
 ```
 
-Now you can use created plugin as pipeline, just set `pipeline_gen.i_pipeline_type` to `test_plugins::Test`.
+Now you can use created plugin as pipeline, just set `pipeline_gen.i_pipeline_type` to `dai_ros_plugins::DaiRosPlugins`.
 
 You can see how the final package with plugin looks like in  {% link href="https://github.com/luxonis/oak-examples/tree/main/apps/ros/ros-driver-custom-workspace/src/dai_ros_plugins" %} 
 our app examples{% /link%}.
@@ -228,14 +230,16 @@ depth filtering is disabled in this mode. To enable low_bandwidth, for example f
 See `low_bandwidth.yaml` file for example parameters for all streams
 
 ### ToF Cameras
-OAK-D-SR-PoE due to it's specific configuration requires a separate launch file - `sr_poe_rgbd_pcl.launch.py`.
-This also utilizes pipeline configuration specific to OAK-D-SR, you can find more information about the pipeline types above.
+OAK-D-SR-PoE due to its specific configuration requires a separate launch file - `sr_poe_rgbd_pcl.launch.py`.
+This also utilizes pipeline configuration specific to OAK-D-SR, you can find more information about the pipeline types in {% link href="article://software-v3.depthai.ros.parameters" %}Parameters{% /link %}.
 Please note that currently ToF cameras publish images in `rgb` frame due to sensor socket naming convention.
 
 ## Stopping/starting camera for power saving/reconfiguration
 
 Stopping camera also can be used for power saving, as pipeline is removed from the device. Topics are also removed when
 camera is stopped.
+To stop or start the camera, call the `~/stop_driver` and `~/start_driver` services of type `std_srvs/srv/Trigger`, for example
+`ros2 service call /oak/stop_driver std_srvs/srv/Trigger`.
 
 There is also an option to enable auto restart if camera encounters an error. To do that, set
 `pipeline_gen.i_enable_diagnostics: true`
@@ -243,7 +247,7 @@ There is also an option to enable auto restart if camera encounters an error. To
 
 ## RealSense compatibility
 
-For quick integration test, you can use `driver.launch.py` with `rs_compat:=true` argument to miminc Realsense camera
+For quick integration test, you can use `driver.launch.py` with `rs_compat:=true` argument to mimic Realsense camera
 behavior.
 This will set up camera with RGBD pipeline, and publish topics with names compatible with Realsense camera.
 TF frames will be also available in Realsense format. Similarly to how RS node works, you can enable pointcloud
@@ -255,8 +259,8 @@ Naming convention is as follows:
 * Node name: `oak` -> `camera`
 * `rgb` -> `color`
 * `stereo` -> `depth`
-* 'left' -> `infra_2`
-* 'right' -> `infra_1`
+* 'left' -> `infra2`
+* 'right' -> `infra1`
 * Frame `oak` -> `camera_link`
 ### Example
 Let's take look at what changes would be needed for a launch file:
@@ -271,7 +275,7 @@ rs_camera_launch_include = IncludeLaunchDescription(
       ])
   ]),
   launch_arguments={
-      'pointcloud.enable': true,
+      'pointcloud.enable': 'true',
   }.items()
 )
 ```
@@ -288,17 +292,18 @@ oak_driver_launch_include = IncludeLaunchDescription(
       ])
   ]),
   launch_arguments={
-      'rs_compat': true,
-      'pointcloud.enable': true,
+      'rs_compat': 'true',
+      'pointcloud.enable': 'true',
   }.items()
 )
 ```
-This launches the camera with the same topics, the only change is that the default profile for depth is 1280x720x30 instead of 848x480x30.
+This launches the camera with the same topics, the only change is that the default profile for depth is 640x400x30 instead of 848x480x30.
 
 ### RTABMap example with RealSense compatibility
 
 Let's take a look at one of the examples in `rtabmap_ros` package, `realsense_d435i_color.launch.py`.
 
+<!-- TODO(docs-check, team: DepthAI, Q-3): The current `realsense_d435i_color.launch.py` in rtabmap_ros (ros2 branch) starts `realsense2_camera_node` itself and remaps `depth/image` to `/camera/aligned_depth_to_color/image_raw` and the IMU filter input to `/camera/imu`. The Before/After blocks and the `rs_launch.py` step below describe the 2024 version. How should users adapt the current example for `rs_compat:=true`, or should this section point to `rtabmap.launch.py` instead? -->
 **Note** This example as of this moment (2024-08-27) needs to be adjusted for RS topic names as follows:
 
 #### Before
@@ -333,10 +338,11 @@ You can also refer to `rtabmap.launch.py` example in `depthai_ros_driver` packag
 
 ## Recalibration
 If you want to use other calibration values than the ones provided by the device, you can do it in following ways:
+<!-- TODO(docs-check, team: DepthAI, Q-4): With `driver.launch.py` (RGBD pipeline, `rgb` and `stereo` streams), `ros2 service list` shows only one `/oak/set_camera_info [sensor_msgs/srv/SetCameraInfo]`, not one service per stream. Which stream does it set, and how do users set camera info for the other streams? -->
 * Use `set_camera_info` services available for each of the image streams
 * Use `i_calibration_file` parameter available to point to the calibration file. **Note** camera name must start with
 `/`, so for example `/rgb`. See `depthai_ros_driver/config/calibration` for example calibration files.
-`calibration.launch` file is provided to start up a ROS camera calibrator node in both monocular and stereo
+`calibration.launch.py` file is provided to start up a ROS camera calibrator node in both monocular and stereo
 configurations.
 Calibration file syntax (from `camera_info_manager`):
 ```yaml
