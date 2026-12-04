@@ -8,7 +8,10 @@ Usage: tools/app_lifecycle/generate.py <path-to-oak-agent-repo> [--check]
 From the code:  statuses (the `AppStatus` enum) and guarded transitions
                 (the `change_status` guard table in
                 libraries/agent-state/src/entity/app.rs).
-Kept here:      node positions (LAYOUT) and transitions that have no guard (UNGUARDED).
+Kept here:      node positions (LAYOUT), transitions that have no guard (UNGUARDED)
+                and which transitions are the main lifecycle (MAIN). The other
+                transitions are drawn in a lighter color, so a new transition in
+                the code shows up light until it is added to MAIN.
 
 Arrows always leave a node on its right or bottom side and enter on its left or
 top side, so every handle is either an exit or an entry. For each transition the
@@ -28,17 +31,17 @@ SRC = "libraries/agent-state/src/entity/app.rs"
 # in a spare column and reported.
 LAYOUT = {
     "installing": (0, 0),
-    "building": (0, 260),
-    "ready": (200, 40),
-    "failed": (160, 390),
-    "unknown": (100, 560),
-    "starting": (420, 130),
-    "restarting": (640, -40),
-    "running": (860, 130),
-    "stopping": (860, 330),
-    "stopped": (420, 420),
-    "deleting": (420, 620),
-    "deleted": (640, 620),
+    "building": (0, 160),
+    "failed": (120, 330),
+    "ready": (240, 70),
+    "unknown": (380, -130),
+    "starting": (520, 70),
+    "running": (760, 70),
+    "restarting": (1000, -60),
+    "stopping": (1000, 200),
+    "stopped": (400, 330),
+    "deleting": (240, 520),
+    "deleted": (480, 520),
 }
 NODE_WIDTH = 110
 NODE_HEIGHT = 54  # rendered height of a one-line node, used for routing only
@@ -50,6 +53,31 @@ UNGUARDED = [
     ("restarting", "running"),  # restart finished; Starting is not allowed after Restarting
     ("deleting", "deleted"),  # files removed
 ]
+
+# The lifecycle a reader should follow first. Everything else (recovery from
+# Unknown, aborts while starting or restarting, failed stops) is drawn lighter.
+MAIN = {
+    ("installing", "ready"),
+    ("installing", "failed"),
+    ("building", "ready"),
+    ("building", "failed"),
+    ("ready", "starting"),
+    ("starting", "running"),
+    ("running", "stopping"),
+    ("running", "stopped"),  # the app exits on its own
+    ("running", "restarting"),
+    ("restarting", "running"),
+    ("stopping", "stopped"),
+    ("stopped", "starting"),
+    ("ready", "deleting"),
+    ("stopped", "deleting"),
+    ("failed", "deleting"),
+    ("deleting", "deleted"),
+}
+STYLE = {  # (stroke, width, zIndex)
+    True: ("#64748b", 1.75, 60),
+    False: ("#cbd5e1", 1.25, 40),
+}
 
 EXITS = ("right", "bottom")
 ENTRIES = ("left", "top")
@@ -73,6 +101,7 @@ def parse(code: str):
     for to, froms in re.findall(r"AppStatus::(\w+)\s*=>\s*\{?\s*Some\(\s*&\[(.*?)\]\s*\)", table.group(1), re.S):
         edges += [(f.lower(), to.lower()) for f in re.findall(r"AppStatus::(\w+)", froms)]
     edges += UNGUARDED
+    edges = list(dict.fromkeys(edges))  # an unguarded transition may also gain a guard
 
     known = set(statuses)
     for edge in edges:
@@ -160,6 +189,10 @@ def _segments_cross(a, b, c, d):
 
 
 def _crossings(pts_a, pts_b):
+    xa, ya = [p[0] for p in pts_a], [p[1] for p in pts_a]
+    xb, yb = [p[0] for p in pts_b], [p[1] for p in pts_b]
+    if max(xa) < min(xb) or max(xb) < min(xa) or max(ya) < min(yb) or max(yb) < min(ya):
+        return 0
     return sum(
         _segments_cross(pts_a[i], pts_a[i + 1], pts_b[j], pts_b[j + 1])
         for i in range(len(pts_a) - 1)
@@ -167,17 +200,21 @@ def _crossings(pts_a, pts_b):
     )
 
 
-def route(pos, edges):
+def route(pos, edges, samples=48, passes=3):
     """Pick (exit side, entry side) for every edge.
 
-    Cost, in order of weight: passing through a node, crossing another arrow,
-    sharing a handle with many other arrows, length.
+    Cost, in order of weight: passing through a node, crossing another arrow
+    (main arrows crossing each other weigh most), sharing a handle with other
+    arrows, length. Main arrows are routed first so they get the cleanest paths.
     """
     chosen = {}
 
+    def cross_weight(a, b):
+        return {2: 40, 1: 15, 0: 5}[(a in MAIN) + (b in MAIN)]
+
     def cost(edge, sides):
         s, t = edge
-        pts = curve(pos[s], sides[0], pos[t], sides[1])
+        pts = curve(pos[s], sides[0], pos[t], sides[1], samples)
         total = 0.0
         for name, p in pos.items():
             inner = pts if name not in edge else pts[4:-4]
@@ -186,18 +223,19 @@ def route(pos, edges):
         for other, other_sides in chosen.items():
             if other == edge:
                 continue
-            o_pts = curve(pos[other[0]], other_sides[0], pos[other[1]], other_sides[1])
-            total += 40 * _crossings(pts, o_pts)
+            o_pts = curve(pos[other[0]], other_sides[0], pos[other[1]], other_sides[1], samples)
+            total += cross_weight(edge, other) * _crossings(pts, o_pts)
+            share = 15 if other in MAIN or edge not in MAIN else 0  # light arrows yield handles
             if other[0] == s and other_sides[0] == sides[0]:
-                total += 15
+                total += share
             if other[1] == t and other_sides[1] == sides[1]:
-                total += 15
+                total += share
         total += 0.05 * sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
         return total
 
     options = [(e, n) for e in EXITS for n in ENTRIES]
-    order = sorted(edges, key=lambda e: math.dist(pos[e[0]], pos[e[1]]))
-    for _ in range(3):  # first pass greedy, then refine with all other edges known
+    order = sorted(edges, key=lambda e: (e not in MAIN, math.dist(pos[e[0]], pos[e[1]])))
+    for _ in range(passes):  # first pass greedy, then refine with all other edges known
         for edge in order:
             chosen[edge] = min(options, key=lambda sides: (cost(edge, sides), sides))
     return chosen
@@ -222,12 +260,13 @@ def render(statuses, edges) -> str:
             f'[[nodes]]\nid = "{s}"\ntype = "custom_handles"\nposition.x = {pos[s][0]}\nposition.y = {pos[s][1]}\n'
             f'style.width = {NODE_WIDTH}\ndata.label = "{s.capitalize()}"\n{handles}'
         )
-    for s, t in edges:
+    for s, t in sorted(edges, key=lambda e: e in MAIN):  # main arrows last, drawn on top
         src_side, dst_side = sides[(s, t)]
+        stroke, width, z = STYLE[(s, t) in MAIN]
         parts.append(
             f'[[edges]]\nid = "{s}__{t}"\nsource = "{s}"\nsourceHandle = "{s}-{src_side}"\n'
             f'target = "{t}"\ntargetHandle = "{t}-{dst_side}"\ntype = "default"\n'
-            f'markerEnd = "arrowclosed"\nzIndex = 50\nstyle.strokeWidth = 1.5\nstyle.stroke = "#94a3b8"\n'
+            f'markerEnd = "arrowclosed"\nzIndex = {z}\nstyle.strokeWidth = {width}\nstyle.stroke = "{stroke}"\n'
         )
     return "\n".join(parts)
 
