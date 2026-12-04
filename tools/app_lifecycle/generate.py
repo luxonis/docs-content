@@ -33,13 +33,13 @@ SRC = "libraries/agent-state/src/entity/app.rs"
 # Node positions (x, y) of the top-left corner. A status missing here is placed
 # in a spare column and reported.
 LAYOUT = {
-    "installing": (0, 0),
-    "building": (0, 160),
-    "failed": (120, 330),
+    "installing": (0, 150),
+    "building": (0, 310),
+    "failed": (160, 470),
     "ready": (240, 70),
     "starting": (520, 70),
     "running": (760, 70),
-    "restarting": (920, -60),
+    "restarting": (760, -90),
     "stopping": (1000, 200),
     "stopped": (520, 330),
     "deleting": (360, 600),
@@ -84,7 +84,7 @@ STYLE = {
     True: ("#475569", 1.75, 60),
     False: ("#cbd5e1", 1.25, 40),
 }
-ARROWHEAD = 36  # marker size times line width
+ARROWHEAD = 26  # marker size times line width
 
 SIDES = ("left", "right", "top", "bottom")
 
@@ -211,26 +211,60 @@ def _cross_weight(a, b):
     return {2: 400, 1: 250, 0: 150}[(a in MAIN) + (b in MAIN)]
 
 
+def _counter_turn(pts):
+    """How much an arrow turns against its main bending direction, in radians.
+
+    An arrow that bends one way only scores 0; an S-shaped arrow scores the
+    smaller of its two turns.
+    """
+    left = right = 0.0
+    headings = [math.atan2(b[1] - a[1], b[0] - a[0]) for a, b in zip(pts, pts[1:]) if a != b]
+    for h1, h2 in zip(headings, headings[1:]):
+        turn = (h2 - h1 + math.pi) % (2 * math.pi) - math.pi
+        if turn > 0:
+            left += turn
+        else:
+            right -= turn
+    return min(left, right)
+
+
+def _sharpness(pts):
+    """Bending energy: sum of turn^2 / length. A tight hook costs far more than a
+    wide arc that turns by the same angle."""
+    total = 0.0
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        l1, l2 = math.dist(a, b), math.dist(b, c)
+        if not l1 or not l2:
+            continue
+        turn = (math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0]) + math.pi) % (
+            2 * math.pi
+        ) - math.pi
+        total += turn * turn / ((l1 + l2) / 2)
+    return total
+
+
 def _edge_cost(pos, edge, pts, sides):
     """Cost of one arrow on its own: passing through boxes, skewed arrowhead,
-    leaving or entering on a side that faces away from the other box, length."""
+    S-shape, leaving or entering on a side that faces away from the other box, length."""
     total = 0.0
     for name, p in pos.items():
         inner = pts if name not in edge else pts[2:-2]
         if any(_inside(pt, p, 8 if name not in edge else -2) for pt in inner):
             total += 5000
     total += 300 * (1 - _approach(pts, sides[1]))  # skewed arrowhead
+    total += 60 * _counter_turn(pts)  # S-shapes look worse than single bends
+    total += 1000 * _sharpness(pts)  # tight hooks look worse than wide arcs
     s, t = (pos[n] for n in edge)
     dx, dy = t[0] - s[0], t[1] - s[1]
     norm = math.hypot(dx, dy) or 1
     for side, sign in ((sides[0], -1), (sides[1], 1)):  # outward normal at source, inward at target
         nx, ny = INWARD[side]
-        total += 30 * (1 - sign * (nx * dx + ny * dy) / norm)
+        total += 100 * (1 - sign * (nx * dx + ny * dy) / norm)
     total += 0.05 * sum(math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
     return total
 
 
-def _closeness(pts_a, pts_b, gap=20, skip=30):
+def _closeness(pts_a, pts_b, gap=20, skip=15):
     """Points of one arrow running within `gap` of the other, ignoring both arrows' ends."""
     ends = (pts_a[0], pts_a[-1], pts_b[0], pts_b[-1])
     fa = [p for p in pts_a if all(math.dist(p, e) >= skip for e in ends)]
@@ -249,7 +283,7 @@ def _closeness(pts_a, pts_b, gap=20, skip=30):
 
 def _pair_cost(a, pts_a, b, pts_b):
     """Crossings first, then arrows running too close to each other."""
-    return _cross_weight(a, b) * _crossings(pts_a, pts_b) + 15 * _closeness(pts_a, pts_b)
+    return _cross_weight(a, b) * _crossings(pts_a, pts_b) + 25 * _closeness(pts_a, pts_b)
 
 
 INWARD = {"left": (1, 0), "right": (-1, 0), "top": (0, 1), "bottom": (0, -1)}
@@ -322,7 +356,28 @@ def _spread(pos, sides, samples=12):
     for (node, side), items in _group(pos, sides).items():
         for i, (edge, end, _) in enumerate(items):
             ends[(edge, end)] = (side_point(pos[node], side, (i + 1) / (len(items) + 1)), side)
-    return {e: curve(*ends[(e, "src")], *ends[(e, "dst")], samples) for e in sides}
+    curves = {e: curve(*ends[(e, "src")], *ends[(e, "dst")], samples) for e in sides}
+    # A two-way pair on the same two sides must not cross itself: swap its points on one side.
+    for e in sides:
+        rev = e[::-1]
+        if rev in sides and e < rev and sides[rev] == sides[e][::-1] and _crossings(curves[e], curves[rev]):
+            ends[(e, "dst")], ends[(rev, "src")] = ends[(rev, "src")], ends[(e, "dst")]
+            for x in (e, rev):
+                curves[x] = curve(*ends[(x, "src")], *ends[(x, "dst")], samples)
+    return curves
+
+
+def _crowding(sides, min_gap=20):
+    """Penalty for attachment points closer than `min_gap` on a side, growing fast as they squeeze."""
+    counts = {}
+    for (s, t), (a, b) in sides.items():
+        counts[(s, a)] = counts.get((s, a), 0) + 1
+        counts[(t, b)] = counts.get((t, b), 0) + 1
+    total = 0.0
+    for (_, side), n in counts.items():
+        gap = (NODE_HEIGHT if side in ("left", "right") else NODE_WIDTH) / (n + 1)
+        total += (n - 1) * max(0.0, min_gap - gap) ** 2
+    return total
 
 
 def _refine(pos, edges, sides, passes=2):
@@ -330,33 +385,41 @@ def _refine(pos, edges, sides, passes=2):
     options = [(a, b) for a in SIDES for b in SIDES]
 
     def local(trial, focus):
+        # Box hits and sharp turns need a fine curve; crossings are fine (and much cheaper) coarse.
+        fine = _spread(pos, trial, 48)
         curves = _spread(pos, trial)
         total = 0.0
         for a in focus:
-            total += _edge_cost(pos, a, curves[a], trial[a])
+            total += _edge_cost(pos, a, fine[a], trial[a])
             for b in edges:
                 if b != a and (b not in focus or a < b):
                     total += _pair_cost(a, curves[a], b, curves[b])
-        return total
+            # A two-way pair reads as one connection when both arrows use the same two sides.
+            rev = a[::-1]
+            if rev in trial and (rev not in focus or a < rev) and trial[rev] != trial[a][::-1]:
+                total += 100
+        return total + _crowding(trial)
 
     sides = dict(sides)
     order = sorted(edges, key=lambda e: (e not in MAIN, math.dist(pos[e[0]], pos[e[1]])))
+    # Move each edge alone, and the two edges of a two-way pair together: moving
+    # only one of them usually makes them cross, so the better pair is not reachable.
+    units = [(e,) for e in order] + [(e, e[::-1]) for e in order if e[::-1] in sides and e < e[::-1]]
     for _ in range(passes):
-        for edge in order:
-            s, t = edge
-            best = (0.0, sides[edge])
-            for opt in options:
-                if opt == sides[edge]:
+        for unit in units:
+            current = tuple(sides[e] for e in unit)
+            best = (0.0, current)
+            for opts in itertools.product(options, repeat=len(unit)):
+                if opts == current:
                     continue
                 trial = dict(sides)
-                trial[edge] = opt
-                keys = {(s, sides[edge][0]), (t, sides[edge][1]), (s, opt[0]), (t, opt[1])}
-                focus = {e for e, (a, b) in sides.items() if (e[0], a) in keys or (e[1], b) in keys}
-                focus |= {e for e, (a, b) in trial.items() if (e[0], a) in keys or (e[1], b) in keys}
+                trial.update(zip(unit, opts))
+                keys = {(e[i], sd[e][i]) for e in unit for sd in (sides, trial) for i in (0, 1)}
+                focus = {e for sd in (sides, trial) for e, (a, b) in sd.items() if (e[0], a) in keys or (e[1], b) in keys}
                 delta = local(trial, focus) - local(sides, focus)
                 if delta < best[0] - 1e-6:
-                    best = (delta, opt)
-            sides[edge] = best[1]
+                    best = (delta, opts)
+            sides.update(zip(unit, best[1]))
     return sides
 
 
