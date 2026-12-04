@@ -23,7 +23,7 @@ Example `oakapp.toml` file:
 ### App Build and Runtime Configuration
 - `entrypoint` - array of strings (a command in argv format)
 - `cwd` - (optional, default is `/` ) current working directory for the container
-- `shell` - (optional, default is `["/bin/bash", "-c"]` ) shell to use for executing `build_steps`, `entrypoint`, and `RUN` commands in `prepare_container` and `prepare_build_container` sections
+- `shell` - (optional, default is `["/bin/sh", "-c"]` ) shell to use for executing `build_steps`, `entrypoint`, and `RUN` commands in `prepare_container` and `prepare_build_container` sections
 - `app_dir_name` - (optional/advanced, default is `app` ) directory inside the container where the app files are copied; use only if you already use this directory name for something else
 - `stop_grace_period` - (optional, default is `10s`) time duration to be used as a grace period during any `app stop` operation; `oak-agent` tries to stop apps by sending a `SIGTERM` first, and only after the grace period has passed a `SIGKILL` issued if the app is still running
 - `restart_policy` - (optional, default is `never`) controls whether `oak-agent` restarts the app after its process exits
@@ -71,7 +71,7 @@ If any of these layers change, all the subsequent layers are rebuilt. Parallel l
 
 #### Base Image
 
-The default base image is `debian/bookworm-slim`, pulled from `registry-1.docker.io`.
+The default base image is `debian:bookworm-slim`, pulled from `registry-1.docker.io`.
 It can be changed by specifying the `base_image` field, several formats are supported:
 
 ```toml
@@ -152,7 +152,7 @@ Use the base image in the oakapp. Add the `base_image` field in `oakapp.toml` li
 base_image = "http://registry-ip:5000/your-image:tag"
 ```
 
-Keep in mind that the app is built on the device, so the registry must be accessible from the device. The API URL has to point to the device's network-accessible address.
+Keep in mind that the app is built on the device, so the registry must be accessible from the device. The API URL has to point to an address of the registry that the device can reach.
 For the uploaded image to work on an OAK4 device it has to be uploaded as a linux/arm64 image.
 
 #### Runtime And Build Layer
@@ -211,7 +211,7 @@ required_mounts = [
     "/data/my-storage:/app/storage:rw,rbind",
 ]
 ```
-- `optional_mounts`, `optional_devices` - if not present of startup of container, these mounts are ignored
+- `optional_mounts`, `optional_devices` - if not present on startup of container, these mounts are ignored
 - `additional_mounts` ( `source` , `target` , `type` , `options` , `required` )
 array of objects, see below for example:  
 ```toml
@@ -275,20 +275,22 @@ allowed_devices = [
 Do not combine `path` with `type`, `major`, or `minor`. Access rules grant permissions; they do not mount a device into the container. Use `required_devices` or `optional_devices` to make the device node available there.
 
 {% alert status="info" icon=false title="Tip: Mount the entire /dev directory" %}
-To expose all device nodes to your app, mount `/dev` with `required_mounts` and allow access to all device types and numbers:
+To expose all device nodes to your app, mount `/dev` as a bind mount with `additional_mounts` and allow access to all device types and numbers:
 
 ```toml
-required_mounts = ["/dev:/dev:rw,rbind"]
+additional_mounts = [
+    { source = "/dev", target = "/dev", type = "bind", options = ["bind", "rw"] },
+]
 allowed_devices = [
     { type = "a", major = "*", minor = "*", allow = true, access = "rwm" },
 ]
 ```
 
-This grants the app read, write, and mknod access to all devices on the host. Prefer individual device mounts and access rules when your app only needs specific devices.
+This grants the app read, write, and mknod access to all devices on the host. Do not mount `/dev` with `required_mounts` or `optional_mounts`: device nodes in these mounts cannot be opened and fail with `Permission denied`. Prefer individual device mounts and access rules when your app only needs specific devices.
 {% /alert %}
 
 {% alert status="warning" title="Do not mount devtmpfs over /dev" %}
-Mount the host `/dev` as a bind mount, as shown above, not with `type = "devtmpfs"`. Since agent v0.28.0, apps with a `devtmpfs` mount on `/dev` fail to build or start with `error setting up /dev symlinks`. If you use `additional_mounts`, write the mount as:
+Mount the host `/dev` as a bind mount, as shown above, not with `type = "devtmpfs"`. On agent v0.28.0, apps with a `devtmpfs` mount on `/dev` fail to build or start with `error setting up /dev symlinks`. If you use `additional_mounts`, write the mount as:
 
 ```toml
 additional_mounts = [
@@ -301,6 +303,7 @@ additional_mounts = [
 
 Static frontend layer allows you to build and serve a static web frontend alongside your app. See {% link href="https://github.com/luxonis/oak-examples/blob/main/custom-frontend/open-vocabulary-object-detection/oakapp.toml" %}example on GitHub{% /link %}.
 
+<!-- TODO(docs-check, team: oak-agent / oakctl, Q-2): Is the `build` table of `static_frontend` required? With only `dist_path` (prebuilt files, no `[static_frontend.build]`), the build fails with "Failed to copy frontend layer". -->
 - `static_frontend`
   - `dist_path` - path to the built frontend files (relative to the app's directory on the host)
     - `build` (optional) - build configuration for the frontend
@@ -319,7 +322,7 @@ steps = ["cd /app/frontend/src && npm install && npm run build"]
 ```toml
 assign_frontend_port = true
 ```
-- `static_frontend_dir_name` (optional/advanced; default is `static_frontend`) - directory inside the container where the static frontend files are mounted (will be stored in `OAKAPP_STATIC_FRONTEND_PATH` environment variable); use only if you already use this directory name for something else
+- `static_frontend_dir_name` (optional/advanced; default is `static-fe`) - directory inside the container where the static frontend files are mounted (will be stored in `OAKAPP_STATIC_FRONTEND_PATH` environment variable); use only if you already use this directory name for something else
 
 ### DepthAI Models Cache
 This section allows you to specify a folder with DepthAI models in `*.yaml` format that will be cached inside the container during build time. This way, you can create apps that work offline without the need to download models at runtime.
@@ -332,11 +335,11 @@ This section allows you to specify a folder with DepthAI models in `*.yaml` form
 depthai_models = { yaml_path = "./backend/src/depthai_models" }
 ```
 
-- `depthai_models_dir_name` (optional/advanced; default is `depthai_models`) - directory inside the container where the DepthAI models are mounted; use only if you already use this directory name for something else
+- `depthai_models_dir_name` (optional/advanced; default is `depthai-models`) - directory inside the container where the DepthAI models are mounted; use only if you already use this directory name for something else
 
 
 ### Environment Variables and Build Arguments
-Environment variables are set for runtime only.
+Environment variables are set at runtime and also during the build.
 ```toml
 [env]
 MY_ENV_VAR = "some_value"
@@ -350,4 +353,5 @@ MY_BUILD_ARG = "some_build_value"
 ANOTHER_BUILD_ARG = "another_build_value"
 ```
 
+<!-- TODO(docs-check, team: oak-agent / oakctl, Q-1): Should `--build-arg` override a build argument from `[arg]`? On agent v0.29.0 the value from `[arg]` wins; only new keys from `--build-arg` are set. -->
 Both environment variables and build arguments have lower precedence than the variables set by the user in command line (`oakctl app run --env MY_ENV_VAR=value`).
