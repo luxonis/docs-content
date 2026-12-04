@@ -79,7 +79,8 @@ If you have multiple devices or the device is not in the same network as your PC
 oakctl connect 10.0.1.24
 ```
 
-Optionally, you can store your device's password using `--with-password` flag. This will prevent you from entering the password every time the session expires.
+<!-- TODO(docs-check, team: oak-agent / oakctl, Q-1): oakctl 0.32.0 no longer accepts `--with-password`. Is there a way to store the device password so users do not have to enter it every time the session expires? -->
+To authenticate without a password prompt, for example in a script, pass the password with the global `--password` flag: `oakctl --password <password> app list`.
 
 A connection to a device can be inspected using `oakctl device connection get`, or cleared with `oakctl device connection unset`.
 
@@ -114,7 +115,7 @@ Use `--oakapp-file` to select an alternative config file (for example `oakapp.de
 #### Optional flags:
 | Flag | Description |
 |------|-------------|
-| `-b, --detach` | Run the app in detached mode. You can stop it with `oakctl app stop <APP_ID>`. |
+| `-b, --detach` | Run the app in detached mode. The command can return while the app is still `building`; check its status with `oakctl app list`. You can stop it with `oakctl app stop <APP_ID>`. |
 | `-d, --device [<DEVICE>]` | Specify device using IP, `IP:PORT`, index, or Serial Number from `oakctl list`. |
 | `-i, --invalidate` | Invalidate cache and force rebuild. |
 | `-e, --env <KEY=VALUE>` | Export runtime environment variable to the app (can be provided multiple times). |
@@ -143,7 +144,7 @@ You can pass environment variables to the app using `-e, --env` flag or `--env-f
 oakctl app run ./app/path --env KEY1=VALUE1 --env KEY2=VALUE2
 ```
 
-Some apps may require specific environment variables to be set for them at build time (for example API keys, model download links, etc.). In that case, you can set those variables in the `oakapp.toml` file using `build_env` field or pass them during build with `--build-arg` flag:
+Some apps may require specific environment variables to be set for them at build time (for example API keys, model download links, etc.). In that case, you can set those variables in the `[arg]` section of the `oakapp.toml` file or pass them during build with `--build-arg` flag:
 ```bash
 oakctl app build ./app/path --build-arg KEY1=VALUE1 --build-arg KEY2=VALUE
 ```
@@ -187,6 +188,8 @@ Persistent storage paths are used to store data that should persist across app r
 | `oakctl inspect dump <topic> --count <count>` | Stream decoded topic messages as JSONL. Use `--seconds <duration>` instead of `--count` to capture for a fixed time. |
 | `oakctl inspect snapshot --out <dir>` | Capture the first sample received from every advertised topic. |
 
+`frames` and `snapshot` save images only from topics in `JPEG`, `PNG`, `BGR888i`, `RGB888i`, `BGR888p`, `RGB888p` or `GRAY8` format. Other formats, such as `NV12`, fail with `unsupported image encoding`.
+
 Use `-d <device>` to inspect an app on an OAK device:
 
 ```bash
@@ -220,7 +223,7 @@ $ oakctl app list
 First column (`E`) has asterisk if the app is enabled.
 
 Any app can be in one of the following states: `installing`, `building`, `ready`, `starting`, `running`, 
-`stopping`, `stopped`, `deleting`, `deleted`, `unknown`.
+`restarting`, `stopping`, `stopped`, `deleting`, `deleted`, `unknown`.
 
 `Ready` means the app is installed and ready to run, but it was not started since the agent was started, while
 `stopped` means the app is installed but not running, it was stopped by the user.
@@ -274,8 +277,8 @@ Stopping app 612a745c-8d68-4264-a3d6-d06d14275ef5 ...
 And here is how you can **delete the app**:
 ```bash
 $ oakctl app uninstall 612a745c-8d68-4264-a3d6-d06d14275ef5
-Deleting app 612a745c-8d68-4264-a3d6-d06d14275ef5 ...
-  App has been deleted!
+Uninstalling app 612a745c-8d68-4264-a3d6-d06d14275ef5 ...
+  App has been uninstalled!
 ```
 
 Any app can be **enabled** or **disabled**. If the app is enabled, it will start automatically when the device is booted.
@@ -418,25 +421,25 @@ When an app stops or restarts, all of its watchdogs are stopped and deleted. Eac
 View app lifecycle status and health, including degradation reasons when applicable:
 
 ```bash
-oakctl app status
+oakctl app status <app-id>
 ```
 
 Show all registered watchdogs:
 
 ```bash
-oakctl app status --watchdogs
+oakctl app status <app-id> --watchdogs
 ```
 
 Show historical app health events, such as watchdog creation, health changes, and restarts triggered by a watchdog:
 
 ```bash
-oakctl app status --history
+oakctl app status <app-id> --history
 ```
 
 Optionally, pass `N` to specify the number of events to show. For example, to show 10 events:
 
 ```bash
-oakctl app status --history 10
+oakctl app status <app-id> --history 10
 ```
 
 ### Hub connection
@@ -462,13 +465,13 @@ oakctl hub logout
 Once you're logged in, you can publish built `*.oakapp` packages:
 
 ```bash
-oakctl hub publish <oakapp-file>
+oakctl app publish <oakapp-file>
 ```
 
 You can also run local scripts that require the Hub token for model downloads, etc.:
 
 ```bash
-oakctl hub run-script <script-file>
+oakctl run-script python3 <script-file>
 ```
 
 ### Device Management
@@ -590,6 +593,7 @@ oakctl device reboot
 This command will reboot the device and wait for it to come back online.
 
 #### Device Unlock (SSH)
+<!-- TODO(docs-check, team: oak-agent / oakctl, Q-2): Before `oakctl device unlock` sets the root password, does it ask for the current device password set during setup, and does it keep installed apps and user data? -->
 Devices have SSH access disabled by default. You can enable it using the following command:
 ```bash
 oakctl device unlock
