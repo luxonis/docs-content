@@ -277,12 +277,13 @@ For more information on filters, visit [Configuring Stereo Depth](article://soft
 
 ## Feature Tracker
 
-<!-- TODO(docs-check, team: DepthAI, Q-1): With the Kilted apt package (depthai-ros 3.3.0), `rgb.i_enable_feature_tracker: true` stops the driver with "Default output is disabled!" and `rgb.i_enable_default_output: true` does not help. Is a Kilted release with the fix planned, and what should Kilted users do until then? -->
-<!-- TODO(docs-check, team: DepthAI, Q-2): On OAK4-D (RVC4, Jazzy 3.5.0) the feature tracker with default 640x400 stops with "Width must be a positive multiple of 128 ... height must be a positive multiple of 32", and stereo stops too. Which sensor sizes should RVC4 users set for the feature tracker, or should the driver handle this? -->
+<!-- TODO(docs-check, team: DepthAI, Q-1): On OAK4-D (RVC4, Jazzy 3.5.0) the feature tracker with default 640x400 stops with "Width must be a positive multiple of 128 ... height must be a positive multiple of 32", and stereo stops too. The Features3D and FeatureTrackerOverlay filter examples on the ROS overview page (`example_feature_3d.launch.py`, `example_feature_tracker.launch.py`) fail the same way on RVC4 and publish nothing. Which sensor sizes should RVC4 users set for the feature tracker, or should the driver handle this? -->
 Each sensor node (and rectified streams from Stereo node) has the option to add FeatureTracker node, which publishes
 `depthai_ros_msgs/msg/TrackedFeatures` messages.
 To enable features on, for example rgb node, set `rgb: i_enable_feature_tracker: true`. To enable publishing on
 rectified streams, set for example `stereo: i_left_rect_enable_feature_tracker`
+
+On Kilted (depthai-ros 3.3.0), the RGB feature tracker stops the driver. For the feature tracker, use the Humble or Jazzy packages (depthai-ros 3.5.0 or newer).
 
 ### Parameters
 Parameters begin with the name of the feature tracker node, for example `rgb_feature_tracker.i_motion_estimator` or `left_rect_feature_tracker.i_motion_estimator`.
@@ -301,7 +302,8 @@ Parameters begin with the name of the feature tracker node, for example `rgb_fea
 * `i_enable_rotation: true` <bool> - Whether to enable rotation vector data. Available on RVC4 devices and on RVC2 devices with
 the BNO086 sensor; on other devices the default is `false`
 * `i_enable_mag: true` <bool> - Whether to enable magnetometer data. Available on RVC4 devices and on RVC2 devices with the
-BNO086 sensor; on other devices the default is `false`
+BNO086 sensor; on other devices the default is `false`. The driver publishes magnetometer data only when `i_message_type` is
+`IMU_WITH_MAG` or `IMU_WITH_MAG_SPLIT`
 * `i_gyro_cov: 0.0` <float> - Gyroscope covariance
 * `i_gyro_freq: 400` <int> - Gyroscope frequency
 * `i_mag_cov: 0.0` <float> - Magnetometer covariance
@@ -312,7 +314,9 @@ BNO086 sensor; on other devices the default is `false`
     * `IMU_WITH_MAG` - depthai_ros_msgs/ImuWithMagneticField
     * `IMU_WITH_MAG_SPLIT` - two publishers - sensor_msgs/Imu & sensor_msgs/MagneticField
 * `i_rot_cov: 0.0` <float> - Rotation covariance
-* `i_rot_freq: 400` <int> - Rotation frequency. RVC4 devices support at most 200. If `i_rot_freq` is 400 on an RVC4 device, set it to 200, otherwise the IMU topic publishes no data
+* `i_rot_freq: 400` <int> - Rotation frequency. On RVC4 devices, use `i_rot_freq: 200`. depthai-ros 3.5.0 (Humble/Jazzy) already uses 200 on
+RVC4 devices and lowers higher values to 200. With the Kilted (3.3.0) and Lyrical (3.4.0) packages the default is 400 on all devices, and on
+RVC4 devices the IMU topic then publishes no data
 * `i_sync_method: COPY` <string> - sync method. Available options (**WARNING** RVC4 Devices only support COPY for now):
     * `COPY`
     * `LINEAR_INTERPOLATE_GYRO`
