@@ -101,7 +101,8 @@ with dai.Pipeline() as pipeline:
 After running this code, open your browser to `http://localhost:8082` to view the streams.
 {% /pp-content %}
 {% pp-content for="Advanced Configuration" %}
-You can customize the Visualizer's behavior with additional parameters:
+You can customize the Visualizer's behavior with additional parameters.
+The code below uses the camera nodes and streams from the Stereo Device Setup example and must run before `pipeline.start()`:
 
 ```python
 # Custom RemoteConnection configuration
@@ -168,6 +169,8 @@ remote.addTopic(
 Or create an output queue whose contents will be streamed:
 
 ```python
+import numpy as np
+
 rgb_queue = visualizer.addTopic(
     topicName="rgb",              # Name shown in the UI 
     group="Cameras",              # Optional group name
@@ -178,7 +181,9 @@ rgb_queue = visualizer.addTopic(
 # Send custom data to the queue, for example an image created on the host
 my_data = dai.ImgFrame()
 my_data.setCvFrame(np.zeros((720, 1280, 3), dtype=np.uint8), dai.ImgFrame.Type.BGR888i)
-rgb_queue.send(my_data)
+# The Visualizer gets the topic format from the first message, so keep sending frames
+while visualizer.waitKey(33) != ord('q'):
+    rgb_queue.send(my_data)
 ```
 
 ### Integration with Neural Networks
