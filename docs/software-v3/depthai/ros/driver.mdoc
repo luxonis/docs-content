@@ -39,7 +39,7 @@ ros2 launch depthai_ros_driver_v3 driver.launch.py use_rviz:=true
 ```
 
 For running the composable driver package as a separate node:
-<!-- TODO(docs-check, team: DepthAI, Q-1): `ros2 run depthai_ros_driver_v3 driver` (apt 3.5.0, Humble and Jazzy) stops with "The plugin failed to load for some reason. Error: MultiLibraryClassLoader: Could not create object of class type depthai_ros_driver::pipeline_gen::RGBD as no factory exists for it", while `driver.launch.py` works. Is this a bug in the `driver` executable, and what command should users run until it is fixed? -->
+<!-- TODO(docs-check, team: DepthAI, Q-1): Running the driver as a separate node fails with most tested apt packages. `ros2 run depthai_ros_driver_v3 driver` (3.5.0, Humble and Jazzy) stops with "The plugin failed to load for some reason. Error: MultiLibraryClassLoader: Could not create object of class type depthai_ros_driver::pipeline_gen::RGBD as no factory exists for it". Lyrical (3.4.0) has no `driver_node`, and `ros2 run depthai_ros_driver driver` stops with the same error. Kilted (3.3.0) `ros2 run depthai_ros_driver driver_node` works. `driver.launch.py` works on all of them. Is this a bug in the `driver` executable, and what command should the Humble/Jazzy and the "Kilted and newer" blocks give? -->
 ```bash
 ros2 run depthai_ros_driver_v3 driver
 ```
@@ -62,7 +62,6 @@ ros2 launch depthai_ros_driver driver.launch.py use_rviz:=true
 ```
 
 For running the composable driver package as a separate node:
-<!-- TODO(docs-check, team: DepthAI, Q-2): On Kilted (apt 3.3.0) `ros2 run depthai_ros_driver driver_node` works. On Lyrical (apt 3.4.0) there is no `driver_node`; the executable is `driver`, and it stops with the same plugin error as Q-1. What command should this "Kilted and newer" block give? -->
 ```bash
 ros2 run depthai_ros_driver driver_node
 ```
@@ -252,6 +251,12 @@ behavior.
 This will set up camera with RGBD pipeline, and publish topics with names compatible with Realsense camera.
 TF frames will be also available in Realsense format. Similarly to how RS node works, you can enable pointcloud
 publishing with `pointcloud.enable:=true` argument.
+```bash
+# Humble, Jazzy
+ros2 launch depthai_ros_driver_v3 driver.launch.py rs_compat:=true
+# Kilted and newer
+ros2 launch depthai_ros_driver driver.launch.py rs_compat:=true
+```
 Please note that the driver will spawn with different name and namespace, as well as different DAI node names so you
 might need to adjust your config files accordingly.
 Naming convention is as follows:
@@ -286,7 +291,7 @@ Now to adjust to use OAK camera, you would need to change the following:
 oak_driver_launch_include = IncludeLaunchDescription(
   PythonLaunchDescriptionSource([
       PathJoinSubstitution([
-          FindPackageShare('depthai_ros_driver'),
+          FindPackageShare('depthai_ros_driver'),  # depthai_ros_driver_v3 on Humble/Jazzy
           'launch',
           'driver.launch.py',
       ])
@@ -299,47 +304,25 @@ oak_driver_launch_include = IncludeLaunchDescription(
 ```
 This launches the camera with the same topics, the only change is that the default profile for depth is 640x400x30 instead of 848x480x30.
 
-### RTABMap example with RealSense compatibility
+### RTABMap example
 
-Let's take a look at one of the examples in `rtabmap_ros` package, `realsense_d435i_color.launch.py`.
-
-<!-- TODO(docs-check, team: DepthAI, Q-3): The current `realsense_d435i_color.launch.py` in rtabmap_ros (ros2 branch) starts `realsense2_camera_node` itself and remaps `depth/image` to `/camera/aligned_depth_to_color/image_raw` and the IMU filter input to `/camera/imu`. The Before/After blocks and the `rs_launch.py` step below describe the 2024 version. How should users adapt the current example for `rs_compat:=true`, or should this section point to `rtabmap.launch.py` instead? -->
-**Note** This example as of this moment (2024-08-27) needs to be adjusted for RS topic names as follows:
-
-#### Before
-```python
-remappings=[
-('imu', '/imu/data'),
-('rgb/image', '/camera/color/image_raw'),
-('rgb/camera_info', '/camera/color/camera_info'),
-('depth/image', '/camera/realigned_depth_to_color/image_raw')]
-```
-#### After
-```python
-remappings=[
-('imu', '/imu/data'),
-('rgb/image', '/camera/camera/color/image_raw'),
-('rgb/camera_info', '/camera/camera/color/camera_info'),
-('depth/image', '/camera/camera/depth/image_rect_raw')]
-```
-Now to launch the example with RS camera, per instruction you need to run the following command:
+To run RTAB-Map with an OAK camera, install RTAB-Map (`ros-$ROS_DISTRO-rtabmap-ros`) and use the driver's own example launch file, [`rtabmap.launch.py`](https://github.com/luxonis/depthai-ros/blob/develop/depthai_ros_driver/launch/rtabmap.launch.py):
 ```bash
-ros2 launch realsense2_camera rs_launch.py enable_gyro:=true enable_accel:=true unite_imu_method:=1 enable_sync:=true
-```
-To launch the same example with OAK camera, you would need to run following command:
-```bash
-ros2 launch depthai_ros_driver driver.launch.py rs_compat:=true
+# Humble, Jazzy
+ros2 launch depthai_ros_driver_v3 rtabmap.launch.py
+# Kilted and newer
+ros2 launch depthai_ros_driver rtabmap.launch.py
 ```
 
 Note that recommended approach for ROS2 nodes is to use components to improve performance and reduce latency.
 RS camera driver does not provide a dedicated launch file for running camera node in component container (except intra_process_demo), so you would need to create a custom container for that.
 DepthAI ROS driver's default launch file runs in composition mode by default, so you can add more nodes in runtime to the same container.
-You can also refer to `rtabmap.launch.py` example in `depthai_ros_driver` package for running RTABMap with OAK camera. You can also add slight modifications to also enable RS mode for this example.
 
 ## Recalibration
 If you want to use other calibration values than the ones provided by the device, you can do it in following ways:
-<!-- TODO(docs-check, team: DepthAI, Q-4): With `driver.launch.py` (RGBD pipeline, `rgb` and `stereo` streams), `ros2 service list` shows only one `/oak/set_camera_info [sensor_msgs/srv/SetCameraInfo]`, not one service per stream. Which stream does it set, and how do users set camera info for the other streams? -->
-* Use `set_camera_info` services available for each of the image streams
+* Use the `set_camera_info` service (type `sensor_msgs/srv/SetCameraInfo`) for a stream that loads a calibration file with `i_calibration_file` (see below and {% link href="article://software-v3.depthai.ros.parameters" %}Parameters{% /link %}).
+The service changes the camera info that this stream publishes and writes the new values to the calibration file. It does not change streams without a calibration file.
+On Humble each stream has its own service, for example `/oak/rgb/set_camera_info`. On Jazzy the driver has one `/oak/set_camera_info` service. Run `ros2 service list` to see the service names.
 * Use `i_calibration_file` parameter available to point to the calibration file. **Note** camera name must start with
 `/`, so for example `/rgb`. See `depthai_ros_driver/config/calibration` for example calibration files.
 `calibration.launch.py` file is provided to start up a ROS camera calibrator node in both monocular and stereo
