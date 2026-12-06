@@ -1,15 +1,15 @@
 ---
 title='SpatialImgDetections'
-description = "SpatialImgDetections add a 3D position to each detection, so you know how far away an object is and can move it to another camera at the right depth."
+description = "SpatialImgDetections adds a 3D position to each detection, so you know how far away an object is and can move it to another camera at the right depth."
 ---
 
 # SpatialImgDetections
 
 On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, the network found the person, and `transformTo()` put the box on the preview. A box tells you where the person is in the image. It does not tell you how far away the person is. To pick up the parcel, drive around the plant or follow the person, you need a position in 3D.
 
-`SpatialImgDetections` is an {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %} message with a 3D point for each detection. A node measures the depth inside each box. Then it turns the box center and that depth into X, Y and Z in millimeters. So each detection is **a box in the image, and a point in the camera that took the image**.
+`SpatialImgDetections` is an {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %} message with a 3D point for each detection. A node measures the depth inside each box. Then it turns the box center and that depth into X, Y and Z, in millimeters by default. So each detection is **a box in the image, and a point in the camera that took the image**.
 
-{% img src="software/depthai/spatial-img-detections/spatial-detection.webp" /%}
+{% img src="software/depthai/spatial-img-detections/spatial-detection.webp" alt="Color image with the boxes of the person, the plant and the parcel, each labeled with its X, Y and Z in mm" /%}
 
 The three objects of the scene, seen by the color camera of an OAK 4 D. The person is 1.80 m in front of the camera, the plant 2.40 m and the parcel 2.60 m.
 
@@ -39,7 +39,7 @@ Label, confidence and bounding box are the same as in `ImgDetections`. Each `Spa
 ---
 - Unit
 - `unit` (on the message)
-- Unit of all spatial coordinates in the message. `dai.LengthUnit.MILLIMETER` by default.
+- Unit of the detections' `spatialCoordinates`. `dai.LengthUnit.MILLIMETER` by default. Spatial keypoints have their own `unit`.
 ---
 - Measured area
 - `boundingBoxMapping`
@@ -58,6 +58,9 @@ Label, confidence and bounding box are the same as in `ImgDetections`. Each `Spa
 - The `ImgTransformation` of the image that the boxes are in.
 {% /table %}
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 spatialDetections = queue.get()
 transformation = spatialDetections.getTransformation()  # the image of the boxes
@@ -68,6 +71,22 @@ for detection in spatialDetections.detections:
     roi = detection.boundingBoxMapping.roi             # the measured area
     keypoints = detection.getKeypoints()               # SpatialKeypoint list
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto spatialDetections = queue->get<dai::SpatialImgDetections>();
+auto transformation = spatialDetections->getTransformation();  // std::optional, the image of the boxes
+auto unit = spatialDetections->unit;                            // dai::LengthUnit::MILLIMETER
+for(const auto& detection : spatialDetections->detections) {
+    auto box = detection.getBoundingBox();                      // normalized RotatedRect
+    auto xyz = detection.spatialCoordinates;                    // X, Y, Z in unit
+    auto roi = detection.boundingBoxMapping.roi;                // the measured area
+    auto keypoints = detection.getKeypoints();                  // std::vector<SpatialKeypoint>
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 `getImgDetection()` returns the same detection as an `ImgDetection`, without the spatial data.
 
@@ -86,14 +105,14 @@ Two nodes send `SpatialImgDetections`. Both measure the depth inside each box of
 - `outputDetections`. It measures the detections that you link to `inputDetections`.
 {% /table %}
 
-By default, Z is the median of the valid depth values in the box. X and Y come from the box center. Its offset from the image center, in pixels, is scaled to the depth Z with the intrinsics of the image. The person's box center is 50.07 px below the image center (cy = 396.0 px, fy = 722.27 px). At Z = 1800 mm this gives Y = 50.07 × 1800 / 722.27 = 124.8 mm. The {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} page explains the settings: the thresholds, the algorithm and how the box is scaled.
+By default, Z is the median of the valid depth values in the box. X and Y come from the box center. Its offset from the principal point (cx, cy) of the intrinsics, in pixels, is scaled to the depth Z. The person's box center is 50.07 px below the principal point (cy = 396.0 px, fy = 722.27 px). At Z = 1800 mm this gives Y = 50.07 × 1800 / 722.27 = 124.8 mm. The {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} page explains the settings: the thresholds, the algorithm and how the box is scaled.
 
-Z is the distance along the optical axis, not the straight line to the object. The parcel is at Z = 2600 mm, but the straight line to its center is 2898.3 mm long. Compute it with `math.dist((0, 0, 0), (xyz.x, xyz.y, xyz.z))`.
+Z is the distance along the optical axis, not the straight line to the object. The parcel is at Z = 2600 mm, but the straight line to its center is 2898.3 mm long. Compute it with `math.dist((0, 0, 0), (xyz.x, xyz.y, xyz.z))` in Python or `std::hypot(xyz.x, xyz.y, xyz.z)` in C++.
 
 The message carries the transformation of the detections' image. `boundingBoxMapping.roi` is the box that was measured. On RVC2 it is in pixels of the depth image. On RVC4 and on the host it is the detection box in its own image, normalized (the person: x 0.4081, y 0.1186, 0.1881 × 0.8780).
 
 {% alert status="warning" title="The coordinates belong to the camera of the detections" %}
-X, Y and Z are correct only when the depth is aligned to the image of the detections. Then they are in the camera of that image, and `transformTo()` moves them correctly. SpatialDetectionNetwork aligns the depth for you. When you link a SpatialLocationCalculator yourself, align the depth first, for example with `StereoDepth.setDepthAlign()` or the {% link href="article://software-v3.depthai.depthai-components.nodes.image_align" %}ImageAlign{% /link %} node.
+X, Y and Z are correct only when the depth is aligned to the image of the detections. Then they are in the camera of that image, and `transformTo()` moves them correctly. SpatialDetectionNetwork aligns the depth for you. When you link a SpatialLocationCalculator yourself, align the depth to the image of the detections first: on RVC4 with the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node, on RVC2 with `inputAlignTo` of {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %}. Link the network's `passthrough` to `inputAlignTo` in both cases.
 
 A detection without valid depth in its box gets X = Y = Z = 0. Check `spatialCoordinates.z > 0` before you use the coordinates.
 {% /alert %}
@@ -102,16 +121,31 @@ A detection without valid depth in its box gets X = Y = Z = 0. Check `spatialCoo
 
 You want to draw the detections of the color camera (CAM_A) on the image of the left mono camera (CAM_B). The cameras are 3.72 cm apart, so a near object moves further between the two images than a far one. `transformTo()` of `SpatialImgDetections` knows how far away each object is. It moves each box at its own Z:
 
-{% img src="software/depthai/spatial-img-detections/transform-to-depth.webp" /%}
+{% img src="software/depthai/spatial-img-detections/transform-to-depth.webp" alt="The three boxes mapped from the color camera to the left mono camera: with depth each box encloses its object, without depth each box lands to the left" /%}
 
 With depth, each box encloses its object in CAM_B. Without depth (Z = 0), the box of the person lands 11.8 px to the left, the plant 8.7 px and the parcel 8.1 px. The nearest object has the largest error.
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 monoDetections = spatialDetections.transformTo(monoFrame.getTransformation())
 for detection in monoDetections.detections:
     box = detection.getBoundingBox()    # normalized, in the mono image
     xyz = detection.spatialCoordinates  # now in the CAM_B camera, in mm
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto monoDetections = spatialDetections->transformTo(monoFrame->getTransformation());
+for(const auto& detection : monoDetections.detections) {
+    auto box = detection.getBoundingBox();    // normalized, in the mono image
+    auto xyz = detection.spatialCoordinates;  // now in the CAM_B camera, in mm
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 `transformTo()` returns a new message with the target transformation. The original message does not change. For each detection, it does this:
 
@@ -138,7 +172,7 @@ for detection in monoDetections.detections:
 - Not changed.
 {% /table %}
 
-The new box can be turned a little, because the two cameras are not perfectly parallel. The person's box in CAM_B is turned by −0.50°. Within one camera, for example to a smaller preview of CAM_A, the depth is not needed: the boxes are mapped as in `ImgDetections`, and the coordinates stay the same. For more about how rectangles change, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
+The new box can be rotated a little, because the two cameras are not perfectly parallel. The person's box in CAM_B is rotated by −0.50°. Within one camera, for example to a smaller preview of CAM_A, the depth is not needed: the boxes are mapped as in `ImgDetections`, and the coordinates stay the same. For more about how rectangles change, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
 
 Keypoints move the same way. The head of the person lands at (650.7, 192.2) px in CAM_B, and its coordinates move from (0.0, −640.0, 1800.0) mm to (39.7, −661.4, 1791.7) mm. Mapped without depth, as `ImgDetections.transformTo()` does, the head lands at (639.0, 192.3) px, 11.7 px to the left. A keypoint without depth uses the Z of its detection: the left hand with Z = 0 lands at (573.8, 442.2) px. A `SpatialKeypointsList` on its own has no detection, so its `transformTo()` maps such a keypoint without depth, to (562.1, 442.2) px.
 
@@ -148,6 +182,9 @@ In the pipeline, the {% link href="article://software-v3.depthai.depthai-compone
 
 You can also make the message yourself, for example from a depth that you measured on the host. Give each detection its box and its coordinates, and give the message the transformation of the image that the boxes are in:
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 box = dai.RotatedRect(dai.Rect(dai.Point2f(0.4081, 0.1186), dai.Point2f(0.5962, 0.9966)), 0)  # normalized
 detection = dai.SpatialImgDetection(box, dai.Point3f(0, 124.8, 1800), "person", 0.9, 0)        # mm
@@ -157,6 +194,20 @@ spatialDetections.detections = [detection]
 spatialDetections.unit = dai.LengthUnit.MILLIMETER
 spatialDetections.setTransformation(colorFrame.getTransformation())
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::RotatedRect box(dai::Rect(dai::Point2f(0.4081f, 0.1186f), dai::Point2f(0.5962f, 0.9966f), true), 0);  // normalized
+dai::SpatialImgDetection detection(box, dai::Point3f(0, 124.8f, 1800), "person", 0.9f, 0);                 // mm
+
+auto spatialDetections = std::make_shared<dai::SpatialImgDetections>();
+spatialDetections->detections = {detection};
+spatialDetections->unit = dai::LengthUnit::MILLIMETER;
+spatialDetections->setTransformation(colorFrame->getTransformation());
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 Without a transformation, `transformTo()` raises an error.
 
