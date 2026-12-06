@@ -7,7 +7,7 @@ description = "SpatialLocationCalculatorConfig holds the regions and the setting
 
 SpatialLocationCalculatorConfig holds all settings of a {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}: **a list of regions, each with its own settings, and global settings for detections and keypoints**.
 
-Set it before the pipeline starts with `spatialCalc.initialConfig`, or send it to `spatialCalc.inputConfig` while the pipeline runs. A message on `inputConfig` replaces the whole config, also the regions.
+Set it before the pipeline starts with `spatialCalc.initialConfig`, or send it to `spatialCalc.inputConfig` while the pipeline runs. A message on `inputConfig` replaces the whole config, including the regions.
 
 ## What it stores
 
@@ -68,6 +68,9 @@ Each `SpatialLocationCalculatorConfigData` describes one region:
 - `AUTO` (−1) by default.
 {% /table %}
 
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
 ```python
 roi = dai.SpatialLocationCalculatorConfigData()
 roi.roi = dai.Rect(0.4, 0.4, 0.2, 0.2, True)        # normalized
@@ -79,6 +82,22 @@ config.setDepthThresholds(200, 5000)                # detections and keypoints o
 qConfig = spatialCalc.inputConfig.createInputQueue()
 qConfig.send(config)                                # replaces the current config
 ```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::SpatialLocationCalculatorConfigData roi;
+roi.roi = dai::Rect(0.4f, 0.4f, 0.2f, 0.2f, true);   // normalized
+roi.calculationAlgorithm = dai::SpatialLocationCalculatorAlgorithm::MIN;
+
+auto config = std::make_shared<dai::SpatialLocationCalculatorConfig>();
+config->addROI(roi);                                 // settings of this region
+config->setDepthThresholds(200, 5000);               // detections and keypoints only
+auto qConfig = spatialCalc->inputConfig.createInputQueue();
+qConfig->send(config);                               // replaces the current config
+```
+{% /pp-content %}
+{% /pick-panel %}
 
 **The global settings do not change the regions.** A region uses only its own thresholds, algorithm and step size. The {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} page shows what each setting does, with measured values.
 
