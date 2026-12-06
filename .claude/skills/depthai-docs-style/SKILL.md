@@ -35,7 +35,7 @@ Read both before you write. `AGENTS.md` still applies: Markdoc tags, `article://
 
 ### Child page (deep dive)
 
-Use a child page when a detail is too long for the overview. Turn the page into a folder: move it to `<name>/_index.mdoc`, add the child, and list it in `<name>/_data.toml` `children_order`. Link to the child from the matching alert on the overview page.
+Use a child page when a detail is too long for the overview. Turn the page into a folder: move it to `<name>/_index.mdoc`, add the child, and create `<name>/_data.toml` with `sidebar_name` and the child in `children_order`. Link to the child from the matching alert on the overview page.
 
 1. Open by continuing the overview's example ("On the X page, the network found ..."), and reuse its figure.
 2. Say what the page covers and when the details matter.
@@ -59,7 +59,7 @@ Use a child page when a detail is too long for the overview. Turn the page into 
 
 - Define each term once and do not switch to a synonym. If a word could mean two things, pick one meaning and state it. Example: the **parcel** is the object, and a **rectangle** is the `RotatedRect` that describes it. "Bounding box" means only the detection field.
 - Use the API name in backticks for API objects (`RotatedRect`, `getOuterRectInFrame(W, H)`). Use plain words for concepts.
-- Use the same verbs throughout a topic. The ImgTransformations pages use "turn" (not rotate/spin), "map" (move a point or rectangle to another image) and "image" (not frame, except in API names).
+- Use the same verbs throughout a topic. The ImgTransformations pages use "turn" (not rotate/spin), "map" (move a point or rectangle to another image) and "image" (not frame, except in API names and in existing page titles such as "Boxes Across Frames").
 - Follow product names from `AGENTS.md` (Luxonis Hub, Hub AI).
 
 ## Sentences
@@ -89,7 +89,7 @@ Write in simplified technical English for a reader whose first language is not E
 
 - `warning`: a result that is wrong or surprising. The title names the problem in plain words ("The width side is not kept"). The body explains why, then names the safe call.
 - `info`: a side note or a pointer to a child page.
-- Use at most one alert per topic. Merge related caveats into one alert.
+- Use at most one alert per `##` section. Merge related caveats into one alert.
 
 ## Code
 
@@ -100,7 +100,7 @@ Write in simplified technical English for a reader whose first language is not E
 ## Figures
 
 - Use WebP only, in `assets/static/images/software/depthai/<topic>/<kebab-name>.webp`. Render at 2× with quality 90.
-- Draw figures from the measured data, not by hand. Keep the generator out of the repo.
+- Draw figures from the measured data, not by hand. Keep the generator script out of this repo: attach it to the PR (description or a linked gist) so the next author can rerun it.
 - Keep a consistent visual language across a topic: the same background scene, the same colors for the same meaning (for example, orange for the width side, a dashed outline for the source, blue for the result), and a legend when there are more than two marks.
 - After every figure, add one sentence that says what to look at, with its numbers.
 - Leave out a figure that needs a paragraph to explain. A table or a set of small tiles is often clearer than a chart.
