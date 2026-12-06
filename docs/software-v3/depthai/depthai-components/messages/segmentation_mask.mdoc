@@ -5,7 +5,7 @@ description = "SegmentationMask gives every pixel of an image a label, so you ca
 
 # SegmentationMask
 
-On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, a detection network found the person in its 512 × 512 input and reported a box. A box tells you where the person is, but not which pixels are the person. The person covers only about half of the smallest box around it. The rest is wall and floor.
+On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, a detection network found the person in its 512 × 512 input and reported a box. A box tells you where the person is, but not which pixels are the person. The person covers only about half of the smallest box around it. The rest is wall and floor. The NN input is a square cropped from the 1920 × 1080 preview and turned by 20°, so the whole scene looks tilted in it.
 
 A segmentation network answers the question for each pixel. Its output, the `SegmentationMask`, is a **label image**: it has the layout of an image, but each pixel holds a label number instead of a color.
 
@@ -17,6 +17,7 @@ With it you can:
 
 - **Find the pixels of one label**, for example paint only the person and not the wall behind it.
 - **Measure a region**, for example the area, the center, the outline and the bounding box of the plant.
+- **Measure each detection** of a detection network that sends a mask, such as YOLOv8 instance segmentation.
 - **Show the mask on another image**, for example on the 1920 × 1080 preview instead of the 512 × 512 NN input.
 
 ## What a SegmentationMask stores
@@ -70,42 +71,7 @@ auto transformation = mask->getTransformation();         // std::optional, size 
 {% /pp-content %}
 {% /pick-panel %}
 
-## Naming the labels
-
-The pixels hold only values. The names are in a separate list: the value `i` has the name `getLabels()[i]`. `getMaskByLabel()` looks up a name in this list, so it finds nothing when the list is empty.
-
-The {% link href="article://software-v3.depthai.depthai-components.nodes.segmentation_parser" %}SegmentationParser{% /link %} writes, for each pixel, the index of the network output channel with the highest score. It gets the names from the NNArchive of the model: `build()` reads the `classes` list of the segmentation head, and the parser puts that list in every mask that it sends.
-
-Call `setLabels()` on the parser after `build()` when the NNArchive has no `classes` list, or when you want other names. Give one name for each output channel, in the same order. When the number of names is not equal to the number of channels, the parser stops with an error at the first network output. For a mask that you create yourself, call `setLabels()` on the mask.
-
-{% pick-panel default="Python" %}
-{% option title="Python" /%}
-{% pp-content for="Python" %}
-```python
-segmentationParser = pipeline.create(dai.node.SegmentationParser).build(nn.out, nnArchive)
-segmentationParser.getLabels()                               # ['person', 'plant', 'parcel'], from the NNArchive
-segmentationParser.setLabels(["person", "plant", "parcel"])  # one name for each output channel
-
-mask = dai.SegmentationMask()                                # a mask that you create yourself
-mask.setLabels(["person", "plant", "parcel"])                # value 0 is "person"
-```
-{% /pp-content %}
-{% option title="C++" /%}
-{% pp-content for="C++" %}
-```cpp
-auto segmentationParser = pipeline.create<dai::node::SegmentationParser>()->build(nn->out, nnArchive);
-segmentationParser->getLabels();                              // {"person", "plant", "parcel"}, from the NNArchive
-segmentationParser->setLabels({"person", "plant", "parcel"}); // one name for each output channel
-
-dai::SegmentationMask mask;                                   // a mask that you create yourself
-mask.setLabels({"person", "plant", "parcel"});                // value 0 is "person"
-```
-{% /pp-content %}
-{% /pick-panel %}
-
-{% alert status="info" title="Background class, threshold and step size" %}
-Some models, such as DeepLabv3+, have a background class in channel 0. The NNArchive marks it with `background_class`, or you call `setBackgroundClass(True)`. Then the list of labels starts with the name of the background class, its pixels get 255, and the value 0 does not occur. A pixel whose highest score is not above the confidence threshold also gets 255. With a step size of 2, the mask is half the size of the NN input, and its transformation describes the smaller image.
-{% /alert %}
+The names of the labels come from the model. See Naming the labels below for where they come from and how to change them.
 
 ## Finding the pixels of one label
 
@@ -147,7 +113,7 @@ image.setTo(cv::Scalar(0, 0, 255), person);  // paint the person red
 {% /pp-content %}
 {% /pick-panel %}
 
-The mask and the image must have the same size. Use the NN passthrough image (the `passthrough` output of the NeuralNetwork node). For any other image, see Showing a mask on another image below.
+All four functions exist in Python and in C++. The C++ example uses `getCvMaskByIndex()` because it returns a `cv::Mat` that OpenCV takes as a mask. The mask and the image must have the same size. Use the NN passthrough image (the `passthrough` output of the NeuralNetwork node). For any other image, see Showing a mask on another image below.
 
 ## Measuring a region
 
@@ -239,6 +205,43 @@ for(const auto& box : mask->getBoundingBoxes(0, true)) {  // one rotated box for
 ```
 {% /pp-content %}
 {% /pick-panel %}
+
+## Naming the labels
+
+The pixels hold only values. The names are in a separate list: the value `i` has the name `getLabels()[i]`. `getMaskByLabel()` looks up a name in this list, so it finds nothing when the list is empty.
+
+The {% link href="article://software-v3.depthai.depthai-components.nodes.segmentation_parser" %}SegmentationParser{% /link %} writes, for each pixel, the index of the network output channel with the highest score. It gets the names from the NNArchive of the model: `build()` reads the `classes` list of the segmentation head, and the parser puts that list in every mask that it sends.
+
+Call `setLabels()` on the parser after `build()` when the NNArchive has no `classes` list, or when you want other names. Give one name for each output channel, in the same order. When the number of names is not equal to the number of channels, the parser stops with an error at the first network output. For a mask that you create yourself, call `setLabels()` on the mask.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+segmentationParser = pipeline.create(dai.node.SegmentationParser).build(nn.out, nnArchive)
+segmentationParser.getLabels()                               # ['person', 'plant', 'parcel'], from the NNArchive
+segmentationParser.setLabels(["person", "plant", "parcel"])  # one name for each output channel
+
+mask = dai.SegmentationMask()                                # a mask that you create yourself
+mask.setLabels(["person", "plant", "parcel"])                # value 0 is "person"
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto segmentationParser = pipeline.create<dai::node::SegmentationParser>()->build(nn->out, nnArchive);
+segmentationParser->getLabels();                              // {"person", "plant", "parcel"}, from the NNArchive
+segmentationParser->setLabels({"person", "plant", "parcel"}); // one name for each output channel
+
+dai::SegmentationMask mask;                                   // a mask that you create yourself
+mask.setLabels({"person", "plant", "parcel"});                // value 0 is "person"
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+{% alert status="info" title="Background class, threshold and step size" %}
+Some models, such as DeepLabv3+, have a background class in channel 0. The NNArchive marks it with `background_class`, or you call `setBackgroundClass(True)`. Then the list of labels starts with the name of the background class, its pixels get 255, and the value 0 does not occur. The first real class has the value 1, and its name is `getLabels()[1]`. A pixel whose highest score is not above the confidence threshold also gets 255. With a step size of 2, the mask is half the size of the NN input, and its transformation describes the smaller image.
+{% /alert %}
 
 ## Masks of detections
 
