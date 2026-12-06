@@ -9,7 +9,7 @@ On the {% link href="article://software-v3.depthai.depthai-components.messages.i
 
 A segmentation network answers the question for each pixel. Its output, the `SegmentationMask`, is a **label image**: it has the layout of an image, but each pixel holds a label number instead of a color.
 
-{% img src="software/depthai/segmentation-mask/label-image.webp" /%}
+{% img src="software/depthai/segmentation-mask/label-image.webp" alt="Label image of the NN input: person 0, plant 1, parcel 2, other pixels 255, with a zoom on the edge of the head" /%}
 
 The network labels the person 0, the plant 1 and the parcel 2. Pixels that belong to none of them get 255. The zoom shows the bottom edge of the person's head: each pixel is either 0 or 255.
 
@@ -109,7 +109,7 @@ The mask and the image must have the same size. Use the NN passthrough image. Fo
 
 A label can cover more than one region. The person's head and body don't touch in the NN input, so the label "person" has two regions:
 
-{% img src="software/depthai/segmentation-mask/regions.webp" /%}
+{% img src="software/depthai/segmentation-mask/regions.webp" alt="Contours, centroids and bounding boxes of the person, the plant and the parcel: axis-aligned boxes on the left, rotated boxes on the right, with one box for the head and one for the body" /%}
 
 The functions below measure the pixels of one value. Look at the person: one area and one centroid for all of its pixels, but one contour and one box for each region.
 
@@ -153,7 +153,7 @@ The person covers 29105 px. Its centroid is at (271.77, 276.99) px, in the body,
 {% alert status="warning" title="The units and the defaults differ" %}
 - `getCentroid()` and `getBoundingBoxes()` return normalized values. `getContour()` returns pixels. Multiply by `getWidth()` and `getHeight()`, or call `denormalize(W, H)` on a box.
 - `getMaskByIndex()` marks the label with 1. `getCvMaskByIndex()` marks it with 255.
-- In Python, `getBoundingBoxes(index)` returns axis-aligned boxes. In C++, the default is turned boxes. Pass the second argument in both languages.
+- In Python, `getBoundingBoxes(index)` returns axis-aligned boxes. In C++, the default is turned (rotated) boxes. Pass the second argument, `calculateRotation`, in both languages.
 - A turned normalized box of a mask that is not square gives wrong corners with `getPoints()`. Call `denormalize(W, H)` first, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
 {% /alert %}
 
@@ -179,10 +179,12 @@ A detection network with a segmentation head, such as YOLOv8 instance segmentati
 
 ```python
 instances = dai.SegmentationMask()
-instances.setMask(detections.getSegmentationMask())     # values = detection indices
-instances.setTransformation(detections.getTransformation())
-for i, detection in enumerate(detections.detections):
-    area = instances.getArea(i)                          # px of detection i
+segMask = detections.getSegmentationMask()              # None if the network sent no mask
+if segMask is not None:
+    instances.setMask(segMask)                           # values = detection indices
+    instances.setTransformation(detections.getTransformation())
+    for i, detection in enumerate(detections.detections):
+        area = instances.getArea(i)                      # px of detection i
 ```
 
 ## Showing a mask on another image
@@ -209,7 +211,7 @@ camera.requestOutput((1920, 1080)).link(align.inputAlignTo)
 alignedMaskQueue = align.outputAligned.createOutputQueue()  # SegmentationMask, 1920 × 1080
 ```
 
-{% img src="software/depthai/segmentation-mask/mask-to-preview.webp" /%}
+{% img src="software/depthai/segmentation-mask/mask-to-preview.webp" alt="The 512 × 512 NN input mask, and the same mask warped on the host onto the 1920 × 1080 preview, where it fills a turned square area" /%}
 
 The NN input covers 52.8 % of the preview, and the rest of the warped mask is 255. Inside the NN input area, the mask lines up with the scene: 99.6 % of its pixels have the right label.
 
@@ -226,7 +228,7 @@ The NN input covers 52.8 % of the preview, and the rest of the warped mask is 25
 - Aligns a `SegmentationMask` to the image of another camera, or of another output of the same camera.
 ---
 - {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}, {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
-- Carry a mask of their own, with one detection for each pixel.
+- Carry a mask of their own: each pixel holds the index of the detection it belongs to, or 255.
 ---
 - {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}
 - Can use the mask of `ImgDetections` to measure depth only on the pixels of each detection.
