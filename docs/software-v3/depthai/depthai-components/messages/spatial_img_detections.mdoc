@@ -105,11 +105,15 @@ Two nodes send `SpatialImgDetections`. Both measure the depth inside each box of
 - `outputDetections`. It measures the detections that you link to `inputDetections`.
 {% /table %}
 
-By default, Z is the median of the valid depth values in the box. X and Y come from the box center. Its offset from the principal point (cx, cy) of the intrinsics, in pixels, is scaled to the depth Z. The person's box center is 50.07 px below the principal point (cy = 396.0 px, fy = 722.27 px). At Z = 1800 mm this gives Y = 50.07 × 1800 / 722.27 = 124.8 mm. The {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} page explains the settings: the thresholds, the algorithm and how the box is scaled.
+Each node finds X, Y and Z of a detection in the same way:
 
-Z is the distance along the optical axis, not the straight line to the object. The parcel is at Z = 2600 mm, but the straight line to its center is 2898.3 mm long. Compute it with `math.dist((0, 0, 0), (xyz.x, xyz.y, xyz.z))` in Python or `std::hypot(xyz.x, xyz.y, xyz.z)` in C++.
+{% img src="software/depthai/spatial-img-detections/xyz-from-box.webp" alt="The person's box in CAM_A with the principal point and the box center 50.07 px lower, the computed X, Y and Z of the person, and a top view where Z is measured along the optical axis" /%}
 
-The message carries the transformation of the detections' image. `boundingBoxMapping.roi` is the box that was measured. On RVC2 it is in pixels of the depth image. On RVC4 and on the host it is the detection box in its own image, normalized (the person: x 0.4081, y 0.1186, 0.1881 × 0.8780).
+- **Z** is the median of the valid depth values in the box, 1800 mm for the person. With a segmentation mask, only the pixels of the detection count.
+- **X and Y** come from the offset of the box center from the principal point (cx, cy), in pixels. The offset is scaled to the depth Z: the person's box center is 50.07 px below the principal point, so Y = 50.07 × 1800 / 722.27 = 124.8 mm.
+- **`boundingBoxMapping.roi`** is the box that was measured. On RVC4 and on the host it is the detection box in its own image, normalized. On RVC2 it is in pixels of the depth image.
+
+Z is the distance along the optical axis, not the straight line to the object. The parcel is at Z = 2600 mm, but the straight line to its center is 2898.3 mm long. Compute it with `math.dist((0, 0, 0), (xyz.x, xyz.y, xyz.z))` in Python or `std::hypot(xyz.x, xyz.y, xyz.z)` in C++. The {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} page explains the settings: the thresholds, the algorithm and how the box is scaled.
 
 {% alert status="warning" title="The coordinates belong to the camera of the detections" %}
 X, Y and Z are correct only when the depth is aligned to the image of the detections. Then they are in the camera of that image, and `transformTo()` moves them correctly. SpatialDetectionNetwork aligns the depth for you. When you link a SpatialLocationCalculator yourself, align the depth to the image of the detections first: on RVC4 with the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node, on RVC2 with `inputAlignTo` of {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %}. Link the network's `passthrough` to `inputAlignTo` in both cases.
@@ -147,36 +151,14 @@ for(const auto& detection : monoDetections.detections) {
 {% /pp-content %}
 {% /pick-panel %}
 
-`transformTo()` returns a new message with the target transformation. The original message does not change. For each detection, it does this:
+`transformTo()` returns a new message, and the original does not change. It maps each box with `projectRectTo()` at the detection's Z, as explained in {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="ImgTransformations-Moving points and boxes between cameras" %}ImgTransformations{% /link %}. The spatial data adds this:
 
-{% table %}
-- Data
-- What `transformTo()` does
----
-- Box, Z > 0
-- Maps the four corners with `projectRectTo()` at the detection's Z, and fits the smallest rectangle around them.
----
-- Box, Z ≤ 0
-- Maps the box with `remapRectTo()`, as if the object were far away.
----
-- Spatial coordinates
-- Moves them with the extrinsics into the target camera when Z > 0. The person moves from (0.0, 124.8, 1800.0) mm in CAM_A to (45.1, 103.3, 1800.8) mm in CAM_B. When Z ≤ 0, they stay unchanged.
----
-- Keypoints
-- A keypoint with its own Z > 0 is projected at that depth, and its coordinates move. A keypoint without depth is projected at the detection's Z, and its coordinates stay 0.
----
-- Legacy bounds
-- `xmin`..`ymax` become the outer bounds of the new box in the target image.
----
-- Segmentation mask
-- Not changed.
-{% /table %}
+- **The coordinates move into the target camera** with the extrinsics. The person moves from (0.0, 124.8, 1800.0) mm in CAM_A to (45.1, 103.3, 1800.8) mm in CAM_B.
+- **A detection without depth** (Z ≤ 0) is mapped with `remapRectTo()`, as if it were far away. Its coordinates stay unchanged.
+- **Keypoints use their own Z.** The head of the person lands at (650.7, 192.2) px in CAM_B, 11.7 px to the right of where `ImgDetections.transformTo()` puts it. A keypoint without depth uses the Z of its detection.
+- **The segmentation mask is not changed.**
 
-The new box can be rotated a little, because the two cameras are not perfectly parallel. The person's box in CAM_B is rotated by −0.50°. Within one camera, for example to a smaller preview of CAM_A, the depth is not needed: the boxes are mapped as in `ImgDetections`, and the coordinates stay the same. For more about how rectangles change, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
-
-Keypoints move the same way. The head of the person lands at (650.7, 192.2) px in CAM_B, and its coordinates move from (0.0, −640.0, 1800.0) mm to (39.7, −661.4, 1791.7) mm. Mapped without depth, as `ImgDetections.transformTo()` does, the head lands at (639.0, 192.3) px, 11.7 px to the left. A keypoint without depth uses the Z of its detection: the left hand with Z = 0 lands at (573.8, 442.2) px. A `SpatialKeypointsList` on its own has no detection, so its `transformTo()` maps such a keypoint without depth, to (562.1, 442.2) px.
-
-In the pipeline, the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node does the same. Link the spatial detections to `input` and the target image to `inputAlignTo`. Align also resamples the segmentation mask into the target image, which `transformTo()` does not do.
+Within one camera, for example to a smaller preview of CAM_A, the depth is not needed, and the coordinates stay the same. In the pipeline, the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node does the same as `transformTo()`, and it also resamples the segmentation mask.
 
 ## Creating spatial detections on the host
 
