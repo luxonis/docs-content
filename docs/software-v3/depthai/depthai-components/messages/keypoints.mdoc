@@ -36,7 +36,7 @@ The examples use the person from the ImgTransformations page, with seven keypoin
 ---
 - Name
 - `label`, `labelName`
-- Which keypoint it is, for example `"head"`. The {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %} leaves `label` at 0. It sets `labelName` only when the NN Archive of the model lists the keypoint names. The index in the list always identifies the keypoint, because the model sets the order.
+- Which keypoint it is, for example `"head"`. The {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %} leaves `label` at 0. It sets `labelName` only when the NN Archive of the model lists the keypoint names. With the DetectionParser, the index in the list always identifies the keypoint, because the model sets the order. The beta parsers drop keypoints below the score threshold, so there the index can change. Identify those keypoints by `labelName`.
 ---
 - 3D position
 - `spatialCoordinates`
@@ -147,6 +147,8 @@ DepthAI checks the edges when you set them:
 - Clears the edges.
 {% /table %}
 
+After an error, the detection still holds the edges you passed. Set valid edges again.
+
 ## Drawing keypoints on another image
 
 `transformTo()` maps the keypoints of each detection into the target image, and the Align node does the same in the pipeline. In the figure at the top, the head at (0.6269, 0.2813) in the NN input lands at (1008.0, 271.2) px in the preview. The keypoints keep their confidence, names and edges.
@@ -207,7 +209,7 @@ auto previewKeypoints = keypointsList.transformTo(nnTransformation, previewTrans
 Between two cameras, `ImgDetections.transformTo()` maps keypoints without depth, as if they were very far away. For near objects, measure the keypoints in 3D first, as shown below.
 
 {% alert status="warning" title="Keypoints have no unit flag" %}
-A keypoint does not store whether it is normalized. `transformTo()` and the Align node guess: when x and y are both from 0 to 1, the keypoint is normalized, otherwise it is in pixels. The corners (1, 0), (0, 1) and (1, 1) count as pixels. The guess is wrong for:
+A keypoint does not store whether it is normalized. `transformTo()` and the Align node guess: when x and y are both from 0 to 1, the keypoint is normalized, otherwise it is in pixels. The four corners (0, 0), (1, 0), (0, 1) and (1, 1) count as pixels. The guess is wrong for:
 
 - A normalized keypoint outside the image. Results are not clamped, so a `transformTo()` into an image that does not show the keypoint gives such values.
 - A normalized keypoint at a corner. The DetectionParser clamps keypoints to 0–1, so a keypoint beyond a corner of the NN input lands exactly on that corner.
@@ -322,9 +324,11 @@ for(const auto& detection : spatialDetections->detections) {
 {% /pp-content %}
 {% /pick-panel %}
 
+On RVC4 and on the host, the output detections have no edges. To draw the skeleton, take the edges from the input `ImgDetections`.
+
 {% img src="software/depthai/keypoints/spatial-keypoints.webp" alt="The depth area that each keypoint reads: on the person when the depth is aligned to the NN input, and on the wall for the shoulders and hands when it is not aligned" /%}
 
-The person stands 1800 mm from the camera, in front of a wall at 3500 mm. With the depth aligned, each keypoint reads the person, for example the left hand at (−250.0, 150.0, 1800.0) mm. Without alignment, the shoulders and the hands read the wall at 3500 mm. A keypoint with no valid depth in its circle, for example in a hole of the depth image, gets (0, 0, 0).
+In the figure, the NN input is the center 800 × 800 square of the 1280 × 800 color image, scaled to 512 × 512. The person stands 1800 mm from the camera, in front of a wall at 3500 mm. With the depth aligned, each keypoint reads the person, for example the left hand at (−250.0, 150.0, 1800.0) mm. Without alignment, the shoulders and the hands read the wall at 3500 mm. A keypoint with no valid depth in its circle, for example in a hole of the depth image, gets (0, 0, 0).
 
 {% alert status="warning" title="Keypoints are not moved into the depth image" %}
 On RVC4 and on the host, the SpatialLocationCalculator reads each keypoint at its normalized position in the depth image. It does not use the transformations, so a depth image with another view than the NN input gives the depth of the wrong place. Align the depth to the NN input, as in the code above.
@@ -351,7 +355,7 @@ To choose the radius, the algorithm and the depth thresholds, see {% link href="
 - Moves the keypoints of `ImgDetections` and `SpatialImgDetections`, like `transformTo()`.
 ---
 - `dai.beta.Keypoints`
-- A keypoint list with edges and a transformation, but without a detection. The beta parsers `KeypointParser`, `HRNetParser` and `SuperAnimalParser` send it, see {% link href="article://software-v3.depthai.examples.beta-features" %}Beta Features{% /link %}. `transformTo(target)` maps it. In depthai 3.12.2, the Align node does not accept it: the node stops with an "Unsupported datatype for alignment" error.
+- A keypoint list with edges and a transformation, but without a detection. The beta parsers `KeypointParser`, `HRNetParser` and `SuperAnimalParser` send it, see {% link href="article://software-v3.depthai.examples.beta-features" %}Beta Features{% /link %}. `transformTo(target)` maps it. The Align node does not accept it, so use `transformTo()`.
 {% /table %}
 
 ## Good practices
