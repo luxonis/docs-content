@@ -1,0 +1,95 @@
+---
+title = "measure_anything_dimensioner"
+description = "Generated API reference for depthai_nodes.node.measure_anything_dimensioner.measure_anything_dimensioner."
+layout = "article"
+---
+
+# measure_anything_dimensioner
+
+Python API: `depthai_nodes.node.measure_anything_dimensioner.measure_anything_dimensioner`
+
+Per-frame detection fits against the detector's exact plane snapshot.
+
+## Classes {% id="measure_anything_dimensioner-Classes" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_dimensioner.measure_anything_dimensioner" scroll-to="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner" %}`MeasureAnythingDimensioner`{% /link %} | Fit dimensions for each eligible object emitted by the detector. |
+
+### {% badge kind="class" %}class{% /badge %} `MeasureAnythingDimensioner` {% id="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner" %}
+
+```python
+class MeasureAnythingDimensioner(dai.node.HostNode)
+```
+
+Fit dimensions for each eligible object emitted by the detector.
+
+Install `depthai-nodes[measure-anything]` and connect a `MeasureAnythingDetections` output through `build()`. This host node consumes each object's selected, read-only point array without another extraction or copy. Both nodes bind to the same frozen algorithm and configuration. A different algorithm identity produces a failed frame.
+
+Measurement uses the exact upward `SupportPlane` and calibrated frame stored in the input batch. It has no independent plane/config input, so a newer detector configuration cannot change measurement of a queued batch. The bundled algorithm fits a cuboid footprint and height in millimeters; its published accuracy applies to the evaluated object and input profile. The packaged `visualization.html` in `depthai_nodes/algorithms/measure_anything/implementation/` explains the geometry, real examples and measurement limits.
+
+`out` emits `MeasureAnythingMeasurements` with one `MeasureAnythingMeasurement` per eligible input object, preserving order and frame-local candidate IDs. Its `Status` is `NO_FIT` when there is no cuboid, `HEIGHT_UNKNOWN` for a footprint without height, or `MEASURED` for a complete fit. A `MeasureAnythingCuboid` contains base center, length axis, length, width and optional height. Results have no tracking or temporal aggregation.
+
+Input frame failures propagate as failed measurement frames. Computation or invalid-geometry errors fail the whole frame; an empty successful input produces an empty successful output. Frame timestamps, sequence, source timing and algorithm identity are retained. These messages contain Python values for one host runtime; XLink and RemoteConnection do not serialize their nested fields.
+
+{% alert status="info" title="Example" %}
+With an existing `MeasureAnythingDetector` node:
+
+```text
+from depthai_nodes.node import MeasureAnythingDimensioner
+
+dimensioner = pipeline.create(MeasureAnythingDimensioner).build(detector.out)
+results = dimensioner.out.createOutputQueue()
+```
+{% /alert %}
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_dimensioner.measure_anything_dimensioner" scroll-to="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner-__init__" %}`__init__`{% /link %} |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_dimensioner.measure_anything_dimensioner" scroll-to="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner-build" %}`build`{% /link %} | Connect a `MeasureAnythingDetections` output and bind the frozen measurement. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_dimensioner.measure_anything_dimensioner" scroll-to="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner-process" %}`process`{% /link %} | Measure a batch without extracting or copying its detection point arrays. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner-__init__" %}
+
+```python
+def __init__()
+```
+
+
+
+#### {% badge kind="function" %}method{% /badge %} `build` {% id="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner-build" %}
+
+```python
+def build(detections: dai.Node.Output) -> MeasureAnythingDimensioner
+```
+
+Connect a `MeasureAnythingDetections` output and bind the frozen measurement.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `detections` | `dai.Node.Output` | Same-host output of `MeasureAnythingDetector`. | _required_ |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `MeasureAnythingDimensioner` | This configured node. |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | If already built. |
+| `ImportError` | If the measure-anything extra dependencies are missing. |
+
+#### {% badge kind="function" %}method{% /badge %} `process` {% id="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner-process" %}
+
+```python
+def process(detections: dai.Buffer)
+```
+
+Measure a batch without extracting or copying its detection point arrays.

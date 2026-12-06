@@ -169,6 +169,7 @@ check_cpp() {
     log "Configuring depthai-core ($target) in $build (dependencies and headers only, no build)"
     cmake -S "$src" -B "$build" "${generator[@]}" \
       -D CMAKE_BUILD_TYPE=Release \
+      -D DEPTHAI_DEVICE_RVC4_FWP_CONFIGURE=OFF \
       -D CMAKE_EXPORT_COMPILE_COMMANDS=ON 2>&1 | tee "$build.configure.log" \
       || die "configure failed, full log: $build.configure.log"
   fi

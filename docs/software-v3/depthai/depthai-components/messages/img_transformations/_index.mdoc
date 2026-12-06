@@ -101,7 +101,7 @@ previewPoint = previewTransformation.transformPoint(sensorPoint)  # sensor pixel
 `transformRect()` and `invTransformRect()` do the same for a `RotatedRect`.
 
 {% alert status="info" title="Turned boxes" %}
-A box mapped through a rotation stays a `RotatedRect`, and its width and height can swap. A non-uniform scale or a shear turns a rectangle into a parallelogram, and the result is the smallest rectangle around it. Normalized boxes need care when the image is not square.
+A box mapped through a rotation stays a `RotatedRect`, and its width and height can swap. A non-uniform scale or a shear turns a rectangle into a parallelogram, and the result is the smallest rectangle around it. Normalized boxes need care when the image is not square. See {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
 {% /alert %}
 
 ## Moving points and boxes between cameras
@@ -168,7 +168,7 @@ with dai.Pipeline() as pipeline:
             break
 ```
 
-The two queues are not synchronized, so a box can lag one frame behind the image. The Align node below pairs the messages for you.
+The two queues are not synchronized, so a box can lag one frame behind the image. Two outputs of one camera have the same sequence number for the same capture, so match the detections with the preview frames by `getSequenceNum()`.
 
 {% table %}
 - Message
@@ -192,7 +192,7 @@ The two queues are not synchronized, so a box can lag one frame behind the image
 
 ### In the pipeline, with the Align node
 
-The {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node does the same inside the pipeline. It takes the message to move on `input` and any message with the target transformation on `inputAlignTo`, and sends the moved message on `outputAligned`. It works for `ImgFrame` and for all the messages above except `PointCloudData`, which it rejects. Unlike `transformTo()`, it also resamples segmentation masks, including the masks attached to detections.
+The {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node does the same inside the pipeline. It takes the message to align on `input` and any message with the target transformation on `inputAlignTo`, and sends the aligned message on `outputAligned`. It works for `ImgFrame` and for all the messages above except `PointCloudData`, which it rejects. Unlike `transformTo()`, it also resamples images and segmentation masks, including the masks attached to detections. The {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} page explains how it aligns depth, which messages it pairs, and how to align your own message types.
 
 {% img src="software/depthai/img-transformations/align-pipeline.webp" /%}
 

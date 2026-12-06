@@ -1,7 +1,7 @@
 ---
 title = "Multi-Device Pipelines"
 description = "Run one DepthAI pipeline across several OAK devices: add devices, link nodes across them, synchronize their frames, handle device loss and express all cameras in one coordinate system."
-tags=['rvc4']
+tags=['rvc2', 'rvc4']
 ---
 
 # Multi-Device Pipelines
@@ -13,7 +13,7 @@ A single {% link href="article://software-v3.depthai.depthai-components.pipeline
 Two devices in one pipeline. The `Camera` nodes run on their devices, the {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} node runs on the host and groups the frames of both devices into one `MessageGroup`.
 
 {% alert %}
-Multi-device pipelines (`Pipeline.addDevice()`, device state tracking and the cross-device calibration graph) were added in DepthAI **v3.11.0** and are supported on **RVC4** devices only.
+Multi-device pipelines (`Pipeline.addDevice()`, device state tracking and the cross-device calibration graph) were added in DepthAI **v3.11.0** for **RVC4** devices. Since DepthAI **v3.12.0** they also support **RVC2** devices. All devices in one pipeline must be the same platform: a pipeline with both RVC2 and RVC4 devices is not supported.
 {% /alert %}
 
 ## How to place it
@@ -26,6 +26,7 @@ Create the pipeline without an implicit device, add the devices, and pass the de
 
 ```python
 import depthai as dai
+from datetime import timedelta
 
 with dai.Pipeline(createImplicitDevice=False) as pipeline:
     deviceA = pipeline.addDevice("192.168.1.11")  # device ID, IP address or name
@@ -36,6 +37,7 @@ with dai.Pipeline(createImplicitDevice=False) as pipeline:
 
     sync = pipeline.create(dai.node.Sync)
     sync.setRunOnHost(True)  # group the frames on the host
+    sync.setSyncThreshold(timedelta(milliseconds=20))
     cameraA.requestOutput((640, 400)).link(sync.inputs["A"])
     cameraB.requestOutput((640, 400)).link(sync.inputs["B"])
     queue = sync.out.createOutputQueue()
@@ -61,6 +63,7 @@ auto cameraB = pipeline.create<dai::node::Camera>(deviceB)->build(dai::CameraBoa
 
 auto sync = pipeline.create<dai::node::Sync>();
 sync->setRunOnHost(true);  // group the frames on the host
+sync->setSyncThreshold(std::chrono::milliseconds(20));
 cameraA->requestOutput(std::make_pair(640, 400))->link(sync->inputs["A"]);
 cameraB->requestOutput(std::make_pair(640, 400))->link(sync->inputs["B"]);
 auto queue = sync->out.createOutputQueue();
@@ -92,7 +95,7 @@ A device also joins the pipeline implicitly when it is first passed to `create()
 - Description
 ---
 - `addDevice(idOrIpOrName)`, `addDevice(deviceInfo)`, `addDevice(device)`
-- Add a device to the pipeline and return its `Device` object. Adding the same device again is a no-op.
+- Add a device to the pipeline and return its `Device` object. Adding the same `Device` object again is a no-op.
 ---
 - `create(NodeType, device, ...)`
 - Create a device node on the given device. Only device nodes accept a device; a host node is created without one.
@@ -141,12 +144,14 @@ Every device captures on its own clock, so grouping frames of several devices ne
 - Exposure start, through a wire between the devices. One device strobes, the others lock to it.
 - 1 ms
 ---
-- {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}**PTP**{% /link %} (Ethernet)
+- {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}**PTP**{% /link %} (Ethernet, RVC4)
 - Exposure, through a shared network clock. Enable `TIME_PTP` frame sync on every camera and let the `Sync` node compare the `SYSTEM` timestamps, which the PTP clock aligns.
 - 1 ms
 {% /table %}
 
 In all three cases the grouping itself is done by a {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} node running on the host, as in the example above. The node emits a `MessageGroup` only when the spread of the timestamps in the group is within `setSyncThreshold()`.
+
+The PTP example below is for RVC4 devices only. It enables `TIME_PTP` frame sync on every device in the pipeline.
 
 ```python
 sync = pipeline.create(dai.node.Sync)
@@ -187,17 +192,17 @@ While a device is being reconnected its streams go quiet and the rest of the pip
 
 ```python
 pipeline.setStopOnDeviceLoss(False)  # default: keep running without the lost device
-pipeline.setDeviceStateCallback(lambda device, state: print(device.getDeviceId(), state))
+pipeline.setDeviceStateCallback(lambda device, state: print(device.getDeviceInfo().getDeviceId(), state))
 
 pipeline.start()
 while pipeline.isRunning():
     try:
-        frame = queue.get()
+        frame = queue.get(timedelta(seconds=1))
     except dai.MessageQueue.QueueException:
         break  # the pipeline stopped itself after a device loss
     for device in pipeline.getDevices():
         if pipeline.getDeviceState(device) != dai.DeviceState.RUNNING:
-            print(device.getDeviceId(), "is offline")
+            print(device.getDeviceInfo().getDeviceId(), "is offline")
 ```
 
 ## Common coordinate system
@@ -228,7 +233,7 @@ With the graph set, every device of the graph rebases the extrinsics of the fram
 
 ## Examples
 
-- [Multi-device frame sync](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/multi_device_frame_sync.py) - `CAM_A` of every device grouped by a host `Sync` node, with host, FSYNC or PTP synchronization selectable on the command line.
+- [Multi-device frame sync](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/multi_device_frame_sync.py) - For RVC4 devices: `CAM_A` of every device grouped by a host `Sync` node, with host, FSYNC or PTP synchronization selectable on the command line.
 - [Multi-device camera sync](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/multi_device_cam_sync.py) - The minimal two-device pipeline with existing `Device` objects.
 - [Multi-device stream](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/multi_device_stream.py) - A custom host node composing a mosaic of all devices, labelling offline devices and optionally stopping on device loss.
 - [Device-to-device relay](https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDevice/device_to_device_relay.py) - A `Camera` on one device linked to an `ImageManip` on another.

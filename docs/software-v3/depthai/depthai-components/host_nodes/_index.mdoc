@@ -7,19 +7,19 @@ description = "Host nodes are custom nodes, introduced in DepthAI V3 that run on
 
 Host nodes are custom nodes, introduced in DepthAI V3 that run on the host machine and interact with the DepthAI pipeline. They can be used to perform various tasks such as data processing, synchronization, and displaying. Host nodes are implemented using the `HostNode` and `ThreadedHostNode` classes, which provide a framework for creating custom host-side logic within the pipeline.
 
-DepthAI comes with several predefined host nodes, such as {% link href="article://software-v3.depthai.depthai-components.host_nodes.basalt_vio" %}`BasaltVIO`{% /link %}, {% link href="article://software-v3.depthai.depthai-components.host_nodes.rtabmap_slam" %}`RTABMapSLAM`{% /link %}, and {% link href="article://software-v3.depthai.depthai-components.host_nodes.record_video" %}`Record`{% /link %}/ {% link href="article://software-v3.depthai.depthai-components.host_nodes.replay_video" %}`Replay`{% /link %}. These nodes offer powerful out-of-the-box functionality. However, one of the most exciting aspects of host nodes is the ability for developers to create their own custom nodes. These custom nodes can be designed to capture frames, manipulate data, decode neural network outputs, and more.
+DepthAI comes with several predefined host nodes, such as {% link href="article://software-v3.depthai.examples.vslam.basalt_vio" %}`BasaltVIO`{% /link %}, {% link href="article://software-v3.depthai.examples.vslam.basalt_vio_rtab" %}`RTABMapSLAM`{% /link %}, and {% link href="article://software-v3.depthai.depthai-components.host_nodes.record_video" %}`Record`{% /link %}/ {% link href="article://software-v3.depthai.depthai-components.host_nodes.replay_video" %}`Replay`{% /link %}. These nodes offer powerful out-of-the-box functionality. However, one of the most exciting aspects of host nodes is the ability for developers to create their own custom nodes. These custom nodes can be designed to capture frames, manipulate data, decode neural network outputs, and more.
 
 Moreover, developers can package their custom host nodes as Python packages and distribute them via `pip`. This makes it easier to share and reuse custom nodes across different projects and among the community. For example, a custom node like {% link href="https://github.com/geaxgx/depthai_hand_tracker" %}geaxgx's hand tracker{% /link %} could be packaged and published to PyPI, allowing others to easily install and integrate it into their DepthAI pipelines with a simple `pip install`.
 
 
 ## Running on host
 
-- **on RVC2 devices (OAK-D, OAK-1)** - the host is the device connected to the DepthAI device via USB. This means that the host nodes will run on the device connected to the DepthAI device (usually a PC).
-- **on RVC4 devices (OAK4-S, OAK4-D)** - host side depends on the mode the device is running in. In **peripheral mode**, the host is the device connected to the DepthAI device via USB - the same as RVC2 devices. In **standalone mode**, the OAK4 device itself is the host (running Linux) and the host nodes run on the device CPU (see image below).
+- **on RVC2 devices (OAK-D, OAK-1)** - the host is the device connected to the DepthAI device via USB or Ethernet. This means that the host nodes will run on the device connected to the DepthAI device (usually a PC).
+- **on RVC4 devices (OAK4-S, OAK4-D)** - host side depends on the mode the device is running in. In **peripheral mode**, the host is the device connected to the DepthAI device via USB or Ethernet - the same as RVC2 devices. In **standalone mode**, the OAK4 device itself is the host (running Linux) and the host nodes run on the device CPU (see image below).
 
 {% img src="software/depthai/nodes/host_nodes_device_nodes.excalidraw.png" alt="Host and device nodes on OAK and OAK 4 diagram" /%}
 
-For more info, check out {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" %}Standalone vs peripheral mode{% /link %} article.
+For more info, check out {% link href="article://software-v3.depthai.tutorials.rvc2-to-rvc4" %}Standalone vs peripheral mode{% /link %} article.
 
 {% large-card title="Types of host nodes" text="There are two different types of host nodes."  %}
 
@@ -38,7 +38,7 @@ For more info, check out {% link href="article://hardware.platform.deploy.oak4-d
 To create a custom threaded host node, you need to derive a new class from `ThreadedHostNode` and implement the following methods:
 
 - `__init__`: Constructor method to initialize the node. This is where you can create input and output queues.
-- The `run()` method is the main execution loop of the node, where the custom logic is implemented.
+- The `run()` method is the main execution loop of the node, where the custom logic is implemented. An exception that is not caught in `run()` stops the node and the pipeline. To log the error or clean up first, catch it in `run()` and call `self.stopPipeline()`.
 
 - The `onStart()` and `onStop()` methods are called when the node starts and stops, respectively. The methods are optional and can be used to perform any initialization or cleanup tasks.
 
@@ -54,8 +54,9 @@ class HostCamera(dai.node.ThreadedHostNode):
     def run(self): # The main execution loop of the node
         cap = cv2.VideoCapture(0) # Create a VideoCapture object for the host camera
         if not cap.isOpened():
-            p.stop()
-            raise RuntimeError("Error: Couldn't open host camera")
+            self.error("Couldn't open host camera") # Log the failure
+            self.stopPipeline() # Stop the whole pipeline instead of raising an exception
+            return
         while self.isRunning(): # Loop until the node is stopped
             ret, frame = cap.read() # Read the frame from the camera
             if not ret:
@@ -81,7 +82,10 @@ with dai.Pipeline() as p:
 
     p.start() # Start the pipeline, which will also start the host camera, implicitly running the `onStart()`, as well as the `run()` method
     while p.isRunning():
-        image : dai.ImgFrame = camQueue.get() # Get the frame from the output queue
+        try:
+            image : dai.ImgFrame = camQueue.get() # Get the frame from the output queue
+        except dai.MessageQueue.QueueException:
+            break # The pipeline stopped and closed the queue
         cv2.imshow("HostCamera", image.getCvFrame())
         key = cv2.waitKey(1)
         if key == ord('q'):
@@ -136,8 +140,8 @@ With the custom nodes defined, they can be added to the pipeline and linked toge
 
 ```python
 with dai.Pipeline() as p:
-    source = TestSource() # Create an instance of the source node
-    sink = TestSink() # Create an instance of the sink node
+    source = p.create(TestSource) # Create an instance of the source node
+    sink = p.create(TestSink) # Create an instance of the sink node
     source.output.link(sink.input) # Link the output of the source node to the input of the sink node
     p.start()
     while p.isRunning():
@@ -170,7 +174,7 @@ class HostDisplay(dai.node.HostNode):
     def build(self, frameOutput: dai.Node.Output):
         self.link_args(frameOutput) # Has to match the inputs to the `process` method
 
-        # This sends all the processing to the pipeline where it's executed by the `pipeline.runTasks()` or implicitly by `pipeline.run()` method.
+        # This sends all the processing to the pipeline where it's executed by the `pipeline.processTasks()` or implicitly by `pipeline.run()` method.
         # It's needed as the GUI window needs to be updated in the main thread, and the `process` method is by default called in a separate thread.
         self.sendProcessingToPipeline(True)
         return self
@@ -217,7 +221,7 @@ class HostDisplay(dai.node.HostNode):
         rgb_frame, mono_frame = args # Unpack the input frames from the pipeline. In this case we expect two frames - RGB and mono
         self.link_args(rgb_frame, mono_frame) # Has to match the inputs to the `process` method
 
-        # This sends all the processing to the pipeline where it's executed by the `pipeline.runTasks()` or implicitly by `pipeline.run()` method.
+        # This sends all the processing to the pipeline where it's executed by the `pipeline.processTasks()` or implicitly by `pipeline.run()` method.
         # It's needed as the GUI window needs to be updated in the main thread, and the `process` method is by default called in a separate thread.
         self.sendProcessingToPipeline(True)
         return self
@@ -248,7 +252,7 @@ with p:
 
 ### Additional methods
 
-- `runSyncingOnDevice()` - This method can be used to run the `process` method on the device instead of the host. By default, the `process` method is executed on the host.
+- `runSyncingOnDevice()` - This method can be used to run the syncing of the inputs on the device instead of the host. By default, the syncing runs on the host. The `process` method always runs on the host.
 - `sendProcessingToPipeline()` - This method can be used to send the processing to the pipeline. By default, the `process` method is executed in a separate thread. This is mandatory when the processing involves a GUI (like displaying frames using OpenCV) since GUI operations must be done in the main thread.
 
 {% partial file="software/footer-short" /%}
