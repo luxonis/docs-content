@@ -69,7 +69,7 @@ The head in the NN Archive must use the `YOLO`, `YOLOExtendedParser`, `SSD` or `
 - `subtype`
 - Notes
 ---
-- YOLOv6 (R1)
+- YOLOv6 R1
 - `yolov6`, `yolov6r1`
 - Anchor-free.
 ---
@@ -122,6 +122,8 @@ yoloHeads = [h for h in heads if h.parser in ("YOLO", "YOLOExtendedParser")]
 parser = pipeline.create(dai.node.DetectionParser).build(nn.out, yoloHeads[0])
 ```
 
+On a parser that is already built, call `setNNArchiveHead()` with the head instead, as the `info` log suggests. It replaces the head that `build()` selected.
+
 ### Without an NN Archive
 
 A model without an NN Archive, for example a blob from DepthAI v2, carries no layout. Link the model output to the parser and set the layout yourself:
@@ -141,7 +143,7 @@ parser.setIouThreshold(0.5)
 With the yolov6-nano model, these settings give the same labels, confidences and bounding boxes as `build()` with its NN Archive. `labelName` stays empty unless you pass the class names to `setClasses()`. For anchor-based models, pass `setAnchors()` one list of `[width, height]` anchors per output. Don't use the flat anchor list or `setAnchorMasks()` from DepthAI v2. The parser on the host ignores them. For segmentation masks, call `setDecodeSegmentation(True)`. For keypoints, call `setNumKeypoints()`, and `setKeypointEdges()` for the skeleton.
 
 {% alert status="warning" title="Without an NN Archive, the settings start at 0" %}
-The coordinate size and both thresholds are 0 until you set them. With a coordinate size of 0, the parser can't decode a YOLO model. On the host, it returns no detections. On an RVC2 device, it sends wrong detections once and then stops. With an IoU threshold of 0, non-maximum suppression keeps at most one detection per image. Call `setCoordinateSize(4)`, `setConfidenceThreshold()` and `setIouThreshold()`, as in the code above. If the head of an NN Archive has no thresholds, set them after `build()`.
+The coordinate size and both thresholds are 0 until you set them. With a coordinate size of 0, the parser can't decode a YOLO model. On the host, it returns no detections. On an RVC2 device, the output is wrong. With an IoU threshold of 0, non-maximum suppression keeps at most one detection per image. Call `setCoordinateSize(4)`, `setConfidenceThreshold()` and `setIouThreshold()`, as in the code above. If the head of an NN Archive has no thresholds, set them after `build()`.
 {% /alert %}
 
 ## Runtime thresholds

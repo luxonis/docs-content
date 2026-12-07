@@ -5,7 +5,7 @@ description = "ImgDetections tells you what a detection model found and where, s
 
 # ImgDetections
 
-A detection model doesn't see your preview. The camera crops and scales a small image for it, for example 512 × 512 px. For each object in that image, the model reports a label, a bounding box and a confidence. Drawn on a 1920 × 1080 preview as they are, the bounding boxes miss the objects.
+A detection model doesn't see your preview. The camera crops and scales a small image for it, for example 512 × 512 px. For each object in that image, the model reports a label, a bounding box and a confidence. If you draw these bounding boxes on a 1920 × 1080 preview without converting them, they miss the objects.
 
 {% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} and {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %} put this report in an `ImgDetections` message, one per inference. Read the message as **a report about the NN input**, the image the model saw. Every bounding box, keypoint and mask pixel refers to the NN input. The message also carries the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} of the NN input, so DepthAI can map each detection to any other image.
 
@@ -191,7 +191,7 @@ if mask is not None:
     detections.setCvSegmentationMask(lut[mask])
 ```
 
-Inside the pipeline, the `dai.node.ImgDetectionsFilter` node filters detections and renumbers the mask for you.
+From DepthAI 3.12, the `dai.node.ImgDetectionsFilter` node does this for you inside the pipeline. It keeps the detections you select, for example by label or confidence, and renumbers the mask to match. The pixels of dropped detections become 255. See the [ImgDetectionsFilter example](https://github.com/luxonis/depthai-core/blob/main/examples/python/NeuralNetwork/img_detections_filter.py).
 
 ## Drawing a skeleton for each person
 
@@ -222,7 +222,7 @@ for detection in detections.detections:
 ```
 
 {% alert status="warning" title="Keypoints have no unit flag" %}
-`transformTo()` treats a keypoint as normalized only when 0 ≤ x ≤ 1 and 0 ≤ y ≤ 1. A keypoint exactly on a corner of the image counts as pixels. So a normalized keypoint outside the image, or on a corner, is mapped as if it were in pixels. DetectionParser moves a keypoint past a corner onto that corner. To draw keypoints on another image, map each one with `remapPointTo()` and `dai.Point2f(x, y, True)`, which carries the unit flag.
+`transformTo()` guesses whether a keypoint is normalized: only when both x and y are between 0 and 1, and the point is not exactly on a corner. Because DetectionParser clamps keypoints to the image, a keypoint outside the image ends up on its edge or on a corner, and a corner is mapped as if it were in pixels. To draw keypoints on another image, map each one with `remapPointTo()` and `dai.Point2f(x, y, True)`, which sets the unit explicitly.
 {% /alert %}
 
 ## Building detections in your own parser
