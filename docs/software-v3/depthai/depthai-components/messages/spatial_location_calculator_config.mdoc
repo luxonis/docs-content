@@ -1,15 +1,107 @@
 ---
 title='SpatialLocationCalculatorConfig'
-description = "This message is used to configure the SpatialLocationCalculator node."
+description = "SpatialLocationCalculatorConfig holds the regions and the settings of the SpatialLocationCalculator node."
 ---
 
 # SpatialLocationCalculatorConfig
 
+SpatialLocationCalculatorConfig holds all settings of a {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}: **a list of regions, each with its own settings, and global settings for detections and keypoints**.
 
-This message is used to configure the [SpatialLocationCalculator](article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator) node.
+Set it before the pipeline starts with `spatialCalc.initialConfig`, or send it to `spatialCalc.inputConfig` while the pipeline runs. A message on `inputConfig` replaces the whole config, including the regions.
+
+## What it stores
+
+{% table %}
+- Data
+- Read with
+- Meaning
+---
+- Regions
+- `getConfigData()`
+- A list of `SpatialLocationCalculatorConfigData`, one for each region. Set it with `setROIs()` or `addROI()`.
+---
+- Algorithm for detections
+- `getCalculationAlgorithm()`
+- `MEDIAN` by default. Used for boxes and keypoints.
+---
+- Thresholds for detections
+- `getDepthThresholds()`
+- 100 and 65535 by default. `setDepthThresholds(lower, upper)` raises an error when lower ≥ upper.
+---
+- Step for detections
+- `getStepSize()`
+- `AUTO` (−1) by default: 2 for `MEDIAN` and `MODE`, 1 for the other algorithms. 0 and values below −1 raise an error.
+---
+- Box scale factor
+- `getBoundingBoxScaleFactor()`
+- 1.0 by default. The node scales each box around its center before it reads depth. Must be above 0.
+---
+- Keypoint radius
+- `getKeypointRadius()`
+- 10 px of the depth image by default. Must be above 0.
+---
+- Keypoints on or off
+- `getCalculateSpatialKeypoints()`
+- True by default. With False, the output detections have no keypoints.
+---
+- Segmentation mask
+- `getUseSegmentation()`, `getSegmentationPassthrough()`
+- Both True by default: use the mask of the detections, and copy it to the output.
+{% /table %}
+
+Each `SpatialLocationCalculatorConfigData` describes one region:
+
+{% table %}
+- Field
+- Meaning
+---
+- `roi`
+- A `Rect`, normalized or in pixels of the depth image. Mark normalized values: `dai.Rect(x, y, w, h, True)`.
+---
+- `depthThresholds`
+- `lowerThreshold` (default 100) and `upperThreshold` (default 65535). The node uses a pixel only when lower < depth < upper.
+---
+- `calculationAlgorithm`
+- `MEDIAN` (default), `MODE`, `MIN`, `MAX` or `AVERAGE` (also `MEAN`).
+---
+- `stepSize`
+- `AUTO` (−1) by default.
+{% /table %}
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+roi = dai.SpatialLocationCalculatorConfigData()
+roi.roi = dai.Rect(0.4, 0.4, 0.2, 0.2, True)        # normalized
+roi.calculationAlgorithm = dai.SpatialLocationCalculatorAlgorithm.MIN
+
+config = dai.SpatialLocationCalculatorConfig()
+config.addROI(roi)                                  # settings of this region
+config.setDepthThresholds(200, 5000)                # detections and keypoints only
+qConfig = spatialCalc.inputConfig.createInputQueue()
+qConfig.send(config)                                # replaces the current config
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::SpatialLocationCalculatorConfigData roi;
+roi.roi = dai::Rect(0.4f, 0.4f, 0.2f, 0.2f, true);   // normalized
+roi.calculationAlgorithm = dai::SpatialLocationCalculatorAlgorithm::MIN;
+
+auto config = std::make_shared<dai::SpatialLocationCalculatorConfig>();
+config->addROI(roi);                                 // settings of this region
+config->setDepthThresholds(200, 5000);               // detections and keypoints only
+auto qConfig = spatialCalc->inputConfig.createInputQueue();
+qConfig->send(config);                               // replaces the current config
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+**The global settings do not change the regions.** A region uses only its own thresholds, algorithm and step size. The {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} page shows what each setting does, with measured values.
 
 ## Examples of functionality
-
 
 - [Spatial location calculator](article://software-v3.depthai.examples.spatial_location_calculator.spatial_location_calculator)
 
@@ -18,6 +110,5 @@ This message is used to configure the [SpatialLocationCalculator](article://soft
 {% library-context library="depthai-core" %}
 {% sdk-reference start-with="dai::SpatialLocationCalculatorConfig" /%}
 {% /library-context %}
-
 
 {% partial file="software/footer-short" /%}
