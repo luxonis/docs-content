@@ -22,15 +22,21 @@ In each cell, the first function is the one that the pin has after boot. Pins 3,
 | OAK4-S R0, R1, R2, R5, R9 | `uart-rx`, `i2c-sda`, `gpio` | `fsync` | `uart-tx`, `i2c-scl`, `gpio` | `detect`, `gpio` | `usb-c` or `connector` | `aux-1`, `aux-6`, `aux-7` |
 | OAK4-D R0, R1, R2, R7, R9 | `uart-rx`, `i2c-sda` | `fsync` | `uart-tx`, `i2c-scl` | `detect`, `gpio` | `usb-c` or `connector` | `aux-7` |
 | DEV-KIT R3, R4 | `uart-rx`, `i2c-sda` | `fsync` | `uart-tx`, `i2c-scl` | `detect`, `gpio` | `usb-c` or `connector` | `aux-7` |
+| OAK4-LITE-USB R0 | `uart-rx`, `i2c-sda` | `fsync` | `uart-tx`, `i2c-scl` | `detect`, `gpio` | `usb-c` or `connector` | `aux-7` |
+| OAK4-LITE-POE R0 | `uart-rx`, `i2c-sda` | `fsync` | `uart-tx`, `i2c-scl` | `detect`, `gpio` | `connector` only | `aux-7` |
+| OAK4-LITE-STD R1, OAK4-LITE-TOF R1 | `gpio`, `uart-rx` | `fsync`, `gpio` | `gpio`, `strobe`, `uart-tx` | `detect`, `gpio` | `usb-c` or `connector`, see the note below | `aux-1`, `aux-2`, `aux-6`, `aux-7` |
 | OAK4-FFC R0 | `uart-rx` | `fsync` | `uart-tx` | `detect`, `gpio` | `usb-c` only | `aux-7` |
 | OAK4-FFC R1 | `uart-rx`, `gpio` | `fsync` | `uart-tx`, `gpio` | `detect`, `gpio` | `usb-c` only | `aux-1`, `aux-6`, `aux-7` |
 | OAK4-FFC R2 | `gpio`, `uart-rx` | `fsync`, `gpio` | `gpio`, `strobe`, `uart-tx` | `detect`, `gpio` | `usb-c` or `connector` | `aux-1`, `aux-2`, `aux-6`, `aux-7` |
 
 These notes apply to the table and to the rest of this guide:
 
-- On OAK4-FFC R2, the camera sets the direction of each pin. `uart-rx` and `detect` are inputs, `uart-tx` and `strobe` are outputs, and `gpio` and `fsync` work in either direction. Pins 1 and 6 boot as GPIO inputs.
+- OAK 4 Lite reports the model string `OAK4-LITE-STD R1`, and OAK 4 Lite ToF reports `OAK4-LITE-TOF R1`.
+- OAK4-LITE R0 means the boards that report `OAK4-LITE-USB R0` and `OAK4-LITE-POE R0`. Their M8 pins differ from those of OAK 4 Lite and OAK 4 Lite ToF, so passages that name OAK 4 Lite or OAK 4 Lite ToF do not apply to them.
+- OAK 4 Lite and OAK 4 Lite ToF come with a USB-C port or with PoE, and both variants report the same model string and the same USB2 routes. On USB-C units, the USB2 route switches as this guide describes. On PoE units, USB2 is always on the M8 connector, whatever route `status` shows, and `oakctl device aux usb set` does not change that.
+- On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, the camera sets the direction of each pin. `uart-rx` and `detect` are inputs, `uart-tx` and `strobe` are outputs, and `gpio` and `fsync` work in either direction. Pins 1 and 6 boot as GPIO inputs.
 - On the other boards, the level shifters pick the direction by themselves.
-- No OAK4-FFC revision has I2C on the M8 connector.
+- OAK 4 Lite, OAK 4 Lite ToF and all OAK4-FFC revisions have no I2C on the M8 connector.
 
 ## Check the connector
 
@@ -180,7 +186,7 @@ A setting lasts until the next change or until the device reboots. At boot, ever
 
 `set` does not lock the pin, so a later `set` can change it again. To keep a GPIO pin as it is, hold its GPIO line with a program on the device, as {% link href="scroll-to://Keep a GPIO pin as it is" %}Keep a GPIO pin as it is{% /link %} explains.
 
-If something holds a pin that the change touches, `set` fails and names the reason. Example output on a board with GPIO on pin 2, while DepthAI uses the device:
+If something holds a pin that the change touches, `set` fails and names the reason. Example output on OAK 4 Lite ToF while DepthAI uses the device:
 
 ```text {% never-wrap=true %}
 oakctl command failed:
@@ -209,7 +215,7 @@ gpioget $(gpiofind aux-1)     # read pin 1
 These rules apply to every GPIO pin:
 
 - `gpioset` makes the pin an output, and `gpioget` makes it an input. `gpioget` therefore reads the level that comes into the pin, not the level that an earlier `gpioset` set.
-- On OAK4-FFC R2, the driver also switches the pin's level shifter to match, in a safe order.
+- On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, the driver also switches the pin's level shifter to match, in a safe order.
 - Values are levels. 1 is high and 0 is low.
 - When `gpioset` or `gpioget` exits, the pin stays `gpio` and keeps its last direction and level.
 - You can request the line only while the pin is `gpio`. Otherwise `gpioset` and `gpioget` fail with `Device or resource busy`.
@@ -251,10 +257,10 @@ While pin 7 is a GPIO, the camera does not detect accessories. `status` shows `D
 
 Pin 1 is RX and pin 6 is TX. Every board has a UART on these pins, but not every board starts with it:
 
-- OAK4-S, OAK4-D, DEV-KIT, OAK4-FFC R0 and OAK4-FFC R1 boot with the UART on pins 1 and 6.
-- OAK4-FFC R2 boots with pins 1 and 6 as GPIO inputs.
+- OAK4-S, OAK4-D, DEV-KIT, OAK4-LITE R0, OAK4-FFC R0 and OAK4-FFC R1 boot with the UART on pins 1 and 6.
+- OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2 boot with pins 1 and 6 as GPIO inputs.
 
-On OAK4-FFC R2, connect the UART to pins 1 and 6 after each boot:
+On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, connect the UART to pins 1 and 6 after each boot:
 
 ```sh
 oakctl device aux set 1 uart
@@ -272,7 +278,7 @@ picocom -b 115200 /dev/tty.usbserial-A50285BI
 
 ## Use the I2C bus
 
-OAK4-S, OAK4-D, and DEV-KIT R3 and R4 have I2C on pin 1 (SDA) and pin 6 (SCL). To connect the I2C bus to these pins, run:
+OAK4-S, OAK4-D, DEV-KIT R3 and R4, and OAK4-LITE R0 have I2C on pin 1 (SDA) and pin 6 (SCL). To connect the I2C bus to these pins, run:
 
 ```sh
 oakctl device aux set 1 i2c
@@ -286,7 +292,7 @@ i2cdetect -y -r $(basename $(ls -d /sys/bus/platform/devices/988000.i2c/i2c-*) |
 
 Then use the bus with the standard Linux I2C subsystem. For more detail, see the {% link href="article://hardware.platform.deploy.oak4-som-development-guide" %}OAK4 SOM Development Guide{% /link %}.
 
-On OAK4-D and on DEV-KIT R3 and R4, the M8 I2C bus also connects to devices on the board. Give your accessory an address outside this list: `0x0f`, `0x22`, `0x44`, `0x45`, `0x51` and `0x5d`. Address `0x0f` is in use only while the device boots. In the `i2cdetect` output, `UU` marks an address that a driver on the board uses. On OAK4-S, no devices on the board use the M8 I2C bus.
+On OAK4-D, OAK4-LITE R0, and DEV-KIT R3 and R4, the M8 I2C bus also connects to devices on the board. Give your accessory an address outside this list: `0x0f`, `0x22`, `0x44`, `0x45`, `0x51` and `0x5d`. Address `0x0f` is in use only while the device boots. In the `i2cdetect` output, `UU` marks an address that a driver on the board uses. On OAK4-S, no devices on the board use the M8 I2C bus.
 
 ## Connect a USB device
 
@@ -295,6 +301,7 @@ Pins 3 and 4 carry USB2. The camera has one USB2 connection, which goes either t
 Where USB2 can go depends on the board, as the USB2 route column of the board table shows:
 
 - On OAK4-FFC R0 and R1, USB2 cannot reach the M8 connector.
+- On `OAK4-LITE-POE R0` and on the PoE units of OAK 4 Lite and OAK 4 Lite ToF, USB2 is always on the M8 connector.
 - On every other board, USB2 switches between the USB-C port and the M8 connector.
 
 ### Automatic switching
@@ -305,7 +312,7 @@ The system service `agentconfd` watches DET. When you plug in an accessory that 
 - If it finds a USB device, USB2 stays on the M8 connector until you unplug the accessory.
 - If it finds none, as with an FSYNC cable, it routes USB2 back to the USB-C port and makes the camera a USB device again.
 
-When you unplug the accessory, agentconfd routes USB2 back to the USB-C port and makes the camera a USB device. On OAK4-FFC R0 and R1, it changes neither the route nor the USB role.
+When you unplug the accessory, agentconfd routes USB2 back to the USB-C port and makes the camera a USB device. On `OAK4-LITE-POE R0` and on the PoE units of OAK 4 Lite and OAK 4 Lite ToF, USB2 stays on the M8 connector, and only the USB role changes. On OAK4-FFC R0 and R1, agentconfd changes neither the route nor the USB role.
 
 On OAK4-S R0, R1 and R2, automatic USB2 switching to the M8 connector now works. In earlier releases, it did not work on these revisions.
 
@@ -361,23 +368,23 @@ When DepthAI picks the FSYNC master or slave role on its own, it decides from DE
 
 ### Keep pin 2 free for DepthAI
 
-While a DepthAI application uses the device, the FSYNC driver holds pin 2. `status` then shows pin 2 held by `kernel: fsync-stm`. On OAK4-FFC R2, `oakctl device aux set 2 gpio` fails with `pin 2 is busy, held by kernel: fsync-stm`, and `gpioget $(gpiofind aux-2)` fails with `Device or resource busy`. Pin 2 is free again after the application closes the device.
+While a DepthAI application uses the device, the FSYNC driver holds pin 2. `status` then shows pin 2 held by `kernel: fsync-stm`. On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, `oakctl device aux set 2 gpio` fails with `pin 2 is busy, held by kernel: fsync-stm`, and `gpioget $(gpiofind aux-2)` fails with `Device or resource busy`. Pin 2 is free again after the application closes the device.
 
 {% alert status="warning" title="A held pin 2 turns off FSYNC" %}
-If a program holds pin 2 when DepthAI starts, DepthAI turns off FSYNC for every camera on the device, including the sync between the on-board cameras. On OAK4-FFC R2, a program that holds the `aux-2` line has the same effect. DepthAI then logs that the FSYNC controller is not available, and the log does not name the program. Release pin 2 and `aux-2` before you start DepthAI.
+If a program holds pin 2 when DepthAI starts, DepthAI turns off FSYNC for every camera on the device, including the sync between the on-board cameras. On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, a program that holds the `aux-2` line has the same effect. DepthAI then logs that the FSYNC controller is not available, and the log does not name the program. Release pin 2 and `aux-2` before you start DepthAI.
 {% /alert %}
 
-On OAK4-FFC R2, `oakctl device aux set 2 gpio` alone does not keep pin 2 as a GPIO. If no program holds `aux-2`, DepthAI switches pin 2 back to `fsync` when it starts.
+On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, `oakctl device aux set 2 gpio` alone does not keep pin 2 as a GPIO. If no program holds `aux-2`, DepthAI switches pin 2 back to `fsync` when it starts.
 
 ### Strobe on pin 6
 
-On OAK4-FFC R2, pin 6 can carry a separate strobe signal:
+On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, pin 6 can carry a separate strobe signal:
 
 ```sh
 oakctl device aux set 6 strobe
 ```
 
-This command connects pin 6 to a strobe output of the STM32 microcontroller, and the pin becomes an output. DepthAI does not control this strobe output. If pins 1 and 6 are a UART, the command also makes pin 1 a GPIO. Example output, with pins 1 and 6 on the UART before the command:
+This command connects pin 6 to a strobe output of the STM32 microcontroller, and the pin becomes an output. DepthAI does not control this strobe output. If pins 1 and 6 are a UART, the command also makes pin 1 a GPIO. Example output on OAK 4 Lite ToF, with pins 1 and 6 on the UART before the command:
 
 ```text {% never-wrap=true %}
 +-----+----------+-----------+--------+-----------+
