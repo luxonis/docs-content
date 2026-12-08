@@ -364,17 +364,51 @@ On every board, pin 2 carries FSYNC from the STM32 microcontroller. Pin 2 can al
 
 To wire FSYNC between devices, see the {% link href="/hardware/products/fsync-y-adapter" %}FSYNC Y-Adapter{% /link %} page and {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}Hardware synchronization{% /link %}.
 
-When DepthAI picks the FSYNC master or slave role on its own, it decides from DET. A camera with an accessory on DET and no USB device on the M8 connector becomes the slave, and every other camera becomes the master. Automatic role selection therefore needs pin 7 on `detect`.
+When DepthAI picks the FSYNC master or slave role on its own, it decides from DET. This is the default external frame sync role, `AUTO_DETECT`. A camera with an accessory on DET and no USB device on the M8 connector becomes the slave, and every other camera becomes the master. Automatic role selection therefore needs pin 7 on `detect`. From DepthAI 3.13.0, a camera whose pin 2 is not free runs `ISOLATED` instead, as the next section explains.
 
 ### Keep pin 2 free for DepthAI
 
-While a DepthAI application uses the device, the FSYNC driver holds pin 2. `status` then shows pin 2 held by `kernel: fsync-stm`. On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, `oakctl device aux set 2 gpio` fails with `pin 2 is busy, held by kernel: fsync-stm`, and `gpioget $(gpiofind aux-2)` fails with `Device or resource busy`. Pin 2 is free again after the application closes the device.
+While a DepthAI application runs the device as FSYNC master or slave, the FSYNC driver holds pin 2. `status` then shows pin 2 held by `kernel: fsync-stm`. On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, `oakctl device aux set 2 gpio` fails with `pin 2 is busy, held by kernel: fsync-stm`, and `gpioget $(gpiofind aux-2)` fails with `Device or resource busy`. Pin 2 is free again after the application closes the device. DepthAI 3.12.2 and earlier always run the device as master or slave, so they hold pin 2 whenever an application uses the device.
 
-{% alert status="warning" title="A held pin 2 turns off FSYNC" %}
-If a program holds pin 2 when DepthAI starts, DepthAI turns off FSYNC for every camera on the device, including the sync between the on-board cameras. On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, a program that holds the `aux-2` line has the same effect. DepthAI then logs that the FSYNC controller is not available, and the log does not name the program. Release pin 2 and `aux-2` before you start DepthAI.
+{% alert status="warning" title="A held pin 2 stops FSYNC with other devices" %}
+If a program holds pin 2 when the pipeline starts, the device does not drive or follow FSYNC on pin 2. On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, a program that holds the `aux-2` line has the same effect. From DepthAI 3.13.0, the cameras on the device stay synchronized with each other. DepthAI 3.12.2 and earlier turn off FSYNC for every camera on the device, including the sync between the on-board cameras, and the log does not name the program. Release pin 2 and `aux-2` before you start DepthAI.
 {% /alert %}
 
-On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, `oakctl device aux set 2 gpio` alone does not keep pin 2 as a GPIO. If no program holds `aux-2`, DepthAI switches pin 2 back to `fsync` when it starts.
+From DepthAI 3.13.0, the result of a held pin 2 depends on the external frame sync role:
+
+- With `AUTO_DETECT`, the device runs `ISOLATED`, and `getExternalFrameSyncRole()` returns `ISOLATED`. DepthAI logs a warning that names the holder.
+- With `MASTER` or `SLAVE`, `setExternalFrameSyncRole()` returns `false` with a message that names the holder, and the pipeline start fails with the same message. Release the pin, then set the role again.
+- If the M8 connector driver has not started or failed to start, pin 2 is not free either. The warning and the message then name the driver problem instead of a holder.
+
+Example warning while the program `gpiomon` holds `aux-2`:
+
+```text
+External frame sync is off for this session: connector pin 2 (FSYNC) is in use as GPIO line aux-2 by "gpiomon". On-board camera sync stays on. Set the external frame sync role to ISOLATED to leave the FSYNC pin free without this warning.
+```
+
+On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, `oakctl device aux set 2 gpio` alone does not keep pin 2 as a GPIO. If no program holds `aux-2`, DepthAI switches pin 2 back to `fsync` when it starts the device as FSYNC master or slave.
+
+### Leave pin 2 free with the ISOLATED role
+
+From DepthAI 3.13.0, the `ISOLATED` external frame sync role keeps the cameras on the device synchronized with each other and leaves pin 2 free. The FSYNC driver does not hold pin 2, and DepthAI does not change its function. Use `ISOLATED` when the device is not part of an FSYNC chain and a program needs pin 2, for example as a GPIO on OAK 4 Lite, OAK 4 Lite ToF or OAK4-FFC R2.
+
+Set the role before the pipeline starts:
+
+```python
+import depthai as dai
+
+with dai.Pipeline() as pipeline:
+    device = pipeline.getDefaultDevice()
+    ok, reason = device.setExternalFrameSyncRole(dai.ExternalFrameSyncRole.ISOLATED)
+    if not ok:
+        raise RuntimeError(reason)
+    # Create the nodes here, then start the pipeline
+    pipeline.start()
+```
+
+While a pipeline runs, `setExternalFrameSyncRole()` returns `false` for every role and changes nothing.
+
+A device that runs `ISOLATED` sends no FSYNC signal. If a device with the `AUTO_DETECT` role is on its M8 cable, that device becomes the slave and finds no signal. Its pipeline start fails after about 20 seconds with `Slave was unable to detect or lock onto external frame sync signal. Check that the device on the other end of the cable runs as MASTER.`
 
 ### Strobe on pin 6
 
@@ -427,7 +461,8 @@ The list below leaves out the request part of each message, such as `set 1 i2c:`
 - `gpioset` or `gpioget` on `f000000.pinctrl` fails with `Device or resource busy`. The driver holds the line. Change the pin function with `oakctl device aux set`, and use the `aux-<pin>` lines for GPIO.
 - `gpiofind aux-<pin>` finds no line. The pin cannot be a GPIO on this board.
 - `GPIO.setup` in a Script node fails with `Device or resource busy`. The Script node cannot use M8 lines in this release, as the {% link href="article://software-v3.depthai.depthai-components.nodes.script" scroll-to="Script-Interfacing with GPIOs" %}Script node{% /link %} page explains. Drive M8 GPIO with libgpiod on the device instead.
-- FSYNC does not work, and DepthAI logs that the FSYNC controller is not available. A program held pin 2 or `aux-2` when DepthAI started. See {% link href="scroll-to://Keep pin 2 free for DepthAI" %}Keep pin 2 free for DepthAI{% /link %}.
+- DepthAI logs `External frame sync is off for this session`, or `setExternalFrameSyncRole()` fails with `Cannot set external frame sync role`. Pin 2 was not free when DepthAI set the role. The message names the holder or the driver problem. See {% link href="scroll-to://Keep pin 2 free for DepthAI" %}Keep pin 2 free for DepthAI{% /link %}.
+- FSYNC does not work, and DepthAI logs that the FSYNC controller is not available. With DepthAI 3.12.2 and earlier, a program held pin 2 or `aux-2` when DepthAI started. See {% link href="scroll-to://Keep pin 2 free for DepthAI" %}Keep pin 2 free for DepthAI{% /link %}. From DepthAI 3.13.0, the frame sync controller failed, and an earlier log line starts with `Failed to write info to the fsync-stm device`. With `AUTO_DETECT`, the cameras then run without frame sync until the application closes the device. `MASTER`, `SLAVE` and `ISOLATED` fail with `the frame sync controller failed earlier in this session.`
 
 ### A USB device does not work on the M8 connector
 
