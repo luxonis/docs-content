@@ -15,7 +15,7 @@ A driver in Luxonis OS controls the M8 connector. You check and change the pin f
 
 Each board offers its own set of pin functions. This table lists them by the model string of the device. To print the model string, run `cat /proc/device-tree/model` on the device. It prints a line such as `Luxonis, Inc. OAK4-D R9`. `oakctl device aux info` shows the same functions for the device that you ask.
 
-In each cell, the first function is the one that the pin has after boot. Pins 3, 4, 5 and 8 have fixed roles on every board. The USB2 route column gives the values of the `usb` switch, which {% link href="scroll-to://Connect a USB device" %}Connect a USB device{% /link %} explains.
+In each cell, the first function is the one that the pin has after boot. In the UART modes user and debug, pins 1 and 6 boot as `uart-rx` and `uart-tx` instead, as {% link href="scroll-to://Use the UART" %}Use the UART{% /link %} explains. Pins 3, 4, 5 and 8 have fixed roles on every board. The USB2 route column gives the values of the `usb` switch, which {% link href="scroll-to://Connect a USB device" %}Connect a USB device{% /link %} explains.
 
 | Model | Pin 1 | Pin 2 | Pin 6 | Pin 7 | USB2 route | GPIO lines |
 |---|---|---|---|---|---|---|
@@ -34,7 +34,7 @@ These notes apply to the table and to the rest of this guide:
 - OAK 4 Lite reports the model string `OAK4-LITE-STD R1`, and OAK 4 Lite ToF reports `OAK4-LITE-TOF R1`.
 - OAK4-LITE R0 means the boards that report `OAK4-LITE-USB R0` and `OAK4-LITE-POE R0`. Their M8 pins differ from those of OAK 4 Lite and OAK 4 Lite ToF, so passages that name OAK 4 Lite or OAK 4 Lite ToF do not apply to them.
 - OAK 4 Lite and OAK 4 Lite ToF come with a USB-C port or with PoE, and both variants report the same model string and the same USB2 routes. On USB-C units, the USB2 route switches as this guide describes. On PoE units, USB2 is always on the M8 connector, whatever route `status` shows, and `oakctl device aux usb set` does not change that.
-- On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, the camera sets the direction of each pin. `uart-rx` and `detect` are inputs, `uart-tx` and `strobe` are outputs, and `gpio` and `fsync` work in either direction. Pins 1 and 6 boot as GPIO inputs.
+- On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, the camera sets the direction of each pin. `uart-rx` and `detect` are inputs, `uart-tx` and `strobe` are outputs, and `gpio` and `fsync` work in either direction. Pins 1 and 6 boot as GPIO inputs in the default UART mode, off.
 - On the other boards, the level shifters pick the direction by themselves.
 - OAK 4 Lite, OAK 4 Lite ToF and all OAK4-FFC revisions have no I2C on the M8 connector.
 
@@ -255,26 +255,59 @@ While pin 7 is a GPIO, the camera does not detect accessories. `status` shows `D
 
 ## Use the UART
 
-Pin 1 is RX and pin 6 is TX. Every board has a UART on these pins, but not every board starts with it:
+Pin 1 is RX and pin 6 is TX. Every board has a UART on these pins. From Luxonis OS 1.50.0, a boot setting selects one of three UART modes:
 
-- OAK4-S, OAK4-D, DEV-KIT, OAK4-LITE R0, OAK4-FFC R0 and OAK4-FFC R1 boot with the UART on pins 1 and 6.
-- OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2 boot with pins 1 and 6 as GPIO inputs.
+- Off is the default. Applications on the device open the UART as `/dev/ttyHS0`. OAK4-S, OAK4-D, DEV-KIT, OAK4-LITE R0, OAK4-FFC R0 and OAK4-FFC R1 boot with the UART on pins 1 and 6. OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2 boot with pins 1 and 6 as GPIO inputs.
+- User mode puts the UART on pins 1 and 6 from boot on every board. Applications open it as `/dev/ttyHS0`.
+- Debug mode puts the Linux console on pins 1 and 6, with the boot log from UEFI on and a login prompt. Applications get no `/dev/ttyHS0`, and pins 1 and 6 are not free for GPIO.
 
-On OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2, connect the UART to pins 1 and 6 after each boot:
+In user and debug mode, `oakctl device aux info` shows `uart-rx` and `uart-tx` as the defaults of pins 1 and 6. On OAK4-S, OAK4-D, DEV-KIT, OAK4-LITE R0, OAK4-FFC R0 and OAK4-FFC R1, the UART is wired to pins 1 and 6, so off and user mode behave the same.
+
+### Choose the UART mode
+
+Set the mode with `lux-boot-config` in a shell on the device, then reboot the device. The new mode applies from the next boot. To open a shell, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Connect to the camera through SSH or ADB" %}Connect to the camera through SSH or ADB{% /link %}.
+
+To select off mode, run:
+
+```bash
+lux-boot-config set uart_enabled=false uart_user=false
+```
+
+To select user mode, run:
+
+```bash
+lux-boot-config set uart_enabled=false uart_user=true
+```
+
+To select debug mode, run:
+
+```bash
+lux-boot-config set uart_enabled=true uart_user=false
+```
+
+The device keeps the mode across reboots until you change it. To check the stored mode, run `lux-boot-config read`. It prints all boot settings as JSON, including `uart_enabled` and `uart_user`. If `uart_enabled` is `true`, the mode is debug, whatever the value of `uart_user`.
+
+### Connect the UART in off mode
+
+In off mode, OAK 4 Lite, OAK 4 Lite ToF and OAK4-FFC R2 boot with pins 1 and 6 as GPIO inputs. Connect the UART to pins 1 and 6 after each boot:
 
 ```bash
 oakctl device aux set 1 uart
 ```
 
-The setting lasts until the next reboot. On the other boards, run the same command to return pins 1 and 6 to the UART after you used them for something else.
+The setting lasts until the next reboot. User mode does not need this command. On every board, run the same command to return pins 1 and 6 to the UART after you used them for something else.
 
-Applications on the device open the UART as `/dev/ttyHS0`. The UART supports baud rates of 9600, 19200, 38400, 57600 and 115200, and parity none, even or odd. It does not support software flow control (XON/XOFF).
+### Open the UART
+
+In off and user mode, applications on the device open the UART as `/dev/ttyHS0`. The UART supports baud rates of 9600, 19200, 38400, 57600 and 115200, and parity none, even or odd. It does not support software flow control (XON/XOFF).
 
 To open the UART from your computer through a USB serial adapter, use a terminal program such as `picocom` or `screen`. Replace the device name with the one of your adapter:
 
 ```bash
 picocom -b 115200 /dev/tty.usbserial-A50285BI
 ```
+
+In debug mode, the same command opens the Linux console, which runs at 115200 baud.
 
 ## Use the I2C bus
 
@@ -460,6 +493,7 @@ The list below leaves out the request part of each message, such as `set 1 i2c:`
 - `gpioset` or `gpioget` on an `aux-<pin>` line fails with `Device or resource busy`. Set the pin to `gpio` first. If it is already `gpio`, another program holds the line.
 - `gpioset` or `gpioget` on `f000000.pinctrl` fails with `Device or resource busy`. The driver holds the line. Change the pin function with `oakctl device aux set`, and use the `aux-<pin>` lines for GPIO.
 - `gpiofind aux-<pin>` finds no line. The pin cannot be a GPIO on this board.
+- `/dev/ttyHS0` does not exist. The UART mode is debug, and the Linux console uses the UART. Select user or off mode and reboot, as {% link href="scroll-to://Choose the UART mode" %}Choose the UART mode{% /link %} explains.
 - `GPIO.setup` in a Script node fails with `Device or resource busy`. The Script node cannot use M8 lines in this release, as the {% link href="article://software-v3.depthai.depthai-components.nodes.script" scroll-to="Interfacing with GPIOs" %}Script node{% /link %} page explains. Drive M8 GPIO with libgpiod on the device instead.
 - DepthAI logs `External frame sync is off for this session`, or `setExternalFrameSyncRole()` fails with `Cannot set external frame sync role`. Pin 2 was not free when DepthAI set the role. The message names the holder or the driver problem. See {% link href="scroll-to://Keep pin 2 free for DepthAI" %}Keep pin 2 free for DepthAI{% /link %}.
 - FSYNC does not work, and DepthAI logs that the FSYNC controller is not available. With DepthAI 3.12.2 and earlier, a program held pin 2 or `aux-2` when DepthAI started. See {% link href="scroll-to://Keep pin 2 free for DepthAI" %}Keep pin 2 free for DepthAI{% /link %}. From DepthAI 3.13.0, the frame sync controller failed, and an earlier log line starts with `Failed to write info to the fsync-stm device`. With `AUTO_DETECT`, the cameras then run without frame sync until the application closes the device. `MASTER`, `SLAVE` and `ISOLATED` fail with `the frame sync controller failed earlier in this session.`
