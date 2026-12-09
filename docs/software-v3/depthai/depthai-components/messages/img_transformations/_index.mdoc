@@ -1,0 +1,295 @@
+---
+title='ImgTransformations'
+description = "ImgTransformations describe the virtual camera that produced an image, so points, boxes and whole messages can be moved between frames and cameras."
+---
+
+# ImgTransformations
+
+The image you receive from a DepthAI pipeline is rarely what the sensor captured. The camera crops it to the aspect ratio you asked for and scales it down. An {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %} may turn it, crop a square out of it and shrink it again, so that it fits the input of a neural network. Each step changes where every object appears in the image.
+
+An `ImgTransformation` records all of these steps, together with the calibrated lens and the position of the camera on the device. With this information, the image behaves **as if a camera had taken it directly**: a camera with its own resolution, its own field of view and its own orientation, but with the real lens and at the real position. We call this imaginary camera the **virtual camera** of the image.
+
+{% img src="software/depthai/img-transformations/virtual-camera.webp" /%}
+
+The `ImgTransformation` is not a separate message. It is attached to every frame, and nodes that compute results from a frame (detections, tracklets, AprilTags and others) copy it to their output. Nodes that change an image update it, so you never have to rebuild the geometry from node settings.
+
+Because every result knows the virtual camera it was computed in, DepthAI can answer the question *"where is this in another image?"* for you. With it you can:
+
+- **Move points and boxes between images of one camera**, for example draw boxes found in a 512 × 512 NN input on a 1920 × 1080 preview.
+- **Move them between cameras**, for example from a mono camera to the color camera, with or without depth.
+- **Move whole messages**, such as detections, tracklets and AprilTags, with `transformTo()` or the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node.
+- **Read the intrinsics, distortion and field of view** of the image you received, not those of the full sensor.
+<!-- TODO: uncomment when depthai-core PR #2134 (setAutoFocusRegion/setAutoExposureRegion with an ImgTransformation) is in a release.
+- **Map a box back to the sensor**, for example to focus and meter exposure on what the user selects in a preview.
+-->
+
+## What a transformation stores
+
+{% table %}
+- Data
+- Read with
+- Meaning
+---
+- Size
+- `getSize()`, `getSourceSize()`
+- Size of this image and of the source image, usually the full sensor.
+---
+- 2D transformation
+- `getMatrix()`, `getMatrixInv()`
+- The 3 × 3 matrix that maps source pixels to pixels of this image. It combines all crops, scales, rotations, flips and padding.
+---
+- Intrinsics
+- `getSourceIntrinsicMatrix()`, `getIntrinsicMatrix()`
+- The calibrated intrinsics of the source, and the intrinsics of this image, which include the 2D transformation.
+---
+- Distortion
+- `getDistortionModel()`, `getDistortionCoefficients()`
+- Lens model and coefficients of the source. They stay valid after crops and scales.
+---
+- Extrinsics
+- `getExtrinsics()`
+- Rotation and translation to the reference camera, identified by `toCameraSocket` and `toDeviceId`.
+---
+- Field of view
+- `getHFov()`, `getVFov()`, `getDFov()`
+- Field of view of this image in degrees. Pass `True` for the field of view of the source.
+{% /table %}
+
+```python
+transformation = frame.getTransformation()
+width, height = transformation.getSize()              # size of this image
+srcWidth, srcHeight = transformation.getSourceSize()  # size of the source (sensor) image
+K = transformation.getIntrinsicMatrix()               # intrinsics of this image
+hfov = transformation.getHFov()                       # horizontal FOV in degrees
+model = transformation.getDistortionModel()
+coefficients = transformation.getDistortionCoefficients()
+extrinsics = transformation.getExtrinsics()           # toCameraSocket, toDeviceId
+```
+
+`getIntrinsicMatrix()` returns the intrinsics of the virtual camera, so you can pass them to OpenCV functions such as `solvePnP()` together with pixels of the image you hold. In the figure above, the virtual camera sees only 43.5° of the 67.4° that the sensor sees. For a turned image, the matrix is not upper-triangular: it contains the rotation as well.
+
+## Moving points and boxes within one camera
+
+A common pipeline runs a neural network on a small, square image and shows a large preview to the user. The network reports boxes in its own input image, so a box drawn on the preview at the same coordinates would land in the wrong place.
+
+All images of one camera share the same source: the sensor. DepthAI maps a point from one image back to the sensor with the first transformation, and from the sensor to the other image with the second. You only pass both transformations:
+
+{% img src="software/depthai/img-transformations/frame-chain.webp" /%}
+
+In the figure, the NN input is a turned square cropped out of the preview. The network finds the person and reports an axis-aligned box. Mapped to the preview and to the sensor, the same box is turned by −20°, exactly like the image, and it still encloses the person. The person's head is mapped as a single point.
+
+```python
+nnTransformation = detections.getTransformation()
+previewTransformation = previewFrame.getTransformation()
+
+for detection in detections.detections:
+    box = nnTransformation.remapRectTo(previewTransformation, detection.getBoundingBox())
+
+head = nnTransformation.remapPointTo(previewTransformation, dai.Point2f(320, 146, False))
+```
+
+A normalized input gives a normalized output, and a pixel input gives a pixel output. `remapRectFrom()` and `remapPointFrom()` do the same in the other direction. Results are not clamped: a point outside the other image gets coordinates outside it, for example below 0.
+
+To move between an image and its own source, use the 2D transformation:
+
+```python
+point = dai.Point2f(960, 540, False)
+sensorPoint = previewTransformation.invTransformPoint(point)      # preview pixel -> sensor pixel
+previewPoint = previewTransformation.transformPoint(sensorPoint)  # sensor pixel -> preview pixel
+```
+
+`transformRect()` and `invTransformRect()` do the same for a `RotatedRect`.
+
+{% alert status="info" title="Turned boxes" %}
+A box mapped through a rotation stays a `RotatedRect`, and its width and height can swap. A non-uniform scale or a shear turns a rectangle into a parallelogram, and the result is the smallest rectangle around it. Normalized boxes need care when the image is not square. See {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" %}Boxes Across Frames{% /link %}.
+{% /alert %}
+
+## Moving points and boxes between cameras
+
+Hold a finger in front of your face and look at it with one eye, then with the other. The finger jumps sideways, while a distant building barely moves. Two cameras on one device behave the same way: they sit a few centimeters apart, so they see a near object in different directions. How far the object moves between the two images depends on how far away it is.
+
+{% img src="software/depthai/img-transformations/cross-camera-depth.webp" /%}
+
+Camera 1 sees three objects at 0.3 m, 0.5 m and 1 m on one line, all at its center pixel. Camera 2 sits 7.5 cm to the left, so it sees each object in another direction, and each lands on another pixel of its image.
+
+DepthAI offers two ways to map between cameras:
+
+- `remapPointTo()` and `remapRectTo()` don't know how far away the object is. They map it **as if it were very far away**: they undistort, apply the rotation between the cameras and distort for the target, but don't use the distance between the cameras. This is accurate for distant objects, and when the cameras are close together compared to the distance.
+- `projectPointTo()` and `projectRectTo()` take the depth of the object in millimeters. They place the pixel in 3D at that depth, apply the full extrinsics and project it into the target camera. Use them for near objects.
+
+{% img src="software/depthai/img-transformations/cross-camera-box.webp" /%}
+
+Here a person stands 0.5 m in front of camera 1. Mapped without depth, the box lands 225 px to the left of the person in camera 2. Mapped with the person's depth, it encloses the person.
+
+```python
+box = detection.getBoundingBox()
+farAway = monoTransformation.remapRectTo(rgbTransformation, box)
+atPerson = monoTransformation.projectRectTo(rgbTransformation, box, 500)  # depth in mm
+```
+
+The depth usually comes from {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %}. {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %} already carry it, and their `transformTo()` uses it for every detection. For 3D points, use `project3DPointTo()`, `remap3DPointTo()` and `getExtrinsicsTransformationMatrixTo()`.
+
+Both transformations must share a reference camera. Transformations from different devices can only be combined when a multi-device calibration gives them a common origin, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="Extrinsics in multi-device setups" %}Extrinsics in multi-device setups{% /link %}.
+
+## Moving whole messages
+
+You rarely need to map boxes one by one. Messages that carry a transformation have a `transformTo()` method. It returns a new message in the target image, with every box, keypoint and coordinate mapped, and with the target's transformation attached:
+
+{% img src="software/depthai/img-transformations/transform-to.webp" /%}
+
+This example runs a detection network on the camera and draws its detections on a 1920 × 1080 preview of the same camera:
+
+```python
+import cv2
+import depthai as dai
+import numpy as np
+
+with dai.Pipeline() as pipeline:
+    camera = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+    detectionNetwork = pipeline.create(dai.node.DetectionNetwork).build(camera, dai.NNModelDescription("yolov6-nano"))
+    previewQueue = camera.requestOutput((1920, 1080)).createOutputQueue()
+    detectionsQueue = detectionNetwork.out.createOutputQueue()
+    pipeline.start()
+
+    while pipeline.isRunning():
+        previewFrame = previewQueue.get()
+        detections = detectionsQueue.get()
+
+        # Move the detections from the NN input to the preview
+        previewDetections = detections.transformTo(previewFrame.getTransformation())
+
+        image = previewFrame.getCvFrame()
+        for detection in previewDetections.detections:
+            box = detection.getBoundingBox().denormalize(image.shape[1], image.shape[0])
+            corners = np.array([[p.x, p.y] for p in box.getPoints()], dtype=np.int32)
+            cv2.polylines(image, [corners], True, (0, 255, 0), 2)
+        cv2.imshow("preview", image)
+        if cv2.waitKey(1) == ord("q"):
+            break
+```
+
+The two queues are not synchronized, so a box can lag one frame behind the image. Two outputs of one camera have the same sequence number for the same capture, so match the detections with the preview frames by `getSequenceNum()`.
+
+{% table %}
+- Message
+- `transformTo()` maps
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}
+- Bounding boxes and keypoints. The segmentation mask is not changed.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
+- Bounding boxes and keypoints. When a detection has a depth, it is used to project the box, and the spatial coordinates move with the extrinsics.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}
+- The ROI, the source detection, the spatial coordinates and the velocity. When a tracklet has a depth, it is used to project the ROI.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.april_tags" %}AprilTags{% /link %}
+- Tag corners.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.segmentation_mask" %}SegmentationMask{% /link %}, {% link href="article://software-v3.depthai.depthai-components.messages.pointcloud_data" %}PointCloudData{% /link %}
+- Nothing: an unchanged copy is returned, with the original transformation. Align the inputs before the mask or the point cloud is created.
+{% /table %}
+
+### In the pipeline, with the Align node
+
+The {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node does the same inside the pipeline. It takes the message to align on `input` and any message with the target transformation on `inputAlignTo`, and sends the aligned message on `outputAligned`. It works for `ImgFrame` and for all the messages above except `PointCloudData`, which it rejects. Unlike `transformTo()`, it also resamples images and segmentation masks, including the masks attached to detections. The {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} page explains how it aligns depth, which messages it pairs, and how to align your own message types.
+
+{% img src="software/depthai/img-transformations/align-pipeline.webp" /%}
+
+```python
+align = pipeline.create(dai.node.Align)
+detectionNetwork.out.link(align.input)
+camera.requestOutput((1920, 1080)).link(align.inputAlignTo)
+alignedDetectionsQueue = align.outputAligned.createOutputQueue()
+```
+
+<!-- TODO: uncomment when depthai-core PR #2134 (setAutoFocusRegion/setAutoExposureRegion with an ImgTransformation) is in a release.
+
+## Setting focus and exposure from a box in an image
+
+Auto focus and auto exposure can measure a region of the image, for example a face the user selects on the preview. The camera expects this region in pixels of the full sensor. Scaling the box by the ratio of the sensor size to the preview size is not enough: the preview is cropped to 16:9 from a 4:3 sensor, so the scaled box is stretched and shifted.
+
+{% img src="software/depthai/img-transformations/focus-region.webp" /%}
+
+Pass the box, in pixels or normalized, together with the transformation of the image it was drawn on. DepthAI maps it to the sensor, widens it to whole pixels and clamps it to the sensor:
+
+```python
+with dai.Pipeline() as pipeline:
+    camera = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+    previewQueue = camera.requestOutput((1920, 1080)).createOutputQueue()
+    controlQueue = camera.inputControl.createInputQueue()
+    pipeline.start()
+
+    previewFrame = previewQueue.get()
+    face = dai.Rect(923, 210, 170, 170, False)  # pixels of the preview
+
+    control = dai.CameraControl()
+    control.setAutoFocusRegion(face, previewFrame.getTransformation())
+    control.setAutoExposureRegion(face, previewFrame.getTransformation())
+    controlQueue.send(control)
+```
+
+See the {% link href="article://software-v3.depthai.examples.camera.camera_roi_exposure_focus" %}Camera ROI exposure and focus{% /link %} example, which lets you drag the box with the mouse.
+
+-->
+
+## Keeping the transformation when you process on the host
+
+If you change an image yourself, for example crop it with OpenCV, add the same step to its transformation. Results computed from the new image then still map back to the camera:
+
+```python
+x, y, w, h = 480, 270, 960, 540
+cropped = dai.ImgFrame()
+cropped.setCvFrame(image[y:y + h, x:x + w], dai.ImgFrame.Type.BGR888i)
+
+transformation = frame.getTransformation()  # a copy
+transformation.addCrop(x, y, w, h)
+cropped.setSourceSize(*transformation.getSourceSize())
+cropped.setTransformation(transformation)
+```
+
+`addScale()`, `addRotation()`, `addFlipHorizontal()`, `addFlipVertical()`, `addPadding()` and `addTransformation()` add the other steps. `ImgFrame.validateTransformations()` checks that the image and its transformation agree on both sizes.
+
+{% alert status="warning" title="Set the source size first" %}
+`ImgFrame.setSourceSize()` replaces the frame's transformation with a new one. Call it before `setTransformation()`.
+{% /alert %}
+
+## Extrinsics in multi-device setups
+
+`Extrinsics` identifies the target reference camera using two fields:
+
+- `toCameraSocket`: the camera socket that the extrinsics transform to.
+- `toDeviceId`: the device ID of the device that the target camera socket belongs to.
+
+`toDeviceId` is automatically populated with the ID of the device that created the message, because `toCameraSocket` refers to a camera on that device.
+
+Use `toDeviceId` together with `toCameraSocket` when handling transformations across multiple devices. For example, `CAM_A` on one device and `CAM_A` on another device are different reference cameras, even though their socket names match. Remapping between transformations with different device IDs raises an error. An empty device ID, as in older recordings, matches only another empty device ID.
+
+For details on the reference camera and transformation conventions, see {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}Coordinate Systems{% /link %}. When a pipeline has a multi-device calibration graph set, the extrinsics of the frames of all calibrated devices point to the common origin instead, see {% link href="article://software-v3.depthai.depthai-components.multi-device" scroll-to="Common coordinate system" %}Multi-Device Pipelines{% /link %}.
+
+## Usage
+The following messages have an `ImgTransformations` field:
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.april_tags" %}AprilTags{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.segmentation_mask" %}SegmentationMask{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.pointcloud_data" %}PointCloudData{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_annotations" %}ImgAnnotations{% /link %}
+
+## Related examples
+
+- {% link href="article://software-v3.depthai.examples.image_manip.image_manip_remap" %}ImageManip remap{% /link %}
+- {% link href="article://software-v3.depthai.examples.object_tracker.object_tracker_remap" %}Object Tracker Remap{% /link %}
+- {% link href="article://software-v3.depthai.examples.stereo_depth.stereo_depth_remap" %}Stereo Depth Remap{% /link %}
+- {% link href="article://software-v3.depthai.examples.camera.camera_roi_exposure_focus" %}Camera ROI exposure and focus{% /link %}
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::ImgTransformation" /%}
+{% /library-context %}
+
+
+{% partial file="software/footer-short" /%}
