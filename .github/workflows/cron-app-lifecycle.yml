@@ -3,9 +3,11 @@ name: CRON - App lifecycle diagram
 
 # Regenerates the OAK app lifecycle diagram
 # (flows/software-v3.oak-apps.app-lifecycle.toml) from oak-agent main and opens
-# or updates one PR when it changed. The page text in
-# docs/software-v3/oak-apps/app-lifecycle.mdoc is written by hand and must be
-# reviewed in that PR. Same script runs locally:
+# one PR when it changed. While that PR is open, later runs add commits on top
+# of it instead of opening another one, so commits pushed to the PR by hand
+# (e.g. the page text) are kept. The open PR is found by its head branch. The
+# page text in docs/software-v3/oak-apps/app-lifecycle.mdoc is written by hand
+# and must be reviewed in that PR. Same script runs locally:
 # tools/app_lifecycle/generate.py <path-to-oak-agent>
 
 on:  # yamllint disable-line rule:truthy
@@ -45,59 +47,121 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - id: pr
+        name: Find the open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --base main --state open \
+            --json number --jq '.[0].number // empty')
+          echo "number=$pr" >> "$GITHUB_OUTPUT"
       - id: generate
         name: Regenerate diagram
+        env:
+          PR: ${{ steps.pr.outputs.number }}
         run: |
+          # The generator from main decides the layout, also for an open PR.
           python3 tools/app_lifecycle/generate.py oak-agent \
             2> "$RUNNER_TEMP/warnings.txt"
           cat "$RUNNER_TEMP/warnings.txt" >&2
+          cp "$FLOW" "$RUNNER_TEMP/flow.toml"
+          git checkout -- "$FLOW"
+          if [ -n "$PR" ]; then
+            # Compare against the open PR, so a change already proposed there
+            # is not committed again.
+            git fetch --no-tags origin "$BRANCH"
+            git switch -C "$BRANCH" FETCH_HEAD
+          else
+            git switch -C "$BRANCH"
+          fi
+          cp "$RUNNER_TEMP/flow.toml" "$FLOW"
           sha=$(git -C oak-agent rev-parse --short HEAD)
           echo "source_sha=$sha" >> "$GITHUB_OUTPUT"
           changed=true
           git diff --quiet -- "$FLOW" && changed=false
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
-      - name: Commit diagram update
+      - id: push
+        name: Commit diagram update
         if: steps.generate.outputs.changed == 'true'
         env:
+          PR: ${{ steps.pr.outputs.number }}
           SOURCE_SHA: ${{ steps.generate.outputs.source_sha }}
         run: |
           git config user.name "luxonis-docs-bot"
           git config user.email "docs-bot@luxonis.com"
-          git switch -C "$BRANCH"
           git add -- "$FLOW"
           git commit -m \
             "docs(oak-apps): regenerate app lifecycle diagram ($SOURCE_SHA)"
-          remote_sha=$(git ls-remote --heads origin "$BRANCH" \
-            | awk '{print $1}')
-          git push --force-with-lease="refs/heads/$BRANCH:$remote_sha" \
-            origin "HEAD:refs/heads/$BRANCH"
+          if [ -n "$PR" ]; then
+            # On top of the open PR: a plain push, which fails instead of
+            # overwriting if someone pushed to it during this run. The next
+            # step reports the failure on the PR.
+            pushed=true
+            git push origin "HEAD:refs/heads/$BRANCH" || pushed=false
+            echo "pushed=$pushed" >> "$GITHUB_OUTPUT"
+          else
+            # A branch left over from a closed PR is replaced.
+            remote_sha=$(git ls-remote --heads origin "$BRANCH" \
+              | awk '{print $1}')
+            git push --force-with-lease="refs/heads/$BRANCH:$remote_sha" \
+              origin "HEAD:refs/heads/$BRANCH"
+          fi
       - name: Create or update pull request
         if: steps.generate.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          PUSHED: ${{ steps.push.outputs.pushed }}
           SOURCE_SHA: ${{ steps.generate.outputs.source_sha }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
         run: |
-          title="docs(oak-apps): update app lifecycle diagram ($SOURCE_SHA)"
+          prefix="docs(oak-apps): update app lifecycle diagram"
+          title="$prefix ($SOURCE_SHA)"
+          if [ -n "$PR" ] && [ "$PUSHED" = false ]; then
+            gh pr comment "$PR" --body "$(printf '%s' \
+              "App statuses or transitions changed again in" \
+              " luxonis/oak-agent ($SOURCE_SHA), but the regenerated" \
+              " diagram could not be pushed to this PR, probably because" \
+              " someone pushed to it at the same time. Run the workflow" \
+              " again, or run tools/app_lifecycle/generate.py locally." \
+              " Details: $RUN_URL")"
+            exit 1
+          fi
+          warnings=""
+          if [ -s "$RUNNER_TEMP/warnings.txt" ]; then
+            warnings=$(printf '\nGenerator warnings:\n```\n%s\n```\n' \
+              "$(cat "$RUNNER_TEMP/warnings.txt")")
+          fi
           body="$RUNNER_TEMP/body.md"
-          cat > "$body" <<EOF
+          if [ -n "$PR" ]; then
+            # Keep the PR description, which reviewers may have edited, and
+            # report the new changes in a comment.
+            cat > "$body" <<EOF
+          App statuses or transitions changed again in luxonis/oak-agent \
+          ($SOURCE_SHA). The diagram is regenerated on top of this PR: check \
+          the page text again.
+          $warnings
+          EOF
+            # Only a title this job set is updated: one changed by hand stays.
+            current=$(gh pr view "$PR" --json title --jq .title)
+            if [[ "$current" =~ ^"$prefix ("[0-9a-f]+")"$ ]]; then
+              gh pr edit "$PR" --title "$title"
+            fi
+            gh pr comment "$PR" --body-file "$body"
+          else
+            cat > "$body" <<EOF
           App statuses or transitions changed in luxonis/oak-agent \
           ($SOURCE_SHA). This PR regenerates \`$FLOW\` with
-          \`tools/app_lifecycle/generate.py\`.
+          \`tools/app_lifecycle/generate.py\`. While it is open, later changes
+          are added on top of it.
 
           Before merging:
           - Update the tables in \`$PAGE\` to match.
           - Check the diagram renders cleanly in the preview.
+          $warnings
           EOF
-          if [ -s "$RUNNER_TEMP/warnings.txt" ]; then
-            printf '\nGenerator warnings:\n```\n' >> "$body"
-            cat "$RUNNER_TEMP/warnings.txt" >> "$body"
-            printf '```\n' >> "$body"
-          fi
-          pr=$(gh pr list --head "$BRANCH" --state open \
-            --json number --jq '.[0].number')
-          if [ -n "$pr" ]; then
-            gh pr edit "$pr" --title "$title" --body-file "$body"
-          else
             gh pr create --base main --head "$BRANCH" \
               --title "$title" --body-file "$body"
           fi
