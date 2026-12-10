@@ -64,6 +64,8 @@ jobs:
           python3 tools/app_lifecycle/generate.py oak-agent \
             2> "$RUNNER_TEMP/warnings.txt"
           cat "$RUNNER_TEMP/warnings.txt" >&2
+          python3 tools/app_lifecycle/generate.py --unguarded \
+            > "$RUNNER_TEMP/unguarded.md"
           cp "$FLOW" "$RUNNER_TEMP/flow.toml"
           git checkout -- "$FLOW"
           if [ -n "$PR" ]; then
@@ -134,6 +136,31 @@ jobs:
             warnings=$(printf '\nGenerator warnings:\n```\n%s\n```\n' \
               "$(cat "$RUNNER_TEMP/warnings.txt")")
           fi
+          # Transitions the generator cannot read from the code (no guard in
+          # `change_status`): someone has to confirm them by hand.
+          unguarded="$RUNNER_TEMP/unguarded-section.md"
+          cat > "$unguarded" <<EOF
+          ### Hand-kept transitions
+
+          These transitions have no guard in \`change_status\`, so they are \
+          listed by hand in \`UNGUARDED\` in \
+          \`tools/app_lifecycle/generate.py\` and the generator cannot tell \
+          whether they still happen. Check each one against \
+          luxonis/oak-agent ($SOURCE_SHA), and look for status changes that \
+          bypass \`change_status\` and are missing here:
+
+          $(cat "$RUNNER_TEMP/unguarded.md")
+
+          An AI coding agent with access to both repositories can do this \
+          check, for example with this prompt:
+
+          > For each transition in \`UNGUARDED\` in \
+          \`tools/app_lifecycle/generate.py\` (luxonis/docs-content), check in \
+          luxonis/oak-agent at $SOURCE_SHA whether an app status can still \
+          change that way and whether its reason is still accurate. Also find \
+          app status changes made outside the \`change_status\` guard table \
+          that are not listed. Report what to add, remove or reword.
+          EOF
           body="$RUNNER_TEMP/body.md"
           if [ -n "$PR" ]; then
             # Keep the PR description, which reviewers may have edited, and
@@ -141,8 +168,10 @@ jobs:
             cat > "$body" <<EOF
           App statuses or transitions changed again in luxonis/oak-agent \
           ($SOURCE_SHA). The diagram is regenerated on top of this PR: check \
-          the page text again.
+          the page text and the hand-kept transitions again.
           $warnings
+
+          $(cat "$unguarded")
           EOF
             # Only a title this job set is updated: one changed by hand stays.
             current=$(gh pr view "$PR" --json title --jq .title)
@@ -159,8 +188,11 @@ jobs:
 
           Before merging:
           - Update the tables in \`$PAGE\` to match.
+          - Check the hand-kept transitions below.
           - Check the diagram renders cleanly in the preview.
           $warnings
+
+          $(cat "$unguarded")
           EOF
             gh pr create --base main --head "$BRANCH" \
               --title "$title" --body-file "$body"

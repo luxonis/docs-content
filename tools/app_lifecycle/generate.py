@@ -2,8 +2,10 @@
 """Generate flows/software-v3.oak-apps.app-lifecycle.toml from the oak-agent source.
 
 Usage: tools/app_lifecycle/generate.py <path-to-oak-agent-repo> [--check]
-  (no flag)  rewrite the flow file
-  --check    do not write; exit 1 if the file is out of date (for CI)
+       tools/app_lifecycle/generate.py --unguarded
+  (no flag)    rewrite the flow file
+  --check      do not write; exit 1 if the file is out of date (for CI)
+  --unguarded  print the hand-kept transitions (UNGUARDED) as a Markdown list
 
 What comes from where
 ---------------------
@@ -97,14 +99,17 @@ CONTAINER_WIDTH = 820  # approximate article column width in px, to size config.
 
 # Transitions that `change_status` does not guard, so they are not in the table.
 # Installing, Building and Unknown are also unguarded but have no single source status.
-UNGUARDED = [
-    ("starting", "running"),  # container process is up
-    ("restarting", "running"),  # restart finished; Starting is not allowed after Restarting
-    ("deleting", "deleted"),  # files removed
-    # Set directly in `change_update_status` when an update is committed (the new
-    # container is a complete build), bypassing `change_status` altogether.
-    ("failed", "ready"),
-]
+# The code cannot tell whether these still happen, so `--unguarded` lists them
+# with the reason below for a review by hand (the CI job puts it in its PR).
+UNGUARDED = {
+    ("starting", "running"): "the container process is up",
+    ("restarting", "running"): "the restart finished (Starting is not allowed after Restarting)",
+    ("deleting", "deleted"): "the files are removed",
+    ("failed", "ready"): (
+        "an update is committed: `change_update_status` sets the status directly, "
+        "bypassing `change_status`, since the new container is a complete build"
+    ),
+}
 
 # The lifecycle a reader should follow first. Everything else (failed installs
 # and builds, recovery from Unknown or Failed, aborts while starting or
@@ -182,7 +187,7 @@ def parse(code: str):
     # Arms may be wrapped in braces (`X => { Some(&[...]) }`), hence the optional `\{`.
     for to, froms in re.findall(r"AppStatus::(\w+)\s*=>\s*\{?\s*Some\(\s*&\[(.*?)\]\s*\)", table.group(1), re.S):
         edges += [(f.lower(), to.lower()) for f in re.findall(r"AppStatus::(\w+)", froms)]
-    edges += UNGUARDED
+    edges += list(UNGUARDED)
     edges = list(dict.fromkeys(edges))  # an unguarded transition may also gain a guard
 
     known = set(statuses)
@@ -663,6 +668,10 @@ def render(statuses, edges) -> str:
 
 def main() -> int:
     args = sys.argv[1:]
+    if args == ["--unguarded"]:
+        for (src, dst), reason in UNGUARDED.items():
+            print(f"- {src.title()} -> {dst.title()}: {reason}")
+        return 0
     check = "--check" in args
     paths = [a for a in args if a != "--check"]
     if len(paths) != 1:
