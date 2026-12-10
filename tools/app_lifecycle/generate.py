@@ -74,10 +74,13 @@ SRC = "libraries/agent-state/src/entity/app.rs"
 #     the gap under Restarting, so the arrows into it do not crowd together.
 #   - Deleted is right below Deleting, leaving Deleting's right side free for
 #     the arrow from Unknown.
+#   - Failed sits under the gap between Building and Ready, so Failed -> Ready
+#     runs up almost straight and Building -> Failed enters its left side,
+#     instead of three arrows sharing Failed's top.
 LAYOUT = {
     "installing": (0, 150),
     "building": (0, 310),
-    "failed": (160, 470),
+    "failed": (200, 480),
     "ready": (240, 70),
     "starting": (520, 70),
     "running": (820, 200),
@@ -98,11 +101,14 @@ UNGUARDED = [
     ("starting", "running"),  # container process is up
     ("restarting", "running"),  # restart finished; Starting is not allowed after Restarting
     ("deleting", "deleted"),  # files removed
+    # Set directly in `change_update_status` when an update is committed (the new
+    # container is a complete build), bypassing `change_status` altogether.
+    ("failed", "ready"),
 ]
 
 # The lifecycle a reader should follow first. Everything else (failed installs
-# and builds, recovery from Unknown, aborts while starting or restarting, failed
-# stops) is drawn lighter.
+# and builds, recovery from Unknown or Failed, aborts while starting or
+# restarting, failed stops and deletes) is drawn lighter.
 MAIN = {
     ("installing", "ready"),
     ("building", "ready"),

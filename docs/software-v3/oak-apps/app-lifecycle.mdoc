@@ -9,7 +9,7 @@ Every app on a device running `oak-agent` has a **status**. It is what `oakctl a
 
 {% flow file="software-v3.oak-apps.app-lifecycle" /%}
 
-The diagram shows every transition that `oak-agent` allows. Dark arrows are the usual lifecycle. Light arrows are less common cases, such as a failed install, build or delete, an aborted start or restart, a failed stop, or recovery from **Unknown**. Statuses without an arrow between them never follow each other directly. An app can also move to **Unknown** from any state when `oak-agent` cannot tell what the container is doing.
+The diagram shows every transition that `oak-agent` allows. Dark arrows are the usual lifecycle. Light arrows are less common cases, such as a failed install, build or delete, an aborted start or restart, a failed stop, an update of a **Failed** app, or recovery from **Unknown**. Statuses without an arrow between them never follow each other directly. An app can also move to **Unknown** from any state when `oak-agent` cannot tell what the container is doing.
 
 {% gap height=8 /%}
 
@@ -27,7 +27,7 @@ The diagram shows every transition that `oak-agent` allows. Dark arrows are the 
 | Restarting | The app is being stopped and started again, because you asked, because of `restart_policy`, or because a watchdog with the `restart_app` action expired. |
 | Deleting | The app and its files are being removed. |
 | Deleted | The app is gone and disappears from the list. |
-| Failed | An install, a build or a delete did not finish. Delete the app. After a failed install or build, install or build it again. |
+| Failed | An install, a build or a delete did not finish. Delete the app. After a failed install or build, install or build it again. Committing an update also makes the app Ready. |
 | Unknown | `oak-agent` could not determine the container state, for example when a stop request failed on a container in an unexpected state, or the container is missing at startup. |
 
 {% alert status="note" title="Status and health are separate" %}
@@ -56,7 +56,7 @@ The update has its own status, shown next to the app status in `oakctl app list`
 | --- | --- |
 | Download and unpack | The new version is installed as a second container. The app status does not change. |
 | Update ready | The new version is stored. With `--manual-update` the agent waits here for `oakctl app update <APP_ID> --commit`. |
-| Commit | The new version becomes the app and the old one is kept for a rollback. The app stops and starts again on the new version. |
+| Commit | The new version becomes the app and the old one is kept for a rollback. The app stops and starts again on the new version. A **Failed** app becomes **Ready**, since the new version is complete. |
 | Rollback | `oakctl app update <APP_ID> --rollback` switches back to the kept version. |
 | Finalize | `oakctl app update <APP_ID> --finalize` deletes the kept version. |
 
