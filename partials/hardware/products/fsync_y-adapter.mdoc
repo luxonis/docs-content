@@ -36,6 +36,8 @@ Devices that have M8 auxiliary connector can be split into two groups based on w
 - {% link href="/hardware/products/oak-4-d-pro" %}OAK 4 D Pro{% /link %}
 - {% link href="/hardware/products/oak-4-s" %}OAK 4 S{% /link %}
 - {% link href="/hardware/products/oak-4-cs" %}OAK 4 CS{% /link %}
+- {% link href="/hardware/products/oak-4-lite" %}OAK 4 Lite{% /link %}
+- {% link href="/hardware/products/oak-4-lite-tof" %}OAK 4 Lite ToF{% /link %}
 {% /table-cell %}
 {% table-cell %}Support external FSYNC signal both from {% link href="scroll-to://External FSYNC Signal from Function Generator" %}from function generator{% /link %} AND {% link href="scroll-to://External FSYNC Signal from OAK Device" %}other OAK devices{% /link %}{% /table-cell %}
 {% table-cell %}5V FSYNC signal{% /table-cell %}
@@ -69,20 +71,23 @@ If you have multiple {% link href="scroll-to://Overview" %}Newer devices{% /link
 
 {% img src="hardware/devices/fsync-y-adapter/fsync_schematics.drawio.png" alt="FSYNC Y-Adapter daisy chain wiring diagram" /%}
 
-The device with no cable connected to the "IN" port (M8 female connector) automatically outputs the internal FSYNC signal and acts as the "FSYNC Master" for other devices in the chain. Devices with a cable connected to the "IN" port act as "FSYNC Slave." On {% link href="/hardware/products/oak-thermal" %}OAK Thermal{% /link %} and {% link href="/hardware/products/oak-d-tof" %}OAK-D ToF{% /link %} this works with all `depthai` versions, and on OAK4 devices it works starting with `depthai 3.4.0`. On OAK4 devices, this automatic selection needs M8 pin 7 set to `detect`, which is the default, and pin 2 free when DepthAI starts, as {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" scroll-to="OAK4 M8 Control (1.49.0 and later)-Synchronize cameras with FSYNC and strobe" %}OAK4 M8 Control{% /link %} explains.
+The device with no cable connected to the "IN" port (M8 female connector) automatically outputs the internal FSYNC signal and acts as the "FSYNC Master" for other devices in the chain. Devices with a cable connected to the "IN" port act as "FSYNC Slave." On {% link href="/hardware/products/oak-thermal" %}OAK Thermal{% /link %} and {% link href="/hardware/products/oak-d-tof" %}OAK-D ToF{% /link %} this works with all `depthai` versions, and on OAK4 devices it works starting with `depthai 3.4.0`. On OAK4 devices, this automatic selection needs M8 pin 7 set to `detect`, which is the default, and pin 2 free when DepthAI starts, as {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" scroll-to="OAK4 M8 Control (1.49.0 and later)-Synchronize cameras with FSYNC and strobe" %}OAK4 M8 Control{% /link %} explains. From `depthai 3.13.0`, an OAK4 device whose pin 2 is not free runs in the `ISOLATED` role. Its cameras stay synchronized with each other, but the device neither drives nor follows the FSYNC chain.
 
 ### Code
 
 You can find runnable {% link href="https://github.com/luxonis/depthai-core/tree/main/examples/python/MultiDevice" %}python{% /link %} and {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/cpp/Misc/MultiDevice/multi_device_frame_sync.cpp" %}C++{% /link %} code examples in our git repository. If you strip it down to the essential FSYNC setup, these are the key lines that matter most:
 
 ```python
-# Get role (MASTER / SLAVE)
+# Apply the role, then read it (MASTER, SLAVE or ISOLATED)
+ok, reason = device.setExternalFrameSyncRole(dai.ExternalFrameSyncRole.AUTO_DETECT)
+if not ok:
+    raise RuntimeError(reason)
 role = device.getExternalFrameSyncRole()
 
-# Master defines FPS, slaves follow
+# Slaves follow the master, MASTER and ISOLATED devices set their own FPS
 cam = pipeline.create(dai.node.Camera).build(
     socket,
-    sensorFps=fps if role == dai.ExternalFrameSyncRole.MASTER else None
+    sensorFps=None if role == dai.ExternalFrameSyncRole.SLAVE else fps
 )
 
 # Create Sync node (runs on host)
@@ -98,8 +103,8 @@ master_pipeline.start()
 slave_pipeline.start()
 ```
 Concepts by steps:
- - Get role → {% link href="https://docs.luxonis.com/software-v3/depthai/api/python/#depthai.DeviceBase.getExternalFrameSyncRole" %}`getExternalFrameSyncRole()`{% /link %}
- - Master sets FPS, slaves don't
+ - Apply the role with {% link href="https://docs.luxonis.com/software-v3/depthai/api/python/#depthai.DeviceBase.setExternalFrameSyncRole" %}`setExternalFrameSyncRole()`{% /link %}, then read it with {% link href="https://docs.luxonis.com/software-v3/depthai/api/python/#depthai.DeviceBase.getExternalFrameSyncRole" %}`getExternalFrameSyncRole()`{% /link %}. From `depthai 3.13.0`, a role read before any role is applied only predicts the role from the M8 connector and does not check pin 2
+ - Master and `ISOLATED` devices set FPS, slaves don't
  - Use Sync node on host PC
  - Link all camera streams into it
  - Master pipeline must start before slaves
