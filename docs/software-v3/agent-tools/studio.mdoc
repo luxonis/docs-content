@@ -1,0 +1,387 @@
+---
+title = "Luxonis Studio"
+description = "Luxonis Studio (beta) is the Luxonis desktop app for OAK cameras: set up a camera, see its live view, run apps from the App Library, and build new apps by describing them to a built-in agent."
+layout = "article"
+---
+
+# Luxonis Studio
+
+{% video src="software-v3/agent-tools/luxonis-studio-beta.webm" preload="metadata" alt="Luxonis Studio public beta: set up a camera, see what it sees, run and build apps, deploy to OAK 4, and hand off to your coding agent" /%}
+
+**Luxonis Studio** is a Luxonis desktop app for working with OAK cameras. Plug in a camera and Studio sets it up, shows you what it sees, and runs ready-made apps from the App Library. When you want something new, describe it in plain language. Studio's built-in agent writes the app, runs it on your camera, checks the output, and keeps going until it does what you asked.
+
+Think of it as having your own forward-deployed engineer who knows OAK, sitting next to your camera.
+
+{% alert status="warning" title="Public beta" %}
+This is the beta early access release of the new Luxonis software. It is free to download and use, and it works with every OAK camera. Features, labels, and project files may change between releases. Review what the agent builds before you rely on it, and tell us what breaks: see {% link href="scroll-to://Send feedback" %}Send feedback{% /link %}.
+
+Nothing is replaced during the beta. {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}, `oakctl`, and the {% link href="article://software-v3.agent-tools.agent-skills" %}Luxonis Agent Toolkit{% /link %} keep working as before.
+{% /alert %}
+
+
+## What you can do with Studio
+
+- Set up a new OAK camera over USB or the network, update it, and run a health check.
+- See the camera's live streams and change its settings.
+- Run apps from the App Library, built from the official [oak-examples](https://github.com/luxonis/oak-examples) repository.
+- Build a new app by describing it, then change it in the same chat.
+- Deploy a finished app onto an OAK4 camera so it runs without a computer.
+- Hand a project to Claude Code, Codex, or another coding agent to extend it or connect it to the rest of your system.
+
+## Download and install
+
+Studio runs on macOS (Apple silicon), Windows (x64), and Linux (Ubuntu 24.04 or newer, and Fedora, x64). See {% link href="scroll-to://Supported devices and systems" %}Supported devices and systems{% /link %} for details.
+
+Run the one-line installer for your system. It downloads the latest release, checks its SHA-256 checksum, and runs the native installer.
+
+Prefer a direct download? Get the installer for your system from the [Luxonis Studio download page](https://studio-releases.luxonis.com/index.html), which always has the latest release.
+
+{% pick-panel default="macOS" %}
+{% option title="macOS" /%}
+{% option title="Windows" /%}
+{% option title="Linux" /%}
+
+{% pp-content for="macOS" %}
+Open Terminal and run:
+
+```bash
+curl -fsSL https://studio-releases.luxonis.com/install.sh | sh
+```
+
+The installer asks for your administrator password and copies the app into **Applications**. Release builds are signed and notarized by Apple.
+{% /pp-content %}
+
+{% pp-content for="Windows" %}
+Open PowerShell and run:
+
+```powershell
+irm https://studio-releases.luxonis.com/install.ps1 | iex
+```
+
+The installer runs silently and installs Studio for the current user. Release builds are signed by Luxonis.
+{% /pp-content %}
+
+{% pp-content for="Linux" %}
+Open a terminal and run:
+
+```bash
+curl -fsSL https://studio-releases.luxonis.com/install.sh | sh
+```
+
+The installer uses `apt-get` on Ubuntu and `dnf` on Fedora, and asks for your password when needed. It also adds the USB udev rule OAK cameras need (`/etc/udev/rules.d/80-movidius.rules`) and reloads udev, so you do not have to set it up yourself.
+
+NixOS and Arch-based distributions are not supported. On those systems the installer stops before it changes anything and prints instructions for running Studio in Distrobox.
+{% /pp-content %}
+{% /pick-panel %}
+
+To see what the installer would do without changing anything, download the script and run it with `--dry-run` (`-DryRun` on Windows).
+
+Studio updates itself. New versions download in the background, and a **Restart to update** button appears at the bottom of the side menu when one is ready.
+
+## First launch
+
+{% procedure %}
+{% procedure-step title="Let Studio prepare your computer" %}
+On first launch, Studio sets up its own toolkit (Python, DepthAI, and `oakctl`) on your computer. This needs an internet connection and happens once. You do not need to install DepthAI or `oakctl` yourself.
+{% /procedure-step %}
+
+{% procedure-step title="Sign in with your Luxonis account" %}
+Select the account button at the bottom of the side menu, then **Sign in to Luxonis**. Studio opens a sign-in page in your browser with a code. Sign in there, and Studio comes back to the front with your email in the side menu.
+
+You need to be signed in to use the agent. Camera setup, the live view, and the App Library work without signing in.
+
+You stay signed in across restarts. Sign out from the same menu.
+{% /procedure-step %}
+
+{% procedure-step title="Choose what you share" %}
+After your first camera is set up, a card asks you to **Help us fix problems faster**. It has two switches. Your choice takes effect when you save the card:
+
+- **Send crash reports and usage analytics**. The switch starts on as a suggestion, but nothing is sent until you save. Local logs always stay on your computer.
+- **Install skills for coding agents**, off by default. If you also use Claude Code, Codex, Cursor, or another coding agent, turning it on adds a short skill to that agent so it can find Studio. Studio only writes the skill into agents that already exist on your computer, and leaves a skill you wrote or edited alone.
+
+You can change both at any time in **Settings**: analytics and whether your conversations are shared with Luxonis in **Privacy and data**, and skills in **Coding agents**. Turning skills off there removes the skills Studio installed.
+
+<!-- [check: data choice] Max's spec (Slack #builder-agent-app, 4 Dec) describes a pop-up on first login that asks about data retention. The first-run choice is the corner card "Help us fix problems faster", shown after the first camera is set up. "Share my conversations with Luxonis" is only in Settings → Privacy and data and is ON by default (oak-builder-api: "An account is in until it opts out"). Decide whether the docs should say the conversation switch is on by default. -->
+{% /procedure-step %}
+{% /procedure %}
+
+## Connect your camera
+
+{% procedure %}
+{% procedure-step title="Plug in the camera" %}
+Connect the camera over USB, or put it on the same network as your computer. Studio lists the cameras it finds. If you have more than one, choose the one to set up.
+
+If a network camera does not appear, select **Can't see your device? Connect via IP** and enter its address.
+{% /procedure-step %}
+
+{% procedure-step title="Run the health check" imageMaxWidth=720 %}
+Select **Run health check**. Studio checks the connection, the camera, and its Luxonis OS version. When the check passes, select **Continue**.
+
+If an OAK4 needs a newer Luxonis OS, select **Update now**. The update runs in the background and takes several minutes. You can keep using Studio meanwhile.
+
+![The setup dialog running the camera health check](software-v3/agent-tools/studio/health-check.webp)
+{% /procedure-step %}
+
+{% procedure-step title="See the live view" %}
+Studio opens **Build with OAK** with the **Demo App** running on your camera, so you see its live streams right away. Use **Stop Demo App** to free the camera, and **Start Demo App** to bring it back.
+{% /procedure-step %}
+{% /procedure %}
+
+If the camera is not found, check the connection tips Studio shows on the setup screen:
+
+- Use a USB 3 data cable rated for the camera's power. Many phone cables are USB 2 or charge-only.
+- Plug straight into the computer, or into a powered USB 3 hub.
+- Give the camera enough power: its power input if it has one, or a PoE switch that supplies enough.
+- Over Ethernet, keep the camera and the computer on one network with no VPN, and allow UDP 11491 and TCP 11490.
+
+For more on each camera family, see {% link href="article://hardware.platform.deploy.usb-deployment-guide" %}OAK USB{% /link %}, {% link href="article://hardware.platform.deploy.poe-deployment-guide" %}OAK PoE{% /link %}, and {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-getting-started" %}OAK4{% /link %} setup.
+
+The **Devices** page lists every camera Studio knows about, as tiles or a table, with its status, serial, connection, OS version, and calibration. Use **Look again** to search for cameras again.
+
+## Run an app from the App Library
+
+Open **App library** in the side menu. **Luxonis apps** holds apps from the official oak-examples repository, grouped into rows such as **Get to know your camera**, **See advanced OAK features**, **Start from a real use case**, and **Tools for building**. A row of models from the {% link href="article://software-v3.ai-inference.model-source.zoo" %}Luxonis Model Zoo{% /link %} appears when you are online.
+
+1. Search, or browse the rows. Apps that work on the selected camera come first.
+2. Open an app to read what it does and which cameras it supports.
+3. Select **Run app**.
+
+An app that needs a feature your camera does not have, such as an OAK4 or a Time-of-Flight sensor, shows why and cannot be run on that camera.
+
+To change a library app, open it and select **Customize with Luxonis Studio**. Studio opens it as your own project, with a prompt ready for you to edit and send. **My projects** lists the projects you have built.
+
+
+To use an app without internet later, download it from its card or detail page first.
+
+## Build an app by describing it
+
+Open **Build with OAK** and tell the agent what you want in the chat. Write it the way you would explain it to a colleague: what the camera sees, what should happen, and what you want out of it. You can attach files, images, and videos, or dictate with your microphone.
+
+The agent:
+
+- creates a project folder for the app,
+- writes the code,
+- runs the app on your camera and looks at the live output,
+- fixes what does not work and tells you what it checked.
+
+Keep talking to it to change the app. The live view, the app's files, and its logs stay next to the chat.
+
+![The agent's steps in the chat, next to the app running on the camera's live view](software-v3/agent-tools/studio/agent-build.webp)
+
+### Approvals
+
+Before the agent runs an app, installs something, or changes a project, it may ask you on a card with **Allow once**, **Always allow**, and **Don't allow**. You choose how often it asks in **Settings → Agent**:
+
+- **Auto mode** lets the agent run apps, install updates, and work on projects without asking each time. It still shows every step in the chat. Auto mode is on for new installs.
+- With Auto mode off, set **Updates**, **Apps**, and **Projects** to **Never**, **Ask**, or **Always**.
+
+Some actions ask every time, whatever you choose: sending feedback to Luxonis, restoring calibration, restarting or selecting cameras, and quitting the app.
+
+### Projects
+
+The side menu shows **Projects** above **Recent**. Recent lists your five newest projects and chats, with **Show all** for the rest. A question you ask stays a chat. A project folder is created only when the agent builds an app.
+
+Projects are normal folders on your computer, in `Documents/luxonis-studio/oak-apps` unless you pick another place. Use the project's **⋯** menu to rename it, open its folder, or remove it from Studio. Removing a project leaves its files on disk.
+
+
+## How the agent works
+
+**It looks things up instead of recalling them.** Before it writes or fixes code, the agent reads the current Luxonis docs, the DepthAI v3 API reference, and the oak-examples apps live, through the Luxonis MCP server (`https://mcp.luxonis.com/mcp`). It picks models from the live {% link href="article://software-v3.ai-inference.model-source.zoo" %}Model Zoo{% /link %} catalog. It tells you which source it used. Without internet it says it could not check the docs.
+
+**It has OAK know-how built in.** The agent comes with seven built-in skills:
+
+- **Apps**: building and changing OAK apps with DepthAI v3, and what counts as done.
+- **Depth**: choosing a depth method and settings for your camera and scene, and turning depth into measurements.
+- **Imaging**: judging whether the camera sees well enough, and what to change first, such as focus, exposure, or resolution.
+- **Models**: picking a model from the Model Zoo, or bringing in and converting your own.
+- **Pipelines**: wiring DepthAI pipelines, syncing cameras, and finding why an app is slow or out of step.
+- **Data**: recording your scene, collecting and labelling data, and training a model.
+- **Troubleshooting**: pinning down one failure at a time and confirming the fix.
+
+**It checks its work on your camera.** The agent can:
+
+- see the running app's picture with its detections drawn on it, the way you see it,
+- run the camera health check: toolkit, connection, OS, and live frames,
+- record your scene and replay it, so it can test changes on the same footage and compare versions with numbers,
+- measure how fast a model and the whole app run on your camera, and find the slowest step,
+- manage the camera: find it, check what holds it, update its OS, and restart it, asking you first where needed.
+
+## Run locally or deploy to OAK4
+
+Where an app runs depends on your camera.
+
+| | RVC2 cameras (OAK, OAK-D, OAK PoE) | OAK4 cameras (RVC4) |
+| --- | --- | --- |
+| **Build and run apps from Studio** | Yes. The app runs on your computer, with the camera connected. | Yes. The app runs on your computer while you build it. |
+| **Deploy onto the camera** | No | Yes, with **Deploy on camera…** |
+| **Export an `.oakapp` package** | No | Yes, with **Export OAK App…** |
+
+While you build, apps run on your computer, with the camera connected (the rest of the docs call this **Peripheral mode**). The live view header says **On this computer**. RVC2 cameras work fully in Studio this way: you can set them up, run App Library apps, and build and run your own.
+
+On an OAK4 you can also put the app onto the camera itself, so it keeps running without a computer (**Standalone mode**):
+
+1. Open the project's **⋯** menu and select **Deploy on camera…**.
+2. Review the dialog. It lists the apps already on the camera. Studio builds the app if needed, stops its run on your computer, then deploys and starts it on the camera. Other apps on the camera are left as they are.
+3. Select **Deploy**.
+
+**Export OAK App…** builds the same package and saves it as an `.oakapp` file, which you can install on other OAK4 cameras with {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl`{% /link %}. To learn more about apps on the camera, see {% link href="article://software-v3.oak-apps" %}OAK Apps{% /link %}.
+
+Some App Library apps are built to run only on an OAK4. When you select **Run app** on one of them, Studio asks **Run on your OAK 4?** and installs a temporary copy on the camera. Its interface opens in your browser. **Stop** removes the temporary copy and its stored data.
+
+For what differs between the two platforms, see {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %} and {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %}.
+
+## Work with your own coding agent
+
+Studio's agent and your coding agent (Claude Code, Codex, Cursor, or another) can work on the same project and the same camera. There are two ways to use them together:
+
+- **Build the vision part in Studio, then hand it off.** Build and test the camera app in Studio, then hand the project to your coding agent to edit it or connect it to the rest of your system. You can keep both open and switch between them.
+- **Work entirely in your coding agent.** Keep your own tools and workflow, and keep your code and data on your machine. Your agent drives the camera through Studio's `oak` command and uses the same skills Studio's agent uses. Studio only needs to be open in the background.
+
+Both work through two things Studio installs on your computer: the `oak` command and the Studio skill.
+
+### The `oak` command
+
+`oak` is a command-line tool that talks to the running Studio app. Your coding agent runs it in a terminal, the same way it runs `git` or `npm`. It gives your agent the same camera tools Studio's agent has:
+
+- **Camera**: `oak status`, `oak devices`, `oak check` (health check), `oak update`, `oak reboot`
+- **Apps**: `oak run`, `oak stop`, `oak deploy` (OAK4), `oak logs`, `oak metrics`
+- **Seeing the result**: `oak snapshot`, `oak record`, `oak replay`
+- **Looking things up**: `oak docs`, `oak api`, `oak models`, `oak examples`, `oak skills`
+- **Projects and feedback**: `oak projects`, `oak new`, `oak open`, `oak feedback`
+
+Run `oak --help`, or `oak <command> --help`, for the full list and options.
+
+Studio adds the command to your PATH when **Settings → Coding agents → Let coding agents use the oak command** is on:
+
+- **macOS and Linux**: `~/.local/bin/oak`. Studio also adds `~/.local/bin` to your shell profile if it is not there yet.
+- **Windows**: `oak.cmd`, in a folder Studio adds to your user PATH.
+
+Open a new terminal after turning it on. Camera commands need Studio to be running. If it is not, `oak` says so and nothing happens on the camera. Camera actions your agent starts through `oak` follow the same **Settings → Agent** permissions as Studio's own agent, and anything that needs your OK asks you first.
+
+### The Studio skill
+
+A skill is a short instruction file your coding agent reads when a task needs it. The Studio skill tells your agent that Studio is there, when to use it, and how to use `oak`. From there, your agent reads the same built-in skills Studio's agent uses (apps, depth, imaging, models, pipelines, data, troubleshooting) with `oak skills`.
+
+The skill is off by default. Turn on **Settings → Coding agents → Install skills for coding agents**, and Studio writes `luxonis-studio/SKILL.md` into the skills folder of each coding agent it finds in your home folder, such as `~/.claude/skills`, `~/.codex/skills`, `~/.cursor/skills`, or `~/.agents/skills`. Studio only uses folders that already exist, so it does not set up agents you do not have. Turning the switch off removes the files Studio wrote and leaves any you edited.
+
+### Hand off a project
+
+To move a project from Studio to your coding agent with everything it needs to pick up where you left off:
+
+1. Open the project's **⋯** menu and select **Hand off to your coding agent…**. You can also do this from **My projects** in the App Library.
+2. Under **Include**, choose **Include a summary of this chat** (on by default) and **Include recent logs** (turn it on when something is broken).
+3. Wait for **Ready for your agent** to pass. If a check fails, select its fix.
+4. Select **Copy handoff**, then paste it into your coding agent, started in the project folder.
+
+{% img src="software-v3/agent-tools/studio/hand-off.webp" max-width="380" preview=true alt="The hand-off dialog: what to include, the readiness checks, and the text that gets copied" /%}
+
+The hand-off is plain text. It tells your agent:
+
+- **The project**: its name, its folder, and which file is the camera app.
+- **Whether the app is running** in Studio right now.
+- **How to reach the camera**: which camera is connected, and the `oak` commands to run the app, check status, and read logs and snapshots.
+- **What you did so far**: a short summary of the chat, with your goal, what is built, what works, and what is still open.
+- **The latest logs** the camera app printed, if you included them.
+- **The rules**: Studio keeps control of the camera, the app runs on Studio's own toolkit so your agent should not install Python or DepthAI, and your agent asks you before it changes the camera.
+
+The hand-off needs **Let coding agents use the oak command** to be on. It does not need the skill.
+
+## Send feedback
+
+We read everything that comes in during the beta. There are two ways to reach us from inside Studio.
+
+**Get help from Luxonis.** Open the Settings menu at the bottom of the side menu and select **Get help from Luxonis…**, or use the headset button in the agent's pane. Describe what happened in **What's going on?**, add files if useful, and select **Send to support**. Your email is filled in when you are signed in, and Luxonis replies there.
+
+Under **Include**, **Session details** attaches a `session.json` with your app version, system, cameras, and recent errors. Select **Preview session.json** to see exactly what is sent. You can also tick **An AI summary** to add a short summary of your project and recent chats, which you can edit before sending.
+
+**Ask the agent.** Tell the agent in chat what went wrong or what you want. It can draft feedback or a problem report for you, and it always shows you the exact text and asks before it sends anything.
+
+The **Devices** page also has a **Get help from Luxonis** button for camera problems.
+
+<!-- [check: feedback routing] In rc.4 code, "Get help from Luxonis…" and agent feedback (feedback_send) go to the Support Chat's /api/contact-support endpoint, which opens a HubSpot ticket. Problem reports the agent files ("Report this problem to Luxonis?", text: "Luxonis reads reports to fix docs, examples and tools, and does not answer them.") go to mcp.luxonis.com give_feedback, which records to Axiom. Context notes say in-app reports go to Axiom; only the problem-report path does. The page avoids naming either back end. -->
+
+## Supported devices and systems
+
+### Cameras
+
+Studio works with every OAK camera: RVC2 cameras (OAK, OAK-D, OAK PoE and others) and OAK4 cameras (RVC4). Deploying an app onto the camera works only on OAK4.
+
+### Computers
+
+| System | Package | Notes |
+| --- | --- | --- |
+| macOS, Apple silicon | `.dmg` | Signed and notarized. Intel Macs are not supported. |
+| Windows x64 | `.exe` | Signed by Luxonis. Installs for the current user. |
+| Windows 11 on ARM | `.exe` (x64) | Runs under x64 emulation. |
+| Ubuntu 24.04 or newer, x64 | `.deb` | Installed with `apt-get`. |
+| Fedora, x64 | `.rpm` | Installed with `dnf`. |
+
+Not supported: Linux on ARM64, 32-bit Windows, Ubuntu 22.04 and older, NixOS, and Arch-based distributions.
+
+<!-- [check: Intel Mac] The installer selects ARM64 on every Mac and only an arm64 .dmg is built (install/README.md). Confirm "Intel Macs are not supported" is the message we want. -->
+
+### Internet
+
+The first launch needs internet to set up the toolkit. After that, camera setup, the live view, downloaded App Library apps, and your local projects work offline. The agent needs internet and a signed-in Luxonis account. While offline it keeps your unsent message until the connection is back.
+
+## Known limitations
+
+- **The agent needs a Luxonis account and internet.**
+- **Usage limits.** Each account has a 5-hour limit and a weekly limit on agent use, shared by every computer you sign in on. See them in **Settings → Account → Usage**. From 90% the chat shows how much is left. At 100% the chat pauses until the limit resets. Builds, cameras, and apps keep working.
+- **Apps deployed on an OAK4** show their logs in Studio and open their own interface in your browser. Studio does not show their streams in its live view, or record or profile them.
+- **Windows terminal.** On Windows, the agent runs terminal commands with Git Bash from Git for Windows, if it is installed, and asks before each command. You can turn on **Run terminal commands without asking** in **Settings → Agent**.
+- **No Luxonis Hub connection yet.** Projects stay on your computer. Studio does not sync projects or manage cameras through {% link href="article://cloud.hub" %}Luxonis Hub{% /link %}.
+- **Beta.** Labels, project files, and behavior can change between releases.
+
+<!-- [check: known issues] Slack #builder-agent-app (4 Dec, rc.3): App Library apps with a custom frontend failed to start (Klemen Škrlj, Petr Novota), and a bundled example failed on a DepthAI version mismatch. rc.4 surfaces the failure and adds isolated requirements.txt installs, but neither thread confirms a fix. Decide whether to list these as known issues at release. -->
+
+## FAQ
+
+{% accordion numbered=false expandAll=false %}
+{% accordion-item title="Is Studio free?" %}
+Yes. The public beta is free to download and use. Agent use is subject to the {% link href="scroll-to://Known limitations" %}usage limits{% /link %} on your account.
+{% /accordion-item %}
+
+{% accordion-item title="Do I need an OAK4?" %}
+No. Studio works with every OAK camera. On RVC2 cameras apps run on your computer. Only deploying an app onto the camera needs an OAK4.
+{% /accordion-item %}
+
+{% accordion-item title="Do I need a Luxonis account?" %}
+You need one to use the agent. Camera setup, the live view, and the App Library work without signing in. Manage your account at [my.luxonis.com](https://my.luxonis.com/), or from **Settings → Account → Manage your Luxonis account**.
+{% /accordion-item %}
+
+{% accordion-item title="Does Studio replace OAK Viewer or the Agent Toolkit?" %}
+Not during the beta. {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %}, `oakctl`, DepthAI, and the {% link href="article://software-v3.agent-tools.agent-skills" %}Luxonis Agent Toolkit{% /link %} stay available and supported.
+{% /accordion-item %}
+
+{% accordion-item title="Can I see and edit the code the agent writes?" %}
+Yes. Each project is a normal folder of files on your computer. Open it from the project's **⋯** menu, edit the files in Studio, track changes with Git, or hand the project to your own coding agent.
+{% /accordion-item %}
+
+{% accordion-item title="Can I install a Studio app on other cameras?" %}
+On OAK4, yes. Use **Export OAK App…** to save an `.oakapp` file, then install it with {% link href="article://software-v3.oak-apps.oakctl" %}`oakctl`{% /link %}.
+{% /accordion-item %}
+
+{% accordion-item title="Can I use Studio offline?" %}
+Partly. After the first launch, camera setup, the live view, downloaded App Library apps, and local projects work without internet. The agent and the Model Zoo row need internet.
+{% /accordion-item %}
+
+{% accordion-item title="Which coding agents work with the hand-off?" %}
+Claude Code, Codex, Cursor, and other coding agents that read skills from a folder on your computer. The hand-off prompt works in any coding agent started in the project folder.
+{% /accordion-item %}
+
+{% accordion-item title="How do I update Studio?" %}
+Studio downloads updates in the background. Select **Restart to update** at the bottom of the side menu, or in **Settings → General**, when it appears.
+{% /accordion-item %}
+
+{% accordion-item title="What can I change in Settings?" %}
+Open the Settings menu at the bottom of the side menu and select **Settings**. It has these sections:
+
+- **Account**: who is signed in, **Usage**, and **Sign out**.
+- **Agent**: **Auto mode**, the **Updates**, **Apps**, and **Projects** permissions, and **Voice input**. Voice input runs on your computer.
+- **Coding agents**: **Let coding agents use the oak command** and **Install skills for coding agents**.
+- **Cameras**: **Let DepthAI recalibrate cameras automatically**, off by default.
+- **Privacy and data**: **Share my conversations with Luxonis** and **Send crash reports and usage analytics**.
+- **General**: **System notifications**, **Save automatically**, and updates.
+{% /accordion-item %}
+{% /accordion %}
