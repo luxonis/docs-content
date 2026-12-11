@@ -56,7 +56,7 @@ with dai.Pipeline() as pipeline:
             pipeline.stop()
 ```
 
-After running this code, open your browser to `http://localhost:8080` to view the streams.
+After running this code, open your browser to `http://localhost:8082` to view the streams.
 {% /pp-content %}
 {% pp-content for="Stereo Device Setup" %}
 To use the Visualizer, you need to create a `RemoteConnection` in your DepthAI application:
@@ -98,10 +98,11 @@ with dai.Pipeline() as pipeline:
             pipeline.stop()
 ```
 
-After running this code, open your browser to `http://localhost:8080` to view the streams.
+After running this code, open your browser to `http://localhost:8082` to view the streams.
 {% /pp-content %}
 {% pp-content for="Advanced Configuration" %}
-You can customize the Visualizer's behavior with additional parameters:
+You can customize the Visualizer's behavior with additional parameters.
+The code below uses the camera nodes and streams from the Stereo Device Setup example and must run before `pipeline.start()`:
 
 ```python
 # Custom RemoteConnection configuration
@@ -109,7 +110,7 @@ remote = dai.RemoteConnection(
     address="0.0.0.0",      # Bind to all interfaces
     webSocketPort=8765,     # Custom WebSocket port
     serveFrontend=True,     # Enable the web UI
-    httpPort=8080           # Custom HTTP port
+    httpPort=8082           # Custom HTTP port
 )
 
 # Add streams with groups for organization
@@ -118,9 +119,15 @@ remote.addTopic("left", left_stream, group="Left")
 remote.addTopic("right", right_stream, group="Right")
 
 # Add neural network results
+nn = pipeline.create(dai.node.DetectionNetwork).build(
+    input=rgb_cam, # Input camera node to use as input for the neural network
+    model="luxonis/yolov6-nano:r2-coco-512x288", # Model slug from the Luxonis Hub
+)
 # Grouping the detections with the rgb stream will ensure the detections are not overlaid on the left/right stream
 remote.addTopic("detections", nn.out, group="RGB")
 ```
+
+The web UI that `RemoteConnection` serves connects to the WebSocket server on port 8765. To open the web UI from another device on your network, use `httpPort=8082`.
 
 {% /pp-content %}
 {% /pick-panel %}
@@ -142,7 +149,7 @@ remote = dai.RemoteConnection(
     address="0.0.0.0",      # IP address to bind to
     webSocketPort=8765,     # WebSocket port
     serveFrontend=True,     # Whether to serve the frontend UI
-    httpPort=8080           # HTTP port for the web interface
+    httpPort=8082           # HTTP port for the web interface
 )
 ```
 
@@ -162,6 +169,8 @@ remote.addTopic(
 Or create an output queue whose contents will be streamed:
 
 ```python
+import numpy as np
+
 rgb_queue = visualizer.addTopic(
     topicName="rgb",              # Name shown in the UI 
     group="Cameras",              # Optional group name
@@ -169,8 +178,12 @@ rgb_queue = visualizer.addTopic(
     blocking=False,               # Indicator whether the created queue will be blocking
     useVisualizationIfAvailable=True  # If present will call getVisualizationMessage method on the output objects to get the visualizations.
 )
-# Send custom data to the queue
-rgb_queue.send(my_data)
+# Send custom data to the queue, for example an image created on the host
+my_data = dai.ImgFrame()
+my_data.setCvFrame(np.zeros((720, 1280, 3), dtype=np.uint8), dai.ImgFrame.Type.BGR888i)
+# The Visualizer gets the topic format from the first message, so keep sending frames
+while visualizer.waitKey(33) != ord('q'):
+    rgb_queue.send(my_data)
 ```
 
 ### Integration with Neural Networks

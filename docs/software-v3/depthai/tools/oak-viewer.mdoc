@@ -11,7 +11,7 @@ Plug in your camera, pick a pipeline, and watch depth, 3D point clouds, and AI d
 
 To run ready-made apps or build your own by describing them, try {% link href="article://software-v3.agent-tools.studio" %}Luxonis Studio (beta){% /link %}.
 
-{% img src="software/depthai-viewer/viewer_pipeline_1.webp" preview=true alt="OAK Viewer Neural Assisted 3D depth and point cloud" /%}
+{% img src="software/depthai-viewer/viewer_pipeline_1.webp" preview=true alt="OAK Viewer Neural Assisted depth and point cloud" /%}
 
 ## Download
 
@@ -19,11 +19,11 @@ To run ready-made apps or build your own by describing them, try {% link href="a
 
 ## Connecting a device
 
-When OAK Viewer starts, the **Dashboard** lists every OAK device it can find over USB and Ethernet. Each device card shows the platform (RVC2 or RVC4), OS version, power state, and connection. Click **Connect** to open the device. You can also switch devices at any time from the selector in the top bar.
+When OAK Viewer starts, the **Dashboard** lists every OAK device it can find over USB and Ethernet. Each device card shows the platform (RVC2 or RVC4), OS version, power state, and connection. Click **Connect** to open the device. If the device is protected with a password, the Viewer asks for it in the **Enter Device Password** dialog. You can also switch devices at any time from the selector in the top bar.
 
 If your device isn't listed (for example, it's on a different subnet), open the device selector and choose **Add Custom IP**. See {% link href="scroll-to://Troubleshooting" %}Troubleshooting{% /link %} if the device still doesn't appear.
 
-While connecting, the Viewer measures the bandwidth between your computer and the camera. It then opens the best pipeline the device supports and your connection can sustain. For a depth-capable OAK4 that is usually **Neural Assisted 3D**.
+While connecting, the Viewer measures the bandwidth between your computer and the camera. It then opens the best pipeline the device supports and your connection can sustain. For a depth-capable OAK4 that is usually **Neural Assisted**.
 
 ## Pipelines
 
@@ -31,9 +31,9 @@ The **Pipelines** section of the sidebar is the main way to use OAK Viewer. Each
 
 | Pipeline | What it's for | Devices |
 | --- | --- | --- |
-| **Stereo 3D** (called **Vision 3D** in earlier versions) | Depth from classical stereo matching, plus a colored point cloud | Stereo devices |
-| **Neural 3D** | Depth from the on-device neural stereo model (LENS), plus a point cloud | Stereo RVC4 devices |
-| **Neural Assisted 3D** | Neural depth fused with classical stereo into one dense depth map | Stereo RVC4 devices |
+| **Classical Stereo** (called **Stereo 3D** or **Vision 3D** in earlier versions) | Depth from classical stereo matching, plus a colored point cloud | Stereo devices |
+| **Neural** | Depth from the on-device neural stereo model (LENS), plus a point cloud | Stereo RVC4 devices |
+| **Neural Assisted** | Neural depth fused with classical stereo into one dense depth map | Stereo RVC4 devices |
 | **Vision ToF** | Depth and point cloud from the Time-of-Flight sensor | ToF devices |
 | **Vision AI** | A neural network running on the color camera, with annotations on the video | All devices |
 | **Dynamic Calibration** | Check calibration quality and recalibrate the stereo pair | Stereo devices |
@@ -46,25 +46,25 @@ The **Pipelines** section of the sidebar is the main way to use OAK Viewer. Each
 
 OAK Viewer lets you compare all depth methods side by side on your own scene. Switch between the depth pipelines while pointing the camera at the same view.
 
-- **Stereo 3D** computes depth with the stereo hardware block of the device, using the calibrated left and right cameras. On devices with an IR dot projector, the projector is enabled to add texture to plain surfaces. To tune the stereo algorithm itself, use the **Advanced** pipeline.
-- **Neural 3D** replaces classical matching with {% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" %}LENS (Luxonis Edge Neural Stereo){% /link %}, a neural network that runs fully on the device. It handles low-texture surfaces, repetitive patterns, reflections, and difficult lighting much better than classical stereo. In **Configure → Models** you can choose the model size, which trades resolution for frame rate:
+- **Classical Stereo** computes depth with the stereo hardware block of the device, using the calibrated left and right cameras. On devices with an IR dot projector, the projector is enabled to add texture to plain surfaces. To tune the stereo algorithm itself, use the **Advanced** pipeline.
+- **Neural** replaces classical matching with {% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" %}LENS (Luxonis Edge Neural Stereo){% /link %}, a neural network that runs fully on the device. It handles low-texture surfaces, repetitive patterns, reflections, and difficult lighting much better than classical stereo. In **Configure → Models** you can choose the model size, which trades resolution for frame rate:
   - **Large**: 768x480 (default)
   - **Medium**: 576x360
   - **Small**: 480x300
   - **Nano**: 384x240
 
   Under **Neural Depth Configuration** you can also adjust the **Confidence Threshold** and **Edge Threshold** (both from 0 to 1) to filter out uncertain pixels. A higher confidence threshold removes more incorrect points but leaves more holes. Threshold changes apply to the running pipeline, while changing the model rebuilds it, so let the streams restart before comparing results. Neural depth can still produce incorrect geometry, such as filling regions that should have no valid depth, so check both the depth map and point cloud around small objects and distant backgrounds.
-- **Neural Assisted 3D** uses {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo{% /link %}: a small neural depth model guides the classical stereo block. You get the robustness of neural depth with the full-resolution detail and accuracy of stereo, which makes it a good general-purpose choice, for example for bin picking or object dimensioning. The preset uses the **Nano** neural model at a target of **30 FPS**, and its model and thresholds are fixed. To change them, use **Neural 3D**.
+- **Neural Assisted** uses {% link href="article://software-v3.depthai.depthai-components.nodes.neural_assisted_stereo" %}Neural Assisted Stereo{% /link %}: a small neural depth model guides the classical stereo block. You get the robustness of neural depth with the full-resolution detail and accuracy of stereo, which makes it a good general-purpose choice, for example for bin picking or object dimensioning. The preset uses the **Nano** neural model at a target of **30 FPS**, and its model and thresholds are fixed. To change them, use **Neural**.
 - **Vision ToF** uses the Time-of-Flight sensor on ToF-equipped devices. In **Configure → ToF** you can choose the **Low Range**, **Mid Range**, or **High Range** preset.
 
 {% grid style="4-4-4" gap="small" %}
-{% img src="software/depthai-viewer/depth_stereo.webp" alt="Depth from Stereo 3D" caption="Stereo 3D" preview=true /%}
-{% img src="software/depthai-viewer/depth_neural.webp" alt="Depth from Neural 3D" caption="Neural 3D" preview=true /%}
-{% img src="software/depthai-viewer/depth_neural_assisted.webp" alt="Depth from Neural Assisted 3D" caption="Neural Assisted 3D" preview=true /%}
+{% img src="software/depthai-viewer/depth_stereo.webp" alt="Depth from Classical Stereo" caption="Classical Stereo" preview=true /%}
+{% img src="software/depthai-viewer/depth_neural.webp" alt="Depth from Neural" caption="Neural" preview=true /%}
+{% img src="software/depthai-viewer/depth_neural_assisted.webp" alt="Depth from Neural Assisted" caption="Neural Assisted" preview=true /%}
 {% /grid %}
 
 {% alert status="note" title="Neural depth requires OAK4" %}
-**Neural 3D** and **Neural Assisted 3D** run only on RVC4 (OAK4) devices with a calibrated stereo pair, running **Luxonis OS 1.45.0 or later**. They don't appear in the sidebar for RVC2 devices. To compare the depth methods in more detail, see the {% link href="article://overview.toplevel-features.depth" %}Depth overview{% /link %}.
+**Neural** and **Neural Assisted** run only on RVC4 (OAK4) devices with a calibrated stereo pair, running **Luxonis OS 1.45.0 or later**. They don't appear in the sidebar for RVC2 devices. To compare the depth methods in more detail, see the {% link href="article://overview.toplevel-features.depth" %}Depth overview{% /link %}.
 {% /alert %}
 
 All depth pipelines show a **Point Cloud** panel, computed in the Viewer from the depth and color streams. Use the **Maximum Distance** slider in the depth panel to cut off the background.
@@ -83,7 +83,7 @@ OAK Viewer supports only a selected subset of Luxonis Models Zoo models. Users c
 
 Stereo depth relies on an accurate calibration between the left and right cameras. Mechanical shocks and temperature changes can shift that calibration over time. The Dynamic Calibration pipeline {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" %}recalibrates{% /link %} the device using the natural scene in front of it, so no calibration target is needed.
 
-1. Open **Dynamic Calibration** and click **Check Calibration**. The **Calibration Details** panel shows the current calibration quality: **Good**, **Improve**, or **Recalibrate**.
+1. In the **Diagnostics** section of the sidebar, open **Dynamic Calibration** and click **Check Calibration**. The **Calibration Details** panel shows the current calibration quality: **Good**, **Improve**, or **Recalibrate**.
 1. If needed, click **Recalibrate**. Slowly sweep the camera across a scene with texture across the whole field of view and even lighting, until the coverage grid is filled.
 1. The new calibration is flashed to the device automatically. You can switch back to the **Factory** or **Previous** calibration at any time.
 
@@ -93,6 +93,7 @@ All OAK Series 2 stereo devices (excluding FFC) and OAK Series 4 stereo devices 
 
 ### FFC Calibration
 
+<!-- TODO(docs-check, team: Calibration, Q-1): OAK Viewer 4.5.1 has no separate FFC Calibration pipeline in the sidebar. On OAK4 FFC, is FFC calibration started from Dynamic Calibration (Diagnostics section), with camera positions entered in Sensor View? Which names should this section, the Pipelines table and the Dynamic Calibration section use? -->
 On OAK4 FFC devices, the FFC Calibration pipeline lets you initialize and refine the extrinsics of overlapping camera groups. For assembly and calibration steps, see {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC Getting Started{% /link %}.
 
 ### Advanced
@@ -107,8 +108,8 @@ Each pipeline needs a minimum bandwidth between your computer and the camera. Wh
 
 | Pipeline | Approximate bandwidth required |
 | --- | --- |
-| Stereo 3D, Neural Assisted 3D | 690 Mbps |
-| Neural 3D | 580 Mbps |
+| Classical Stereo, Neural Assisted | 690 Mbps |
+| Neural | 580 Mbps |
 | Dynamic Calibration | 500 Mbps |
 | Vision ToF, Advanced | 400 Mbps |
 | Vision AI | 95 Mbps |
@@ -120,7 +121,7 @@ A USB 2.0 connection is not enough for the depth pipelines. Use a USB 3 cable an
 The **Streams** tab shows the live output of the current pipeline, one stream per panel. The **Pipeline** tab shows the DepthAI pipeline the Viewer built for it: every node, its parameters, and the connections between nodes. This is a good starting point if you want to recreate the same pipeline in your own DepthAI code.
 
 The header above the panels gives you:
-- **Configure**: the settings available for the current pipeline. Depending on the pipeline, these are grouped into **Sensors** (resolution, FPS, maximum distance), **Preview**, **Advanced** (stereo depth), **Calibration**, **Models** (neural depth), and **ToF**.
+- **Configure**: the settings available for the current pipeline. Depending on the pipeline, these are grouped into **Sensors** (resolution, FPS, maximum distance), **Advanced** (stereo depth), **Calibration**, **Models** (neural depth), **ToF**, and **Panorama**.
 - **Swap Model**: choose and configure the neural network (Vision AI and Advanced).
 - **Streams**: show or hide individual streams, including the point cloud.
 - **Performance Metrics**: show frame rate and throughput on every panel.
@@ -144,7 +145,7 @@ Use the device card on the Dashboard, or the sidebar while connected, to manage 
 - **Luxonis Hub (RVC4)**: **Set Up**, **Add To Hub**, or **Change Hub Team** to manage the device remotely. See {% link href="article://cloud.hub.connect-oak" %}Connect OAK to Hub{% /link %}.
 - **App Store (RVC4)**: browse and install OAK Apps on the device.
 - **Power status (RVC4)**: the device card shows **Full Power** (PoE+ or USB-C Power Delivery) or **Limited Power** (15 W budget). Heavier pipelines can make a device on limited power disconnect.
-- **Motion Stats**: live IMU data, available in Stereo 3D and Advanced.
+- **Motion Stats**: live IMU data, available in Classical Stereo and Advanced.
 - **Logs**: view and download the Viewer logs. Attach them when you report an issue on [Discuss](https://discuss.luxonis.com/) or to support.
 
 You can switch between light, dark, and system theme, and between metric and imperial units, from the menu in the top-right corner.
@@ -237,7 +238,7 @@ Only one application can use a device at a time. If the Viewer reports **Applica
 ### Version 3.9.8 (September 1, 2026)
 - Added support for bootloader updates on RVC2 devices
 - Added support for updating Luxonis OS on multiple RVC4 devices
-- Added support for Ubuntu on ARM platform *
+- Added support for Ubuntu on ARM platform
 - UI/UX improvements
 
 ### Version 3.8.2 (August 12, 2026)
