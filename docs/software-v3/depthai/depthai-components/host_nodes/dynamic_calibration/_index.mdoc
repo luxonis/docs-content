@@ -23,7 +23,7 @@ On this page we layout the steps for technical implementation of the **DynamicCa
 
 ## Automatic calibration options
 
-There are two ways to run automatic calibration on top of `DynamicCalibration`:
+There are three ways to run automatic calibration on top of `DynamicCalibration`:
 
 - Use the {% link href="article://software-v3.depthai.depthai-components.host_nodes.auto_calibration" %}AutoCalibration Host Node{% /link %} for explicit node-level control inside your pipeline.
 - Use `DEPTHAI_AUTOCALIBRATION` for deployment-time enablement without changing pipeline code.
@@ -63,7 +63,7 @@ pipeline = dai.Pipeline()
 cam_left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
 cam_right = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
 
-# Request full resolution NV12 outputs
+# Request full resolution outputs
 left_out = cam_left.requestFullResolutionOutput()
 right_out = cam_right.requestFullResolutionOutput()
 
@@ -78,15 +78,13 @@ device = pipeline.getDefaultDevice()
 calibration = device.readCalibration()
 device.setCalibration(calibration)
 
-pipeline.start()
-while pipeline.isRunning():
-    ...
- 
+# Create the queues from the next sections, then start the pipeline
 ```
 
 #### Sending Commands to the Node
 Nodes in DepthAI communicate via input/output message queues.
 The DynamicCalibration node has several queues, but the most important for control is the inputControl queue.
+Create all queues before `pipeline.start()`.
 
 ```Python
 # Initialize the command input queue
@@ -106,7 +104,8 @@ command_input.send(dai.DynamicCalibrationControl.startCalibration())
     - force - no restriction on loaded data
  - `LoadImage()` - Load one image from the device.
  - `ComputeCalibrationMetrics(calibration)` - Compute calibration metrics as `dataConfidence` and `calibrationConfidence`.
- - `ApplyCalibration(calibration)` - Apply calibration to the device.
+ - `ApplyCalibration(calibration, flash=False)` - Apply calibration to the device.
+    - flash - also write the calibration to the device flash
  - `SetPerformanceMode(performanceMode)` - Send performance mode which will be used.
  - `ResetData()` - Remove all previously loaded data.
 
@@ -121,12 +120,15 @@ The node provides multiple output queues:
 ```Python
 # queue for receiving new calibration
 calibration_output = dyn_calib.calibrationOutput.createOutputQueue()
-# queue for revieving the coverage
+# queue for receiving the coverage
 coverage_output = dyn_calib.coverageOutput.createOutputQueue()
 # queue for checking the calibration quality 
 quality_output = dyn_calib.qualityOutput.createOutputQueue()
 # queue for checking the calibration metrics
 metrics_output = dyn_calib.metricsOutput.createOutputQueue()
+
+# Start the pipeline after all queues are created
+pipeline.start()
 ```
 
 Check references of `DynamicCalibrationResult`, `CoverageData`, `CalibrationQuality` and `CalibrationMetrics` to see exact data structures of the outputs.
@@ -148,7 +150,7 @@ From `DepthAI 3.8.0`, `CalibrationQuality(...)` should be treated as deprecated.
 Coverage data is received via `coverageOutput` when an image is loaded either manually (with `LoadImage` command) or during continuous calibration (after running `StartCalibration` command).
 
 {% alert status="warning" %}
-Coverage is available as `coveragePerCell`, a map keyed by `CameraBoardSocket`. The older `coveragePerCellA` / `coveragePerCellB` fields remain only as deprecated compatibility aliases for the first two connected sensors and should be considered for removal in future versions.
+Coverage is available as `coveragePerCell`, a map keyed by `CameraBoardSocket`. The older `coveragePerCellA` / `coveragePerCellB` fields remain only as deprecated compatibility aliases for the `left` and `right` inputs and should be considered for removal in future versions.
 {% /alert %}
 
 **Manual Image Load**
@@ -180,12 +182,12 @@ while pipeline.isRunning():
 
 #### Reading Calibration Data
 Calibration results can be obtained from:
- - `dai.DynamicCalibrationControl.startCalibration()` — starts collecting data and attempts calibration.
+ - `dai.DynamicCalibrationControl.startCalibration()` — starts collecting data and attempts calibration. It stops after the first successful calibration.
  - `dai.DynamicCalibrationControl.calibrate(force=False, keepCameraCenters=True)` — calibrates with existing loaded data (image must be loaded beforehand with `LoadImage` command as can be seen in the example below).
 
 Calibration data will be returned as {% link href="article://software-v3.depthai.depthai-components.messages.dynamic_calibration_result" %}DynamicCalibrationResult{% /link %} message type. When present, the payload is stored under `calibrationData`, which contains `newCalibration`, `currentCalibration`, `calibrationDifference`, and `dataConfidence`.
 
-`CalibrationQuality` and `DynamicCalibrationResult` can report `pairwiseRotationDifference`, keyed by socket pairs. This is the recommended rotation-delta output to inspect, including for pairwise calibration, because it stays consistent with the newer socket-based result model. Treat the older single `rotationChange` field as legacy compatibility output.
+`DynamicCalibrationResult` can report `pairwiseRotationDifference`, keyed by socket pairs. This is the recommended rotation-delta output to inspect, including for pairwise calibration, because it stays consistent with the newer socket-based result model. Treat the older single `rotationChange` field as legacy compatibility output.
 
 **Manual Image Load**
 
@@ -211,11 +213,15 @@ while pipeline.isRunning():
     # Blocking read
     calibration = calibration_output.get()
     print(f"Calibration = {calibration.info}")
+    if calibration.calibrationData is not None:
+        break  # A new calibration is ready
 
     # Non-blocking read
     calibration = calibration_output.tryGet()
     if calibration:
         print(f"Calibration = {calibration.info}")
+        if calibration.calibrationData is not None:
+            break  # A new calibration is ready
  
 ```
 
@@ -226,7 +232,7 @@ Set the performance mode with
 
 ```python
 # Set performance mode
-dynCalibInputControl.send(
+command_input.send(
     dai.DynamicCalibrationControl.setPerformanceMode(
         dai.DynamicCalibrationControl.PerformanceMode.OPTIMIZE_PERFORMANCE
     )
@@ -253,6 +259,7 @@ The current multi-sensor work extends DynamicCalibration beyond pairwise stereo 
 - Prefer `keepCameraCenters=True` when the baseline is already known and only orientation drift should be corrected.
 - Use `keepCameraCenters=False` for free-form recalibration where translations must also be solved, such as new FFC layouts without a reliable baseline.
 - Read coverage from `coveragePerCell` instead of assuming only two sensors are present.
+- The `rgb` input, `keepCameraCenters`, `coveragePerCell` and `pairwiseRotationDifference` need DepthAI 3.8.0 or later.
 
 ---
 
@@ -261,7 +268,7 @@ The current multi-sensor work extends DynamicCalibration beyond pairwise stereo 
 A freshly assembled {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" %}OAK4 FFC{% /link %} rig needs calibration between its camera modules before you use calibrated panorama stitching or planar projection.
 
 - Mount the modules rigidly and give neighbouring cameras overlapping views. Calibration uses features shared between images; a module with no overlap with any other module cannot be calibrated this way.
-- Open the device in {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %} (the documented workflow uses version 4.2.8). Under **Camera Extrinsics**, enter the approximate positions and rotations of the modules, then run the **FFC Calibration** pipeline. It refines extrinsics from live images. Follow the {% link href="article://software-v3.depthai.tools.oak-viewer" scroll-to="FFC calibration" %}Viewer FFC guidance{% /link %} for requirements and setup instructions.
+- Open the device in {% link href="article://software-v3.depthai.tools.oak-viewer" %}OAK Viewer{% /link %} (the documented workflow uses version 4.2.8). Under **Camera Extrinsics**, enter the approximate positions and rotations of the modules, then run the **FFC Calibration** pipeline. It refines extrinsics from live images. Follow the {% link href="article://software-v3.depthai.tools.oak-viewer" scroll-to="FFC Calibration" %}Viewer FFC guidance{% /link %} for requirements and setup instructions.
 
 After calibration, camera outputs carry their extrinsics relative to the device's origin camera. Continue with the {% link href="article://software-v3.depthai.depthai-components.host_nodes.stitching" scroll-to="Single device with several camera modules" %}single-device Stitching example{% /link %} to compose their views.
 
@@ -401,6 +408,10 @@ For more information please follow the example's README.
 {% partial file="software/depthai-v3/dcl-scenery-guidelines" /%}
 
 
+## Specification
+
+For the tested rotation accuracy of the calibration result, see the {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.specification" %}Dynamic Calibration Specification{% /link %}.
+
 ## PerformanceMode tuning
 
 | Mode                   | When to use                                                                      |
@@ -409,7 +420,7 @@ For more information please follow the example's README.
 | `STATIC_SCENERY`       | Camera is fixed, scene stable.                                                   |
 | `OPTIMIZE_SPEED`       | Fastest calibration, reduced precision.                                          |
 | `OPTIMIZE_PERFORMANCE` | Maximum precision in feature-rich scenes.                                        |
-| `SKIP_CHECKS`          | Automated pipelines, were internal check to guarantee scene quality are ignored. |
+| `SKIP_CHECKS`          | Automated pipelines, where internal checks to guarantee scene quality are ignored. |
 
 {% alert status="success" %}
 For highest accuracy, combine **OPTIMIZE\_PERFORMANCE** with a dynamic, well-featured environment.
@@ -444,8 +455,7 @@ By combining appropriate scenery with the correct PerformanceMode, users can sig
 | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | *High reprojection error*                                                                                                | Incorrect model name or HFOV in board config                                             | Verify board JSON and camera specs                  |
 | Depth still incorrect after “successful” DCL                                                                             | Left / right cameras swapped                                                             | Swap sockets or update board config and recalibrate |
-| `nullopt` quality report                                                                                                 | Insufficient scene coverage                                                              | Move camera to capture richer textures              |
-| Runtime error: `"The calibration on the device is too old to perform DynamicCalibration, full re-calibration required!"` | The device calibration is too outdated for dynamic recalibration to provide any benefit. | A newer device is needed                            |
+| `calibrationData` is empty and `info` is `Not enough coverage` or `Not enough data`                                      | Insufficient scene coverage                                                              | Move camera to capture richer textures              |
 
 ---
 

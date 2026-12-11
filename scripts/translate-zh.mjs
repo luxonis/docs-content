@@ -14,7 +14,10 @@ const TARGET_LANGUAGE = 'zh';
 const DOCS_DIR = 'docs';
 const PARTIALS_DIR = 'partials';
 const CACHE_DIR = process.env.TRANSLATION_CACHE_DIR ?? '.cache/translations';
-const MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-2.5-flash';
+const MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-3.5-flash-lite';
+// Model name in the cache key, not the model that runs. It stays at the previous default so that
+// existing translations are reused. Changing it looks up every page under a new key.
+const CACHE_KEY_MODEL = process.env.TRANSLATION_MODEL ?? 'google/gemini-2.5-flash';
 const API_URL = process.env.TRANSLATION_API_URL ?? 'https://openrouter.ai/api/v1/chat/completions';
 const API_KEY = process.env.OPENROUTER_API_KEY ?? '';
 const FULL_REGENERATION = process.env.FULL_REGENERATION === 'true';
@@ -323,7 +326,7 @@ async function collectSidebarNames(root) {
 }
 
 async function getTranslatedNavTitles(names) {
-  const cacheKey = sha256(JSON.stringify({ kind: 'nav-titles', names, target: TARGET_LANGUAGE, model: MODEL, pipeline: PIPELINE_VERSION }));
+  const cacheKey = sha256(JSON.stringify({ kind: 'nav-titles', names, target: TARGET_LANGUAGE, model: CACHE_KEY_MODEL, pipeline: PIPELINE_VERSION }));
   const localCachePath = path.join(CACHE_DIR, TARGET_LANGUAGE, `nav-${cacheKey}.json`);
   const namesHash = sha256(JSON.stringify(names));
 
@@ -380,7 +383,7 @@ async function getTranslatedNavTitles(names) {
 
 async function getTranslatedContent({ source, relPath }) {
   const sourceHash = sha256(source);
-  const cacheKey = sha256(JSON.stringify({ relPath, sourceHash, target: TARGET_LANGUAGE, model: MODEL, prompt: SYSTEM_PROMPT_HASH, pipeline: PIPELINE_VERSION }));
+  const cacheKey = sha256(JSON.stringify({ relPath, sourceHash, target: TARGET_LANGUAGE, model: CACHE_KEY_MODEL, prompt: SYSTEM_PROMPT_HASH, pipeline: PIPELINE_VERSION }));
   const localCachePath = path.join(CACHE_DIR, TARGET_LANGUAGE, `${cacheKey}.json`);
 
   const local = await readLocalCache(localCachePath, sourceHash);
