@@ -1,13 +1,267 @@
 ---
 title='ImgDetections'
-description = "ImgDetections carries label, confidence, and bounding box outputs from DetectionNetwork."
+description = "ImgDetections tells you what a detection model found and where, so you can draw, track or measure each object."
 ---
 
 # ImgDetections
 
+A detection model doesn't see your preview. The camera crops and scales a small image for it, for example 512 × 512 px. For each object in that image, the model reports a label, a bounding box and a confidence. If you draw these bounding boxes on a 1920 × 1080 preview without converting them, they miss the objects.
 
-[DetectionNetwork](article://software-v3.depthai.depthai-components.nodes.detection_network) outputs this message. This message contains a list of `detections`,
-which contains `label`, `confidence`, and the bounding box information (`xmin`, `ymin`, `xmax`, `ymax`).
+{% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} and {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %} put this report in an `ImgDetections` message, one per inference. Read the message as **a report about the NN input**, the image the model saw. Every bounding box, keypoint and mask pixel refers to the NN input. The message also carries the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} of the NN input, so DepthAI can map each detection to any other image.
+
+{% img src="software/depthai/img-detections/anatomy.webp" alt="A 512 × 512 NN input with four numbered detections, a person, two potted plants and a suitcase, each covered by its color in the segmentation mask, next to the structure of the ImgDetections message" /%}
+
+A segmentation model found four objects in the NN input: a person, two potted plants and a suitcase. Each detection has an index, a bounding box and its own color in the segmentation mask.
+
+With it you can:
+
+- **Draw detections on a preview**, for example from a 512 × 512 NN input on a 1920 × 1080 preview.
+- **Draw the shape of each object**, for example from the segmentation mask of a YOLOv8 instance segmentation model.
+- **Map the mask to another image**, for example to a 1920 × 1080 preview with the Align node.
+- **Keep only some detections**, for example only people, without breaking the mask.
+- **Draw a skeleton for each person**, for example from the 17 keypoints of a YOLOv8 pose model.
+- **Build detections in your own parser**, for example for a model that DetectionParser can't decode.
+
+## What ImgDetections stores
+
+{% table %}
+- Data
+- Read with
+- Meaning
+---
+- Detections
+- `detections`
+- One `ImgDetection` per object. YOLO detections are sorted by confidence, highest first.
+---
+- Label
+- `label`, `labelName`
+- Class index of the detection. YOLO detections also carry the class name when the model has class names.
+---
+- Confidence
+- `confidence`
+- Score of the detection, from 0 to 1.
+---
+- Bounding box
+- `getBoundingBox()`
+- A `RotatedRect`, normalized to the NN input. DetectionParser reports an angle of 0°.
+---
+- Bounds
+- `getOuterBoundingBox()`
+- `[xmin, ymin, xmax, ymax]`: the axis-aligned rectangle around the bounding box, in the same units.
+---
+- Keypoints
+- `getKeypoints()`, `getEdges()`
+- The keypoints of the detection, and the pairs of keypoints to connect. Empty unless the model is a pose model.
+---
+- Segmentation mask
+- `getCvSegmentationMask()`
+- One byte per pixel of the NN input: a detection index, or 255. `None` unless the model is a segmentation model.
+---
+- Transformation
+- `getTransformation()`
+- The `ImgTransformation` of the NN input.
+---
+- Sequence number, timestamps
+- `getSequenceNum()`, `getTimestamp()`
+- Copied from the image the model saw.
+{% /table %}
+
+```python
+detections = queue.get()
+w, h = detections.getTransformation().getSize()            # NN input size in px
+mask = detections.getCvSegmentationMask()                  # h × w uint8, or None
+for detection in detections.detections:
+    name = detection.labelName                             # class name
+    score = detection.confidence                           # 0 to 1
+    box = detection.getBoundingBox().denormalize(w, h)     # RotatedRect in px
+    bounds = detection.getOuterBoundingBox()               # normalized
+    keypoints = detection.getKeypoints()                   # empty without a pose model
+```
+
+## Drawing detections on a preview
+
+Bounding boxes are normalized to the NN input. Scaled by the preview size, they fit only if the preview shows exactly the same area. A 512 × 288 NN input and a 1920 × 1080 preview match, because the camera crops both to 16:9. A 512 × 512 NN input doesn't. With a 4:3 sensor, the camera crops a square for the model, narrower than the preview but taller.
+
+{% img src="software/depthai/img-detections/draw-on-preview.webp" alt="Left, four detections in a 512 × 512 NN input. Right, the 1920 × 1080 preview: the area the model saw is narrower than the preview and reaches above and below it. The bounds scaled by the preview size miss the objects, while the bounding boxes mapped with transformTo enclose them" /%}
+
+The person's bounds in the NN input are [0.330, 0.328, 0.533, 0.754], normalized. Scaled to the preview, they span 390 × 460 px and cut off the person's head and legs. Mapped with `transformTo()`, they span 293 × 614 px and enclose the person.
+
+```python
+previewFrame = previewQueue.get()
+detections = detectionsQueue.get()
+previewDetections = detections.transformTo(previewFrame.getTransformation())
+
+image = previewFrame.getCvFrame()
+h, w = image.shape[:2]
+for detection in previewDetections.detections:
+    xmin, ymin, xmax, ymax = detection.getOuterBoundingBox()   # normalized to the preview
+    cv2.rectangle(image, (int(xmin * w), int(ymin * h)), (int(xmax * w), int(ymax * h)), (0, 255, 0), 2)
+```
+
+The result is not clamped. An object the model saw above or below the preview gets coordinates below 0 or above 1. If the target image is turned, the bounding box turns with it, and `getOuterBoundingBox()` returns the axis-aligned bounds around it. {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" scroll-to="Where rotated rectangles are used" %}Boxes Across Frames{% /link %} explains how the bounding box and the bounds change when they are mapped. {% link href="article://software-v3.depthai.depthai-components.messages" scroll-to="Remapping transformable messages" %}Remapping transformable messages{% /link %} covers `transformTo()` for every transformable message.
+
+Pass the transformation of the image you draw on, not one you saved earlier. An {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %} with runtime configs, for example, changes it from image to image. To draw on the preview image captured with the NN input, pair the two streams with the {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} node. Inside the pipeline, the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node maps detections for you.
+
+{% alert status="info" title="Other cameras" %}
+Without depth, `transformTo()` maps a detection to another camera as if the object were far away. A near object lands next to its true position. {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %} carry the depth of each detection and use it. See {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" scroll-to="Moving points and boxes between cameras" %}Moving points and boxes between cameras{% /link %}.
+{% /alert %}
+
+## Drawing the shape of each object
+
+An instance segmentation model finds the shape of each object, not only its bounding box. `ImgDetections` stores all shapes in one image, the **segmentation mask**:
+
+- It has the size of the NN input, and it shares the transformation of the message.
+- Each pixel is one byte: the index of its detection in `detections`, or 255 for background.
+- A pixel belongs to one detection only. Where objects overlap, DetectionParser gives it to the detection that comes first. For YOLO, this is the more confident one.
+- DetectionParser sets the pixels of a detection only inside its bounding box, rounded out to whole pixels.
+- Indices go from 0 to 254. Detection 254 and all later ones share the value 254.
+
+{% img src="software/depthai/img-detections/mask-values.webp" alt="Four views of one segmentation mask: the mask colored by detection index, a zoom where the person's arm covers a plant, with the covered pixels outlined and set to 0, the white silhouette of detection 0 on black, and the black silhouettes of both potted plants on white" /%}
+
+In the zoom, the person's arm covers the plant. The outlined pixels belong to both objects. All 566 such pixels in the mask have the value 0, because detection 0 comes first.
+
+{% table %}
+- Function
+- Returns
+---
+- `getCvSegmentationMask()`
+- A copy of the mask as an H × W `uint8` array, or `None` when the message has no mask.
+---
+- `getCvSegmentationMaskByIndex(i)`
+- 255 where a pixel belongs to detection `i`, 0 elsewhere.
+---
+- `getCvSegmentationMaskByClass(c)`
+- 0 where a pixel belongs to any detection with label `c`, 255 elsewhere.
+---
+- `getSegmentationMaskWidth()`, `getSegmentationMaskHeight()`
+- The size of the mask in px.
+---
+- `getSegmentationMask()`
+- The mask as a `GRAY8` {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %}, with the sequence number and timestamps of the message.
+---
+- `setCvSegmentationMask()`, `setSegmentationMask()`
+- Set the mask from a `uint8` array or a `GRAY8` `ImgFrame`.
+{% /table %}
+
+To color each detection, look up the mask values in a color table. Draw the result on the NN input, for example the `passthrough` output of the model node:
+
+```python
+colors = np.random.default_rng(0).integers(0, 255, (256, 3), dtype=np.uint8)
+colors[255] = 0                                            # background stays black
+mask = detections.getCvSegmentationMask()                  # same size as the NN input
+if mask is not None:
+    image = cv2.addWeighted(passthroughFrame.getCvFrame(), 1.0, colors[mask], 0.5, 0)
+```
+
+## Mapping the mask to another image
+
+`transformTo()` maps bounding boxes and keypoints, but not the mask. The returned message has the transformation of the target image, while its mask still covers the NN input.
+
+{% img src="software/depthai/img-detections/mask-align.webp" alt="Two previews with the same bounding boxes. Left, the mask resized to the preview is stretched and misses the objects. Right, the mask from Align covers each object, and the strips outside the NN input have the value 255" /%}
+
+Resized to the preview, the mask misses the objects: only 58% of its person pixels land on the person. The Align node maps the mask into the preview. The strips at the left and right edges lie outside the NN input, so their value is 255.
+
+```python
+align = pipeline.create(dai.node.Align)
+detectionNetwork.out.link(align.input)
+camera.requestOutput((1920, 1080)).link(align.inputAlignTo)      # the target image
+alignedQueue = align.outputAligned.createOutputQueue()           # ImgDetections in the preview
+```
+
+{% alert status="warning" title="A resized mask can point to the wrong detection" %}
+Linear interpolation blends two indices into a third one. Resize a mask yourself only when the NN input shows exactly the area of the target image, and use `cv2.INTER_NEAREST`. Otherwise, use Align. With a distorted target image, Align maps the mask and the bounding boxes into an undistorted copy of it. They can then differ from the result of `transformTo()`.
+{% /alert %}
+
+## Keeping only some detections
+
+Mask values are positions in `detections`. If you remove entries from the list, the mask points to the wrong detections, or to none. Renumber the mask together with the list:
+
+```python
+keep = [i for i, d in enumerate(detections.detections) if d.labelName == "person"]
+inMask = [i for i in keep if i < 254]                      # 254 and up share one value
+lut = np.full(256, 255, np.uint8)                          # old index -> new index
+lut[inMask] = np.arange(len(inMask))
+detections.detections = [detections.detections[i] for i in keep]
+mask = detections.getCvSegmentationMask()
+if mask is not None:
+    detections.setCvSegmentationMask(lut[mask])
+```
+
+From DepthAI 3.12, the `dai.node.ImgDetectionsFilter` node does this for you inside the pipeline. It keeps the detections you select, for example by label or confidence, and renumbers the mask to match. The pixels of dropped detections become 255. See the [ImgDetectionsFilter example](https://github.com/luxonis/depthai-core/blob/main/examples/python/NeuralNetwork/img_detections_filter.py).
+
+## Drawing a skeleton for each person
+
+A pose model finds keypoints on each person, for example the eyes, shoulders and knees. It attaches the same keypoints to every detection, always in the same order:
+
+- `getKeypoints()` returns a list of `Keypoint` objects. `imageCoordinates` holds x and y, normalized to the NN input, and z is 0. `confidence` tells how sure the model is about the keypoint. `labelName` comes from `keypoint_label_names` in the NN Archive.
+- `getEdges()` returns the pairs of keypoint indices to connect, from `skeleton_edges` in the NN Archive.
+
+A pose model also reports keypoints it can't see, for example a knee outside the image. Their position is a guess, and their confidence is lower. DetectionParser clamps keypoints to the NN input, so such a keypoint lies on the edge of the image. The confidence scale depends on the model. For the YOLOv8 pose models from the Model Zoo, hidden keypoints get about 0.5. Visible ones get 0.7 to 0.9.
+
+{% img src="software/depthai/img-detections/keypoints.webp" alt="A person with 17 numbered COCO keypoints joined by skeleton edges. Two keypoints are hollow because their confidence is 0.6 or below, and the edges that touch them are dashed. Next to it, a table of keypoint indices, names and confidences" /%}
+
+The pose model found the person with 17 keypoints. Two of them, left_ear (0.55) and right_wrist (0.50), are at or below 0.6. The code below draws the skeleton on the NN input. It skips these two keypoints and the three edges that touch them.
+
+```python
+image = passthroughFrame.getCvFrame()                      # the NN input
+h, w = image.shape[:2]
+minConfidence = 0.6                                        # depends on the model
+for detection in detections.detections:
+    keypoints = detection.getKeypoints()
+    points = [(int(k.imageCoordinates.x * w), int(k.imageCoordinates.y * h)) for k in keypoints]
+    for a, b in detection.getEdges():
+        if keypoints[a].confidence > minConfidence and keypoints[b].confidence > minConfidence:
+            cv2.line(image, points[a], points[b], (0, 255, 0), 2)
+    for keypoint, point in zip(keypoints, points):
+        if keypoint.confidence > minConfidence:
+            cv2.circle(image, point, 4, (0, 0, 255), -1)
+```
+
+{% alert status="warning" title="Keypoints have no unit flag" %}
+`transformTo()` guesses whether a keypoint is normalized: only when both x and y are between 0 and 1, and the point is not exactly on a corner. Because DetectionParser clamps keypoints to the image, a keypoint outside the image ends up on its edge or on a corner, and a corner is mapped as if it were in pixels. To draw keypoints on another image, map each one with `remapPointTo()` and `dai.Point2f(x, y, True)`, which sets the unit explicitly.
+{% /alert %}
+
+## Building detections in your own parser
+
+A custom parser on the host builds the message itself. Set the transformation of the NN input. Without it, `transformTo()` raises an error, and Align can't map the message.
+
+```python
+w, h = nnData.getTransformation().getSize()                # NN input size in px
+detection = dai.ImgDetection()
+box = dai.RotatedRect(dai.Rect(dai.Point2f(0.2, 0.3, True), dai.Point2f(0.5, 0.9, True)), 0)
+detection.setBoundingBox(box, w, h)                        # also sets the bounds
+detection.label = 0
+detection.labelName = "person"
+detection.confidence = 0.9
+detections = dai.ImgDetections()
+detections.detections = [detection]
+detections.setTransformation(nnData.getTransformation())
+detections.setBufferMetadataFrom(nnData)                   # sequence number and timestamps
+```
+
+To add a mask, pass a `uint8` array of the NN input size to `setCvSegmentationMask()`. Use the detection indices for objects and 255 for background.
+
+## Where ImgDetections is used
+
+{% table %}
+- Node
+- What it does
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %}, {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %}
+- Output it.
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %}
+- Maps it, mask included, to another image.
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.object_tracker" %}ObjectTracker{% /link %}
+- Tracks the detections across images and outputs {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}.
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}
+- Adds a 3D position to each detection and outputs {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}.
+---
+- Visualizer
+- Shows it as it is, see the {% link href="article://software-v3.depthai.examples.visualizer.visualizer_yolo" %}Visualizer YOLO{% /link %} example.
+{% /table %}
 
 ## Saving and loading
 
@@ -15,17 +269,10 @@ which contains `label`, `confidence`, and the bounding box information (`xmin`, 
 
 See {% link href="article://software-v3.depthai.depthai-components.messages" scroll-to="Message save and load functions" %}Message `save` and `load` functions{% /link %} for usage.
 
-## Remapping
-
-`ImgDetections` is transformable, which means it can be remapped into another frame's coordinate system. See {% link href="article://software-v3.depthai.depthai-components.messages" scroll-to="Remapping transformable messages" %}`Remapping transformable messages`{% /link %} for details.
-
-For how its rectangles change during remapping, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" scroll-to="Where rotated rectangles are used" %}Where rotated rectangles are used{% /link %}.
-
 ## Examples of functionality
 
-
 - [RGB & Yolo](article://software-v3.depthai.examples.detection_network.detection_network)
-
+- [Detection network remap](article://software-v3.depthai.examples.detection_network.detection_network_remap)
 
 ## Reference
 
