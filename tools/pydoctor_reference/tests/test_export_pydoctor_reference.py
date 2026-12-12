@@ -249,6 +249,39 @@ def test_render_docstring_html_same_page_nested_anchor_uses_heading_path() -> No
     ) in result.content
 
 
+def test_render_docstring_html_bare_fragment_with_full_name_links_to_its_page() -> None:
+    lookup = {
+        "pkg.cli": PageTarget(
+            rel_path=PurePosixPath("pkg/cli.mdoc"),
+            article_path="docs.pkg.pkg.cli",
+            page_title="cli",
+        ),
+        "pkg.shared.skip": PageTarget(
+            rel_path=PurePosixPath("pkg/shared.mdoc"),
+            article_path="docs.pkg.pkg.shared",
+            page_title="shared",
+            scroll_id="shared-Functions-skip",
+        ),
+    }
+    # pydoctor's link to a name imported into the current module.
+    html = '<p>Use <a href="#skip"><code>pkg.shared.skip</code></a>.</p>'
+
+    result = render_docstring_html(
+        html,
+        page_lookup=lookup,
+        current_page_title="cli",
+        current_article_path="docs.pkg.pkg.cli",
+        current_heading_path=("Functions", "instrument"),
+        current_heading_level=3,
+    )
+
+    assert (
+        '{% link href="article://docs.pkg.pkg.shared" '
+        'scroll-to="shared-Functions-skip" %}'
+    ) in result.content
+    assert "cli-Functions-instrument-pkg.shared.skip" not in result.content
+
+
 def test_render_docstring_html_contents_topic_flattens_nested_links() -> None:
     lookup = {
         "pkg.foo": PageTarget(
@@ -596,6 +629,64 @@ def command(
     assert '"__main__"' in navigation
     assert '"data"' in navigation
     assert (reference_root / "data" / "_index.mdoc").is_file()
+
+
+def test_export_links_unrendered_dunder_to_its_class(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    package_dir = tmp_path / "sample_pkg"
+    package_dir.mkdir()
+    (package_dir / "__init__.py").write_text(
+        '''"""Public package docs."""
+
+from typing import Protocol
+
+
+class Selector(Protocol):
+    """Decide whether a rule applies."""
+
+    def __call__(self, name: str) -> bool:
+        """Check one name."""
+        ...
+
+
+def build() -> None:
+    """Build a selector with the arguments of `Selector.__call__`."""
+''',
+        encoding="utf-8",
+    )
+    output_dir = tmp_path / "export"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "export_pydoctor_reference.py",
+            "--package",
+            "sample_pkg",
+            "--source-root",
+            str(tmp_path),
+            "--source-path",
+            str(package_dir),
+            "--project-name",
+            "Sample",
+            "--article-root",
+            "docs.sample",
+            "--output-dir",
+            str(output_dir),
+            "--strict",
+        ],
+    )
+
+    exporter.main()
+
+    page = (output_dir / "_index.mdoc").read_text(encoding="utf-8")
+    # Class sections leave out __call__, so the link must target the class.
+    assert "`__call__`" not in page
+    class_id = build_heading_id("Sample API Reference", "Classes", "Selector")
+    assert f'{{% id="{class_id}" %}}' in page
+    assert f'scroll-to="{class_id}" %}}Selector.__call__' in page
+    assert "Selector-__call__" not in page
 
 
 def test_parse_dotted_names_rejects_modules_outside_package() -> None:
