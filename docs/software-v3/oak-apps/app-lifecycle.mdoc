@@ -1,0 +1,142 @@
+---
+title = "App Lifecycle"
+description = "States an OAK app goes through on oak-agent: install, update, build, run, start, stop, restart and delete, and where to see why an operation failed."
+---
+
+# App Lifecycle
+
+Every app on a device running `oak-agent` has a **status**. It is what `oakctl app list` and `oakctl app status` show, and what Luxonis Hub receives. This page explains what each status means, what makes an app enter and leave it, and where the failure reason shows up.
+
+{% flow file="software-v3.oak-apps.app-lifecycle" /%}
+
+The diagram shows every transition that `oak-agent` allows. Dark arrows are the usual lifecycle. Light arrows are less common cases, such as a failed install, build or delete, an aborted start or restart, a failed stop, an update of a **Failed** app, or recovery from **Unknown**. Statuses without an arrow between them never follow each other directly. An app can also move to **Unknown** from any state when `oak-agent` cannot tell what the container is doing.
+
+{% gap height=8 /%}
+
+## Statuses
+
+| Status | Meaning |
+| --- | --- |
+| Installing | `oak-agent` is downloading the `*.oakapp` package and unpacking it. Progress is a percentage while downloading. |
+| Building | `oak-agent` is building the app from source (`oakctl app run` or `oakctl app build`): preparing layers and running `build_steps`. |
+| Ready | The app is installed or built and not running. If `oak-agent` restarts, every app that was not failed or deleted is marked as Ready. |
+| Starting | The container is being launched. |
+| Running | The app process is up. |
+| Stopping | `oak-agent` sent `SIGTERM` and waits for the app to exit. After `stop_grace_period` it sends `SIGKILL`. |
+| Stopped | The app is not running. |
+| Restarting | The app is being stopped and started again, because you asked, because of `restart_policy`, or because a watchdog with the `restart_app` action expired. |
+| Deleting | The app and its files are being removed. |
+| Deleted | The app is gone and disappears from the list. |
+| Failed | An install, a build or a delete did not finish. Delete the app. After a failed install or build, install or build it again. Committing an update also makes the app Ready. |
+| Unknown | `oak-agent` could not determine the container state, for example when a stop request failed on a container in an unexpected state, or the container is missing at startup. |
+
+{% alert status="note" title="Status and health are separate" %}
+Status describes where the app is in its lifecycle. {% link href="article://software-v3.oak-apps.oakctl" scroll-to="App health" %}Health{% /link %} describes whether a running app reports progress through watchdogs. Stopping or restarting an app deletes all of its watchdogs.
+{% /alert %}
+
+{% gap height=8 /%}
+
+## Operations
+
+### Install
+
+`oakctl app install` downloads the package from a file, URL or Luxonis Hub, and unpacks it into a new container.
+
+1. **Installing** while downloading and unpacking.
+2. **Ready** when the package is valid and stored. By default `oakctl` then starts it (see {% link href="article://software-v3.oak-apps.oakctl" scroll-to="Install an app" %}install options{% /link %}).
+3. **Failed** if the download, the storage check or the unpacking fails. `oak-agent` removes the partial installation. Delete the failed entry from the list.
+
+### Update
+
+Installing an app with an identifier that already exists updates it. The current version keeps its status during the update, so a running app keeps running while the new version downloads.
+
+The update has its own status, shown next to the app status in `oakctl app list`: `downloading`, `updating`, `update ready`, `committed`, `rolled back` or `failed`.
+
+| Step | What happens |
+| --- | --- |
+| Download and unpack | The new version is installed as a second container. The app status does not change. |
+| Update ready | The new version is stored. With `--manual-update` the agent waits here for `oakctl app update <APP_ID> --commit`. |
+| Commit | The new version becomes the app and the old one is kept for a rollback. The app stops and starts again on the new version. A **Failed** app becomes **Ready**, since the new version is complete. |
+| Rollback | `oakctl app update <APP_ID> --rollback` switches back to the kept version. |
+| Finalize | `oakctl app update <APP_ID> --finalize` deletes the kept version. |
+
+If the download or unpacking fails, the update status becomes `failed` and the running app is not touched. If `oak-agent` restarts in the middle of an update, the update is marked `failed` with the reason `Aborted`.
+
+### Build and run
+
+`oakctl app run` builds the app on the device and starts it. `oakctl app build` only builds and packages it into an `*.oakapp` file.
+
+1. **Building** while layers are prepared and `build_steps` run. Build output is streamed to `oakctl` and stored as app logs.
+2. **Ready** when the build succeeded. `oakctl app run` continues to **Starting** and **Running**.
+3. **Failed** if a build step fails or if the build is aborted (reason `Build aborted` or `Process manually aborted`). A failed `oakctl app build` removes its build container.
+
+Build packages that remain on the device are removed after 24 hours.
+
+### Start
+
+`oakctl app start` moves a **Ready**, **Stopped** or **Unknown** app to **Starting**, then to **Running** once the container process is up.
+
+- If the container cannot be launched, the app returns to **Stopped** with the reason `Failed to start application: ...`.
+- If the start is rejected before the app enters **Starting** (for example the container is missing), the status does not change, but the reason is recorded and shown.
+- Starting an app that is already **Starting** or **Running** is not an error. Nothing happens.
+
+### Stop
+
+`oakctl app stop` moves a **Starting**, **Running** or **Restarting** app to **Stopping** and then **Stopped**.
+
+`oak-agent` sends `SIGTERM`, waits for `stop_grace_period` (default 10 seconds), and then sends `SIGKILL`. If the stop fails and the container is still running, the app returns to **Running**.
+
+### Exit and automatic restart
+
+When the app process exits on its own, `oak-agent` decides what happens next based on `restart_policy` in {% link href="article://software-v3.oak-apps.configuration" scroll-to="Automatic App Restart" %}`oakapp.toml`{% /link %}.
+
+| Exit | `never` (default) | `on-failure[:N]` | `always` |
+| --- | --- | --- | --- |
+| Exit code 0 | Stopped | Stopped | Restarting |
+| Non-zero exit code, signal or runtime error | Stopped with a reason | Restarting, until `N` restarts are used, then Stopped with a reason | Restarting |
+
+An app that exits without a failure ends in **Stopped** without a reason.
+
+### Restart
+
+A restart is a stop followed by a start, reported as a single **Restarting** status. Only a **Starting** or **Running** app can restart: restarting a **Ready** or **Stopped** app starts it as usual. The app goes **Restarting** → **Running** when it is up again.
+
+Restarts have three sources: a restart request, the `restart_policy`, and a watchdog with the `restart_app` action. In all cases, the watchdogs of the app are deleted and have to be created again by the app.
+
+### Delete
+
+`oakctl app uninstall` moves a **Ready**, **Stopped**, **Failed** or **Unknown** app to **Deleting**, then **Deleted**. A running app is stopped first, so it goes through **Stopped** before **Deleting**. If an install or a build left files behind, they are removed as well.
+
+If the delete fails, the app becomes **Failed** with the reason `Failed to delete application: ...` and its files stay on the device. Delete it again to retry.
+
+### When oak-agent restarts
+
+`oak-agent` does not resume anything after it restarts. Containers are stopped, and the saved list of apps is loaded with these changes:
+
+| Status before | Status after |
+| --- | --- |
+| Running, Starting, Stopping, Stopped, Restarting, Ready | Ready |
+| Installing, Building, Failed | Failed, with the reason `Process aborted` for the first two |
+| Deleting, Deleted | Deleted |
+| Any, but the container is missing | Unknown |
+
+Apps marked as enabled (`oakctl app enable`) are started again by the agent after this step.
+
+{% gap height=8 /%}
+
+## Where to see why something failed
+
+When an operation fails, `oakctl app status <APP_ID>` shows the reason in its `Reason` field.
+
+Typical reasons:
+
+| Reason | Cause |
+| --- | --- |
+| `Application exited with code N` | The app process exited with a non-zero code. |
+| `Application terminated by signal N` | The app was killed, for example `9` when it ran out of memory. |
+| `Failed to start application: ...` | The container could not be launched. |
+| `Failed to download oakapp: ...` | The package could not be downloaded or there was no space for it. |
+| `Failed to delete application: ...` | The app or its files could not be removed. |
+| `Process aborted` | `oak-agent` restarted while the app was installing or building. |
+| `Process manually aborted` | The operation was aborted by request. |
+| `Container failed to initialize` | A container found on disk could not be loaded, so it has no known app metadata. |
