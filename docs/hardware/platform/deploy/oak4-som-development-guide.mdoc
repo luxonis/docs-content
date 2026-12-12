@@ -7,9 +7,32 @@ description = "Configure OAK4 SoM peripherals such as I2C, SPI, and UART pins."
 
 Luxonis OAK4 SoM device supports flexible peripheral configuration, allowing users to enable or disable I2C, SPI, and UART functionality on a variety of pins.
 
-By default, most pins are configured as general-purpose I/O (GPIO). However, users can reconfigure supported pins to function as peripheral interfaces. It's important to note that not all pins support all peripherals. The table below outlines which QUPv3 and I2CHUB engines are available and how each can be configured.
+By default, most pins are configured as general-purpose I/O (GPIO). You can reconfigure supported pins as I2C, SPI, or UART interfaces. Each QUPv3 and I2CHUB serial engine supports only the protocol that the OS assigns to it. That assignment depends on the SoM hardware revision and on the CDT (Configuration Data Table) flashed on your SoM. The CDT identifies the device type, and it selects the device tree and the QUPv3 configuration. For example, a SoM flashed with the OAK4-FFC CDT has a different QUPv3 configuration than a SoM flashed with the DEV-KIT CDT.
 
-If your use case requires a configuration not listed in the table or if the pins are marked as "Not currently exposed", please contact Luxonis technical support to help with creating a custom configuration with different exposed options.
+## Identify your SoM revision and CDT
+
+The SoM revision is printed on the SoM next to the Luxonis logo, for example `DM3499 R7`. To read the CDT that your SoM is flashed with, run this command on the device:
+
+```bash
+cat /proc/device-tree/model
+```
+
+The output ends with the CDT name, for example `OAK4-FFC R1`. Select **OAK4-FFC CDT** for `OAK4-FFC R1` or later, and **DEV-KIT CDT** for `DEV-KIT R2` or later. If your SoM is flashed with another CDT, or you need a peripheral on pins marked **GPIO only**, contact Luxonis technical support.
+
+## QUPv3 configuration tables
+
+Select your SoM revision and CDT. The **Mode** column gives the protocol that the CDT assigns to the engine. The **Pins** column gives the signal, the SoC GPIO, and the SoM connector pin (connector letter and pin number). Use the **Device tree target** value as the `target` of your overlay fragment. Pins marked **GPIO only** reach the SoM connectors, but the engine has no peripheral function on them with this CDT.
+
+{% pick-panel default="DM3499 R7" %}
+{% option title="DM3499 R7" /%}
+{% option title="DM3499 R6" /%}
+{% pp-content for="DM3499 R7" %}
+
+{% pick-panel default="OAK4-FFC CDT" %}
+{% option title="OAK4-FFC CDT" /%}
+{% option title="DEV-KIT CDT" /%}
+{% pp-content for="OAK4-FFC CDT" %}
+
 {% table-root %}
 
 {% table-header %}
@@ -17,7 +40,7 @@ If your use case requires a configuration not listed in the table or if the pins
     {% table-cell %}**QUPv3 engine**{% /table-cell %}
     {% table-cell %}**Mode**{% /table-cell %}
     {% table-cell %}**Pins**{% /table-cell %}
-    {% table-cell %}**Note**{% /table-cell %}
+    {% table-cell %}**Device tree target**{% /table-cell %}
   {% /table-row %}
 {% /table-header %}
 {% table-body %}
@@ -26,244 +49,700 @@ If your use case requires a configuration not listed in the table or if the pins
   {% table-cell %}QUPv3_SE0{% /table-cell %}
   {% table-cell %}I2C{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO28
-  - SCL: GPIO29
+  SDA: GPIO28 (A29) \
+  SCL: GPIO29 (A27)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se0_i2c`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE1{% /table-cell %}
   {% table-cell %}SPI{% /table-cell %}
   {% table-cell %}
-  - MISO: GPIO32
-  - MOSI: GPIO33
-  - SCLK: GPIO34
-  - CS0: GPIO35
+  MISO: GPIO32 (B28) \
+  MOSI: GPIO33 (B30) \
+  SCLK: GPIO34 (B32) \
+  CS0: GPIO35 (B34)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se1_spi`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE2{% /table-cell %}
-  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
   {% table-cell %}
-  - MISO: GPIO36
-  - MOSI: GPIO37
-  - SCLK: GPIO38
-  - CS0: GPIO39
-  - CS1: GPIO40
-  - CS2: GPIO41
-  - CS3: GPIO42
+  TX: GPIO38 (B22) \
+  RX: GPIO39 (B24)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE3{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}`&qupv3_se2_uart`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE4{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO44
-  - SCL: GPIO45
+  MISO: GPIO44 (B54) \
+  MOSI: GPIO45 (B56) \
+  SCLK: GPIO46 (B53) \
+  CS0: GPIO47 (B55)
   {% /table-cell %}
-  {% table-cell %}Enabled by default{% /table-cell %}
+  {% table-cell %}`&qupv3_se4_spi`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE5{% /table-cell %}
   {% table-cell %}I2C{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO52
-  - SCL: GPIO53
+  SDA: GPIO52 (B41) \
+  SCL: GPIO53 (B39) \
+  GPIO54 (B60), GPIO only \
+  GPIO55 (B62), GPIO only
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se5_i2c`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE6{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  MISO: GPIO48 (C62) \
+  MOSI: GPIO49 (C64) \
+  SCLK: GPIO50 (C68) \
+  CS0: GPIO51 (C70)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se6_spi`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE7{% /table-cell %}
   {% table-cell %}UART{% /table-cell %}
   {% table-cell %}
-  - TX: GPIO26
-  - RX: GPIO27
+  TX: GPIO26 (A28) \
+  RX: GPIO27 (A30)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se7_2uart`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE8{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO0
-  - SCL: GPIO1
+  GPIO0 (A100) \
+  GPIO1 (A98)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE9{% /table-cell %}
-  {% table-cell %}I3C{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO60
-  - SCL: GPIO61
+  SDA: GPIO60 (C3) \
+  SCL: GPIO61 (C5)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}QUPv3_SE10{% /table-cell %}
-  {% table-cell %}SPI{% /table-cell %}
-  {% table-cell %}
-  - MISO: GPIO64
-  - MOSI: GPIO65
-  - SCLK: GPIO66
-  - CS0: GPIO67
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se9_i2c`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE11{% /table-cell %}
-  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
   {% table-cell %}
-  - MISO: GPIO68
-  - MOSI: GPIO69
-  - SCLK: GPIO70
-  - CS0: GPIO71
+  GPIO68 (C30), GPIO only \
+  GPIO69 (C32), GPIO only \
+  TX: GPIO70 (C7) \
+  RX: GPIO71 (C9)
   {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
+  {% table-cell %}`&qupv3_se11_uart`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE12{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO2
-  - SCL: GPIO3
+  GPIO118 (C24) \
+  GPIO119 (C22)
   {% /table-cell %}
-  {% table-cell %}Enabled by default{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE13{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
+  {% table-cell %}
+  TX: GPIO82 (A32) \
+  RX: GPIO83 (A36)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se13_uart`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE14{% /table-cell %}
-  {% table-cell %}UART{% /table-cell %}
+  {% table-cell %}UART (4‑wire){% /table-cell %}
   {% table-cell %}
-  - CTS: GPIO76
-  - RFR: GPIO77
-  - TX: GPIO78
-  - RX: GPIO79
+  CTS: GPIO76 (C84) \
+  RFR: GPIO77 (C86) \
+  TX: GPIO78 (C82) \
+  RX: GPIO79 (C80)
   {% /table-cell %}
-  {% table-cell %}High-speed UART, hardware flow control{% /table-cell %}
+  {% table-cell %}`&qupv3_se14_4uart`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}QUPv3_SE15{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO72 (C11) \
+  GPIO106 (C13) \
+  GPIO74 (C15) \
+  GPIO75 (C17)
+  {% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}I2CHUB_SE0{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}I2CHUB_SE1{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE2{% /table-cell %}
   {% table-cell %}I2C{% /table-cell %}
   {% table-cell %}
-  - SDA: GPIO20
-  - SCL: GPIO21
+  SDA: GPIO20 (C90) \
+  SCL: GPIO21 (C92)
   {% /table-cell %}
-  {% table-cell %}Enabled by default{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}I2CHUB_SE3{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO22
-  - SCL: GPIO23
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}I2CHUB_SE4{% /table-cell %}
-  {% table-cell %}I2C{% /table-cell %}
-  {% table-cell %}
-  - SDA: GPIO4
-  - SCL: GPIO5
-  {% /table-cell %}
-  {% table-cell %}{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}I2CHUB_SE5{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}I2CHUB_SE6{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}I2CHUB_SE7{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
-{% /table-row %}
-
-{% table-row %}
-  {% table-cell %}I2CHUB_SE8{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
+  {% table-cell %}`&qupv3_hub_i2c2`{% /table-cell %}
 {% /table-row %}
 
 {% table-row %}
   {% table-cell %}I2CHUB_SE9{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO84 (B78) \
+  GPIO85 (B80)
+  {% /table-cell %}
   {% table-cell %}/{% /table-cell %}
-  {% table-cell %}/{% /table-cell %}
-  {% table-cell %}Not currently exposed{% /table-cell %}
 {% /table-row %}
 {% /table-body %}
 
 {% /table-root %}
+
+- **QUPv3_SE0.** Enabled by default. The CDT uses addresses `0x22` and `0x51`.
+- **QUPv3_SE1.** Enabled by default.
+- **QUPv3_SE2.** Enabled by default as `/dev/ttyHS1`.
+- **QUPv3_SE4.** Enabled by default. Disable the unused `goodix-berlin@0` child before you use CS0.
+- **QUPv3_SE5.** I2C1 in the pinout. Enabled by default. The CDT uses addresses `0x44` and `0x45`.
+- **QUPv3_SE6.** Shares pins with SDC4/QSPI. Enabled by default. Disable `can@0` before you use CS0.
+- **QUPv3_SE7.** Debug console `/dev/ttyMSM0`, 115200 8N1.
+- **QUPv3_SE8.** GPIO0 and GPIO1 are the `CCI_I2C5` camera control bus.
+- **QUPv3_SE9.** Enabled by default.
+- **QUPv3_SE11.** Enabled by default as `/dev/ttyHS2`. GPIO69 is `CSI5_RESET_N` in Luxonis designs.
+- **QUPv3_SE12.** The I2C lanes stay on the SoM. GPIO118 and GPIO119 are `CSI2_RESET_N` and `CSI3_RESET_N`.
+- **QUPv3_SE13.** Enabled by default as `/dev/ttyHS3`.
+- **QUPv3_SE14.** The CDT uses GPIO76, GPIO78, and GPIO79 as GPIOs. Override them before you enable the UART.
+- **I2CHUB_SE2.** I2C2 in the pinout. Enabled by default. The CDT uses address `0x1C`.
+- **I2CHUB_SE9.** `IMU1_LSM_INT` and `IMU2_LSM_INT` in the pinout.
+
+These engines are not on the SoM R7 connectors: QUPv3_SE3, QUPv3_SE10, I2CHUB_SE0, I2CHUB_SE1, I2CHUB_SE3, I2CHUB_SE4, I2CHUB_SE5, I2CHUB_SE6, I2CHUB_SE7, and I2CHUB_SE8.
+
+{% /pp-content %}
+{% pp-content for="DEV-KIT CDT" %}
+
+{% table-root %}
+
+{% table-header %}
+  {% table-row %}
+    {% table-cell %}**QUPv3 engine**{% /table-cell %}
+    {% table-cell %}**Mode**{% /table-cell %}
+    {% table-cell %}**Pins**{% /table-cell %}
+    {% table-cell %}**Device tree target**{% /table-cell %}
+  {% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE0{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO28 (A29) \
+  SCL: GPIO29 (A27)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se0_i2c`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE1{% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  MISO: GPIO32 (B28) \
+  MOSI: GPIO33 (B30) \
+  SCLK: GPIO34 (B32) \
+  CS0: GPIO35 (B34)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se1_spi`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE2{% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+  {% table-cell %}
+  GPIO38 (B22) \
+  GPIO39 (B24)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE4{% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  MISO: GPIO44 (B54) \
+  MOSI: GPIO45 (B56) \
+  SCLK: GPIO46 (B53) \
+  CS0: GPIO47 (B55)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se4_spi`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE5{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO52 (B41) \
+  SCL: GPIO53 (B39) \
+  GPIO54 (B60), GPIO only \
+  GPIO55 (B62), GPIO only
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se5_i2c`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE6{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO48 (C62) \
+  GPIO49 (C64) \
+  GPIO50 (C68) \
+  GPIO51 (C70)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE7{% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
+  {% table-cell %}
+  TX: GPIO26 (A28) \
+  RX: GPIO27 (A30)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se7_2uart`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE8{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO0 (A100) \
+  GPIO1 (A98)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE9{% /table-cell %}
+  {% table-cell %}I3C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO60 (C3) \
+  SCL: GPIO61 (C5)
+  {% /table-cell %}
+  {% table-cell %}`&i3c0`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE11{% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  MISO: GPIO68 (C30) \
+  MOSI: GPIO69 (C32) \
+  SCLK: GPIO70 (C7) \
+  CS0: GPIO71 (C9)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se11_spi`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE12{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO118 (C24) \
+  GPIO119 (C22)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE13{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO82 (A32) \
+  GPIO83 (A36)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE14{% /table-cell %}
+  {% table-cell %}UART (4‑wire){% /table-cell %}
+  {% table-cell %}
+  CTS: GPIO76 (C84) \
+  RFR: GPIO77 (C86) \
+  TX: GPIO78 (C82) \
+  RX: GPIO79 (C80)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se14_4uart`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE15{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO72 (C11) \
+  GPIO106 (C13) \
+  GPIO74 (C15) \
+  GPIO75 (C17)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE2{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO20 (C90) \
+  SCL: GPIO21 (C92)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_hub_i2c2`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE9{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO84 (B78) \
+  GPIO85 (B80)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% /table-root %}
+
+- **QUPv3_SE0.** Enabled by default. The CDT uses addresses `0x20`, `0x21`, `0x44`, and `0x46`.
+- **QUPv3_SE1.** Enabled by default. The CDT uses CS0 for `can@0`.
+- **QUPv3_SE2.** Not available. The DEV-KIT CDT reserves GPIO38 and GPIO39.
+- **QUPv3_SE4.** Enabled by default. Disable the unused `goodix-berlin@0` child before you use CS0.
+- **QUPv3_SE5.** I2C1 in the pinout. Enabled by default. The CDT uses address `0x20`.
+- **QUPv3_SE6.** Shares pins with SDC4/QSPI. The CDT assigns this engine to the audio DSP.
+- **QUPv3_SE7.** Debug console `/dev/ttyMSM0`, 115200 8N1.
+- **QUPv3_SE8.** GPIO0 and GPIO1 are the `CCI_I2C5` camera control bus.
+- **QUPv3_SE11.** GPIO69 is `CSI5_RESET_N` in Luxonis designs.
+- **QUPv3_SE12.** The I2C lanes stay on the SoM. GPIO118 and GPIO119 are `CSI2_RESET_N` and `CSI3_RESET_N`.
+- **I2CHUB_SE2.** I2C2 in the pinout. Enabled by default. The CDT uses addresses `0x1C`, `0x44`, `0x51`, and `0x5D`.
+- **I2CHUB_SE9.** `IMU1_LSM_INT` and `IMU2_LSM_INT` in the pinout.
+
+These engines are not on the SoM R7 connectors: QUPv3_SE3, QUPv3_SE10, I2CHUB_SE0, I2CHUB_SE1, I2CHUB_SE3, I2CHUB_SE4, I2CHUB_SE5, I2CHUB_SE6, I2CHUB_SE7, and I2CHUB_SE8.
+
+{% /pp-content %}
+{% /pick-panel %}
+
+{% /pp-content %}
+{% pp-content for="DM3499 R6" %}
+
+{% pick-panel default="OAK4-FFC CDT" %}
+{% option title="OAK4-FFC CDT" /%}
+{% option title="DEV-KIT CDT" /%}
+{% pp-content for="OAK4-FFC CDT" %}
+
+{% table-root %}
+
+{% table-header %}
+  {% table-row %}
+    {% table-cell %}**QUPv3 engine**{% /table-cell %}
+    {% table-cell %}**Mode**{% /table-cell %}
+    {% table-cell %}**Pins**{% /table-cell %}
+    {% table-cell %}**Device tree target**{% /table-cell %}
+  {% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE0{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO28 (A29) \
+  SCL: GPIO29 (A27)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se0_i2c`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE1{% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  MISO: GPIO32 (B28) \
+  MOSI: GPIO33 (B30) \
+  SCLK: GPIO34 (B32) \
+  CS0: GPIO35 (B34)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se1_spi`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE5{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO52 (B41) \
+  SCL: GPIO53 (B39)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se5_i2c`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE6{% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  MISO: GPIO48 (C62) \
+  MOSI: GPIO49 (C64) \
+  SCLK: GPIO50 (C68) \
+  CS0: GPIO51 (C70)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se6_spi`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE7{% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
+  {% table-cell %}
+  TX: GPIO26 (A28) \
+  RX: GPIO27 (A30)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se7_2uart`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE8{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO0 (A100) \
+  GPIO1 (A98)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE11{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}GPIO69 (C32){% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE12{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO118 (C24) \
+  GPIO119 (C22)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE14{% /table-cell %}
+  {% table-cell %}UART (4‑wire){% /table-cell %}
+  {% table-cell %}
+  CTS: GPIO76 (C84) \
+  RFR: GPIO77 (C86) \
+  TX: GPIO78 (C82) \
+  RX: GPIO79 (C80)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se14_4uart`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE2{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO20 (C90) \
+  SCL: GPIO21 (C92)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_hub_i2c2`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE9{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO84 (B78) \
+  GPIO85 (B80)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% /table-root %}
+
+- **QUPv3_SE0.** Enabled by default. The CDT uses addresses `0x22` and `0x51`.
+- **QUPv3_SE1.** Enabled by default.
+- **QUPv3_SE5.** I2C1 in the pinout. Enabled by default. The CDT uses addresses `0x44` and `0x45`.
+- **QUPv3_SE6.** Shares pins with SDC4/QSPI. Enabled by default. Disable `can@0` before you use CS0.
+- **QUPv3_SE7.** Debug console `/dev/ttyMSM0`, 115200 8N1.
+- **QUPv3_SE8.** GPIO0 and GPIO1 are the `CCI_I2C5` camera control bus.
+- **QUPv3_SE11.** GPIO69 is `CSI5_RESET_N` in Luxonis designs.
+- **QUPv3_SE12.** The I2C lanes stay on the SoM. GPIO118 and GPIO119 are `CSI2_RESET_N` and `CSI3_RESET_N`.
+- **QUPv3_SE14.** The CDT uses GPIO76, GPIO78, and GPIO79 as GPIOs. Override them before you enable the UART.
+- **I2CHUB_SE2.** I2C2 in the pinout. Enabled by default. The CDT uses address `0x1C`.
+- **I2CHUB_SE9.** `IMU1_LSM_INT` and `IMU2_LSM_INT` in the pinout.
+
+These engines are not on the SoM R6 connectors: QUPv3_SE2, QUPv3_SE3, QUPv3_SE4, QUPv3_SE9, QUPv3_SE10, QUPv3_SE13, QUPv3_SE15, I2CHUB_SE0, I2CHUB_SE1, I2CHUB_SE3, I2CHUB_SE4, I2CHUB_SE5, I2CHUB_SE6, I2CHUB_SE7, and I2CHUB_SE8.
+
+{% /pp-content %}
+{% pp-content for="DEV-KIT CDT" %}
+
+{% table-root %}
+
+{% table-header %}
+  {% table-row %}
+    {% table-cell %}**QUPv3 engine**{% /table-cell %}
+    {% table-cell %}**Mode**{% /table-cell %}
+    {% table-cell %}**Pins**{% /table-cell %}
+    {% table-cell %}**Device tree target**{% /table-cell %}
+  {% /table-row %}
+{% /table-header %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE0{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO28 (A29) \
+  SCL: GPIO29 (A27)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se0_i2c`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE1{% /table-cell %}
+  {% table-cell %}SPI{% /table-cell %}
+  {% table-cell %}
+  MISO: GPIO32 (B28) \
+  MOSI: GPIO33 (B30) \
+  SCLK: GPIO34 (B32) \
+  CS0: GPIO35 (B34)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se1_spi`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE5{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO52 (B41) \
+  SCL: GPIO53 (B39)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se5_i2c`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE6{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO48 (C62) \
+  GPIO49 (C64) \
+  GPIO50 (C68) \
+  GPIO51 (C70)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE7{% /table-cell %}
+  {% table-cell %}UART{% /table-cell %}
+  {% table-cell %}
+  TX: GPIO26 (A28) \
+  RX: GPIO27 (A30)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se7_2uart`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE8{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO0 (A100) \
+  GPIO1 (A98)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE11{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}GPIO69 (C32){% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE12{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO118 (C24) \
+  GPIO119 (C22)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}QUPv3_SE14{% /table-cell %}
+  {% table-cell %}UART (4‑wire){% /table-cell %}
+  {% table-cell %}
+  CTS: GPIO76 (C84) \
+  RFR: GPIO77 (C86) \
+  TX: GPIO78 (C82) \
+  RX: GPIO79 (C80)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_se14_4uart`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE2{% /table-cell %}
+  {% table-cell %}I2C{% /table-cell %}
+  {% table-cell %}
+  SDA: GPIO20 (C90) \
+  SCL: GPIO21 (C92)
+  {% /table-cell %}
+  {% table-cell %}`&qupv3_hub_i2c2`{% /table-cell %}
+{% /table-row %}
+
+{% table-row %}
+  {% table-cell %}I2CHUB_SE9{% /table-cell %}
+  {% table-cell %}GPIO only{% /table-cell %}
+  {% table-cell %}
+  GPIO84 (B78) \
+  GPIO85 (B80)
+  {% /table-cell %}
+  {% table-cell %}/{% /table-cell %}
+{% /table-row %}
+
+{% /table-root %}
+
+- **QUPv3_SE0.** Enabled by default. The CDT uses addresses `0x20`, `0x21`, `0x44`, and `0x46`.
+- **QUPv3_SE1.** Enabled by default. The CDT uses CS0 for `can@0`.
+- **QUPv3_SE5.** I2C1 in the pinout. Enabled by default. The CDT uses address `0x20`.
+- **QUPv3_SE6.** Shares pins with SDC4/QSPI. The CDT assigns this engine to the audio DSP.
+- **QUPv3_SE7.** Debug console `/dev/ttyMSM0`, 115200 8N1.
+- **QUPv3_SE8.** GPIO0 and GPIO1 are the `CCI_I2C5` camera control bus.
+- **QUPv3_SE11.** GPIO69 is `CSI5_RESET_N` in Luxonis designs.
+- **QUPv3_SE12.** The I2C lanes stay on the SoM. GPIO118 and GPIO119 are `CSI2_RESET_N` and `CSI3_RESET_N`.
+- **I2CHUB_SE2.** I2C2 in the pinout. Enabled by default. The CDT uses addresses `0x1C`, `0x44`, `0x51`, and `0x5D`.
+- **I2CHUB_SE9.** `IMU1_LSM_INT` and `IMU2_LSM_INT` in the pinout.
+
+These engines are not on the SoM R6 connectors: QUPv3_SE2, QUPv3_SE3, QUPv3_SE4, QUPv3_SE9, QUPv3_SE10, QUPv3_SE13, QUPv3_SE15, I2CHUB_SE0, I2CHUB_SE1, I2CHUB_SE3, I2CHUB_SE4, I2CHUB_SE5, I2CHUB_SE6, I2CHUB_SE7, and I2CHUB_SE8.
+
+{% /pp-content %}
+{% /pick-panel %}
+
+{% /pp-content %}
+{% /pick-panel %}
 
 ## Device Tree Overlay Configuration
 
@@ -273,7 +752,7 @@ Peripheral configuration is achieved through Device Tree Overlays (DTOs), which 
 
 ### Connecting a BME280 Sensor via I2C
 
-Suppose you want to connect a Bosch BME280 pressure sensor using GPIO52 (SDA) and GPIO53 (SCL). According to the table above, these pins are managed by the QUPv3 SE5 engine.
+Suppose you want to connect a Bosch BME280 pressure sensor using GPIO52 (SDA) and GPIO53 (SCL). According to the QUPv3 configuration tables, these pins (B41 and B39) belong to the QUPv3_SE5 engine on both SoM revisions.
 
 To enable this interface, create a device tree overlay (e.g. `bme280.dts`) in your working directory:
 
@@ -300,7 +779,7 @@ To enable this interface, create a device tree overlay (e.g. `bme280.dts`) in yo
 
 The important line is `status = "ok";` which actually enables the selected I2C engine. Without it, the peripheral remains disabled.
 
-> **Note:** For `target`, use `&qupv3_seX_i2c` for QUP engines, and `&qupv3_hub_i2cX` for HUB engines, where `X` is the engine index.
+> **Note:** For `target`, use the value from the **Device tree target** column of the table for your SoM revision and CDT.
 
 ### Compiling the Overlay
 
@@ -329,7 +808,7 @@ Then reboot the device. Upon boot, the overlay will be applied automatically. Ve
 
 ## SPI Configuration Example
 
-Enabling an SPI interface follows the same approach. Here's an example DTO for enabling SPI on QUPv3 SE1:
+Enabling an SPI interface follows the same approach. Here's an example DTO (`spi-overlay.dts`) for enabling SPI on QUPv3 SE1:
 
 ```dts
 /dts-v1/;
@@ -359,7 +838,7 @@ docker run --rm \
 ```
 
 ```bash
-scp spi_se1.dtbo user@<device-ip>:/persist/custom/dtbo/
+scp spi-overlay.dtbo user@<device-ip>:/persist/custom/dtbo/
 ```
 
 Reboot the device and the SPI interface should be enabled.
@@ -391,6 +870,8 @@ To recover:
 2. Re-flash the device with a known-good image.
 
 For steps on how to perform Full OS Flash, check out the following page: {% link href="article://software-v3.sw-stack.luxonis-os" scroll-to="Updating OS" %}Full OS Flash{% /link %}.
+
+If an overlay enables a protocol that the QUPv3 configuration table does not list for that engine, the kernel driver logs `Invalid proto` and the bus does not probe. Use the mode from the table for your SoM revision and CDT.
 
 To aid in debugging, inspect kernel messages using `dmesg`:
 
