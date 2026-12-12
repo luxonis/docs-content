@@ -1,19 +1,30 @@
 ---
 title='Thermal'
-description = "The Thermal node allows capturing both raw temperature frames and grayscale thermal images from supported DepthAI devices equipped with a thermal sensor (OAK Thermal)."
-tags=['rvc2']
+description = "The Thermal node captures temperature frames and thermal images from the thermal camera of an OAK Thermal (RVC2) or an OAK4 device (RVC4)."
+tags=['rvc2','rvc4']
 ---
 
 # Thermal
 
-The **Thermal** node allows capturing both raw temperature frames and grayscale thermal images from supported DepthAI devices equipped with a
-thermal sensor ({% link href="/hardware/products/oak-thermal"%}OAK Thermal{% /link %}). The node supports dynamic runtime configuration of imaging parameters, 
-flat field correction (FFC), gain modes and ambient compensation.
+The **Thermal** node captures temperature frames and thermal images from a thermal camera. Supported devices:
+
+- {% link href="/hardware/products/oak-thermal"%}OAK Thermal{% /link %} (RVC2)
+- OAK4 devices with a thermal camera (RVC4), with Luxonis OS 1.50.0 or later
+
+The sensor's settings can be changed at runtime with [ThermalConfig](article://software-v3.depthai.depthai-components.messages.thermal_config) messages.
 
 This node outputs:
 
-- Raw temperature data per pixel as FP16 in °C
-- Visualization stream for live preview on the `color` output: a grayscale thermal image in YUV422i format. The node has no color palette setting.
+- `temperature`: the temperature of each pixel as FP16, in °C
+- `color`: the thermal image for live preview: grayscale YUV422i on RVC2; NV12 colored with `imageParams.colorPalette` on RVC4
+- `raw`: RAW16 sensor counts (320x240) after the non-uniformity correction, before the automatic gain control. RVC4 only.
+
+{% alert status="info" title="Thermal on RVC4" %}
+- With a Luxonis OS older than 1.50.0 the thermal camera is not detected, and `build()` fails with "Camera socket not found on the connected device".
+- The first start of a thermal camera on a device first reads the camera's calibration, in about 15 seconds. If it has to be read over I2C, it takes up to about 15 minutes, and the device log says so. Later starts take a few seconds.
+- The thermal camera runs at its own frame rate: the fps of `build()` and `setFps()` applies to RVC2 only.
+- Each thermal camera can be used by one Thermal node: a second Thermal node on the same camera fails at pipeline start.
+{% /alert %}
 
 ## How to place it
 
@@ -37,13 +48,13 @@ auto thermal = pipeline.create<dai::node::Thermal>();
 
 ## Inputs and Outputs
 
-{% depthai-node titles=["Thermal"] inputs=[{ "title": "inputConfig (ThermalConfig)", "url":"article://software-v3.depthai.depthai-components.messages.thermal_config" }] outputs=[ { "title": "color (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "temperature (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+{% depthai-node titles=["Thermal"] inputs=[{ "title": "inputConfig (ThermalConfig)", "url":"article://software-v3.depthai.depthai-components.messages.thermal_config" }] outputs=[ { "title": "color (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "temperature (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "raw (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
 
 
 ## Examples of functionality
 
-- [Thermal](article://software-v3.depthai.examples.rvc2.thermal.thermal)
-- [Thermal Crosshair](article://software-v3.depthai.examples.rvc2.thermal.thermal_crosshair)
+- [Thermal](article://software-v3.depthai.examples.thermal.thermal)
+- [Thermal Crosshair](article://software-v3.depthai.examples.thermal.thermal_crosshair)
 
 ## Reference
 
