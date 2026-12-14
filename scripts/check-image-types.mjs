@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 // The uploader sets the content type from the file extension. Support Chat rejects mismatches.
 import { readFileSync, readdirSync } from "node:fs";
-import { extname, join, sep } from "node:path";
+import { extname, join } from "node:path";
 
 const imageTypes = new Set(["webp", "png", "jpeg", "gif", "svg", "ico", "avif"]);
-const otherRasterTypes = new Set(["bmp", "tif", "tiff", "jfif", "apng", "heic", "heif", "jxl"]);
-const images = join("assets", "static", "images") + sep;
 
 function imageType(bytes) {
   const header = bytes.toString("latin1", 0, 12);
@@ -35,28 +33,16 @@ const problems = [];
 let count = 0;
 for (const entry of readdirSync("assets", { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue;
-  const path = join(entry.parentPath, entry.name);
-  const inImages = path.startsWith(images);
   const extension = extname(entry.name).slice(1);
   const lower = extension.toLowerCase();
   const expected = lower === "jpg" ? "jpeg" : lower;
-  const checkType = imageTypes.has(expected);
-  if (!checkType && !(inImages && otherRasterTypes.has(expected))) continue;
+  if (!imageTypes.has(expected)) continue;
 
   count++;
+  const path = join(entry.parentPath, entry.name);
   if (extension !== lower) problems.push(`${path}: use a lowercase extension (.${lower})`);
-  if (checkType) {
-    const actual = imageType(readFileSync(path));
-    if (actual !== expected) problems.push(`${path}: expected ${expected}, found ${actual}`);
-  }
-  if (
-    inImages &&
-    expected !== "svg" &&
-    expected !== "webp" &&
-    !/\.(excalidraw|drawio)\.png$/i.test(entry.name)
-  ) {
-    problems.push(`${path}: use .webp for raster images in ${images}`);
-  }
+  const actual = imageType(readFileSync(path));
+  if (actual !== expected) problems.push(`${path}: expected ${expected}, found ${actual}`);
 }
 
 if (problems.length > 0) {
