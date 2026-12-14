@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { extname, join, sep } from "node:path";
 
 const imageTypes = new Set(["webp", "png", "jpeg", "gif", "svg", "ico", "avif"]);
+const otherRasterTypes = new Set(["bmp", "tif", "tiff", "jfif", "apng", "heic", "heif", "jxl"]);
 const images = join("assets", "static", "images") + sep;
 
 function imageType(bytes) {
@@ -25,24 +26,31 @@ function imageType(bytes) {
     .toString("utf8")
     .replace(/<!--[\s\S]*?-->/g, "")
     .trimStart() // Also removes a UTF-8 BOM.
-    .replace(/^<\?xml\b[^>]*>\s*/, "")
+    .replace(/^(?:<\?[\s\S]*?\?>\s*)+/, "")
     .replace(/^<!DOCTYPE\s+svg\b[^[>]*(?:\[[\s\S]*?\]\s*)?>\s*/, "");
-  return /^<svg(?=[\s/>])/.test(xml) ? "svg" : "unknown";
+  return /^<(?:[A-Za-z_][\w.-]*:)?svg(?=[\s/>])/.test(xml) ? "svg" : "unknown";
 }
 
 const problems = [];
 let count = 0;
 for (const entry of readdirSync("assets", { recursive: true, withFileTypes: true })) {
-  const extension = extname(entry.name).slice(1).toLowerCase();
-  const expected = extension === "jpg" ? "jpeg" : extension;
-  if (!entry.isFile() || !imageTypes.has(expected)) continue;
+  if (!entry.isFile()) continue;
+  const path = join(entry.parentPath, entry.name);
+  const inImages = path.startsWith(images);
+  const extension = extname(entry.name).slice(1);
+  const lower = extension.toLowerCase();
+  const expected = lower === "jpg" ? "jpeg" : lower;
+  const checkType = imageTypes.has(expected);
+  if (!checkType && !(inImages && otherRasterTypes.has(expected))) continue;
 
   count++;
-  const path = join(entry.parentPath, entry.name);
-  const actual = imageType(readFileSync(path));
-  if (actual !== expected) problems.push(`${path}: expected ${expected}, found ${actual}`);
+  if (extension !== lower) problems.push(`${path}: use a lowercase extension (.${lower})`);
+  if (checkType) {
+    const actual = imageType(readFileSync(path));
+    if (actual !== expected) problems.push(`${path}: expected ${expected}, found ${actual}`);
+  }
   if (
-    path.startsWith(images) &&
+    inImages &&
     expected !== "svg" &&
     expected !== "webp" &&
     !/\.(excalidraw|drawio)\.png$/i.test(entry.name)
