@@ -208,6 +208,8 @@ export async function checkSdkReferences(files, { cacheDir, schemaDir }) {
           );
           continue;
         }
+        // The bundle does not cache TypeDoc models: the runtime reads them from R2.
+        if (libraryInfo.source === "typedoc-r2") continue;
         const schema = loadedVersion ? await loadSchema(context.library, loadedVersion) : null;
         if (!schema) {
           errors.push(
