@@ -1,0 +1,85 @@
+# Configuration for the weekly docs snippet check (tools/snippet_check).
+#
+# The check extracts inline ```python / ```cpp fences that use DepthAI from the
+# docs and verifies them against a DepthAI release and against depthai-core
+# `develop`. Fences with `src-url` are skipped: they are depthai-core's own
+# examples and are built by depthai-core CI.
+
+# Glob patterns (relative to the repo root) of content files to scan.
+include = [
+  "docs/software-v3/**/*.mdoc",
+  "partials/**/*.mdoc",
+]
+
+# Content files that are never checked.
+exclude = [
+  # Shows DepthAI v2 code on purpose, side by side with v3.
+  "docs/software-v3/depthai/tutorials/v2-vs-v3.mdoc",
+  # Generated depthai-nodes API reference: signatures, not runnable snippets.
+  "docs/software-v3/ai-inference/inference/depthai-nodes/depthai-nodes-api-reference/**",
+  # ROS driver/bridge pages: code for ROS packages, not depthai-core.
+  "docs/software-v3/depthai/ros/**",
+]
+
+# Individual snippets that are never checked (pseudo-code, intentionally
+# incomplete code, ...). A snippet is skipped when it is in `file` and its code
+# contains `contains`. Prefer fixing the snippet over adding an entry here.
+#
+# [[skip]]
+# file = "docs/software-v3/depthai/some-page.mdoc"
+# contains = "unique text from the snippet"
+# reason = "Pseudo-code"
+
+[python]
+# Names a fragment may use without defining them. A declaration with this type
+# is prepended only when the snippet reads the name but never assigns it.
+prelude_names = { pipeline = "dai.Pipeline", device = "dai.Device" }
+
+# Pyright rules that are reported. Everything else is off.
+pyright_rules = [
+  "reportAttributeAccessIssue",
+  "reportCallIssue",
+  "reportArgumentType",
+]
+
+# Pyright diagnostics whose message contains one of these strings are dropped.
+# A generic "No overloads for ... match" on a line that has a more specific
+# diagnostic (kept or dropped) is dropped as well.
+ignore_messages = [
+  # MessageQueue.get() is typed as returning the ADatatype base class, so
+  # `queue.get().getCvFrame()` cannot be resolved statically.
+  'for class "ADatatype"',
+  'Argument of type "ADatatype"',
+  # The stubs type paths as os.PathLike / pathlib.Path; pybind11 accepts
+  # plain strings.
+  'incompatible with protocol "PathLike"',
+  'is not assignable to "Path"',
+  # `...` is used as a placeholder value in docs ("pass your size here").
+  '"EllipsisType"',
+  # `with dai.Device() as device` is typed as DeviceBase by the stubs.
+  'Argument of type "DeviceBase"',
+  # Module attributes (`dai.node.Foo`) are verified against the installed
+  # wheel by the symbol check, which is authoritative. The stubs occasionally
+  # miss symbols that exist at runtime.
+  "is not a known attribute of module",
+]
+
+[cpp]
+# Names a fragment may use without declaring them. They are declared in an
+# outer scope of main(), so a snippet that declares them itself shadows them.
+prelude = """
+extern dai::Pipeline& docsSnippetPipeline();
+extern std::shared_ptr<dai::Device> docsSnippetDevice();
+"""
+main_prelude = """
+    [[maybe_unused]] dai::Pipeline& pipeline = docsSnippetPipeline();
+    [[maybe_unused]] std::shared_ptr<dai::Device> device = docsSnippetDevice();
+"""
+
+# Compiler errors matching these regexes mean the fragment relies on context
+# it does not show (an unqualified name declared elsewhere on the page). They
+# are not API breakage and are dropped.
+ignore_errors = [
+  "^'[A-Za-z_][A-Za-z0-9_]*' was not declared in this scope",
+  "^use of undeclared identifier '[A-Za-z_][A-Za-z0-9_]*'",
+]

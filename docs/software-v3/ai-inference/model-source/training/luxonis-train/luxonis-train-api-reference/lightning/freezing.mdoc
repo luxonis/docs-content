@@ -12,47 +12,82 @@ The freeze schedule of the nodes, derived from the config.
 
 The config alone defines the schedule. A node with `freezing.active` stays frozen for each epoch before its unfreeze epoch, and trains from that epoch on. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Functions-resolve_unfreeze_epoch" %}resolve_unfreeze_epoch{% /link %} computes the unfreeze epoch.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-Methods-apply" %}FreezeSchedule.apply{% /link %} derives the state of the nodes from the epoch number, so a repeated call for the same epoch gives the same state. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager" %}TrainingManager{% /link %} calls it when a fit starts and at the start of each training epoch. A resumed run thus gets the correct state, and the checkpoint needs no state of the callback:
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-apply" %}FreezeSchedule.apply{% /link %} derives the state of the nodes from the epoch number, so a repeated call for the same epoch gives the same state. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager" %}TrainingManager{% /link %} calls it when a fit starts and at the start of each training epoch. A resumed run thus gets the correct state, and the checkpoint needs no state of the callback:
 
 - A frozen parameter stays in its parameter group, because the training plan puts each parameter in one fixed group. The optimizer state thus loads as a plain `state_dict`.
 - Each epoch start sets `requires_grad` and the batch normalization state again from the schedule.
 - The optimizer and scheduler state dicts hold the learning rates. Lightning saves and restores them.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-Methods-apply" %}FreezeSchedule.apply{% /link %} sets `lr_after_unfreeze` only on the unfreeze epoch itself. A run that resumes *after* that epoch does not set it again. The checkpoint already holds the learning rate that the scheduler reached. A second update of the rate would break a scheduler that computes each rate from the previous rate, such as `StepLR`.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-apply" %}FreezeSchedule.apply{% /link %} sets `lr_after_unfreeze` only on the unfreeze epoch itself. A run that resumes *after* that epoch does not set it again. The checkpoint already holds the learning rate that the scheduler reached. A second update of the rate would break a scheduler that computes each rate from the previous rate, such as `StepLR`.
 
-## Classes
+## Classes {% id="freezing-Classes" %}
 
-### FreezeSchedule
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule" %}`FreezeSchedule`{% /link %} | The freeze plans of all nodes with `freezing.active`. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-NodeFreezePlan" %}`NodeFreezePlan`{% /link %} | The freeze schedule of one node, with its original state. |
+
+### {% badge kind="class" %}class{% /badge %} `FreezeSchedule` {% id="freezing-Classes-FreezeSchedule" %}
+
+```python
+class FreezeSchedule
+```
 
 The freeze plans of all nodes with `freezing.active`.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes" %}Nodes{% /link %} builds the schedule after it builds the nodes, and stores it in `freeze_schedule`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.training_manager" scroll-to="training_manager-Classes-TrainingManager" %}TrainingManager{% /link %} applies it.
 
-#### Methods
+**Properties**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-plans" %}`plans`{% /link %} | `list[NodeFreezePlan]` | The plans of the schedule, one for each scheduled node. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-__init__" %}`__init__`{% /link %} | Initialize the schedule. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-apply" %}`apply`{% /link %} | Set the state of each scheduled node for an epoch. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-attach_group_handles" %}`attach_group_handles`{% /link %} | Store in each plan the parameter groups of its node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-from_nodes" %}`from_nodes`{% /link %} | Build the schedule from the nodes of a model. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-is_frozen" %}`is_frozen`{% /link %} | Return whether a node is frozen in an epoch. |
+
+#### {% badge kind="data" %}property{% /badge %} `plans` {% id="freezing-Classes-FreezeSchedule-plans" %}
 
 ```python
-def __init__(plans: list[NodeFreezePlan]):
+plans: list[NodeFreezePlan]
+```
+
+The plans of the schedule, one for each scheduled node.
+
+The property returns the stored list, not a copy.
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="freezing-Classes-FreezeSchedule-__init__" %}
+
+```python
+def __init__(plans: list[NodeFreezePlan])
 ```
 
 Initialize the schedule.
 
-**Parameters**
+**Args**
 
-- `plans` (`list[NodeFreezePlan]`): One plan for each node with a freeze schedule. The schedule keeps the list itself, not a copy.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `plans` | `list[NodeFreezePlan]` | One plan for each node with a freeze schedule. The schedule keeps the list itself, not a copy. | _required_ |
 
-##### apply
+#### {% badge kind="function" %}method{% /badge %} `apply` {% id="freezing-Classes-FreezeSchedule-apply" %}
 
 ```python
-def apply(epoch: int, runtime: TrainingPlanRuntime | None = None):
+def apply(epoch: int, runtime: TrainingPlanRuntime | None = None)
 ```
 
 Set the state of each scheduled node for an epoch.
 
 For a node that is frozen in `epoch`, the method sets `requires_grad` of each parameter and `track_running_stats` of each batch normalization layer to `False`. For any other node, it restores the original values of the plan. The method logs an info message for a node when a parameter changes from trainable to frozen, and another when a parameter changes back. A repeated call for the same epoch gives the same state.
 
-With `runtime`, the method also sets `lr_after_unfreeze` as the base learning rate of each group of a node, but only when `epoch` is the unfreeze epoch of the node. The module docstring tells why a later epoch does not set the rate. The groups come from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-Methods-attach_group_handles" %}attach_group_handles{% /link %}.
+With `runtime`, the method also sets `lr_after_unfreeze` as the base learning rate of each group of a node, but only when `epoch` is the unfreeze epoch of the node. The module docstring tells why a later epoch does not set the rate. The groups come from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-attach_group_handles" %}attach_group_handles{% /link %}.
 
 {% alert status="info" title="Example" %}
 The example turns the logger off, so the info messages do not show:
@@ -76,82 +111,116 @@ The example turns the logger off, so the info messages do not show:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `epoch` (`int`): The epoch number, from `0`.
-- `runtime` (`TrainingPlanRuntime | None`): The optimizers and schedulers of the run. `None` changes no learning rate.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `epoch` | `int` | The epoch number, from `0`. | _required_ |
+| `runtime` | `TrainingPlanRuntime \| None` | The optimizers and schedulers of the run. `None` changes no learning rate. | `None` |
 
-##### attach_group_handles
+#### {% badge kind="function" %}method{% /badge %} `attach_group_handles` {% id="freezing-Classes-FreezeSchedule-attach_group_handles" %}
 
 ```python
-def attach_group_handles(runtime: TrainingPlanRuntime):
+def attach_group_handles(runtime: TrainingPlanRuntime)
 ```
 
 Store in each plan the parameter groups of its node.
 
-{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-configure_optimizers" %}LuxonisLightningModule.configure_optimizers{% /link %} calls the method after it builds the optimizers. For each plan, the method takes the handles of the groups that hold parameters of the node. It checks that each of these groups holds parameters of that node only. `lr_after_unfreeze` thus changes no learning rate of another node.
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-configure_optimizers" %}LuxonisLightningModule.configure_optimizers{% /link %} calls the method after it builds the optimizers. For each plan, the method takes the handles of the groups that hold parameters of the node. It checks that each of these groups holds parameters of that node only. `lr_after_unfreeze` thus changes no learning rate of another node.
 
-**Parameters**
+**Args**
 
-- `runtime` (`TrainingPlanRuntime`): The optimizers and schedulers of the run.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `runtime` | `TrainingPlanRuntime` | The optimizers and schedulers of the run. | _required_ |
 
 **Raises**
 
-- `RuntimeError`: When a group of a scheduled node also holds parameters of another node.
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When a group of a scheduled node also holds parameters of another node. |
 
-##### from_nodes
+#### {% badge kind="function" %}class method{% /badge %} `from_nodes` {% id="freezing-Classes-FreezeSchedule-from_nodes" %}
 
 ```python
-def from_nodes(nodes: Nodes) -> Self:
+def from_nodes(nodes: Nodes) -> Self
 ```
 
 Build the schedule from the nodes of a model.
 
-The method creates a plan with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-NodeFreezePlan-Methods-from_module" %}NodeFreezePlan.from_module{% /link %} for each node whose `unfreeze_after` is not `None`. Build the schedule before any freeze, so that the plans record the original state.
+The method creates a plan with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-NodeFreezePlan-from_module" %}NodeFreezePlan.from_module{% /link %} for each node whose `unfreeze_after` is not `None`. Build the schedule before any freeze, so that the plans record the original state.
 
-**Parameters**
+**Args**
 
-- `nodes` (`Nodes`): The nodes of the model. The method reads the `name`, `module`, `unfreeze_after`, and `lr_after_unfreeze` of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}NodeWrapper{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `nodes` | `Nodes` | The nodes of the model. The method reads the `name`, `module`, `unfreeze_after`, and `lr_after_unfreeze` of each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}NodeWrapper{% /link %}. | _required_ |
 
 **Returns**
 
-- `Self`: The schedule, with the plans in the order of `nodes`.
+| Type | Description |
+| --- | --- |
+| `Self` | The schedule, with the plans in the order of `nodes`. |
 
-##### is_frozen
+#### {% badge kind="function" %}method{% /badge %} `is_frozen` {% id="freezing-Classes-FreezeSchedule-is_frozen" %}
 
 ```python
-def is_frozen(node_name: str, epoch: int) -> bool:
+def is_frozen(node_name: str, epoch: int) -> bool
 ```
 
 Return whether a node is frozen in an epoch.
 
-**Parameters**
+**Args**
 
-- `node_name` (`str`): The name of the node in the graph.
-- `epoch` (`int`): The epoch number, from `0`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `node_name` | `str` | The name of the node in the graph. | _required_ |
+| `epoch` | `int` | The epoch number, from `0`. | _required_ |
 
 **Returns**
 
-- `bool`: `True` when the node has a plan and `epoch` comes before its unfreeze epoch. `False` for a node without a plan.
+| Type | Description |
+| --- | --- |
+| `bool` | `True` when the node has a plan and `epoch` comes before its unfreeze epoch. `False` for a node without a plan. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `NodeFreezePlan` {% id="freezing-Classes-NodeFreezePlan" %}
 
-##### plans
-
-The plans of the schedule, one for each scheduled node.
-
-The property returns the stored list, not a copy.
-
-### NodeFreezePlan
+```python
+class NodeFreezePlan
+```
 
 The freeze schedule of one node, with its original state.
 
-#### Methods
+**Attributes**
 
-##### from_module
+| Name | Type | Description |
+| --- | --- | --- |
+| `batch_norms` | `list[_BatchNorm]` | The batch normalization layers of the node. |
+| `group_handles` | `tuple[GroupHandle, ...]` | The parameter groups that hold the parameters of the node. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-attach_group_handles" %}FreezeSchedule.attach_group_handles{% /link %} sets them. The tuple is empty before that call. |
+| `lr_after_unfreeze` | `float \| None` | The base learning rate of the parameter groups of the node from the unfreeze epoch on. `None` keeps the rate that the scheduler reached. |
+| `node_name` | `str` | The name of the node in the graph. |
+| `original_requires_grad` | `list[bool]` | The `requires_grad` value of each parameter before any freeze, in the order of `parameters`. |
+| `original_track_running_stats` | `list[bool]` | The `track_running_stats` value of each layer before any freeze, in the order of `batch_norms`. |
+| `parameters` | `list[nn.Parameter]` | The parameters of the node. |
+| `unfreeze_epoch` | `int` | The first epoch in which the node trains. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-NodeFreezePlan-from_module" %}`from_module`{% /link %} | Create a plan that records the original state of a module. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-NodeFreezePlan-is_frozen" %}`is_frozen`{% /link %} | Return whether the node is frozen in an epoch. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-NodeFreezePlan-unfreezes_at" %}`unfreezes_at`{% /link %} | Return whether the node unfreezes in an epoch. |
+
+#### {% badge kind="function" %}class method{% /badge %} `from_module` {% id="freezing-Classes-NodeFreezePlan-from_module" %}
 
 ```python
-def from_module(node_name: str, module: nn.Module, unfreeze_epoch: int, lr_after_unfreeze: float | None) -> Self:
+def from_module(
+    node_name: str,
+    module: nn.Module,
+    unfreeze_epoch: int,
+    lr_after_unfreeze: float | None,
+) -> Self
 ```
 
 Create a plan that records the original state of a module.
@@ -173,89 +242,71 @@ The plan stores the `requires_grad` value of each parameter and the `track_runni
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `node_name` (`str`): The name of the node in the graph.
-- `module` (`nn.Module`): The node.
-- `unfreeze_epoch` (`int`): The first epoch in which the node trains.
-- `lr_after_unfreeze` (`float | None`): The base learning rate of the node from the unfreeze epoch on. `None` keeps the rate that the scheduler reached.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `node_name` | `str` | The name of the node in the graph. | _required_ |
+| `module` | `nn.Module` | The node. | _required_ |
+| `unfreeze_epoch` | `int` | The first epoch in which the node trains. | _required_ |
+| `lr_after_unfreeze` | `float \| None` | The base learning rate of the node from the unfreeze epoch on. `None` keeps the rate that the scheduler reached. | _required_ |
 
 **Returns**
 
-- `Self`: The plan, without group handles.
+| Type | Description |
+| --- | --- |
+| `Self` | The plan, without group handles. |
 
-##### is_frozen
+#### {% badge kind="function" %}method{% /badge %} `is_frozen` {% id="freezing-Classes-NodeFreezePlan-is_frozen" %}
 
 ```python
-def is_frozen(epoch: int) -> bool:
+def is_frozen(epoch: int) -> bool
 ```
 
 Return whether the node is frozen in an epoch.
 
-**Parameters**
+**Args**
 
-- `epoch` (`int`): The epoch number, from `0`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `epoch` | `int` | The epoch number, from `0`. | _required_ |
 
 **Returns**
 
-- `bool`: `True` when `epoch` comes before `unfreeze_epoch`.
+| Type | Description |
+| --- | --- |
+| `bool` | `True` when `epoch` comes before `unfreeze_epoch`. |
 
-##### unfreezes_at
+#### {% badge kind="function" %}method{% /badge %} `unfreezes_at` {% id="freezing-Classes-NodeFreezePlan-unfreezes_at" %}
 
 ```python
-def unfreezes_at(epoch: int) -> bool:
+def unfreezes_at(epoch: int) -> bool
 ```
 
 Return whether the node unfreezes in an epoch.
 
-**Parameters**
+**Args**
 
-- `epoch` (`int`): The epoch number, from `0`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `epoch` | `int` | The epoch number, from `0`. | _required_ |
 
 **Returns**
 
-- `bool`: `True` when `epoch` is `unfreeze_epoch`.
+| Type | Description |
+| --- | --- |
+| `bool` | `True` when `epoch` is `unfreeze_epoch`. |
 
-#### Attributes
+## Functions {% id="freezing-Functions" %}
 
-##### batch_norms
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Functions-resolve_unfreeze_epoch" %}`resolve_unfreeze_epoch`{% /link %} | Resolve `freezing.unfreeze_after` to an epoch number. |
 
-The batch normalization layers of the node.
-
-##### group_handles
-
-The parameter groups that hold the parameters of the node. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.freezing" scroll-to="freezing-Classes-FreezeSchedule-Methods-attach_group_handles" %}FreezeSchedule.attach_group_handles{% /link %} sets them. The tuple is empty before that call.
-
-##### lr_after_unfreeze
-
-The base learning rate of the parameter groups of the node from the unfreeze epoch on. `None` keeps the rate that the scheduler reached.
-
-##### node_name
-
-The name of the node in the graph.
-
-##### original_requires_grad
-
-The `requires_grad` value of each parameter before any freeze, in the order of `parameters`.
-
-##### original_track_running_stats
-
-The `track_running_stats` value of each layer before any freeze, in the order of `batch_norms`.
-
-##### parameters
-
-The parameters of the node.
-
-##### unfreeze_epoch
-
-The first epoch in which the node trains.
-
-## Functions
-
-### resolve_unfreeze_epoch
+### {% badge kind="function" %}function{% /badge %} `resolve_unfreeze_epoch` {% id="freezing-Functions-resolve_unfreeze_epoch" %}
 
 ```python
-def resolve_unfreeze_epoch(freezing: FreezingConfig, total_epochs: int) -> int | None:
+def resolve_unfreeze_epoch(freezing: FreezingConfig, total_epochs: int) -> int | None
 ```
 
 Resolve `freezing.unfreeze_after` to an epoch number.
@@ -276,11 +327,15 @@ None
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `freezing` (`FreezingConfig`): The `freezing` section of a node config.
-- `total_epochs` (`int`): The number of epochs of the run, from `trainer.epochs`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `freezing` | `FreezingConfig` | The `freezing` section of a node config. | _required_ |
+| `total_epochs` | `int` | The number of epochs of the run, from `trainer.epochs`. | _required_ |
 
 **Returns**
 
-- `int | None`: The first epoch in which the node trains. `None` when `freezing.active` is `False`.
+| Type | Description |
+| --- | --- |
+| `int \| None` | The first epoch in which the node trains. `None` when `freezing.active` is `False`. |

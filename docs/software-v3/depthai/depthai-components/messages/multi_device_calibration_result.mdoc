@@ -1,0 +1,56 @@
+---
+title='MultiDeviceCalibrationResult'
+description = "MultiDeviceCalibrationResult carries the calibration graph and quality metrics of a MultiDeviceCalibration run."
+---
+
+# MultiDeviceCalibrationResult
+
+The `MultiDeviceCalibrationResult` message is the single output of a {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration" %}MultiDeviceCalibration{% /link %} run. It is pure data: the node never applies it to a device or a pipeline. You decide whether to store it, seed the next run with it or hand it to `Pipeline.setMultiDeviceCalibration()`.
+
+{% table %}
+- Field
+- Meaning
+---
+- `passed` (`bool`)
+- `True` when the solver succeeded and returned a pose for every registered device.
+---
+- `graph` (`list[MultiDeviceExtrinsics]` or `None`)
+- One edge per non-reference device, from that device's local origin to the origin of the reference device, with translations in meters. Present only when `passed` is `True`.
+---
+- `dataConfidence` (`float`)
+- Quality score of the collected samples between 0.0 and 1.0. Stays 0.0 when the solver was not reached.
+---
+- `sampsonError` (`float`)
+- Sampson error of the estimated calibration over the samples, lower is better. Stays 0.0 when the solver was not reached.
+---
+- `info` (`str`)
+- Why the run did not pass. Empty on success.
+---
+- `getHandler()` (`MultiDeviceCalibrationHandler` or `None`)
+- The graph wrapped in a handler for saving (`toJsonFile()`), querying and seeding the next run.
+{% /table %}
+
+```python
+result = resultQueue.get(timedelta(minutes=3))
+if result is not None and result.passed:
+    result.getHandler().toJsonFile("multi_device_calibration.json")
+    for edge in result.graph:
+        print(edge.fromDeviceId, "->", edge.extrinsics.toDeviceId, edge.extrinsics.translation)
+```
+
+{% alert status="warning" title="Beta API" %}
+Part of the {% link href="article://software-v3.depthai.examples.beta-features" %}Beta{% /link %} multi-device calibration API added in DepthAI **v3.11.0**.
+{% /alert %}
+
+## Examples of functionality
+ - {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDeviceCalibration/multi_device_calibration.py" %}Multi-device calibration example{% /link %}
+ - {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/MultiDeviceCalibration/multi_device_calibration_constraints.py" %}Calibration with constraints example{% /link %}
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::beta::MultiDeviceCalibrationResult" /%}
+{% /library-context %}
+
+
+{% partial file="software/footer-short" /%}

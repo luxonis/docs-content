@@ -1,13 +1,15 @@
 ---
 title='SegmentationParser'
 description = "SegmentationParser converts raw segmentation model output into a single-channel class mask."
-tags=['rvc4']
+tags=['rvc2','rvc4']
 ---
 
 # SegmentationParser
 
 SegmentationParser node takes the raw output of a segmentation NN and applies per-pixel argmax to convert the raw output tensor into a single-channel segmentation mask, which is then output as a [SegmentationMask](article://software-v3.depthai.depthai-components.messages.segmentation_mask) message.
 Some segmentation NNs output the segmentation mask directly as a single-channel output, in which case the SegmentationParser node can be used to simply convert the raw output tensor into a SegmentationMask message without applying argmax.
+
+SegmentationParser runs on {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} devices. On {% link href="article://hardware.platform.rvc.rvc2" %}RVC2{% /link %} devices, it always runs on the host.
 
 ## How to place it
 
@@ -30,7 +32,7 @@ auto segmentation = pipeline.create<dai::node::SegmentationParser>();
 
 ## Inputs and Outputs
 
-{% depthai-node titles=["Segmentation Parser"] inputs=[{ "title": "input (NNData)", "url":"article://software-v3.depthai.depthai-components.messages.nn_data" }] outputs=[{ "title": "out (SegmentationMask)", "url":"article://software-v3.depthai.depthai-components.messages.segmentation_mask" }] /%}
+{% depthai-node titles=["Segmentation Parser"] inputs=[{ "title": "input (NNData)", "url":"article://software-v3.depthai.depthai-components.messages.nn_data" }, { "title": "inputConfig (SegmentationParserConfig)" }] outputs=[{ "title": "out (SegmentationMask)", "url":"article://software-v3.depthai.depthai-components.messages.segmentation_mask" }] /%}
 
 ## Usage
 
@@ -48,7 +50,7 @@ parser = pipeline.create(dai.node.SegmentationParser).build(nn.out, model )
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
-dai::NNModelDescription model("luxonis/deeplab-v3-plus:512x512");
+dai::NNModelDescription model{"luxonis/deeplab-v3-plus:512x512"};
 dai::Pipeline pipeline;
 auto camera = pipeline.create<dai::node::Camera>()->build();
 auto nn = pipeline.create<dai::node::NeuralNetwork>()->build(camera, model);

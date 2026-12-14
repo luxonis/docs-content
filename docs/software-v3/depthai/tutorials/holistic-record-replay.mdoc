@@ -11,19 +11,25 @@ Holistic record and replay works by recording the calibration, camera features i
 
 ## Holistic Record
 
-Holistic record records enabled source node streams to a `tar` file. This can be enabled in code:
+Holistic record records enabled source node streams to a `tar` file. This can be enabled in code. The output directory must already exist:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-with dai.Pipeline as pipeline:
+from pathlib import Path
+import depthai as dai
+
+Path("./recordings").mkdir(parents=True, exist_ok=True)
+
+with dai.Pipeline() as pipeline:
     config = dai.RecordConfig()
-    config.outputDir = "./recordings";
+    config.outputDir = "./recordings"
     config.videoEncoding.enabled = True # Use video encoding
     config.videoEncoding.profile = dai.VideoEncoderProperties.Profile.H264_MAIN
 
     pipeline.enableHolisticRecord(config)
+    # Add your source nodes (Camera, IMU), then start the pipeline. Sources are recorded.
 ```
 {% /pp-content %}
 {% option title="C++" /%}
@@ -36,6 +42,7 @@ config.videoEncoding.enabled = true;  // Use video encoding
 config.videoEncoding.profile = dai::VideoEncoderProperties::Profile::H264_MAIN;
 
 pipeline.enableHolisticRecord(config);
+// Add your source nodes (Camera, IMU), then start the pipeline. Sources are recorded.
 ```
 {% /pp-content %}
 {% /pick-panel %}
@@ -46,9 +53,11 @@ or by using the `DEPTHAI_RECORD` environment variable:
 DEPTHAI_RECORD="./recordings" python3 application.py
 ```
 
+Holistic record writes the `tar` file to the output directory when the pipeline object is destroyed, for example when the program ends.
+
 ### Environment variable configuration
 
-In the above example, the `DEPTHAI_RECORD` environment variable is set to the recording output directory. This enabled holistic recording with the default configuration options. If you want more control you set the variable to the path to a configuration file:
+In the above example, the `DEPTHAI_RECORD` environment variable is set to the recording output directory. This enables holistic recording with the default configuration options. In this directory-path form only, DepthAI creates the directory if it does not exist. If you want more control, set the variable to the path to a configuration file:
 
 ```json
 {
@@ -56,7 +65,7 @@ In the above example, the `DEPTHAI_RECORD` environment variable is set to the re
     "compressionLevel": 3,
     "syncCameraOutputs": true,
     "videoEncoding": {
-	"enabled": true,
+        "enabled": true,
         "bitrate": 0,
         "lossless": false,
         "profile": "MJPEG",
@@ -66,14 +75,14 @@ In the above example, the `DEPTHAI_RECORD` environment variable is set to the re
 ```
 
 The configuration parameters are as follows:
- - `outputDir` sets the output directory of the recording
+ - `outputDir` sets the output directory of the recording. The directory must already exist, otherwise recording is disabled
  - `compressionLevel` configures the compression of the metadata. It ranges from 0 to 5 (inclusive) which corresponds to the following compression levels: `NONE`, `FASTEST`, `FAST`, `DEFAULT`, `SLOW`, `SLOWEST`
  - `syncCameraOutputs` enables camera output synchronization. This prevents dropped messages from causing issues when replaying into [StereoDepth](article://software-v3.depthai.depthai-components.nodes.stereo_depth) or similar nodes that require synchronized frames.
  - `videoEncoding` configures the [VideoEncoder](article://software-v3.depthai.depthai-components.nodes.video_encoder) that encodes the camera stream:
     - `enabled` enables the [VideoEncoder](article://software-v3.depthai.depthai-components.nodes.video_encoder). When `false`, the output of the [Camera](article://software-v3.depthai.depthai-components.nodes.camera) node is recorded which can decrease the device CPU usage while increasing bandwidth usage
     - `profile` sets the encoding profile
     - `bitrate` sets the [VideoEncoder](article://software-v3.depthai.depthai-components.nodes.video_encoder) bitrate (when set to 0 it is determined automatically)
-    - `lossless` determines whether the encoding should be lossles where applicable
+    - `lossless` determines whether the encoding should be lossless where applicable
     - `quality` determines the encoding quality where applicable
 
 ## Example of functionality
@@ -83,14 +92,17 @@ The configuration parameters are as follows:
 
 ## Holistic Replay
 
-Holistic replay replays recorded source streams. It automatically loops the input streams and updates message timestamps and sequence numbers accordingly. Similarly to holistic record it can be enabled in code:
+Holistic replay replays recorded source streams. It automatically loops the input streams and updates message timestamps and sequence numbers accordingly. Similarly to holistic record it can be enabled in code. Replace `./recordings/recording.tar` with the path of your recording. Holistic record names the file `recording_<date>_<time>.tar`. Every source node of the replay pipeline must be in the recording (the same camera sockets, and the IMU if the pipeline uses one), otherwise replay is disabled and the pipeline uses the live sources:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-with dai.Pipeline as pipeline:
+import depthai as dai
+
+with dai.Pipeline() as pipeline:
     pipeline.enableHolisticReplay("./recordings/recording.tar")
+    # Use the same source nodes as the recorded pipeline, then start it.
 ```
 {% /pp-content %}
 {% option title="C++" /%}
@@ -98,6 +110,7 @@ with dai.Pipeline as pipeline:
 ```cpp
 dai::Pipeline pipeline;
 pipeline.enableHolisticReplay("./recordings/recording.tar");
+// Use the same source nodes as the recorded pipeline, then start it.
 ```
 {% /pp-content %}
 {% /pick-panel %}
@@ -115,6 +128,6 @@ DEPTHAI_REPLAY="./recordings/recording.tar" python3 application.py
 ## Limitations
 
 This functionality is a work in progress and comes with some limitations:
- - As replaying requires sending messages from the host to the device, using this functionality significantly reduces the fps of the pipeline.
+ - As replaying requires sending messages from the host to the device, using this functionality can significantly reduce the fps of the pipeline.
  - The frame timestamps can drift on each loop when replaying, as the loop timestamp offsets are calculated independently for each camera stream. This can cause issues with message synchronization after some time.
  - At this point in time, only single device pipelines can be holistically recorded and replayed.

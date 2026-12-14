@@ -26,10 +26,29 @@ with dai.Pipeline() as pipeline:
 
 ```
 
+Stopping a pipeline, with `pipeline.stop()` or by leaving the `with` block, closes its devices. A stopped pipeline cannot start again.
+To run the device again, create a new `dai.Pipeline()`, in the same process or in a new one.
+
+A new pipeline does not keep the state of the previous one. Camera controls (for example manual exposure, ISO and white balance),
+stereo depth configs sent at runtime and models are not kept on the device: the new pipeline starts with its own settings or the defaults,
+and `pipeline.start()` sends its models to the device again. On RVC2, closing the device resets it, so the next pipeline boots the firmware again.
+On RVC4, the device OS keeps running and only the DepthAI session ends.
+
 ## Using multiple devices
 
-If user has multiple Luxonis' devices, each device can run a different pipeline or the same pipeline.
-See {% link href="article://software-v3.depthai.tutorials.multi-device-setup" %}Multi-device Setup{% /link %} for more information.
+One pipeline can span several devices: add them with `pipeline.addDevice()` and pass the device to `pipeline.create()` for every node that should run on it. Host nodes see the streams of all devices and links between nodes of different devices are relayed through the host automatically.
+
+```python
+with dai.Pipeline(createImplicitDevice=False) as pipeline:
+    deviceA = pipeline.addDevice("192.168.1.11")
+    deviceB = pipeline.addDevice("192.168.1.12")
+    cameraA = pipeline.create(dai.node.Camera, deviceA).build(dai.CameraBoardSocket.CAM_A)
+    cameraB = pipeline.create(dai.node.Camera, deviceB).build(dai.CameraBoardSocket.CAM_A)
+```
+
+If a device disconnects, the other devices continue running while DepthAI attempts to reconnect it. Monitor transitions with `pipeline.setDeviceStateCallback(...)`.
+
+See {% link href="article://software-v3.depthai.depthai-components.multi-device" %}Multi-Device Pipelines{% /link %} for synchronization, device loss handling and the common coordinate system, or {% link href="article://software-v3.depthai.tutorials.multi-device-setup" %}Multi-Device Setup{% /link %} for a complete example.
 
 ## How to place it
 

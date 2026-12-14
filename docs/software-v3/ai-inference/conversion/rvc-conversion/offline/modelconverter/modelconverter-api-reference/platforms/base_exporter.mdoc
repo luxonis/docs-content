@@ -12,103 +12,173 @@ Platform-agnostic scaffolding for the model exporters.
 
 Converting a model means handing it to a vendor toolchain that only exists inside that platform's Docker image, so what the exporters share is everything around that call: staging the input model in the output directory, optionally simplifying the ONNX, producing calibration data for the inputs that ask for random ones, and recording what was run. That part lives in {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter" %}Exporter{% /link %}, which the per-platform exporters subclass.
 
-## Classes
+## Classes {% id="base_exporter-Classes" %}
 
-### Exporter
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter" %}`Exporter`{% /link %} | Base class of the single-stage, per-platform model exporters. |
+
+### {% badge kind="class" %}class{% /badge %} `Exporter` {% id="base_exporter-Classes-Exporter" %}
+
+```python
+class Exporter(ABC)
+```
 
 Base class of the single-stage, per-platform model exporters.
 
-Subclasses implement {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-Methods-export" %}export{% /link %} to run their platform's toolchain and {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-Methods-exporter_buildinfo" %}exporter_buildinfo{% /link %} to describe what they ran; {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-Methods-run" %}run{% /link %} wraps both with the shared bookkeeping.
+Subclasses implement {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-export" %}export{% /link %} to run their platform's toolchain and {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-exporter_buildinfo" %}exporter_buildinfo{% /link %} to describe what they ran; {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-run" %}run{% /link %} wraps both with the shared bookkeeping.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `config` |  |  |
+| `intermediate_outputs_dir` |  |  |
+| `output_dir` |  |  |
+| `platform` | `Platform` | The platform the subclass converts for. |
+
+**Properties**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-inference_model_path" %}`inference_model_path`{% /link %} | `Path` | The path of the model to run inference with. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-inputs" %}`inputs`{% /link %} | `dict[str, InputConfig]` | The configured inputs, keyed by input name. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-model_name" %}`model_name`{% /link %} | `str` | The sanitized name of the input model, without a suffix. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-__init__" %}`__init__`{% /link %} | Stage the input model and the calibration data. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-export" %}`export`{% /link %} | Convert the model with the platform's toolchain. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-exporter_buildinfo" %}`exporter_buildinfo`{% /link %} | Describe the platform-specific side of the conversion. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-read_calibration_file" %}`read_calibration_file`{% /link %} | Load managed calibration data for quantization or linked inference. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-run" %}`run`{% /link %} | Convert the model and finish the output directory. |
+
+#### {% badge kind="data" %}property{% /badge %} `inference_model_path` {% id="base_exporter-Classes-Exporter-inference_model_path" %}
 
 ```python
-def __init__(config: SingleStageConfig, output_dir: Path):
+inference_model_path: Path
+```
+
+The path of the model to run inference with.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `ValueError` | If the export has not been run yet, so no such model exists. |
+
+#### {% badge kind="data" %}property{% /badge %} `inputs` {% id="base_exporter-Classes-Exporter-inputs" %}
+
+```python
+inputs: dict[str, InputConfig]
+```
+
+The configured inputs, keyed by input name.
+
+{% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.multistage_exporter" scroll-to="multistage_exporter-Classes-MultiStageExporter" %}MultiStageExporter{% /link %} reads them to resolve a linked calibration, so every exporter must provide them.
+
+#### {% badge kind="data" %}property{% /badge %} `model_name` {% id="base_exporter-Classes-Exporter-model_name" %}
+
+```python
+model_name: str
+```
+
+The sanitized name of the input model, without a suffix.
+
+{% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.multistage_exporter" scroll-to="multistage_exporter-Classes-MultiStageExporter" %}MultiStageExporter{% /link %} uses it to name the calibration directory of a linked stage.
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="base_exporter-Classes-Exporter-__init__" %}
+
+```python
+def __init__(config: SingleStageConfig, output_dir: Path)
 ```
 
 Stage the input model and the calibration data.
 
 The model, along with any ONNX external data belonging to it, is copied into the output directory and the intermediate outputs directory, and simplified when the configuration asks for it. Unless the platform is RVC2 or calibration is disabled, inputs configured for random calibration also get their data generated here, so that the export itself only ever sees image calibration.
 
-**Parameters**
+**Args**
 
-- `config` (`SingleStageConfig`): Configuration of the single stage to convert.
-- `output_dir` (`Path`): Directory the converted model and the build information are written to.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `config` | `SingleStageConfig` | Configuration of the single stage to convert. | _required_ |
+| `output_dir` | `Path` | Directory the converted model and the build information are written to. | _required_ |
 
-##### export
+#### {% badge kind="function" %}method{% /badge %} `export` {% id="base_exporter-Classes-Exporter-export" %}
 
 ```python
-def export(self) -> Path:
+def export() -> Path
 ```
 
 Convert the model with the platform's toolchain.
 
 **Returns**
 
-- `Path`: Path of the converted model, still under its intermediate name.
+| Type | Description |
+| --- | --- |
+| `Path` | Path of the converted model, still under its intermediate name. |
 
-##### exporter_buildinfo
+#### {% badge kind="function" %}method{% /badge %} `exporter_buildinfo` {% id="base_exporter-Classes-Exporter-exporter_buildinfo" %}
 
 ```python
-def exporter_buildinfo(self) -> Params:
+def exporter_buildinfo() -> Params
 ```
 
 Describe the platform-specific side of the conversion.
 
 **Returns**
 
-- `Params`: Whatever the platform records about the tools it used, merged into `buildinfo.json` by {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-Methods-run" %}run{% /link %}.
+| Type | Description |
+| --- | --- |
+| `Params` | Whatever the platform records about the tools it used, merged into `buildinfo.json` by {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-run" %}run{% /link %}. |
 
-##### run
+#### {% badge kind="function" %}static method{% /badge %} `read_calibration_file` {% id="base_exporter-Classes-Exporter-read_calibration_file" %}
 
 ```python
-def run(self) -> Path:
+def read_calibration_file(
+    inp: InputConfig,
+    calib: ImageCalibrationConfig,
+    path: Path,
+) -> tuple[npt.NDArray[np.generic], str]
+```
+
+Load managed calibration data for quantization or linked inference.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inp` | `InputConfig` | Input whose runtime values the file contains. | _required_ |
+| `calib` | `ImageCalibrationConfig` | Calibration source, including its generated tensor layout. | _required_ |
+| `path` | `Path` | Image or managed tensor file to load. | _required_ |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `tuple[npt.NDArray[np.generic], str]` | The array with externalized preprocessing applied, and its layout. |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `ValueError` | If the input has no shape or the file is an opaque user tensor that must retain its backend-ready contract. |
+| `ModelconverterException` | If a generated tensor's rank does not match its recorded layout. |
+
+#### {% badge kind="function" %}method{% /badge %} `run` {% id="base_exporter-Classes-Exporter-run" %}
+
+```python
+def run() -> Path
 ```
 
 Convert the model and finish the output directory.
 
-Runs {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-Methods-export" %}export{% /link %}, renames its result after the original model, drops the intermediate outputs unless they are to be kept, and writes `buildinfo.json`.
+Runs {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.base_exporter" scroll-to="base_exporter-Classes-Exporter-export" %}export{% /link %}, renames its result after the original model, drops the intermediate outputs unless they are to be kept, and writes `buildinfo.json`.
 
 **Returns**
 
-- `Path`: Path of the converted model in the output directory.
-
-#### Attributes
-
-##### config
-
-
-
-##### inference_model_path
-
-Return the path of the model to run inference with.
-
-**Raises**
-
-- `ValueError`: If the export has not been run yet, so no such model exists.
-
-##### inputs
-
-The configured inputs, keyed by input name.
-
-{% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.multistage_exporter" scroll-to="multistage_exporter-Classes-MultiStageExporter" %}MultiStageExporter{% /link %} reads them to resolve a linked calibration, so every exporter must provide them.
-
-##### intermediate_outputs_dir
-
-
-
-##### model_name
-
-The sanitized name of the input model, without a suffix.
-
-{% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.platforms.multistage_exporter" scroll-to="multistage_exporter-Classes-MultiStageExporter" %}MultiStageExporter{% /link %} uses it to name the calibration directory of a linked stage.
-
-##### output_dir
-
-
-
-##### platform
-
-The platform the subclass converts for.
+| Type | Description |
+| --- | --- |
+| `Path` | Path of the converted model in the output directory. |

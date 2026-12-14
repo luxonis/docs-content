@@ -12,22 +12,30 @@ The base class every node inherits.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %} gives a node the shapes of its inputs, so that the node can size its layers. It maps the input packets to the parameters of `forward`. It also builds a node from a named variant, loads pretrained weights, and switches export mode.
 
-## Classes
+## Classes {% id="base_node-Classes" %}
 
-### BaseNode
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}`BaseNode`{% /link %} | Base class for all nodes of the model graph. |
+
+### {% badge kind="class" %}class{% /badge %} `BaseNode` {% id="base_node-Classes-BaseNode" %}
+
+```python
+class BaseNode(nn.Module, VariantBase)
+```
 
 Base class for all nodes of the model graph.
 
-A node is a `torch.nn.Module` that reads packets and returns a packet. A *packet* is a dictionary that maps an output name to a tensor or to a list of tensors. The model calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}run{% /link %} with one packet for each input of the node. The packet of an input node is its output. The packet of a loader input holds the tensor in a list under the key `"features"`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}run{% /link %} passes the packet values to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-forward" %}forward{% /link %} and returns the result as a packet.
+A node is a `torch.nn.Module` that reads packets and returns a packet. A *packet* is a dictionary that maps an output name to a tensor or to a list of tensors. The model calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-run" %}run{% /link %} with one packet for each input of the node. The packet of an input node is its output. The packet of a loader input holds the tensor in a list under the key `"features"`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-run" %}run{% /link %} passes the packet values to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-forward" %}forward{% /link %} and returns the result as a packet.
 
-Every subclass registers itself in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Attributes-NODES" %}luxonis_train.registry.NODES{% /link %} under its class name, so a config refers to the node by that name. A `register_name` in the class statement replaces the class name. Put `register=False` in the class statement to skip the registration.
+Every subclass registers itself in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Module-Attributes-NODES" %}luxonis_train.registry.NODES{% /link %} under its class name, so a config refers to the node by that name. A `register_name` in the class statement replaces the class name. Put `register=False` in the class statement to skip the registration.
 
-A subclass must implement {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-forward" %}forward{% /link %}. It can also do these steps:
+A subclass must implement {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-forward" %}forward{% /link %}. It can also do these steps:
 
 - Set the class attributes `attach_index` and `task`.
-- Override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_variants" %}get_variants{% /link %} to declare variants.
-- Override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_weights_url" %}get_weights_url{% /link %} to offer pretrained weights.
-- Override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-initialize_weights" %}initialize_weights{% /link %} to initialize its own layers.
+- Override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_variants" %}get_variants{% /link %} to declare variants.
+- Override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_weights_url" %}get_weights_url{% /link %} to offer pretrained weights.
+- Override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-initialize_weights" %}initialize_weights{% /link %} to initialize its own layers.
 - Annotate a property in the class body, for example `in_channels: int`. The constructor then compares the value of the property with the annotation. On a mismatch, it raises {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.exceptions" scroll-to="exceptions-Classes-IncompatibleError" %}IncompatibleError{% /link %}. The constructor skips the check when the property raises `RuntimeError`. Any other error of the property goes out of the constructor. The check reads only the annotations of the nearest class that has annotations. Thus the annotations of a subclass hide the annotations of its parent.
 
 {% alert status="info" title="Example" %}
@@ -53,75 +61,404 @@ torch.Size([2, 8, 32, 32])
 ```
 {% /alert %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `attach_index` | `AttachIndexType` | The output or outputs of the input node that the node reads. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_attached" %}get_attached{% /link %} applies it. The value is an integer index, a tuple of two or three integers for a range, or `"all"` for every output. `-1` is the last output. When a subclass leaves it `None`, the constructor infers it from `forward`. A `forward` with one parameter annotated `Tensor` gives `-1`. One parameter annotated `list[Tensor]` gives `"all"`. For any other `forward` with parameters, the constructor logs a warning and the index stays `None`. |
+| `current_epoch` | `int` | The number of the current training epoch, from `0`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule" %}LuxonisLightningModule{% /link %} sets it at the start of each training epoch. |
+| `T` |  | `Tensor` or `Size`. |
+| `task` | `Task \| None` | The task of the node. A head sets it. When `forward` returns a tensor or a list of tensors, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-run" %}run{% /link %} puts the result under the key `task.main_output`. When the task is `None`, the key is `"features"`. |
+| `task_name` |  | The dataset task of the node. It is `""` when the constructor gets no `task_name`. |
+
+**Properties**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-class_names" %}`class_names`{% /link %} | `list[str]` | The class names of the node task, sorted by class index. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-classes" %}`classes`{% /link %} | `bidict[str, int]` | The class indices of the node task, keyed by class name. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-dataset_metadata" %}`dataset_metadata`{% /link %} | `DatasetMetadata` | The metadata of the dataset. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-export" %}`export`{% /link %} | `bool` | Whether export mode is on. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-export_output_names" %}`export_output_names`{% /link %} | `list[str] \| None` | The names of the node outputs in the exported model. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_channels" %}`in_channels`{% /link %} | `int \| list[int]` | The number of channels of the attached inputs. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_height" %}`in_height`{% /link %} | `int \| list[int]` | The height of the attached inputs. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_sizes" %}`in_sizes`{% /link %} | `Size \| list[Size]` | The sizes of the attached inputs. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_width" %}`in_width`{% /link %} | `int \| list[int]` | The width of the attached inputs. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-input_shapes" %}`input_shapes`{% /link %} | `list[Packet[Size]]` | The shape packets of the node inputs, one for each input. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-n_classes" %}`n_classes`{% /link %} | `int` | The number of classes of the node task. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-n_keypoints" %}`n_keypoints`{% /link %} | `int` | The number of keypoints of the node task. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-name" %}`name`{% /link %} | `str` | The class name of the node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-original_in_shape" %}`original_in_shape`{% /link %} | `Size` | The shape of the model input image, `[C, H, W]`. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-remove_on_export" %}`remove_on_export`{% /link %} | `bool` | Whether the model skips the node in export mode. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-variant" %}`variant`{% /link %} | `str` | The name of the variant that built the node. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-__init__" %}`__init__`{% /link %} | Initialize the node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-export.setter" %}`export.setter`{% /link %} | Switch export mode on or off with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-set_export_mode" %}set_export_mode{% /link %}. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-forward" %}`forward`{% /link %} | Compute the outputs of the node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_attached" %}`get_attached`{% /link %} | Select the elements of a list that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} names. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_variants" %}`get_variants`{% /link %} | Return the default variant name and the variants of the node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_weights_url" %}`get_weights_url`{% /link %} | Return the URL of the pretrained weights of the node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-initialize_weights" %}`initialize_weights`{% /link %} | Initialize the weights of the node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-load_checkpoint" %}`load_checkpoint`{% /link %} | Load a checkpoint into the node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-run" %}`run`{% /link %} | Run the node on the packets of its inputs. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-set_export_mode" %}`set_export_mode`{% /link %} | Switch export mode on or off. |
+
+#### {% badge kind="data" %}property{% /badge %} `class_names` {% id="base_node-Classes-BaseNode-class_names" %}
 
 ```python
-def __init__(*, input_shapes: list[Packet[Size]] | None = None, original_in_shape: Size | None = None, dataset_metadata: DatasetMetadata | None = None, n_classes: int | None = None, n_keypoints: int | None = None, in_sizes: Size | list[Size] | None = None, remove_on_export: bool = False, export_output_names: list[str] | None = None, attach_index: AttachIndexType | None = None, task_name: str | None = None, weights: str | Literal['download', 'yolo', 'none'] | None = None):
+class_names: list[str]
+```
+
+The class names of the node task, sorted by class index.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the constructor got no `dataset_metadata`. |
+| `ValueError` | When the dataset has no task named {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}task_name{% /link %}. |
+
+#### {% badge kind="data" %}property{% /badge %} `classes` {% id="base_node-Classes-BaseNode-classes" %}
+
+```python
+classes: bidict[str, int]
+```
+
+The class indices of the node task, keyed by class name.
+
+The value always comes from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-dataset_metadata" %}dataset_metadata{% /link %} for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}task_name{% /link %}. The `n_classes` constructor argument does not change it. The value is a new `bidict`. Its `inverse` maps the class indices to the class names.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the constructor got no `dataset_metadata`. |
+| `ValueError` | When the dataset has no task named {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}task_name{% /link %}. |
+
+#### {% badge kind="data" %}property{% /badge %} `dataset_metadata` {% id="base_node-Classes-BaseNode-dataset_metadata" %}
+
+```python
+dataset_metadata: DatasetMetadata
+```
+
+The metadata of the dataset.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the constructor got no `dataset_metadata`. |
+
+#### {% badge kind="data" %}property{% /badge %} `export` {% id="base_node-Classes-BaseNode-export" %}
+
+```python
+export: bool
+```
+
+Whether export mode is on.
+
+A node reads it in `forward` to return the outputs of the exported model. An assignment calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-set_export_mode" %}set_export_mode{% /link %}.
+
+#### {% badge kind="data" %}property{% /badge %} `export_output_names` {% id="base_node-Classes-BaseNode-export_output_names" %}
+
+```python
+export_output_names: list[str] | None
+```
+
+The names of the node outputs in the exported model.
+
+The base implementation returns the `export_output_names` constructor argument. `None` keeps the default names.
+
+The ONNX export uses the names only when their number matches the number of node outputs. Otherwise, it logs a warning and keeps the default names. The NN Archive of a head lists the names as the head outputs.
+
+#### {% badge kind="data" %}property{% /badge %} `in_channels` {% id="base_node-Classes-BaseNode-in_channels" %}
+
+```python
+in_channels: int | list[int]
+```
+
+The number of channels of the attached inputs.
+
+It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_sizes" %}in_sizes{% /link %} cannot find the input sizes. |
+| `ValueError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} does not fit the sizes. |
+
+#### {% badge kind="data" %}property{% /badge %} `in_height` {% id="base_node-Classes-BaseNode-in_height" %}
+
+```python
+in_height: int | list[int]
+```
+
+The height of the attached inputs.
+
+It is the second dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of heights.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_sizes" %}in_sizes{% /link %} cannot find the input sizes. |
+| `ValueError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} does not fit the sizes. |
+
+#### {% badge kind="data" %}property{% /badge %} `in_sizes` {% id="base_node-Classes-BaseNode-in_sizes" %}
+
+```python
+in_sizes: Size | list[Size]
+```
+
+The sizes of the attached inputs.
+
+The property uses the first rule that applies:
+
+1. The `in_sizes` constructor argument, when it is set.
+2. The `"features"` entry of the only input packet.
+3. The only entry of that packet.
+4. The entries of that packet whose keys match the names of the `forward` parameters. Their sizes must be equal, and the property uses the first one.
+
+Rules 2 to 4 pass the entry through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_attached" %}get_attached{% /link %}. The result is a single size for an integer {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %}, and a list of sizes for `"all"` or a range. A node with more than one input, or with shapes that the rules do not fit, must read {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-input_shapes" %}input_shapes{% /link %} instead.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> from torch import Size, Tensor
+>>> from luxonis_train.nodes import BaseNode
+>>> class Node(BaseNode, register=False):
+...     def forward(self, x: list[Tensor]) -> list[Tensor]:
+...         return x
+>>> shapes = [
+...     {"features": [Size([2, 8, 64, 64]), Size([2, 16, 32, 32])]}
+... ]
+>>> node = Node(input_shapes=shapes)
+>>> node.attach_index
+'all'
+>>> node.in_sizes
+[torch.Size([2, 8, 64, 64]), torch.Size([2, 16, 32, 32])]
+>>> node.in_channels, node.in_height, node.in_width
+([8, 16], [64, 32], [64, 32])
+```
+{% /alert %}
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When `input_shapes` is missing or does not hold exactly one packet. Also when no key matches a `forward` parameter, or when the matching sizes differ. Also when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} is `None` and the entry is a list. |
+| `ValueError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} does not fit the sizes. |
+
+#### {% badge kind="data" %}property{% /badge %} `in_width` {% id="base_node-Classes-BaseNode-in_width" %}
+
+```python
+in_width: int | list[int]
+```
+
+The width of the attached inputs.
+
+It is the last dimension of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of widths.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_sizes" %}in_sizes{% /link %} cannot find the input sizes. |
+| `ValueError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} does not fit the sizes. |
+
+#### {% badge kind="data" %}property{% /badge %} `input_shapes` {% id="base_node-Classes-BaseNode-input_shapes" %}
+
+```python
+input_shapes: list[Packet[Size]]
+```
+
+The shape packets of the node inputs, one for each input.
+
+The model takes the shapes from a run on zero tensors with a batch size of 2, so the shapes include the batch dimension.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the constructor got no `input_shapes`. |
+
+#### {% badge kind="data" %}property{% /badge %} `n_classes` {% id="base_node-Classes-BaseNode-n_classes" %}
+
+```python
+n_classes: int
+```
+
+The number of classes of the node task.
+
+The `n_classes` constructor argument comes first. Without it, the value comes from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-dataset_metadata" %}dataset_metadata{% /link %} for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}task_name{% /link %}.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the constructor got neither `n_classes` nor `dataset_metadata`. |
+| `ValueError` | When the dataset has no task named {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}task_name{% /link %}. |
+
+#### {% badge kind="data" %}property{% /badge %} `n_keypoints` {% id="base_node-Classes-BaseNode-n_keypoints" %}
+
+```python
+n_keypoints: int
+```
+
+The number of keypoints of the node task.
+
+The `n_keypoints` constructor argument comes first. Without it, the value comes from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-dataset_metadata" %}dataset_metadata{% /link %} for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}task_name{% /link %}. It is `0` when the dataset has no keypoints for that task.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the constructor got neither `n_keypoints` nor `dataset_metadata`. |
+
+#### {% badge kind="data" %}property{% /badge %} `name` {% id="base_node-Classes-BaseNode-name" %}
+
+```python
+name: str
+```
+
+The class name of the node.
+
+It is not the alias of the node in the config.
+
+#### {% badge kind="data" %}property{% /badge %} `original_in_shape` {% id="base_node-Classes-BaseNode-original_in_shape" %}
+
+```python
+original_in_shape: Size
+```
+
+The shape of the model input image, `[C, H, W]`.
+
+The shape does not include the batch dimension.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the constructor got no `original_in_shape`. |
+
+#### {% badge kind="data" %}property{% /badge %} `remove_on_export` {% id="base_node-Classes-BaseNode-remove_on_export" %}
+
+```python
+remove_on_export: bool
+```
+
+Whether the model skips the node in export mode.
+
+The exported model then does not contain the node.
+
+#### {% badge kind="data" %}property{% /badge %} `variant` {% id="base_node-Classes-BaseNode-variant" %}
+
+```python
+variant: str
+```
+
+The name of the variant that built the node.
+
+The variant metaclass sets it when a call selects a variant of a node that overrides {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_variants" %}get_variants{% /link %}. A `"default"` variant resolves to the name of the default variant.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `AttributeError` | When no variant built the node. This occurs for a `variant` of `"none"` or `None`, and for `"default"` on a node without variants. Thus `hasattr(node, "variant")` returns `False`. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="base_node-Classes-BaseNode-__init__" %}
+
+```python
+def __init__(
+    *,
+    input_shapes: list[Packet[Size]] | None = None,
+    original_in_shape: Size | None = None,
+    dataset_metadata: DatasetMetadata | None = None,
+    n_classes: int | None = None,
+    n_keypoints: int | None = None,
+    in_sizes: Size | list[Size] | None = None,
+    remove_on_export: bool = False,
+    export_output_names: list[str] | None = None,
+    attach_index: AttachIndexType | None = None,
+    task_name: str | None = None,
+    weights: str | Literal['download', 'yolo', 'none'] | None = None,
+)
 ```
 
 Initialize the node.
 
 All arguments are keyword-only and optional. Properties that depend on missing metadata raise `RuntimeError` when accessed.
 
-**Parameters**
+**Args**
 
-- `input_shapes` (`list[Packet[Size]] | None`): One shape packet for each input of the node, in the order of the inputs. The shape properties, such as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_channels" %}in_channels{% /link %}, read it.
+- `input_shapes` (`list[Packet[Size]] | None`): One shape packet for each input of the node, in the order of the inputs. The shape properties, such as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_channels" %}in_channels{% /link %}, read it.
 - `original_in_shape` (`Size | None`): The shape of the model input image, `[C, H, W]`, without the batch dimension.
-- `dataset_metadata` (`DatasetMetadata | None`): The metadata of the dataset. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-n_classes" %}n_classes{% /link %}, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-n_keypoints" %}n_keypoints{% /link %}, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-classes" %}classes{% /link %}, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-class_names" %}class_names{% /link %} read it.
-- `n_classes` (`int | None`): The number of classes. When it is set, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-n_classes" %}n_classes{% /link %} returns it and does not read `dataset_metadata`.
-- `n_keypoints` (`int | None`): The number of keypoints. When it is set, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-n_keypoints" %}n_keypoints{% /link %} returns it and does not read `dataset_metadata`.
-- `in_sizes` (`Size | list[Size] | None`): The sizes of the attached inputs. When it is set, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} returns it and does not read `input_shapes`.
+- `dataset_metadata` (`DatasetMetadata | None`): The metadata of the dataset. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-n_classes" %}n_classes{% /link %}, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-n_keypoints" %}n_keypoints{% /link %}, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-classes" %}classes{% /link %}, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-class_names" %}class_names{% /link %} read it.
+- `n_classes` (`int | None`): The number of classes. When it is set, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-n_classes" %}n_classes{% /link %} returns it and does not read `dataset_metadata`.
+- `n_keypoints` (`int | None`): The number of keypoints. When it is set, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-n_keypoints" %}n_keypoints{% /link %} returns it and does not read `dataset_metadata`.
+- `in_sizes` (`Size | list[Size] | None`): The sizes of the attached inputs. When it is set, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-in_sizes" %}in_sizes{% /link %} returns it and does not read `input_shapes`.
 - `remove_on_export` (`bool`): When `True`, the model skips the node in export mode, so the exported model does not contain the node.
-- `export_output_names` (`list[str] | None`): The names of the node outputs in the exported model. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-export_output_names" %}export_output_names{% /link %} for how the export uses them. `None` keeps the default names.
-- `attach_index` (`AttachIndexType | None`): The output of the input node that the node reads. A value other than `None` replaces the class attribute and logs a warning. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} for the accepted values.
+- `export_output_names` (`list[str] | None`): The names of the node outputs in the exported model. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-export_output_names" %}export_output_names{% /link %} for how the export uses them. `None` keeps the default names.
+- `attach_index` (`AttachIndexType | None`): The output of the input node that the node reads. A value other than `None` replaces the class attribute and logs a warning. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} for the accepted values.
 - `task_name` (`str | None`): The dataset task of the node. It selects the classes and the keypoints in `dataset_metadata`. `None` becomes `""`.
 - `weights` (`str | Literal['download', 'yolo', 'none'] | None`):
   The source or the initialization method of the weights. The variant metaclass calls `__post_init__` after the constructor. That step reads the value:
-  - `"download"` calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-load_checkpoint" %}load_checkpoint{% /link %}, which takes the URL from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_weights_url" %}get_weights_url{% /link %}.
-  - A string that contains `"://"` calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-load_checkpoint" %}load_checkpoint{% /link %} with that URL.
-  - Any other string goes to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-initialize_weights" %}initialize_weights{% /link %} as the method. A local checkpoint path also goes there, and the base implementation does not load it.
+  - `"download"` calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-load_checkpoint" %}load_checkpoint{% /link %}, which takes the URL from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_weights_url" %}get_weights_url{% /link %}.
+  - A string that contains `"://"` calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-load_checkpoint" %}load_checkpoint{% /link %} with that URL.
+  - Any other string goes to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-initialize_weights" %}initialize_weights{% /link %} as the method. A local checkpoint path also goes there, and the base implementation does not load it.
   - `None` and `""` act as `"none"`.
 
 **Raises**
 
-- `AssertionError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} is `None` and `forward` has no parameters.
-- `IncompatibleError`: When a property that the class body annotates has a value of a different type.
+| Type | Description |
+| --- | --- |
+| `AssertionError` | When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} is `None` and `forward` has no parameters. |
+| `IncompatibleError` | When a property that the class body annotates has a value of a different type. |
 
-##### export.setter
+#### {% badge kind="function" %}method{% /badge %} `export.setter` {% id="base_node-Classes-BaseNode-export.setter" %}
 
 ```python
-def export.setter(mode: bool):
+def export.setter(mode: bool)
 ```
 
-Switch export mode on or off with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-set_export_mode" %}set_export_mode{% /link %}.
+Switch export mode on or off with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-set_export_mode" %}set_export_mode{% /link %}.
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="base_node-Classes-BaseNode-forward" %}
 
 ```python
-def forward(inputs: Tensor | list[Tensor] | Packet[Tensor] | list[Packet[Tensor]]) -> Tensor | list[Tensor] | Packet[Tensor]:
+def forward(
+    inputs: Tensor | list[Tensor] | Packet[Tensor] | list[Packet[Tensor]],
+) -> Tensor | list[Tensor] | Packet[Tensor]
 ```
 
 Compute the outputs of the node.
 
-A subclass must implement it. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}run{% /link %} reads the name and the type annotation of each parameter to decide what the parameter gets. Annotate each parameter with one of the four types of `inputs`. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}run{% /link %} for the rules.
+A subclass must implement it. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-run" %}run{% /link %} reads the name and the type annotation of each parameter to decide what the parameter gets. Annotate each parameter with one of the four types of `inputs`. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-run" %}run{% /link %} for the rules.
 
-**Parameters**
+**Args**
 
-- `inputs` (`Tensor | list[Tensor] | Packet[Tensor] | list[Packet[Tensor]]`): The input of the node. An implementation can rename the parameter and add more parameters.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `Tensor \| list[Tensor] \| Packet[Tensor] \| list[Packet[Tensor]]` | The input of the node. An implementation can rename the parameter and add more parameters. | _required_ |
 
 **Returns**
 
-- `Tensor | list[Tensor] | Packet[Tensor]`: The outputs of the node. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}run{% /link %} puts a tensor or a list of tensors into a packet.
+| Type | Description |
+| --- | --- |
+| `Tensor \| list[Tensor] \| Packet[Tensor]` | The outputs of the node. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-run" %}run{% /link %} puts a tensor or a list of tensors into a packet. |
 
-##### get_attached
+#### {% badge kind="function" %}method{% /badge %} `get_attached` {% id="base_node-Classes-BaseNode-get_attached" %}
 
 ```python
-def get_attached(value: list[T] | T) -> list[T] | T:
+def get_attached(value: list[T] | T) -> list[T] | T
 ```
 
-Select the elements of a list that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} names.
+Select the elements of a list that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} names.
 
 A value that is not a list passes unchanged. The index must then be `None`, `-1`, or `0`. For a list, the index selects:
 
@@ -150,23 +487,29 @@ A value that is not a list passes unchanged. The index must then be `None`, `-1`
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `value` (`list[T] | T`): A list of tensors or sizes, or a single tensor or size.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `value` | `list[T] \| T` | A list of tensors or sizes, or a single tensor or size. | _required_ |
 
 **Returns**
 
-- `list[T] | T`: One element for an integer index, a list for `"all"` or a tuple, or `value` itself when it is not a list.
+| Type | Description |
+| --- | --- |
+| `list[T] \| T` | One element for an integer index, a list for `"all"` or a tuple, or `value` itself when it is not a list. |
 
 **Raises**
 
-- `ValueError`: When `value` is not a list and the index is not `None`, `-1`, or `0`. Also when an integer index is `len(value)` or larger.
-- `RuntimeError`: When `value` is a list and the index is `None`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `value` is not a list and the index is not `None`, `-1`, or `0`. Also when an integer index is `len(value)` or larger. |
+| `RuntimeError` | When `value` is a list and the index is `None`. |
 
-##### get_variants
+#### {% badge kind="function" %}static method{% /badge %} `get_variants` {% id="base_node-Classes-BaseNode-get_variants" %}
 
 ```python
-def get_variants() -> tuple[str, dict[str, Kwargs]]:
+def get_variants() -> tuple[str, dict[str, Kwargs]]
 ```
 
 Return the default variant name and the variants of the node.
@@ -200,21 +543,25 @@ A node with variants overrides this static method. A call such as `Node(variant=
 
 **Returns**
 
-- `tuple[str, dict[str, Kwargs]]`: The name of the default variant, and a dictionary that maps each variant name to its constructor keyword arguments.
+| Type | Description |
+| --- | --- |
+| `tuple[str, dict[str, Kwargs]]` | The name of the default variant, and a dictionary that maps each variant name to its constructor keyword arguments. |
 
 **Raises**
 
-- `NotImplementedError`: When the node has no variants. The base implementation always raises it.
+| Type | Description |
+| --- | --- |
+| `NotImplementedError` | When the node has no variants. The base implementation always raises it. |
 
-##### get_weights_url
+#### {% badge kind="function" %}method{% /badge %} `get_weights_url` {% id="base_node-Classes-BaseNode-get_weights_url" %}
 
 ```python
-def get_weights_url(self) -> str:
+def get_weights_url() -> str
 ```
 
 Return the URL of the pretrained weights of the node.
 
-A node with pretrained weights overrides this method. The base implementation raises `NotImplementedError`, which means that the node has no pretrained weights. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-load_checkpoint" %}load_checkpoint{% /link %} calls the method when it gets no checkpoint, for example for `weights="download"`.
+A node with pretrained weights overrides this method. The base implementation raises `NotImplementedError`, which means that the node has no pretrained weights. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-load_checkpoint" %}load_checkpoint{% /link %} calls the method when it gets no checkpoint, for example for `weights="download"`.
 
 The URL can contain these placeholders:
 
@@ -226,16 +573,20 @@ The file at the URL must hold the state dictionary of the node under the `"state
 
 **Returns**
 
-- `str`: The URL of the checkpoint. It can contain the placeholders.
+| Type | Description |
+| --- | --- |
+| `str` | The URL of the checkpoint. It can contain the placeholders. |
 
 **Raises**
 
-- `NotImplementedError`: When the node has no pretrained weights.
+| Type | Description |
+| --- | --- |
+| `NotImplementedError` | When the node has no pretrained weights. |
 
-##### initialize_weights
+#### {% badge kind="function" %}method{% /badge %} `initialize_weights` {% id="base_node-Classes-BaseNode-initialize_weights" %}
 
 ```python
-def initialize_weights(method: Literal['yolo', 'none'] | str | None = None):
+def initialize_weights(method: Literal['yolo', 'none'] | str | None = None)
 ```
 
 Initialize the weights of the node.
@@ -265,34 +616,41 @@ The `weights` argument of the constructor selects the method.
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `method` (`Literal['yolo', 'none'] | str | None`): The name of the initialization method. `None` and `"none"` change nothing.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `method` | `Literal['yolo', 'none'] \| str \| None` | The name of the initialization method. `None` and `"none"` change nothing. | `None` |
 
-##### load_checkpoint
+#### {% badge kind="function" %}method{% /badge %} `load_checkpoint` {% id="base_node-Classes-BaseNode-load_checkpoint" %}
 
 ```python
-def load_checkpoint(ckpt: str | dict[str, Tensor] | None = None, *, strict: bool = True):
+def load_checkpoint(ckpt: str | dict[str, Tensor] | None = None, *, strict: bool = True)
 ```
 
 Load a checkpoint into the node.
 
-For a file, the method logs the path or URL. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.general" scroll-to="general-Functions-safe_download" %}safe_download{% /link %} copies a remote file into the local cache first. When the download fails, the method logs a warning and leaves the weights unchanged. The method reads the file with `torch.load` on the CPU and with `weights_only=False`. **Load only trusted files**, because the file can run code when it loads. After the load, the method logs an info message through the standard `logging` module.
+For a file, the method logs the path or URL. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.general" scroll-to="general-Functions-safe_download" %}safe_download{% /link %} copies a remote file into the local cache first. When the download fails, the method logs a warning and leaves the weights unchanged. The method reads the file with `torch.load` on the CPU and with `weights_only=True`. The load then makes only tensors, primitive types, `pathlib` paths and containers of them, and it does not run code from the file. After the load, the method logs an info message through the standard `logging` module.
 
-**Parameters**
+**Args**
 
-- `ckpt` (`str | dict[str, Tensor] | None`): A state dictionary, or the local path or URL of a `.ckpt` file. The file must hold the state dictionary under the `"state_dict"` key. `None` or `""` takes the URL from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_weights_url" %}get_weights_url{% /link %}.
-- `strict` (`bool`): Whether the keys of the state dictionary must match the keys of the node exactly. The value goes to `torch.nn.Module.load_state_dict`. With `True`, that method raises `RuntimeError` when the keys differ.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `ckpt` | `str \| dict[str, Tensor] \| None` | A state dictionary, or the local path or URL of a `.ckpt` file. The file must hold the state dictionary under the `"state_dict"` key. `None` or `""` takes the URL from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_weights_url" %}get_weights_url{% /link %}. | `None` |
+| `strict` | `bool` | Whether the keys of the state dictionary must match the keys of the node exactly. The value goes to `torch.nn.Module.load_state_dict`. With `True`, that method raises `RuntimeError` when the keys differ. | `True` |
 
 **Raises**
 
-- `RuntimeError`: When `ckpt` is an empty dictionary.
-- `ValueError`: When `ckpt` is `None` and the node does not override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_weights_url" %}get_weights_url{% /link %}, or when the URL uses `{variant}` and no variant built the node.
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When `ckpt` is an empty dictionary. |
+| `ValueError` | When `ckpt` is `None` and the node does not override {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_weights_url" %}get_weights_url{% /link %}, or when the URL uses `{variant}` and no variant built the node. |
+| `pickle.UnpicklingError` | When the file holds an object that `weights_only=True` does not load. |
 
-##### run
+#### {% badge kind="function" %}method{% /badge %} `run` {% id="base_node-Classes-BaseNode-run" %}
 
 ```python
-def run(inputs: list[Packet[Tensor]]) -> Packet[Tensor]:
+def run(inputs: list[Packet[Tensor]]) -> Packet[Tensor]
 ```
 
 Run the node on the packets of its inputs.
@@ -301,10 +659,10 @@ The method gives each `forward` parameter a value, calls the node, and puts the 
 
 - A `list[Packet[Tensor]]` parameter gets all input packets. It must be the only parameter.
 - A `Packet[Tensor]` parameter gets the input packet at the position of the parameter.
-- A `Tensor` or `list[Tensor]` parameter can have the name `x`, `y`, or `z`, or a name that starts with `input`. It then gets the `"features"` entry of one input packet. `x`, `y`, and `z` read the packets 0, 1, and 2. A number after `input` or `inputs`, as in `input_1`, selects that packet. Other names read packet 0. A list entry goes through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_attached" %}get_attached{% /link %}.
-- A `Tensor` or `list[Tensor]` parameter with another name gets the entry with the same key, unchanged. Special case: no packet has the key, the node has one input packet, and `forward` has one parameter. Then the parameter gets the first entry of that packet through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_attached" %}get_attached{% /link %}, and the method logs a warning.
+- A `Tensor` or `list[Tensor]` parameter can have the name `x`, `y`, or `z`, or a name that starts with `input`. It then gets the `"features"` entry of one input packet. `x`, `y`, and `z` read the packets 0, 1, and 2. A number after `input` or `inputs`, as in `input_1`, selects that packet. Other names read packet 0. A list entry goes through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_attached" %}get_attached{% /link %}.
+- A `Tensor` or `list[Tensor]` parameter with another name gets the entry with the same key, unchanged. Special case: no packet has the key, the node has one input packet, and `forward` has one parameter. Then the parameter gets the first entry of that packet through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_attached" %}get_attached{% /link %}, and the method logs a warning.
 
-`forward` can return a packet, a tensor, or a list of tensors. The method puts a tensor or a list under the key `task.main_output`, or under `"features"` when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-task" %}task{% /link %} is `None`.
+`forward` can return a packet, a tensor, or a list of tensors. The method puts a tensor or a list under the key `task.main_output`, or under `"features"` when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}task{% /link %} is `None`.
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -325,230 +683,38 @@ The method gives each `forward` parameter a value, calls the node, and puts the 
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `inputs` (`list[Packet[Tensor]]`): One packet for each input of the node, in the order of the inputs.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `list[Packet[Tensor]]` | One packet for each input of the node, in the order of the inputs. | _required_ |
 
 **Returns**
 
-- `Packet[Tensor]`: The outputs of the node, for example `{"features": [feature_map_1, feature_map_2]}`.
+| Type | Description |
+| --- | --- |
+| `Packet[Tensor]` | The outputs of the node, for example `{"features": [feature_map_1, feature_map_2]}`. |
 
 **Raises**
 
-- `TypeError`: When a `forward` parameter has an annotation other than the four types above. The call to `forward` also raises it when a required parameter gets no value.
-- `RuntimeError`: When a `list[Packet[Tensor]]` parameter is not the only parameter, or when the input packets are too few. Also when a parameter that reads the `"features"` entry gets a packet without that key. Also when an entry has the wrong type, or when two packets have the same key. Also when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_attached" %}get_attached{% /link %} gets a list and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} is `None`.
-- `ValueError`: When `forward` returns a value of another type. Also when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit an entry that goes through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_attached" %}get_attached{% /link %}.
+| Type | Description |
+| --- | --- |
+| `TypeError` | When a `forward` parameter has an annotation other than the four types above. The call to `forward` also raises it when a required parameter gets no value. |
+| `RuntimeError` | When a `list[Packet[Tensor]]` parameter is not the only parameter, or when the input packets are too few. Also when a parameter that reads the `"features"` entry gets a packet without that key. Also when an entry has the wrong type, or when two packets have the same key. Also when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_attached" %}get_attached{% /link %} gets a list and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} is `None`. |
+| `ValueError` | When `forward` returns a value of another type. Also when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}attach_index{% /link %} does not fit an entry that goes through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-get_attached" %}get_attached{% /link %}. |
 
-##### set_export_mode
+#### {% badge kind="function" %}method{% /badge %} `set_export_mode` {% id="base_node-Classes-BaseNode-set_export_mode" %}
 
 ```python
-def set_export_mode(/, mode: bool):
+def set_export_mode(/, mode: bool)
 ```
 
 Switch export mode on or off.
 
-The method sets {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-export" %}export{% /link %}. Then it visits the node and all its submodules. With `True`, it calls `reparameterize` on each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.reparameterizable" scroll-to="reparameterizable-Classes-Reparameterizable" %}Reparameterizable{% /link %} module. With `False`, it calls `restore` on each of them. It logs every call at the debug level.
+The method sets {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-export" %}export{% /link %}. Then it visits the node and all its submodules. With `True`, it calls `reparameterize` on each {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.reparameterizable" scroll-to="reparameterizable-Classes-Reparameterizable" %}Reparameterizable{% /link %} module. With `False`, it calls `restore` on each of them. It logs every call at the debug level.
 
-**Parameters**
+**Args**
 
-- `mode` (`bool`): `True` to switch export mode on, `False` to switch it off.
-
-#### Attributes
-
-##### attach_index
-
-The output or outputs of the input node that the node reads. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_attached" %}get_attached{% /link %} applies it. The value is an integer index, a tuple of two or three integers for a range, or `"all"` for every output. `-1` is the last output.
-
-When a subclass leaves it `None`, the constructor infers it from `forward`. A `forward` with one parameter annotated `Tensor` gives `-1`. One parameter annotated `list[Tensor]` gives `"all"`. For any other `forward` with parameters, the constructor logs a warning and the index stays `None`.
-
-##### class_names
-
-The class names of the node task, sorted by class index.
-
-**Raises**
-
-- `RuntimeError`: When the constructor got no `dataset_metadata`.
-- `ValueError`: When the dataset has no task named {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-task_name" %}task_name{% /link %}.
-
-##### classes
-
-The class indices of the node task, keyed by class name.
-
-The value always comes from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-dataset_metadata" %}dataset_metadata{% /link %} for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-task_name" %}task_name{% /link %}. The `n_classes` constructor argument does not change it. The value is a new `bidict`. Its `inverse` maps the class indices to the class names.
-
-**Raises**
-
-- `RuntimeError`: When the constructor got no `dataset_metadata`.
-- `ValueError`: When the dataset has no task named {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-task_name" %}task_name{% /link %}.
-
-##### current_epoch
-
-The number of the current training epoch, from `0`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule" %}LuxonisLightningModule{% /link %} sets it at the start of each training epoch.
-
-##### dataset_metadata
-
-The metadata of the dataset.
-
-**Raises**
-
-- `RuntimeError`: When the constructor got no `dataset_metadata`.
-
-##### export
-
-Whether export mode is on.
-
-A node reads it in `forward` to return the outputs of the exported model. An assignment calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-set_export_mode" %}set_export_mode{% /link %}.
-
-##### export_output_names
-
-The names of the node outputs in the exported model.
-
-The base implementation returns the `export_output_names` constructor argument. `None` keeps the default names.
-
-The ONNX export uses the names only when their number matches the number of node outputs. Otherwise, it logs a warning and keeps the default names. The NN Archive of a head lists the names as the head outputs.
-
-##### in_channels
-
-The number of channels of the attached inputs.
-
-It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### in_height
-
-The height of the attached inputs.
-
-It is the second dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of heights.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### in_sizes
-
-The sizes of the attached inputs.
-
-The property uses the first rule that applies:
-
-1. The `in_sizes` constructor argument, when it is set.
-2. The `"features"` entry of the only input packet.
-3. The only entry of that packet.
-4. The entries of that packet whose keys match the names of the `forward` parameters. Their sizes must be equal, and the property uses the first one.
-
-Rules 2 to 4 pass the entry through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_attached" %}get_attached{% /link %}. The result is a single size for an integer {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %}, and a list of sizes for `"all"` or a range. A node with more than one input, or with shapes that the rules do not fit, must read {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-input_shapes" %}input_shapes{% /link %} instead.
-
-{% alert status="info" title="Example" %}
-```pycon
->>> from torch import Size, Tensor
->>> from luxonis_train.nodes import BaseNode
->>> class Node(BaseNode, register=False):
-...     def forward(self, x: list[Tensor]) -> list[Tensor]:
-...         return x
->>> shapes = [
-...     {"features": [Size([2, 8, 64, 64]), Size([2, 16, 32, 32])]}
-... ]
->>> node = Node(input_shapes=shapes)
->>> node.attach_index
-'all'
->>> node.in_sizes
-[torch.Size([2, 8, 64, 64]), torch.Size([2, 16, 32, 32])]
->>> node.in_channels, node.in_height, node.in_width
-([8, 16], [64, 32], [64, 32])
-```
-{% /alert %}
-
-**Raises**
-
-- `RuntimeError`: When `input_shapes` is missing or does not hold exactly one packet. Also when no key matches a `forward` parameter, or when the matching sizes differ. Also when {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} is `None` and the entry is a list.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### in_width
-
-The width of the attached inputs.
-
-It is the last dimension of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of widths.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### input_shapes
-
-The shape packets of the node inputs, one for each input.
-
-The model takes the shapes from a run on zero tensors with a batch size of 2, so the shapes include the batch dimension.
-
-**Raises**
-
-- `RuntimeError`: When the constructor got no `input_shapes`.
-
-##### n_classes
-
-The number of classes of the node task.
-
-The `n_classes` constructor argument comes first. Without it, the value comes from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-dataset_metadata" %}dataset_metadata{% /link %} for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-task_name" %}task_name{% /link %}.
-
-**Raises**
-
-- `RuntimeError`: When the constructor got neither `n_classes` nor `dataset_metadata`.
-- `ValueError`: When the dataset has no task named {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-task_name" %}task_name{% /link %}.
-
-##### n_keypoints
-
-The number of keypoints of the node task.
-
-The `n_keypoints` constructor argument comes first. Without it, the value comes from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-dataset_metadata" %}dataset_metadata{% /link %} for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-task_name" %}task_name{% /link %}. It is `0` when the dataset has no keypoints for that task.
-
-**Raises**
-
-- `RuntimeError`: When the constructor got neither `n_keypoints` nor `dataset_metadata`.
-
-##### name
-
-The class name of the node.
-
-It is not the alias of the node in the config.
-
-##### original_in_shape
-
-The shape of the model input image, `[C, H, W]`.
-
-The shape does not include the batch dimension.
-
-**Raises**
-
-- `RuntimeError`: When the constructor got no `original_in_shape`.
-
-##### remove_on_export
-
-Whether the model skips the node in export mode.
-
-The exported model then does not contain the node.
-
-##### T
-
-`Tensor` or `Size`.
-
-##### task
-
-The task of the node. A head sets it. When `forward` returns a tensor or a list of tensors, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}run{% /link %} puts the result under the key `task.main_output`. When the task is `None`, the key is `"features"`.
-
-##### task_name
-
-The dataset task of the node. It is `""` when the constructor gets no `task_name`.
-
-##### variant
-
-The name of the variant that built the node.
-
-The variant metaclass sets it when a call selects a variant of a node that overrides {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-get_variants" %}get_variants{% /link %}. A `"default"` variant resolves to the name of the default variant.
-
-**Raises**
-
-- `AttributeError`: When no variant built the node. This occurs for a `variant` of `"none"` or `None`, and for `"default"` on a node without variants. Thus `hasattr(node, "variant")` returns `False`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `mode` | `bool` | `True` to switch export mode on, `False` to switch it off. | _required_ |

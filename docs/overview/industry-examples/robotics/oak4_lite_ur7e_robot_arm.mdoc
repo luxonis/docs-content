@@ -1,0 +1,62 @@
+---
+title="Robot Arm Control with OAK 4 Lite ToF"
+description = "Run the Universal Robots ROS 2 driver, hand tracking and object grasping on an OAK 4 Lite ToF mounted on a UR7e, with no external PC."
+---
+
+# Robot Arm Control with OAK 4 Lite ToF
+
+This example shows an {% link href="/hardware/products/oak-4-lite-tof" %}**OAK 4 Lite ToF**{% /link %} acting as the **computer of a robot arm**. The camera is mounted on the wrist of a **Universal Robots UR7e** with an **OnRobot RG2** gripper. It follows a person's hand, grasps the object they hold and drops it into a box, with perception, depth and the **UR ROS 2 driver all running on the camera**.
+
+{% video youtube-id="7oCpZU6Hwqc" alt="OAK 4 Lite ToF controlling a UR7e robot arm" /%}
+
+The fruit picking is a demonstration workload. The core takeaway is the deployment pattern: the robot driver and the vision app ship together as one **Luxonis App**, so the robot cell needs no industrial PC, edge box or GPU.
+
+### Materials used
+ - OAK 4 Lite ToF (PoE)
+ - Wrist mount for the camera, for example a 3D-printed bracket on the robot's tool flange
+ - Universal Robots UR7e with PolyScope X and the External Control URCap
+ - OnRobot RG2 gripper, switched through the robot's tool I/O
+ - PoE switch (or a PoE injector and a network switch) connecting the camera and the UR controller
+ - Ethernet cable from the camera to the PoE switch, routed along the arm with enough slack for the wrist joints
+ - Ethernet cable from the PoE switch to the UR controller
+
+## System Overview
+
+* **ROS 2 on the camera** The Universal Robots ROS 2 driver runs on ROS 2 Kilted inside the Luxonis App and talks to the UR controller over Ethernet
+* **Hand following** MediaPipe palm detection steers the arm, which keeps the palm centered in the image and moves only while a palm is visible
+* **Object segmentation and tracking** MobileSAM segments the object in the hand and Track-Anything (XMem) follows it, both on the NPU through ONNX Runtime
+* **Fused depth** ToF and neural stereo are fused per pixel: ToF up close, where the object sits between the gripper jaws, and neural stereo at longer range
+* **On-device control loop** Inverse kinematics, workspace and speed limits, and joint commands streamed to the arm at 50 Hz
+* **Pick and place** After the grasp, a recorded joint-space path carries the object to a box, opens the gripper and returns the arm to hand following
+
+{% img src="overview/industry-examples/robotics/oak4-lite-ur7e-camera-view.webp" alt="OAK 4 Lite ToF camera view with the gripped apple outlined and the fused ToF and stereo depth map" /%}
+
+## How a Grasp Works
+
+1. **Follow**
+   The camera finds the palm and the arm keeps it centered at a fixed distance.
+
+2. **Select the object**
+   Pixels next to the palm at the hand's depth that are not skin-colored mark a candidate. Once it holds still, MobileSAM segments it and the tracker takes over.
+
+3. **Approach and grip**
+   The arm brings the object to a calibrated spot between the open jaws, first from slightly farther back and then straight in, and closes the gripper.
+
+4. **Drop**
+   The arm carries the object to the box, opens the gripper and goes back to following the hand.
+
+For the object segmentation and tracking models, see the {% link href="https://github.com/luxonis/oak-examples/tree/main/apps/onnxruntime-track-anything" %}Track-Anything with ONNX Runtime{% /link %} app in `oak-examples`. For running ROS 2 on the camera, see {% link href="article://overview.industry-examples.robotics.ros2_onboard_oak4" %}Running ROS2 Onboard OAK4-D{% /link %}.
+
+## Typical Use Cases
+
+* Hand-over stations where a cobot takes parts or tools from a worker
+* Pick-and-place and bin picking with the camera on the robot's wrist
+* Robot cells that should run without a separate industrial PC
+* Research and prototyping of eye-in-hand visual servoing
+
+{% large-card
+title="Robot Arm Control with OAK 4 Lite ToF Blogpost"
+action={ text: "Read the blogpost", href: "https://discuss.luxonis.com/blog/7107-oak-4-lite-drives-a-ur7-robot-arm-no-pc-required" }
+%}
+Read the full write-up: what runs on the camera, the robot setup and how a grasp works step by step.
+{% /large-card %}

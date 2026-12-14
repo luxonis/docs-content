@@ -12,9 +12,18 @@ Logs Grad-CAM heat maps of validation images.
 
 A heat map shows the image regions that contribute to the score of one class.
 
-## Classes
+## Classes {% id="gradcam_visualizer-Classes" %}
 
-### GradCamCallback
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback" %}`GradCamCallback`{% /link %} | Callback that logs Grad-CAM heat maps of validation images. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper" %}`PLModuleWrapper`{% /link %} | Lightning module that gives Grad-CAM one score tensor per batch. |
+
+### {% badge kind="class" %}class{% /badge %} `GradCamCallback` {% id="gradcam_visualizer-Classes-GradCamCallback" %}
+
+```python
+class GradCamCallback(pl.Callback)
+```
 
 Callback that logs Grad-CAM heat maps of validation images.
 
@@ -33,61 +42,90 @@ trainer:
         task: segmentation
 ```
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback-__init__" %}`__init__`{% /link %} | Initialize the callback. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback-on_validation_batch_end" %}`on_validation_batch_end`{% /link %} | Log the heat maps of the first `log_n_batches` batches. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback-setup" %}`setup`{% /link %} | Wrap the model for Grad-CAM. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback-visualize_gradients" %}`visualize_gradients`{% /link %} | Compute the Grad-CAM heat maps of a batch and log them. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="gradcam_visualizer-Classes-GradCamCallback-__init__" %}
 
 ```python
-def __init__(target_layer: int, class_idx: int = 0, log_n_batches: int = 1, task: str = 'classification'):
+def __init__(
+    target_layer: int,
+    class_idx: int = 0,
+    log_n_batches: int = 1,
+    task: str = 'classification',
+)
 ```
 
 Initialize the callback.
 
-**Parameters**
+**Args**
 
-- `target_layer` (`int`): The index of the layer that Grad-CAM reads, in the order of `named_modules()` of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper" %}PLModuleWrapper{% /link %}. Index `0` is the wrapper and index `1` is the wrapped model. The callback selects the layer with the slice `[target_layer : target_layer + 1]`. When the slice is empty, for example for `-1` or an index out of range, Grad-CAM raises `ValueError`.
-- `class_idx` (`int`): The index of the class that the heat maps explain.
-- `log_n_batches` (`int`): The number of batches to log in each validation epoch, from the first batch.
-- `task` (`str`): The type of the output to explain. One of `"segmentation"`, `"detection"`, `"classification"`, or `"keypoints"`. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper-Methods-forward" %}PLModuleWrapper.forward{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `target_layer` | `int` | The index of the layer that Grad-CAM reads, in the order of `named_modules()` of the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper" %}PLModuleWrapper{% /link %}. Index `0` is the wrapper and index `1` is the wrapped model. The callback selects the layer with the slice `[target_layer : target_layer + 1]`. When the slice is empty, for example for `-1` or an index out of range, Grad-CAM raises `ValueError`. | _required_ |
+| `class_idx` | `int` | The index of the class that the heat maps explain. | `0` |
+| `log_n_batches` | `int` | The number of batches to log in each validation epoch, from the first batch. | `1` |
+| `task` | `str` | The type of the output to explain. One of `"segmentation"`, `"detection"`, `"classification"`, or `"keypoints"`. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper-forward" %}PLModuleWrapper.forward{% /link %}. | `'classification'` |
 
-##### on_validation_batch_end
+#### {% badge kind="function" %}method{% /badge %} `on_validation_batch_end` {% id="gradcam_visualizer-Classes-GradCamCallback-on_validation_batch_end" %}
 
 ```python
-def on_validation_batch_end(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule, outputs: STEP_OUTPUT, batch: tuple[dict[str, Tensor], Packet[Tensor]], batch_idx: int):
+def on_validation_batch_end(
+    trainer: pl.Trainer,
+    pl_module: lxt.LuxonisLightningModule,
+    outputs: STEP_OUTPUT,
+    batch: tuple[dict[str, Tensor], Packet[Tensor]],
+    batch_idx: int,
+)
 ```
 
 Log the heat maps of the first `log_n_batches` batches.
 
-Lightning calls this hook after every validation batch. When `batch_idx` is lower than `log_n_batches`, the hook takes the inputs of the batch. From a dictionary of inputs, it takes the entry `pl_module.image_source`. Then it calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback-Methods-visualize_gradients" %}GradCamCallback.visualize_gradients{% /link %}. For a later batch, the hook does nothing.
+Lightning calls this hook after every validation batch. When `batch_idx` is lower than `log_n_batches`, the hook takes the inputs of the batch. From a dictionary of inputs, it takes the entry `pl_module.image_source`. Then it calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback-visualize_gradients" %}GradCamCallback.visualize_gradients{% /link %}. For a later batch, the hook does nothing.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. It gives the step of the logged images.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. It gives `image_source`, the config, and the tracker.
-- `outputs` (`STEP_OUTPUT`): The output of the validation step. Unused.
-- `batch` (`tuple[dict[str, Tensor], Packet[Tensor]]`): The inputs and the labels of the batch.
-- `batch_idx` (`int`): The index of the batch in the validation epoch.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. It gives the step of the logged images. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. It gives `image_source`, the config, and the tracker. | _required_ |
+| `outputs` | `STEP_OUTPUT` | The output of the validation step. Unused. | _required_ |
+| `batch` | `tuple[dict[str, Tensor], Packet[Tensor]]` | The inputs and the labels of the batch. | _required_ |
+| `batch_idx` | `int` | The index of the batch in the validation epoch. | _required_ |
 
-##### setup
+#### {% badge kind="function" %}method{% /badge %} `setup` {% id="gradcam_visualizer-Classes-GradCamCallback-setup" %}
 
 ```python
-def setup(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule, stage: str):
+def setup(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule, stage: str)
 ```
 
 Wrap the model for Grad-CAM.
 
-Lightning calls this hook at the start of every stage. The hook creates a new {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper" %}PLModuleWrapper{% /link %} of `pl_module` and `task` for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback-Methods-visualize_gradients" %}visualize_gradients{% /link %}.
+Lightning calls this hook at the start of every stage. The hook creates a new {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper" %}PLModuleWrapper{% /link %} of `pl_module` and `task` for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback-visualize_gradients" %}visualize_gradients{% /link %}.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. Unused.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model to wrap.
-- `stage` (`str`): The stage that starts. Unused.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. Unused. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model to wrap. | _required_ |
+| `stage` | `str` | The stage that starts. Unused. | _required_ |
 
-##### visualize_gradients
+#### {% badge kind="function" %}method{% /badge %} `visualize_gradients` {% id="gradcam_visualizer-Classes-GradCamCallback-visualize_gradients" %}
 
 ```python
-def visualize_gradients(trainer: pl.Trainer, pl_module: lxt.LuxonisLightningModule, images: Tensor, batch_idx: int):
+def visualize_gradients(
+    trainer: pl.Trainer,
+    pl_module: lxt.LuxonisLightningModule,
+    images: Tensor,
+    batch_idx: int,
+)
 ```
 
 Compute the Grad-CAM heat maps of a batch and log them.
@@ -97,62 +135,81 @@ The method creates a `HiResCAM` on the layer at index `target_layer` in `named_m
 The Grad-CAM target of each image depends on `task`:
 
 - `"segmentation"`: the method first runs the model on the images and applies a softmax over the classes. The mask of an image holds the pixels where `class_idx` has the highest probability. The target is the sum of the `class_idx` score map over that mask.
-- Any other task: the target is the `class_idx` entry of the scores from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper-Methods-forward" %}PLModuleWrapper.forward{% /link %}.
+- Any other task: the target is the `class_idx` entry of the scores from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper-forward" %}PLModuleWrapper.forward{% /link %}.
 
 The method computes the heat maps with gradients enabled. Grad-CAM clears the gradients of the model and runs a backward pass, so the parameters of the model keep new `grad` values. The method denormalizes the images with `trainer.preprocessing.normalize` of `pl_module.cfg`. Each heat map goes over its image as a JET color map at half opacity. The tracker of `pl_module` logs each result as `gradcam/gradcam_<batch_idx>_<i>` at `trainer.global_step`. `<i>` is the index of the image in the batch.
 
-**Parameters**
+**Args**
 
-- `trainer` (`pl.Trainer`): The trainer. It gives the step of the logged images.
-- `pl_module` (`lxt.LuxonisLightningModule`): The model. It gives the config for the denormalization and the tracker.
-- `images` (`Tensor`): The normalized images, of shape `[B, C, H, W]`.
-- `batch_idx` (`int`): The index of the batch. It is part of the image names.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `trainer` | `pl.Trainer` | The trainer. It gives the step of the logged images. | _required_ |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model. It gives the config for the denormalization and the tracker. | _required_ |
+| `images` | `Tensor` | The normalized images, of shape `[B, C, H, W]`. | _required_ |
+| `batch_idx` | `int` | The index of the batch. It is part of the image names. | _required_ |
 
-### PLModuleWrapper
+### {% badge kind="class" %}class{% /badge %} `PLModuleWrapper` {% id="gradcam_visualizer-Classes-PLModuleWrapper" %}
+
+```python
+class PLModuleWrapper(pl.LightningModule)
+```
 
 Lightning module that gives Grad-CAM one score tensor per batch.
 
-Grad-CAM needs a model that takes a tensor of images and returns a tensor of scores. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-full_forward" %}LuxonisLightningModule.full_forward{% /link %} returns a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_output" scroll-to="luxonis_output-Classes-LuxonisOutput" %}LuxonisOutput{% /link %} with the packets of the output nodes. The wrapper takes the images and returns one tensor from these packets. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback" %}GradCamCallback{% /link %} creates the wrapper.
+Grad-CAM needs a model that takes a tensor of images and returns a tensor of scores. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-full_forward" %}LuxonisLightningModule.full_forward{% /link %} returns a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_output" scroll-to="luxonis_output-Classes-LuxonisOutput" %}LuxonisOutput{% /link %} with the packets of the output nodes. The wrapper takes the images and returns one tensor from these packets. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-GradCamCallback" %}GradCamCallback{% /link %} creates the wrapper.
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper-__init__" %}`__init__`{% /link %} | Initialize the wrapper. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper-forward" %}`forward`{% /link %} | Run the model on images and return the scores for `task`. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="gradcam_visualizer-Classes-PLModuleWrapper-__init__" %}
 
 ```python
-def __init__(pl_module: lxt.LuxonisLightningModule, task: str):
+def __init__(pl_module: lxt.LuxonisLightningModule, task: str)
 ```
 
 Initialize the wrapper.
 
-**Parameters**
+**Args**
 
-- `pl_module` (`lxt.LuxonisLightningModule`): The model to wrap.
-- `task` (`str`): Selects the output that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper-Methods-forward" %}PLModuleWrapper.forward{% /link %} returns. One of `"segmentation"`, `"detection"`, `"classification"`, or `"keypoints"`. The constructor does not check the value.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `pl_module` | `lxt.LuxonisLightningModule` | The model to wrap. | _required_ |
+| `task` | `str` | Selects the output that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.gradcam_visualizer" scroll-to="gradcam_visualizer-Classes-PLModuleWrapper-forward" %}PLModuleWrapper.forward{% /link %} returns. One of `"segmentation"`, `"detection"`, `"classification"`, or `"keypoints"`. The constructor does not check the value. | _required_ |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="gradcam_visualizer-Classes-PLModuleWrapper-forward" %}
 
 ```python
-def forward(inputs: Tensor, *args, **kwargs) -> Tensor:
+def forward(inputs: Tensor, *args, **kwargs) -> Tensor
 ```
 
 Run the model on images and return the scores for `task`.
 
-The method calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-full_forward" %}LuxonisLightningModule.full_forward{% /link %} with `{"image": inputs}` and the extra arguments. When the model has more than one output node, the method logs a warning. It reads the packet of the first output node. The returned tensor depends on `task`:
+The method calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-full_forward" %}LuxonisLightningModule.full_forward{% /link %} with `{"image": inputs}` and the extra arguments. When the model has more than one output node, the method logs a warning. It reads the packet of the first output node. The returned tensor depends on `task`:
 
 - `"segmentation"`: the `"segmentation"` output, unchanged.
 - `"classification"`: the `"classification"` output, unchanged.
 - `"detection"` and `"keypoints"`: the `"class_scores"` output, summed over dimension 1. For the scores of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.efficient_bbox_head" scroll-to="efficient_bbox_head-Classes-EfficientBBoxHead" %}EfficientBBoxHead{% /link %}, of shape `[B, N, n_classes]` for `N` anchors, the result has the shape `[B, n_classes]`.
 
-**Parameters**
+**Args**
 
-- `inputs` (`Tensor`): The images, of shape `[B, C, H, W]`. The method passes them as the input named `"image"`. The name does not follow `loader.image_source` of the config.
-- `*args`: Extra positional arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-full_forward" %}LuxonisLightningModule.full_forward{% /link %}.
-- `**kwargs`: Extra keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-full_forward" %}LuxonisLightningModule.full_forward{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `Tensor` | The images, of shape `[B, C, H, W]`. The method passes them as the input named `"image"`. The name does not follow `loader.image_source` of the config. | _required_ |
+| `*args` |  | Extra positional arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-full_forward" %}LuxonisLightningModule.full_forward{% /link %}. |  |
+| `**kwargs` |  | Extra keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-full_forward" %}LuxonisLightningModule.full_forward{% /link %}. |  |
 
 **Returns**
 
-- `Tensor`: The scores for `task`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The scores for `task`. |
 
 **Raises**
 
-- `ValueError`: When `task` is not one of the four supported values.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `task` is not one of the four supported values. |

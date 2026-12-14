@@ -86,6 +86,20 @@ DOCS_DEV_PROGRESS_MS=5000                 # progress log interval while builds r
 
 Pressing `Ctrl+C` stops and removes the Docker container so the port is released.
 
+### Reviewing changes as a rendered diff
+
+Every PR preview comment lists the changed pages with **Diff**, **After**, and **Before** links. **Diff** (`?diff`) renders the page with added content in green and removed content in red, compared with the `main` commit the preview is based on. Pages that change only through a partial are listed too.
+
+Click a change in the **Diff** view to open its line in the PR's **Files changed** tab, including lines in partials. GitHub has no link that opens the comment box, so click the line's **+** there to comment.
+
+To get the same view locally, build a content bundle from `main` (for example in a separate worktree) and point the dev server at it. This works on Windows and with `DOCS_DEV_NO_DOCKER=1`:
+
+```bash
+DOCS_DIFF_BASE_BUNDLE_DIR=../docs-content-main/dist/content-bundle DOCS_DEV_NO_DOCKER=1 npm run dev:website
+```
+
+Then open any page with `?diff`, `?diff=after`, or `?diff=before`.
+
 ## Syntax
 
 __Markdoc__ (https://markdoc.dev/docs/syntax)

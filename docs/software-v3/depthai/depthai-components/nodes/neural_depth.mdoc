@@ -48,16 +48,21 @@ auto neuralDepth = pipeline.create<dai::node::NeuralDepth>();
 
 NeuralDepth supports a wide range of model sizes, from high-resolution XL variants to lower-latency presets. For a full breakdown of models, see {% link href="article://overview.toplevel-features.depth" scroll-to="Performance Metrics" %}Depth overview – Neural Stereo performance{% /link %}.
 
+The node scales the left and right frames to the input size of the selected model, and all outputs have this size, for example 480x300 for `NEURAL_DEPTH_SMALL`. To get the input size of a model, use `NeuralDepth.getInputSize(model)`.
+
 ## Post-Processing
 
 NeuralDepth provides several post-processing options to improve depth quality:
 
 - **Confidence Threshold**: Pixels with confidence below this threshold are considered invalid. Valid range is [0, 255], default is 125.
-- **Edge Threshold**: Pixels with edge magnitude below this value are considered invalid. Valid range is [0, 255], default is 10.
-- **Temporal Filter**: Averages depth values over time to reduce noise. The filter has the following parameters:
+- **Edge Threshold**: Pixels with an edge value above this threshold are invalidated. Increasing the threshold retains more pixels near edges; decreasing it rejects more of them. Valid range is [0, 255], default is 10.
+- **Temporal Filter**: Averages disparity values over time to reduce noise. The filter has the following parameters:
   - `enable`: Boolean to enable/disable the filter (default: false)
   - `alpha`: Exponential moving average smoothing factor in range [0, 1]. Lower values provide more smoothing (great for static scenes), a value of 1.0 effectively acts as a passthrough (default: 0.4)
-  - `delta`: Threshold for disparity change detection in range [0, 255]. Only pixels with disparity changes (current frame vs previous frame) below this value are filtered, otherwise filtering for that pixel is disabled (default: 100)
+  - `delta`: Maximum difference between the current disparity and the previous filtered disparity at the same pixel. Averaging occurs only when the absolute difference is strictly below `delta`. Use an integer in [0, 255], measured in disparity pixels at the model input resolution, before the output disparity's ×16 encoding (default: 3). Setting `0` prevents temporal averaging; it does not select an automatic threshold or disable persistence. Start with `3` and tune for the scene: larger values allow averaging across larger disparity changes and can cause motion trails.
+- **Threshold Filter**: Invalidates depth values outside a given range. The filter has the following parameters:
+  - `minRange`: Minimum depth, in millimeters by default. Depth values below it are invalidated (default: 0)
+  - `maxRange`: Maximum depth, in millimeters by default. Depth values above it are invalidated (default: 65535)
 
 ## Rectification
 
@@ -91,7 +96,7 @@ neuralDepth.initialConfig.setConfidenceThreshold(125)
 neuralDepth.initialConfig.setEdgeThreshold(10)
 
 neuralDepth.initialConfig.postProcessing.temporalFilter.enable = True
-neuralDepth.initialConfig.postProcessing.temporalFilter.delta = 100
+neuralDepth.initialConfig.postProcessing.temporalFilter.delta = 3
 neuralDepth.initialConfig.postProcessing.temporalFilter.alpha = 0.4
 
 # Create output queue
@@ -116,15 +121,15 @@ auto rightOutput = monoRight->requestOutput(std::make_pair(640, 400));
 
 // Create NeuralDepth node
 auto neuralDepth = pipeline.create<dai::node::NeuralDepth>();
-neuralDepth->build(leftOutput, rightOutput, dai::DeviceModelZoo::NEURAL_DEPTH_SMALL);
+neuralDepth->build(*leftOutput, *rightOutput, dai::DeviceModelZoo::NEURAL_DEPTH_SMALL);
 
 // Configure post-processing
-neuralDepth->initialConfig.setConfidenceThreshold(125);
-neuralDepth->initialConfig.setEdgeThreshold(10);
+neuralDepth->initialConfig->setConfidenceThreshold(125);
+neuralDepth->initialConfig->setEdgeThreshold(10);
 
-neuralDepth->initialConfig.postProcessing.temporalFilter.enable = true;
-neuralDepth->initialConfig.postProcessing.temporalFilter.delta = 100;
-neuralDepth->initialConfig.postProcessing.temporalFilter.alpha = 0.4f;
+neuralDepth->initialConfig->postProcessing.temporalFilter.enable = true;
+neuralDepth->initialConfig->postProcessing.temporalFilter.delta = 3;
+neuralDepth->initialConfig->postProcessing.temporalFilter.alpha = 0.4f;
 
 // Create output queue
 auto depthQueue = neuralDepth->depth.createOutputQueue();

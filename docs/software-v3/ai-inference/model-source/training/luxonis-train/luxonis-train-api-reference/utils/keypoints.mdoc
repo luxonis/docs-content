@@ -12,12 +12,28 @@ Math helpers for keypoints.
 
 The module holds the keypoint sigmas, the object keypoint similarity, and the conversions between keypoints and bounding boxes.
 
-## Functions
+## Functions {% id="keypoints-Functions" %}
 
-### compute_pose_oks
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.keypoints" scroll-to="keypoints-Functions-compute_pose_oks" %}`compute_pose_oks`{% /link %} | Compute the object keypoint similarity of each target-prediction pair. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.keypoints" scroll-to="keypoints-Functions-get_center_keypoints" %}`get_center_keypoints`{% /link %} | Make one center keypoint per bounding box. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.keypoints" scroll-to="keypoints-Functions-get_sigmas" %}`get_sigmas`{% /link %} | Validate the given keypoint sigmas or create the default ones. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.utils.keypoints" scroll-to="keypoints-Functions-insert_class" %}`insert_class`{% /link %} | Insert the class index of each bounding box into its keypoints. |
+
+### {% badge kind="function" %}function{% /badge %} `compute_pose_oks` {% id="keypoints-Functions-compute_pose_oks" %}
 
 ```python
-def compute_pose_oks(predictions: Tensor, targets: Tensor, sigmas: Tensor, gt_bboxes: Tensor | None = None, pose_area: Tensor | None = None, eps: float = 1e-09, area_factor: float = 0.53, use_cocoeval_oks: bool = True) -> Tensor:
+def compute_pose_oks(
+    predictions: Tensor,
+    targets: Tensor,
+    sigmas: Tensor,
+    gt_bboxes: Tensor | None = None,
+    pose_area: Tensor | None = None,
+    eps: float = 1e-09,
+    area_factor: float = 0.53,
+    use_cocoeval_oks: bool = True,
+) -> Tensor
 ```
 
 Compute the object keypoint similarity of each target-prediction pair.
@@ -53,29 +69,35 @@ In the term, *d*i is the distance between the two keypoints *i*, and *σ*i is th
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `predictions` (`Tensor`): The predicted keypoints of shape `[N, M2, n_keypoints, 3]`. The function reads only `x` and `y`, the first two values of each keypoint.
-- `targets` (`Tensor`): The target keypoints of shape `[N, M1, n_keypoints, 3]`, as `(x, y, visibility)`.
-- `sigmas` (`Tensor`): One sigma per keypoint, of shape `[n_keypoints]`.
-- `gt_bboxes` (`Tensor | None`): The target boxes of shape `[N, M1, 4]` in `xyxy` format. Their area times `area_factor` is the pose area. The function reads them only when `pose_area` is `None`.
-- `pose_area` (`Tensor | None`): The pose area of each target, of shape `[N, M1, 1, 1]`. `None` computes it from `gt_bboxes`.
-- `eps` (`float`): A small constant that the function adds to the area and to the visible count. It prevents a division by zero.
-- `area_factor` (`float`): The factor that scales the box area to the pose area.
-- `use_cocoeval_oks` (`bool`): When `True`, use the formula of the COCO evaluation code. When `False`, use the other formula above.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `predictions` | `Tensor` | The predicted keypoints of shape `[N, M2, n_keypoints, 3]`. The function reads only `x` and `y`, the first two values of each keypoint. | _required_ |
+| `targets` | `Tensor` | The target keypoints of shape `[N, M1, n_keypoints, 3]`, as `(x, y, visibility)`. | _required_ |
+| `sigmas` | `Tensor` | One sigma per keypoint, of shape `[n_keypoints]`. | _required_ |
+| `gt_bboxes` | `Tensor \| None` | The target boxes of shape `[N, M1, 4]` in `xyxy` format. Their area times `area_factor` is the pose area. The function reads them only when `pose_area` is `None`. | `None` |
+| `pose_area` | `Tensor \| None` | The pose area of each target, of shape `[N, M1, 1, 1]`. `None` computes it from `gt_bboxes`. | `None` |
+| `eps` | `float` | A small constant that the function adds to the area and to the visible count. It prevents a division by zero. | `1e-09` |
+| `area_factor` | `float` | The factor that scales the box area to the pose area. | `0.53` |
+| `use_cocoeval_oks` | `bool` | When `True`, use the formula of the COCO evaluation code. When `False`, use the other formula above. | `True` |
 
 **Returns**
 
-- `Tensor`: The similarities of shape `[N, M1, M2]`, in `[0, 1]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The similarities of shape `[N, M1, M2]`, in `[0, 1]`. |
 
 **Raises**
 
-- `ValueError`: When both `pose_area` and `gt_bboxes` are `None`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When both `pose_area` and `gt_bboxes` are `None`. |
 
-### get_center_keypoints
+### {% badge kind="function" %}function{% /badge %} `get_center_keypoints` {% id="keypoints-Functions-get_center_keypoints" %}
 
 ```python
-def get_center_keypoints(bboxes: Tensor, *, height: int = 1, width: int = 1) -> Tensor:
+def get_center_keypoints(bboxes: Tensor, *, height: int = 1, width: int = 1) -> Tensor
 ```
 
 Make one center keypoint per bounding box.
@@ -93,20 +115,28 @@ The FOMO loss and the object keypoint similarity metric use the box centers as t
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `bboxes` (`Tensor`): The bounding boxes of shape `[N, 6]`, with the columns `(batch_index, class, x, y, w, h)`. `x` and `y` are the normalized top-left corner, and `w` and `h` are the normalized size.
-- `height` (`int`): The height that scales `y`, for example the height of an image or of a heatmap. `1` keeps the coordinates normalized.
-- `width` (`int`): The width that scales `x`, for example the width of an image or of a heatmap. `1` keeps the coordinates normalized.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `bboxes` | `Tensor` | The bounding boxes of shape `[N, 6]`, with the columns `(batch_index, class, x, y, w, h)`. `x` and `y` are the normalized top-left corner, and `w` and `h` are the normalized size. | _required_ |
+| `height` | `int` | The height that scales `y`, for example the height of an image or of a heatmap. `1` keeps the coordinates normalized. | `1` |
+| `width` | `int` | The width that scales `x`, for example the width of an image or of a heatmap. `1` keeps the coordinates normalized. | `1` |
 
 **Returns**
 
-- `Tensor`: The keypoints of shape `[N, 4]`, with the columns `(batch_index, x, y, visibility)`, on the device and of the dtype of `bboxes`. `x` and `y` are the box center scaled by `width` and `height`. The visibility is always `2`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The keypoints of shape `[N, 4]`, with the columns `(batch_index, x, y, visibility)`, on the device and of the dtype of `bboxes`. `x` and `y` are the box center scaled by `width` and `height`. The visibility is always `2`. |
 
-### get_sigmas
+### {% badge kind="function" %}function{% /badge %} `get_sigmas` {% id="keypoints-Functions-get_sigmas" %}
 
 ```python
-def get_sigmas(sigmas: list[float] | None, n_keypoints: int, caller_name: str | None = None) -> Tensor:
+def get_sigmas(
+    sigmas: list[float] | None,
+    n_keypoints: int,
+    caller_name: str | None = None,
+) -> Tensor
 ```
 
 Validate the given keypoint sigmas or create the default ones.
@@ -129,24 +159,30 @@ ValueError: The length of the sigmas list must be the same ...
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `sigmas` (`list[float] | None`): One sigma per keypoint. `None` selects the defaults.
-- `n_keypoints` (`int`): The number of keypoints.
-- `caller_name` (`str | None`): The name of the caller, used as a prefix of the log and error messages. `None` adds no prefix.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `sigmas` | `list[float] \| None` | One sigma per keypoint. `None` selects the defaults. | _required_ |
+| `n_keypoints` | `int` | The number of keypoints. | _required_ |
+| `caller_name` | `str \| None` | The name of the caller, used as a prefix of the log and error messages. `None` adds no prefix. | `None` |
 
 **Returns**
 
-- `Tensor`: The sigmas as a `float32` tensor of shape `[n_keypoints]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The sigmas as a `float32` tensor of shape `[n_keypoints]`. |
 
 **Raises**
 
-- `ValueError`: When `sigmas` is given and its length differs from `n_keypoints`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `sigmas` is given and its length differs from `n_keypoints`. |
 
-### insert_class
+### {% badge kind="function" %}function{% /badge %} `insert_class` {% id="keypoints-Functions-insert_class" %}
 
 ```python
-def insert_class(keypoints: Tensor, bboxes: Tensor) -> Tensor:
+def insert_class(keypoints: Tensor, bboxes: Tensor) -> Tensor
 ```
 
 Insert the class index of each bounding box into its keypoints.
@@ -161,11 +197,15 @@ Insert the class index of each bounding box into its keypoints.
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `keypoints` (`Tensor`): The keypoints of shape `[N, 1 + 3K]`, where `K` is the number of keypoints. The batch index is in the first column, followed by `(x, y, visibility)` triples.
-- `bboxes` (`Tensor`): The bounding boxes of shape `[N, 6]`, in the same instance order, with the class index in the second column.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `keypoints` | `Tensor` | The keypoints of shape `[N, 1 + 3K]`, where `K` is the number of keypoints. The batch index is in the first column, followed by `(x, y, visibility)` triples. | _required_ |
+| `bboxes` | `Tensor` | The bounding boxes of shape `[N, 6]`, in the same instance order, with the class index in the second column. | _required_ |
 
 **Returns**
 
-- `Tensor`: The keypoints of shape `[N, 2 + 3K]`, with the class index inserted as the second column.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The keypoints of shape `[N, 2 + 3K]`, with the class index inserted as the second column. |

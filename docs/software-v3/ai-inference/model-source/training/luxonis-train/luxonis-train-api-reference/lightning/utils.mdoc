@@ -12,13 +12,24 @@ The helpers behind the Lightning module.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes" %}Nodes{% /link %} builds the node graph from a config and wraps each node in a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}NodeWrapper{% /link %} together with its losses, metrics, and visualizers. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator" %}LossAccumulator{% /link %} keeps the running mean of every loss over an epoch. The functions sum the losses, build the training strategy, flatten the metric results, and log the metric artifacts and the visualizations to the tracker.
 
-## Classes
+## Classes {% id="utils-Classes" %}
 
-### LossAccumulator
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator" %}`LossAccumulator`{% /link %} | A running mean of every loss value over one epoch. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-MainMetric" %}`MainMetric`{% /link %} | The metric that selects the best checkpoint. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes" %}`Nodes`{% /link %} | The node graph of a model, built from a config. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}`NodeWrapper`{% /link %} | A node of the graph with its attached modules and its schedule. |
+
+### {% badge kind="class" %}class{% /badge %} `LossAccumulator` {% id="utils-Classes-LossAccumulator" %}
+
+```python
+class LossAccumulator(defaultdict)
+```
 
 A running mean of every loss value over one epoch.
 
-The Lightning module keeps one accumulator for each of the `"train"`, `"val"`, and `"test"` stages. It calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-Methods-update" %}update{% /link %} after every step and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-Methods-clear" %}clear{% /link %} at the end of the epoch. A key that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-Methods-update" %}update{% /link %} never received reads as `0.0`.
+The Lightning module keeps one accumulator for each of the `"train"`, `"val"`, and `"test"` stages. It calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-update" %}update{% /link %} after every step and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-clear" %}clear{% /link %} at the end of the epoch. A key that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-update" %}update{% /link %} never received reads as `0.0`.
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -34,85 +45,142 @@ The Lightning module keeps one accumulator for each of the `"train"`, `"val"`, a
 ```
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-__init__" %}`__init__`{% /link %} |  |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-clear" %}`clear`{% /link %} | Drop every stored mean and every count. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-LossAccumulator-update" %}`update`{% /link %} | Fold one more value of each loss into its running mean. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="utils-Classes-LossAccumulator-__init__" %}
 
 ```python
-def __init__(*args, **kwargs):
+def __init__(*args, **kwargs)
 ```
 
 
 
-##### clear
+#### {% badge kind="function" %}method{% /badge %} `clear` {% id="utils-Classes-LossAccumulator-clear" %}
 
 ```python
-def clear(self):
+def clear()
 ```
 
 Drop every stored mean and every count.
 
-##### update
+#### {% badge kind="function" %}method{% /badge %} `update` {% id="utils-Classes-LossAccumulator-update" %}
 
 ```python
-def update(losses: dict[str, Tensor]):
+def update(losses: dict[str, Tensor])
 ```
 
 Fold one more value of each loss into its running mean.
 
 This replaces `dict.update`. A value does not overwrite the stored one. It moves the mean.
 
-**Parameters**
+**Args**
 
-- `losses` (`dict[str, Tensor]`): Loss names mapped to one-element tensors, as in the second value that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-compute_losses" %}compute_losses{% /link %} returns.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `losses` | `dict[str, Tensor]` | Loss names mapped to one-element tensors, as in the second value that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-compute_losses" %}compute_losses{% /link %} returns. | _required_ |
 
-### MainMetric
+### {% badge kind="class" %}class{% /badge %} `MainMetric` {% id="utils-Classes-MainMetric" %}
+
+```python
+class MainMetric(NamedTuple)
+```
 
 The metric that selects the best checkpoint.
 
-#### Attributes
+**Attributes**
 
-##### metric_name
+| Name | Type | Description |
+| --- | --- | --- |
+| `metric_name` | `str` | The identifier of the metric. A metric whose class name contains `"ConfusionMatrix"` gets the identifier `"mcc"`. |
+| `node_name` | `str` | The identifier of the node that holds the metric. It is the alias of the node when the config sets one, and the class name otherwise. |
 
-The identifier of the metric. A metric whose class name contains `"ConfusionMatrix"` gets the identifier `"mcc"`.
+### {% badge kind="class" %}class{% /badge %} `Nodes` {% id="utils-Classes-Nodes" %}
 
-##### node_name
-
-The identifier of the node that holds the metric. It is the alias of the node when the config sets one, and the class name otherwise.
-
-### Nodes
+```python
+class Nodes(dict[str, NodeWrapper] if TYPE_CHECKING else nn.ModuleDict)
+```
 
 The node graph of a model, built from a config.
 
 A `torch.nn.ModuleDict` that maps each node identifier to its {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper" %}NodeWrapper{% /link %}. The constructor builds the nodes in topological order. It runs each node on zero tensors, so the nodes that follow know the shapes of their inputs.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `freeze_schedule` |  | The freeze schedule of the nodes with `freezing.active`. |
+| `graph` | `dict[str, list[str]]` | Each node identifier mapped to the identifiers of the nodes that feed it. |
+| `loader_input_shapes` |  | Each node identifier mapped to the loader inputs the node reads, as input name to shape without the batch dimension. A node fed only by other nodes maps to an empty dictionary. |
+| `main_metric` |  | The metric that selects the best checkpoint, or `None` when the config has none. |
+
+**Properties**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-main_metric_reference" %}`main_metric_reference`{% /link %} | `BaseMetric` | The metric instance that `main_metric` names. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-__init__" %}`__init__`{% /link %} | Build every node of the config and wrap it. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-build_callbacks" %}`build_callbacks`{% /link %} | Build the Lightning callbacks of a training run. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-formatted_name" %}`formatted_name`{% /link %} | Return the log name of a node. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-traverse" %}`traverse`{% /link %} | Walk the graph in topological order. |
+
+#### {% badge kind="data" %}property{% /badge %} `main_metric_reference` {% id="utils-Classes-Nodes-main_metric_reference" %}
 
 ```python
-def __init__(cfg: Config, dataset_metadata: DatasetMetadata, input_shapes: dict[str, Size]):
+main_metric_reference: BaseMetric
+```
+
+The metric instance that `main_metric` names.
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the config defines no main metric. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="utils-Classes-Nodes-__init__" %}
+
+```python
+def __init__(
+    cfg: Config,
+    dataset_metadata: DatasetMetadata,
+    input_shapes: dict[str, Size],
+)
 ```
 
 Build every node of the config and wrap it.
 
 Nodes are built in topological order and run once on zero tensors to infer the shapes consumed by later nodes. The same pass builds each node's losses, metrics, and visualizers.
 
-**Parameters**
+**Args**
 
-- `cfg` (`Config`): The config. `model.nodes` lists the nodes, `loader.image_source` names the image input, and `trainer.epochs` resolves a fractional or a missing `freezing.unfreeze_after`.
-- `dataset_metadata` (`DatasetMetadata`): The metadata of the dataset. It fixes the task name of a node that sets none, and it validates the metadata label types. It also reaches every node constructor.
-- `input_shapes` (`dict[str, Size]`): Each loader input name mapped to its shape, without the batch dimension.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `cfg` | `Config` | The config. `model.nodes` lists the nodes, `loader.image_source` names the image input, and `trainer.epochs` resolves a fractional or a missing `freezing.unfreeze_after`. | _required_ |
+| `dataset_metadata` | `DatasetMetadata` | The metadata of the dataset. It fixes the task name of a node that sets none, and it validates the metadata label types. It also reaches every node constructor. | _required_ |
+| `input_shapes` | `dict[str, Size]` | Each loader input name mapped to its shape, without the batch dimension. | _required_ |
 
 **Raises**
 
-- `RuntimeError`: When a node sets no `task_name` and the dataset holds no task. Also when a node lists an input that no node produces, or when the graph has a cycle.
-- `ValueError`: When a head sets no `task_name` and the dataset holds more than one task. Also when an `input_sources` entry is not a loader input. Also when `metadata_task_override` is a string but the task does not require exactly one metadata label. Also when a metadata label has a type the task does not accept. That check reads `task_name` from the config entry, so it runs only for a node that sets one.
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When a node sets no `task_name` and the dataset holds no task. Also when a node lists an input that no node produces, or when the graph has a cycle. |
+| `ValueError` | When a head sets no `task_name` and the dataset holds more than one task. Also when an `input_sources` entry is not a loader input. Also when `metadata_task_override` is a string but the task does not require exactly one metadata label. Also when a metadata label has a type the task does not accept. That check reads `task_name` from the config entry, so it runs only for a node that sets one. |
 
-##### build_callbacks
+#### {% badge kind="function" %}method{% /badge %} `build_callbacks` {% id="utils-Classes-Nodes-build_callbacks" %}
 
 ```python
-def build_callbacks(save_dir: Path) -> list[pl.Callback]:
+def build_callbacks(save_dir: Path) -> list[pl.Callback]
 ```
 
 Build the Lightning callbacks of a training run.
@@ -123,40 +191,48 @@ The list holds, in this order:
 - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.luxonis_model_summary" scroll-to="luxonis_model_summary-Classes-LuxonisModelSummary" %}LuxonisModelSummary{% /link %} with a depth of 2, as a rich table when `rich_logging` is true.
 - A `ModelCheckpoint` that monitors `val/loss`, keeps the lowest values, and writes to `save_dir / "min_val_loss"`.
 - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.callbacks.aimet_callback" scroll-to="aimet_callback-Classes-AIMETCallback" %}AIMETCallback{% /link %}, when `exporter.aimet.active` is set.
-- A `ModelCheckpoint` that monitors `val/metric/<node>/<metric>` of the main metric, when the config defines one. `<node>` is the log name from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-Methods-formatted_name" %}formatted_name{% /link %}. The checkpoint keeps the highest values and writes to `save_dir / "best_val_metric"`.
-- Every active callback of `trainer.callbacks`, built from the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Attributes-CALLBACKS" %}CALLBACKS{% /link %} registry. The function logs and skips an inactive one.
+- A `ModelCheckpoint` that monitors `val/metric/<node>/<metric>` of the main metric, when the config defines one. `<node>` is the log name from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-formatted_name" %}formatted_name{% /link %}. The checkpoint keeps the highest values and writes to `save_dir / "best_val_metric"`.
+- Every active callback of `trainer.callbacks`, built from the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Module-Attributes-CALLBACKS" %}CALLBACKS{% /link %} registry. The function logs and skips an inactive one.
 - A `GradientAccumulationScheduler` for `trainer.accumulate_grad_batches`, when the config sets that value and the callbacks above hold no such scheduler. When they do, the function logs a warning and ignores the config value.
 
 Both checkpoints keep `trainer.save_top_k` files.
 
-**Parameters**
+**Args**
 
-- `save_dir` (`Path`): The directory that receives the checkpoint subdirectories.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `save_dir` | `Path` | The directory that receives the checkpoint subdirectories. | _required_ |
 
 **Returns**
 
-- `list[pl.Callback]`: The callbacks, in the order above.
+| Type | Description |
+| --- | --- |
+| `list[pl.Callback]` | The callbacks, in the order above. |
 
-##### formatted_name
+#### {% badge kind="function" %}method{% /badge %} `formatted_name` {% id="utils-Classes-Nodes-formatted_name" %}
 
 ```python
-def formatted_name(node_name: str) -> str:
+def formatted_name(node_name: str) -> str
 ```
 
 Return the log name of a node.
 
-**Parameters**
+**Args**
 
-- `node_name` (`str`): The identifier of the node.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `node_name` | `str` | The identifier of the node. | _required_ |
 
 **Returns**
 
-- `str`: `"<task_name>-<node_name>"` when the node has a task name, and `node_name` alone otherwise.
+| Type | Description |
+| --- | --- |
+| `str` | `"<task_name>-<node_name>"` when the node has a task name, and `node_name` alone otherwise. |
 
-##### traverse
+#### {% badge kind="function" %}method{% /badge %} `traverse` {% id="utils-Classes-Nodes-traverse" %}
 
 ```python
-def traverse(self) -> Iterator[tuple[str, NodeWrapper, list[str], list[str]]]:
+def traverse() -> Iterator[tuple[str, NodeWrapper, list[str], list[str]]]
 ```
 
 Walk the graph in topological order.
@@ -165,161 +241,177 @@ The walk yields a node only after every node that feeds it.
 
 **Yields**
 
-- The node identifier, its wrapper, the identifiers of the nodes that feed it, and the identifiers of the nodes not yet yielded.
+| Type | Description |
+| --- | --- |
+|  | The node identifier, its wrapper, the identifiers of the nodes that feed it, and the identifiers of the nodes not yet yielded. |
 
 **Raises**
 
-- `RuntimeError`: When the walk makes no progress. A node then lists an input that no node of the graph produces, or the graph has a cycle.
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | When the walk makes no progress. A node then lists an input that no node of the graph produces, or the graph has a cycle. |
 
-#### Attributes
+### {% badge kind="class" %}class{% /badge %} `NodeWrapper` {% id="utils-Classes-NodeWrapper" %}
 
-##### freeze_schedule
-
-The freeze schedule of the nodes with `freezing.active`.
-
-##### graph
-
-Each node identifier mapped to the identifiers of the nodes that feed it.
-
-##### loader_input_shapes
-
-Each node identifier mapped to the loader inputs the node reads, as input name to shape without the batch dimension. A node fed only by other nodes maps to an empty dictionary.
-
-##### main_metric
-
-The metric that selects the best checkpoint, or `None` when the config has none.
-
-##### main_metric_reference
-
-The metric instance that `main_metric` names.
-
-**Raises**
-
-- `RuntimeError`: When the config defines no main metric.
-
-### NodeWrapper
+```python
+class NodeWrapper(nn.Module)
+```
 
 A node of the graph with its attached modules and its schedule.
 
 {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes" %}Nodes{% /link %} creates one wrapper for each node in the config. The wrapper stores every constructor argument under the same name. `module` is a registered submodule. The losses, the metrics, and the visualizers live in plain dictionaries, so the recursive methods of `torch.nn.Module` do not reach them.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `finetuning` |  |
+| `inputs` |  |
+| `losses` |  |
+| `lr_after_unfreeze` |  |
+| `metrics` |  |
+| `module` |  |
+| `name` |  |
+| `unfreeze_after` |  |
+| `visualizers` |  |
+
+**Properties**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper-formatted_name" %}`formatted_name`{% /link %} | `str` | The name of the node in the logs and the checkpoint names. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper-task_name" %}`task_name`{% /link %} | `str` | The task name of the wrapped node. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper-__init__" %}`__init__`{% /link %} | Initialize the wrapper. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-NodeWrapper-train" %}`train`{% /link %} | Set the training mode of the node and its attached modules. |
+
+#### {% badge kind="data" %}property{% /badge %} `formatted_name` {% id="utils-Classes-NodeWrapper-formatted_name" %}
 
 ```python
-def __init__(name: str, module: BaseNode, losses: dict[str, BaseLoss], metrics: dict[str, BaseMetric], visualizers: dict[str, BaseVisualizer], unfreeze_after: int | None, lr_after_unfreeze: float | None, finetuning: list[FinetuningConfig], inputs: list[str] | None = None):
+formatted_name: str
+```
+
+The name of the node in the logs and the checkpoint names.
+
+It is `"<task_name>-<name>"` when the node has a task name, and `name` alone otherwise.
+
+#### {% badge kind="data" %}property{% /badge %} `task_name` {% id="utils-Classes-NodeWrapper-task_name" %}
+
+```python
+task_name: str
+```
+
+The task name of the wrapped node.
+
+It comes from `task_name` in the node config, or from the dataset when the dataset holds one task. Otherwise it is an empty string.
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="utils-Classes-NodeWrapper-__init__" %}
+
+```python
+def __init__(
+    name: str,
+    module: BaseNode,
+    losses: dict[str, BaseLoss],
+    metrics: dict[str, BaseMetric],
+    visualizers: dict[str, BaseVisualizer],
+    unfreeze_after: int | None,
+    lr_after_unfreeze: float | None,
+    finetuning: list[FinetuningConfig],
+    inputs: list[str] | None = None,
+)
 ```
 
 Initialize the wrapper.
 
-**Parameters**
+**Args**
 
-- `name` (`str`): The identifier of the node in the graph.
-- `module` (`BaseNode`): The node.
-- `losses` (`dict[str, BaseLoss]`): The losses attached to the node, keyed by their identifier.
-- `metrics` (`dict[str, BaseMetric]`): The metrics attached to the node, keyed by their identifier.
-- `visualizers` (`dict[str, BaseVisualizer]`): The visualizers attached to the node, keyed by their identifier.
-- `unfreeze_after` (`int | None`): The epoch at which the node starts to train. `None` when the node is not frozen.
-- `lr_after_unfreeze` (`float | None`): The base learning rate of the node from the unfreeze epoch on. `None` keeps the rate that the scheduler reached.
-- `finetuning` (`list[FinetuningConfig]`): The optimizer and scheduler overrides of the node.
-- `inputs` (`list[str] | None`): The names of the nodes and the loader sources that feed this node. `None` becomes an empty list.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `name` | `str` | The identifier of the node in the graph. | _required_ |
+| `module` | `BaseNode` | The node. | _required_ |
+| `losses` | `dict[str, BaseLoss]` | The losses attached to the node, keyed by their identifier. | _required_ |
+| `metrics` | `dict[str, BaseMetric]` | The metrics attached to the node, keyed by their identifier. | _required_ |
+| `visualizers` | `dict[str, BaseVisualizer]` | The visualizers attached to the node, keyed by their identifier. | _required_ |
+| `unfreeze_after` | `int \| None` | The epoch at which the node starts to train. `None` when the node is not frozen. | _required_ |
+| `lr_after_unfreeze` | `float \| None` | The base learning rate of the node from the unfreeze epoch on. `None` keeps the rate that the scheduler reached. | _required_ |
+| `finetuning` | `list[FinetuningConfig]` | The optimizer and scheduler overrides of the node. | _required_ |
+| `inputs` | `list[str] \| None` | The names of the nodes and the loader sources that feed this node. `None` becomes an empty list. | `None` |
 
-##### train
+#### {% badge kind="function" %}method{% /badge %} `train` {% id="utils-Classes-NodeWrapper-train" %}
 
 ```python
-def train(mode: bool = True) -> NodeWrapper:
+def train(mode: bool = True) -> NodeWrapper
 ```
 
 Set the training mode of the node and its attached modules.
 
 `torch.nn.Module.train` reaches only the registered submodules, so this override also sets the mode of every loss, metric, and visualizer.
 
-**Parameters**
+**Args**
 
-- `mode` (`bool`): `True` for training mode, `False` for evaluation mode.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `mode` | `bool` | `True` for training mode, `False` for evaluation mode. | `True` |
 
 **Returns**
 
-- `NodeWrapper`: This wrapper.
+| Type | Description |
+| --- | --- |
+| `NodeWrapper` | This wrapper. |
 
-#### Attributes
+## Functions {% id="utils-Functions" %}
 
-##### finetuning
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-build_training_strategy" %}`build_training_strategy`{% /link %} | Build the training strategy the config names. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-check_tensor_device" %}`check_tensor_device`{% /link %} | Check whether a tensor, or every tensor of a list, is on a device. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-compute_losses" %}`compute_losses`{% /link %} | Sum the losses of every node into one total. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-compute_visualization_buffer" %}`compute_visualization_buffer`{% /link %} | Collect the images of a batch that the balanced logger skipped. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-get_main_metric" %}`get_main_metric`{% /link %} | Find the metric the config marks with `is_main_metric`. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-get_model_execution_order" %}`get_model_execution_order`{% /link %} | List the names of the leaf modules with parameters, in run order. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-log_balanced_class_images" %}`log_balanced_class_images`{% /link %} | Log the images of a batch that keep the logged classes balanced. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-log_metric_artifacts" %}`log_metric_artifacts`{% /link %} | Render and log the image artifacts of one metric. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-log_sequential_images" %}`log_sequential_images`{% /link %} | Log the first images of every visualization, in batch order. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-metric_artifact_image_name" %}`metric_artifact_image_name`{% /link %} | Build the tracker image name of a metric artifact. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-mlflow_image_key" %}`mlflow_image_key`{% /link %} | Return the MLflow artifact path of a logged image. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-postprocess_metrics" %}`postprocess_metrics`{% /link %} | Flatten the result of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-compute" %}BaseMetric.compute{% /link %} into named values. |
 
-
-
-##### formatted_name
-
-The name of the node in the logs and the checkpoint names.
-
-It is `"<task_name>-<name>"` when the node has a task name, and `name` alone otherwise.
-
-##### inputs
-
-
-
-##### losses
-
-
-
-##### lr_after_unfreeze
-
-
-
-##### metrics
-
-
-
-##### module
-
-
-
-##### name
-
-
-
-##### task_name
-
-The task name of the wrapped node.
-
-It comes from `task_name` in the node config, or from the dataset when the dataset holds one task. Otherwise it is an empty string.
-
-##### unfreeze_after
-
-
-
-##### visualizers
-
-
-
-## Functions
-
-### build_training_strategy
+### {% badge kind="function" %}function{% /badge %} `build_training_strategy` {% id="utils-Functions-build_training_strategy" %}
 
 ```python
-def build_training_strategy(cfg: Config, pl_module: pl.LightningModule) -> BaseTrainingStrategy | None:
+def build_training_strategy(
+    cfg: Config,
+    pl_module: pl.LightningModule,
+) -> BaseTrainingStrategy | None
 ```
 
 Build the training strategy the config names.
 
-The strategy class comes from the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Attributes-STRATEGIES" %}STRATEGIES{% /link %} registry, and `trainer.training_strategy.params` reaches its constructor. A strategy supplies the base optimizer and scheduler through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-Methods-get_base_configs" %}BaseTrainingStrategy.get_base_configs{% /link %}. The function therefore logs a warning when `trainer.optimizer` or `trainer.scheduler` differs from its default.
+The strategy class comes from the {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.registry" scroll-to="registry-Module-Attributes-STRATEGIES" %}STRATEGIES{% /link %} registry, and `trainer.training_strategy.params` reaches its constructor. A strategy supplies the base optimizer and scheduler through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.base_strategy" scroll-to="base_strategy-Classes-BaseTrainingStrategy-get_base_configs" %}BaseTrainingStrategy.get_base_configs{% /link %}. The function therefore logs a warning when `trainer.optimizer` or `trainer.scheduler` differs from its default.
 
 A class without a concrete `rules` method predates the rule-based API and is deprecated. The function logs a warning. It builds an unregistered subclass with stubs for the abstract `rules` and `get_base_configs`, so that it can instantiate the class. It then mounts the instance through {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.strategies.legacy" scroll-to="legacy-Classes-LegacyStrategyAdapter" %}LegacyStrategyAdapter{% /link %}. The adapter contributes no rules. Its `get_base_configs` raises `NotImplementedError` when the legacy class defines none. The training plan then falls back to the optimizer and the scheduler of the config.
 
-**Parameters**
+**Args**
 
-- `cfg` (`Config`): The config. `trainer.training_strategy` names the strategy and holds its parameters.
-- `pl_module` (`pl.LightningModule`): The Lightning module the strategy attaches to.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `cfg` | `Config` | The config. `trainer.training_strategy` names the strategy and holds its parameters. | _required_ |
+| `pl_module` | `pl.LightningModule` | The Lightning module the strategy attaches to. | _required_ |
 
 **Returns**
 
-- `BaseTrainingStrategy | None`: The strategy, or `None` when the config names none.
+| Type | Description |
+| --- | --- |
+| `BaseTrainingStrategy \| None` | The strategy, or `None` when the config names none. |
 
-### check_tensor_device
+### {% badge kind="function" %}function{% /badge %} `check_tensor_device` {% id="utils-Functions-check_tensor_device" %}
 
 ```python
-def check_tensor_device(x: Tensor | list[Tensor], device: torch.device) -> bool:
+def check_tensor_device(x: Tensor | list[Tensor], device: torch.device) -> bool
 ```
 
 Check whether a tensor, or every tensor of a list, is on a device.
@@ -335,28 +427,38 @@ False
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor | list[Tensor]`): The tensor, or a list or tuple of tensors.
-- `device` (`torch.device`): The device to compare with.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor \| list[Tensor]` | The tensor, or a list or tuple of tensors. | _required_ |
+| `device` | `torch.device` | The device to compare with. | _required_ |
 
 **Returns**
 
-- `bool`: `True` when the tensor is on `device`, or when every item of the sequence is a tensor on `device`. An empty sequence gives `True`.
+| Type | Description |
+| --- | --- |
+| `bool` | `True` when the tensor is on `device`, or when every item of the sequence is a tensor on `device`. An empty sequence gives `True`. |
 
 **Raises**
 
-- `TypeError`: When `x` is neither a tensor nor a list or tuple.
+| Type | Description |
+| --- | --- |
+| `TypeError` | When `x` is neither a tensor nor a list or tuple. |
 
-### compute_losses
+### {% badge kind="function" %}function{% /badge %} `compute_losses` {% id="utils-Functions-compute_losses" %}
 
 ```python
-def compute_losses(cfg: Config, losses: dict[str, dict[str, Tensor | tuple[Tensor, dict[str, Tensor]]]], device: torch.device) -> tuple[Tensor, dict[str, Tensor]]:
+def compute_losses(
+    cfg: Config,
+    losses: dict[str, dict[str, Tensor | tuple[Tensor, dict[str, Tensor]]]],
+    device: torch.device,
+) -> tuple[Tensor, dict[str, Tensor]]
 ```
 
 Sum the losses of every node into one total.
 
-The total is a plain sum. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.base_loss" scroll-to="base_loss-Classes-BaseLoss-Methods-run" %}BaseLoss.run{% /link %} already multiplies each loss by its `weight` from the config. The sub-losses carry no weight.
+The total is a plain sum. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.losses.base_loss" scroll-to="base_loss-Classes-BaseLoss-run" %}BaseLoss.run{% /link %} already multiplies each loss by its `weight` from the config. The sub-losses carry no weight.
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -375,25 +477,34 @@ The total is a plain sum. {% link href="article://software-v3.ai-inference.model
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `cfg` (`Config`): The config. `trainer.log_sub_losses` decides whether the sub-losses reach the logged dictionary.
-- `losses` (`dict[str, dict[str, Tensor | tuple[Tensor, dict[str, Tensor]]]]`): The losses of one step. The first key is the node identifier and the second key is the loss identifier. A value is the loss tensor, or a tuple of the loss tensor and its sub-losses.
-- `device` (`torch.device`): The device of the total.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `cfg` | `Config` | The config. `trainer.log_sub_losses` decides whether the sub-losses reach the logged dictionary. | _required_ |
+| `losses` | `dict[str, dict[str, Tensor \| tuple[Tensor, dict[str, Tensor]]]]` | The losses of one step. The first key is the node identifier and the second key is the loss identifier. A value is the loss tensor, or a tuple of the loss tensor and its sub-losses. | _required_ |
+| `device` | `torch.device` | The device of the total. | _required_ |
 
 **Returns**
 
-- `tuple[Tensor, dict[str, Tensor]]`: The total and the losses for logging. The total is a tensor of shape `[1]` on `device` that keeps its gradient graph. The dictionary holds `"loss/<node>/<loss>"` for every loss, `"loss/<node>/<loss>/<sub-loss>"` for every sub-loss when `trainer.log_sub_losses` is set, and `"loss"` for the total. The function detaches every logged tensor and moves it to the CPU.
+| Type | Description |
+| --- | --- |
+| `tuple[Tensor, dict[str, Tensor]]` | The total and the losses for logging. The total is a tensor of shape `[1]` on `device` that keeps its gradient graph. The dictionary holds `"loss/<node>/<loss>"` for every loss, `"loss/<node>/<loss>/<sub-loss>"` for every sub-loss when `trainer.log_sub_losses` is set, and `"loss"` for the total. The function detaches every logged tensor and moves it to the CPU. |
 
-### compute_visualization_buffer
+### {% badge kind="function" %}function{% /badge %} `compute_visualization_buffer` {% id="utils-Functions-compute_visualization_buffer" %}
 
 ```python
-def compute_visualization_buffer(seq_buffer: list[dict[str, dict[str, Tensor]]], visualizations: dict[str, dict[str, Tensor]], logged_idxs: list[int], max_log_images: int) -> dict[str, dict[str, Tensor]] | None:
+def compute_visualization_buffer(
+    seq_buffer: list[dict[str, dict[str, Tensor]]],
+    visualizations: dict[str, dict[str, Tensor]],
+    logged_idxs: list[int],
+    max_log_images: int,
+) -> dict[str, dict[str, Tensor]] | None
 ```
 
 Collect the images of a batch that the balanced logger skipped.
 
-The buffer is a list of batches. Its fill level is the batch dimension of the first buffered entry only, not the sum over all entries. When that level reaches `max_log_images`, the function collects nothing more. Otherwise the function takes, from every visualization, the samples whose indices are not in `logged_idxs`, up to `max_log_images` minus the fill level.
+Count samples across all buffered batches and keep at most `max_log_images` per visualization. Buffered images are detached and stored on CPU to avoid retaining GPU memory between batches.
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -407,21 +518,25 @@ True
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `seq_buffer` (`list[dict[str, dict[str, Tensor]]]`): The batches buffered so far. Each entry has the structure of `visualizations`.
-- `visualizations` (`dict[str, dict[str, Tensor]]`): The node identifier mapped to the visualizer identifier mapped to a batch of images of shape `[B, C, H, W]`. Must not be empty.
-- `logged_idxs` (`list[int]`): The batch indices that the balanced logger already logged.
-- `max_log_images` (`int`): The number of images to log in one epoch.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `seq_buffer` | `list[dict[str, dict[str, Tensor]]]` | The batches buffered so far. Each entry has the structure of `visualizations`. | _required_ |
+| `visualizations` | `dict[str, dict[str, Tensor]]` | The node identifier mapped to the visualizer identifier mapped to a batch of images of shape `[B, C, H, W]`. Must not be empty. | _required_ |
+| `logged_idxs` | `list[int]` | The batch indices that the balanced logger already logged. | _required_ |
+| `max_log_images` | `int` | The number of images to log in one epoch. | _required_ |
 
 **Returns**
 
-- `dict[str, dict[str, Tensor]] | None`: The skipped samples, with the structure of `visualizations`. `None` when the first buffered entry is full, or when the balanced logger took every sample of the batch.
+| Type | Description |
+| --- | --- |
+| `dict[str, dict[str, Tensor]] \| None` | The skipped samples, with the structure of `visualizations`. `None` when the buffer is full, or when the balanced logger took every sample of the batch. |
 
-### get_main_metric
+### {% badge kind="function" %}function{% /badge %} `get_main_metric` {% id="utils-Functions-get_main_metric" %}
 
 ```python
-def get_main_metric(cfg: Config) -> MainMetric | None:
+def get_main_metric(cfg: Config) -> MainMetric | None
 ```
 
 Find the metric the config marks with `is_main_metric`.
@@ -438,111 +553,162 @@ MainMetric(node_name='ResNet', metric_name='mcc')
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `cfg` (`Config`): The config.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `cfg` | `Config` | The config. | _required_ |
 
 **Returns**
 
-- `MainMetric | None`: The node identifier and the metric identifier, or `None` when no metric sets `is_main_metric`. A metric whose class name contains `"ConfusionMatrix"` gets the identifier `"mcc"`, whatever its alias.
+| Type | Description |
+| --- | --- |
+| `MainMetric \| None` | The node identifier and the metric identifier, or `None` when no metric sets `is_main_metric`. A metric whose class name contains `"ConfusionMatrix"` gets the identifier `"mcc"`, whatever its alias. |
 
-### get_model_execution_order
+### {% badge kind="function" %}function{% /badge %} `get_model_execution_order` {% id="utils-Functions-get_model_execution_order" %}
 
 ```python
-def get_model_execution_order(model: lxt.LuxonisLightningModule) -> list[str]:
+def get_model_execution_order(model: lxt.LuxonisLightningModule) -> list[str]
 ```
 
 List the names of the leaf modules with parameters, in run order.
 
-The function registers a forward hook on every module that has parameters and no child modules. It runs the model on zero tensors with a batch size of 2 under `torch.no_grad`, and removes the hooks. The checkpoint stores the list, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-load_checkpoint" %}LuxonisLightningModule.load_checkpoint{% /link %} uses it to map the weights of an older checkpoint onto a changed module layout.
+The function registers a forward hook on every module that has parameters and no child modules. It runs the model on zero tensors with a batch size of 2 under `torch.no_grad`, and removes the hooks. The checkpoint stores the list, and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-load_checkpoint" %}LuxonisLightningModule.load_checkpoint{% /link %} uses it to map the weights of an older checkpoint onto a changed module layout.
 
-**The function leaves the model in evaluation mode.**
+The original training modes are restored even if the forward pass fails. Hooks are removed after a successful forward pass.
 
-**Parameters**
+**Args**
 
-- `model` (`lxt.LuxonisLightningModule`): The model. Its `nodes.loader_input_shapes` gives the input shapes, and its `device` places the inputs.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `model` | `lxt.LuxonisLightningModule` | The model. Its `nodes.loader_input_shapes` gives the input shapes, and its `device` places the inputs. | _required_ |
 
 **Returns**
 
-- `list[str]`: The module names, as `named_modules` reports them, in execution order. A module that runs more than once appears once for each run.
+| Type | Description |
+| --- | --- |
+| `list[str]` | The module names, as `named_modules` reports them, in execution order. A module that runs more than once appears once for each run. |
 
-### log_balanced_class_images
+### {% badge kind="function" %}function{% /badge %} `log_balanced_class_images` {% id="utils-Functions-log_balanced_class_images" %}
 
 ```python
-def log_balanced_class_images(tracker: LuxonisTrackerPL, nodes: Nodes, visualizations: dict[str, dict[str, Tensor]], labels: Labels, cls_task_keys: list[str], class_log_counts: list[int], n_logged_images: int, max_log_images: int, mode: Literal['test', 'val'], current_epoch: int) -> tuple[int, list[int], list[int]]:
+def log_balanced_class_images(
+    tracker: LuxonisTrackerPL,
+    nodes: Nodes,
+    visualizations: dict[str, dict[str, Tensor]],
+    labels: Labels,
+    cls_task_keys: list[str],
+    class_log_counts: list[int],
+    n_logged_images: int,
+    max_log_images: int,
+    mode: Literal['test', 'val'],
+    current_epoch: int,
+) -> tuple[int, list[int], list[int]]
 ```
 
 Log the images of a batch that keep the logged classes balanced.
 
 The function selects a sample when one of its classes has the lowest count in `class_log_counts` at that moment. It then adds one to the count of every class of the sample. It never selects a sample without a present class. Finally, it logs the selected samples of every visualization with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-log_sequential_images" %}log_sequential_images{% /link %}.
 
-**Parameters**
+**Args**
 
-- `tracker` (`LuxonisTrackerPL`): The tracker that receives the images.
-- `nodes` (`Nodes`): The node graph, used for the log names of the nodes.
-- `visualizations` (`dict[str, dict[str, Tensor]]`): The node identifier mapped to the visualizer identifier mapped to a batch of images of shape `[B, C, H, W]`. Must not be empty, because the function reads the batch size from its first entry.
-- `labels` (`Labels`): The labels of the batch.
-- `cls_task_keys` (`list[str]`): The label keys that hold multi-label classification targets of shape `[B, n_classes]`. The function concatenates the tensors along the class dimension, in this order. A class is present when its value is above 0.
-- `class_log_counts` (`list[int]`): How many selected samples held each class in this epoch. Its length is the total number of classes. The function updates it in place.
-- `n_logged_images` (`int`): How many images each node logged in this epoch before this batch.
-- `max_log_images` (`int`): The maximum number of images each node logs in one epoch.
-- `mode` (`Literal['test', 'val']`): The evaluation stage.
-- `current_epoch` (`int`): The current epoch, used as the step.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `tracker` | `LuxonisTrackerPL` | The tracker that receives the images. | _required_ |
+| `nodes` | `Nodes` | The node graph, used for the log names of the nodes. | _required_ |
+| `visualizations` | `dict[str, dict[str, Tensor]]` | The node identifier mapped to the visualizer identifier mapped to a batch of images of shape `[B, C, H, W]`. Must not be empty, because the function reads the batch size from its first entry. | _required_ |
+| `labels` | `Labels` | The labels of the batch. | _required_ |
+| `cls_task_keys` | `list[str]` | The label keys that hold multi-label classification targets of shape `[B, n_classes]`. The function concatenates the tensors along the class dimension, in this order. A class is present when its value is above 0. | _required_ |
+| `class_log_counts` | `list[int]` | How many selected samples held each class in this epoch. Its length is the total number of classes. The function updates it in place. | _required_ |
+| `n_logged_images` | `int` | How many images each node logged in this epoch before this batch. | _required_ |
+| `max_log_images` | `int` | The maximum number of images each node logs in one epoch. | _required_ |
+| `mode` | `Literal['test', 'val']` | The evaluation stage. | _required_ |
+| `current_epoch` | `int` | The current epoch, used as the step. | _required_ |
 
 **Returns**
 
-- `tuple[int, list[int], list[int]]`: The image counter of the last node after this batch, as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-log_sequential_images" %}log_sequential_images{% /link %} returns it, `class_log_counts` itself, and the batch indices of the selected samples.
+| Type | Description |
+| --- | --- |
+| `tuple[int, list[int], list[int]]` | The image counter of the last node after this batch, as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-log_sequential_images" %}log_sequential_images{% /link %} returns it, `class_log_counts` itself, and the batch indices of the selected samples. |
 
-### log_metric_artifacts
+### {% badge kind="function" %}function{% /badge %} `log_metric_artifacts` {% id="utils-Functions-log_metric_artifacts" %}
 
 ```python
-def log_metric_artifacts(tracker: LuxonisTrackerPL, metric: BaseMetric, computed: Any, *, mode: Literal['test', 'val'], formatted_node_name: str, metric_name: str, current_epoch: int):
+def log_metric_artifacts(
+    tracker: LuxonisTrackerPL,
+    metric: BaseMetric,
+    computed: Any,
+    *,
+    mode: Literal['test', 'val'],
+    formatted_node_name: str,
+    metric_name: str,
+    current_epoch: int,
+)
 ```
 
 Render and log the image artifacts of one metric.
 
-The Lightning module calls it at the end of an evaluation epoch, after {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-Methods-compute" %}BaseMetric.compute{% /link %} and before the metric resets. The module skips the call on the other processes and during the sanity check. The function logs every failure and continues, so a metric that cannot produce or upload a figure does not stop the run. When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-Methods-get_artifacts" %}BaseMetric.get_artifacts{% /link %} raises or returns something other than a dictionary, the function logs no artifact.
+The Lightning module calls it at the end of an evaluation epoch, after {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-compute" %}BaseMetric.compute{% /link %} and before the metric resets. The module skips the call on the other processes and during the sanity check. The function logs every failure and continues, so a metric that cannot produce or upload a figure does not stop the run. When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-get_artifacts" %}BaseMetric.get_artifacts{% /link %} raises or returns something other than a dictionary, the function logs no artifact.
 
 An artifact must be a tensor of shape `[C, H, W]`. The function logs a warning for any other artifact and skips it. The image goes to the tracker as an `[H, W, C]` array under the name that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Functions-metric_artifact_image_name" %}metric_artifact_image_name{% /link %} builds, with `current_epoch` as the step.
 
-**Parameters**
+**Args**
 
-- `tracker` (`LuxonisTrackerPL`): The tracker that receives the images.
-- `metric` (`BaseMetric`): The metric that produces the artifacts.
-- `computed` (`Any`): The result of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-Methods-compute" %}BaseMetric.compute{% /link %}. The function hands it to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-Methods-get_artifacts" %}BaseMetric.get_artifacts{% /link %}.
-- `mode` (`Literal['test', 'val']`): The evaluation stage.
-- `formatted_node_name` (`str`): The log name of the node.
-- `metric_name` (`str`): The identifier of the metric.
-- `current_epoch` (`int`): The current epoch, used as the step.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `tracker` | `LuxonisTrackerPL` | The tracker that receives the images. | _required_ |
+| `metric` | `BaseMetric` | The metric that produces the artifacts. | _required_ |
+| `computed` | `Any` | The result of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-compute" %}BaseMetric.compute{% /link %}. The function hands it to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-get_artifacts" %}BaseMetric.get_artifacts{% /link %}. | _required_ |
+| `mode` | `Literal['test', 'val']` | The evaluation stage. | _required_ |
+| `formatted_node_name` | `str` | The log name of the node. | _required_ |
+| `metric_name` | `str` | The identifier of the metric. | _required_ |
+| `current_epoch` | `int` | The current epoch, used as the step. | _required_ |
 
-### log_sequential_images
+### {% badge kind="function" %}function{% /badge %} `log_sequential_images` {% id="utils-Functions-log_sequential_images" %}
 
 ```python
-def log_sequential_images(tracker: LuxonisTrackerPL, nodes: Nodes, visualizations: dict[str, dict[str, Tensor]], n_logged_images: int, max_log_images: int, mode: Literal['test', 'val'], current_epoch: int) -> int:
+def log_sequential_images(
+    tracker: LuxonisTrackerPL,
+    nodes: Nodes,
+    visualizations: dict[str, dict[str, Tensor]],
+    n_logged_images: int,
+    max_log_images: int,
+    mode: Literal['test', 'val'],
+    current_epoch: int,
+) -> int
 ```
 
 Log the first images of every visualization, in batch order.
 
-For each node, a counter starts at `n_logged_images` and stops at `max_log_images`. Every visualizer of the node shares the counter, and the counter names the image. Once the counter reaches `max_log_images`, the rest of the visualizers of the node log nothing. The image goes to the tracker under `"<mode>/visualizations/<node>/<visualizer>/<counter>"`, as an `[H, W, C]` array, with `current_epoch` as the step. `<node>` is the log name from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-Methods-formatted_name" %}Nodes.formatted_name{% /link %}.
+For each node, a counter starts at `n_logged_images` and stops at `max_log_images`. Every visualizer of the node shares the counter, and the counter names the image. Once the counter reaches `max_log_images`, the rest of the visualizers of the node log nothing. The image goes to the tracker under `"<mode>/visualizations/<node>/<visualizer>/<counter>"`, as an `[H, W, C]` array, with `current_epoch` as the step. `<node>` is the log name from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-formatted_name" %}Nodes.formatted_name{% /link %}.
 
-**Parameters**
+**Args**
 
-- `tracker` (`LuxonisTrackerPL`): The tracker that receives the images.
-- `nodes` (`Nodes`): The node graph, used for the log names of the nodes.
-- `visualizations` (`dict[str, dict[str, Tensor]]`): The node identifier mapped to the visualizer identifier mapped to a batch of images of shape `[B, C, H, W]`. Must not be empty.
-- `n_logged_images` (`int`): The counter value each node starts at.
-- `max_log_images` (`int`): The counter value at which a node stops.
-- `mode` (`Literal['test', 'val']`): The evaluation stage.
-- `current_epoch` (`int`): The current epoch, used as the step.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `tracker` | `LuxonisTrackerPL` | The tracker that receives the images. | _required_ |
+| `nodes` | `Nodes` | The node graph, used for the log names of the nodes. | _required_ |
+| `visualizations` | `dict[str, dict[str, Tensor]]` | The node identifier mapped to the visualizer identifier mapped to a batch of images of shape `[B, C, H, W]`. Must not be empty. | _required_ |
+| `n_logged_images` | `int` | The counter value each node starts at. | _required_ |
+| `max_log_images` | `int` | The counter value at which a node stops. | _required_ |
+| `mode` | `Literal['test', 'val']` | The evaluation stage. | _required_ |
+| `current_epoch` | `int` | The current epoch, used as the step. | _required_ |
 
 **Returns**
 
-- `int`: The counter of the last node after this batch.
+| Type | Description |
+| --- | --- |
+| `int` | The counter of the last node after this batch. |
 
-### metric_artifact_image_name
+### {% badge kind="function" %}function{% /badge %} `metric_artifact_image_name` {% id="utils-Functions-metric_artifact_image_name" %}
 
 ```python
-def metric_artifact_image_name(mode: Literal['test', 'val'], formatted_node_name: str, metric_name: str, artifact_name: str) -> str:
+def metric_artifact_image_name(
+    mode: Literal['test', 'val'],
+    formatted_node_name: str,
+    metric_name: str,
+    artifact_name: str,
+) -> str
 ```
 
 Build the tracker image name of a metric artifact.
@@ -556,26 +722,30 @@ The name is `"<mode>/metrics/<node>/<metric>/<artifact>"`. The epoch is not part
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `mode` (`Literal['test', 'val']`): The evaluation stage.
-- `formatted_node_name` (`str`): The log name of the node, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-Methods-formatted_name" %}Nodes.formatted_name{% /link %}.
-- `metric_name` (`str`): The identifier of the metric.
-- `artifact_name` (`str`): The name of the artifact, as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-Methods-get_artifacts" %}BaseMetric.get_artifacts{% /link %} keys it.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `mode` | `Literal['test', 'val']` | The evaluation stage. | _required_ |
+| `formatted_node_name` | `str` | The log name of the node, see {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Classes-Nodes-formatted_name" %}Nodes.formatted_name{% /link %}. | _required_ |
+| `metric_name` | `str` | The identifier of the metric. | _required_ |
+| `artifact_name` | `str` | The name of the artifact, as {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-get_artifacts" %}BaseMetric.get_artifacts{% /link %} keys it. | _required_ |
 
 **Returns**
 
-- `str`: The image name.
+| Type | Description |
+| --- | --- |
+| `str` | The image name. |
 
-### mlflow_image_key
+### {% badge kind="function" %}function{% /badge %} `mlflow_image_key` {% id="utils-Functions-mlflow_image_key" %}
 
 ```python
-def mlflow_image_key(name: str, step: int) -> str:
+def mlflow_image_key(name: str, step: int) -> str
 ```
 
 Return the MLflow artifact path of a logged image.
 
-`LuxonisTracker.log_image` splits the caption off the name at the last `/` and puts the step between the two parts. This function builds the same path. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-Methods-get_mlflow_logging_keys" %}LuxonisLightningModule.get_mlflow_logging_keys{% /link %} uses it to list the expected artifacts of a run without a tracker.
+`LuxonisTracker.log_image` splits the caption off the name at the last `/` and puts the step between the two parts. This function builds the same path. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.luxonis_lightning" scroll-to="luxonis_lightning-Classes-LuxonisLightningModule-get_mlflow_logging_keys" %}LuxonisLightningModule.get_mlflow_logging_keys{% /link %} uses it to list the expected artifacts of a run without a tracker.
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -584,26 +754,36 @@ Return the MLflow artifact path of a logged image.
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `name` (`str`): The image name that `log_image` receives. It must hold at least one `/`.
-- `step` (`int`): The step of the image. The Lightning module passes the epoch.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `name` | `str` | The image name that `log_image` receives. It must hold at least one `/`. | _required_ |
+| `step` | `int` | The step of the image. The Lightning module passes the epoch. | _required_ |
 
 **Returns**
 
-- `str`: `"<base path>/<step>/<caption>.png"`.
+| Type | Description |
+| --- | --- |
+| `str` | `"<base path>/<step>/<caption>.png"`. |
 
 **Raises**
 
-- `ValueError`: When `name` holds no `/`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `name` holds no `/`. |
 
-### postprocess_metrics
+### {% badge kind="function" %}function{% /badge %} `postprocess_metrics` {% id="utils-Functions-postprocess_metrics" %}
 
 ```python
-def postprocess_metrics(name: str, values: Any, log_sub_metrics: bool = True) -> dict[str, Tensor]:
+def postprocess_metrics(
+    name: str,
+    values: Any,
+    log_sub_metrics: bool = True,
+) -> dict[str, Tensor]
 ```
 
-Flatten the result of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-Methods-compute" %}BaseMetric.compute{% /link %} into named values.
+Flatten the result of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.metrics.base_metric" scroll-to="base_metric-Classes-BaseMetric-compute" %}BaseMetric.compute{% /link %} into named values.
 
 {% alert status="info" title="Example" %}
 ```pycon
@@ -627,24 +807,43 @@ Flatten the result of {% link href="article://software-v3.ai-inference.model-sou
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `name` (`str`): The identifier of the metric.
-- `values` (`Any`): The computed result. A tensor is the main value. A tuple holds the main value and the sub-metrics. A dictionary holds only sub-metrics.
-- `log_sub_metrics` (`bool`): Keep the sub-metrics. When `False`, only the main value remains, and a dictionary result gives an empty dictionary.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `name` | `str` | The identifier of the metric. | _required_ |
+| `values` | `Any` | The computed result. A tensor is the main value. A tuple holds the main value and the sub-metrics. A dictionary holds only sub-metrics. | _required_ |
+| `log_sub_metrics` | `bool` | Keep the sub-metrics. When `False`, only the main value remains, and a dictionary result gives an empty dictionary. | `True` |
 
 **Returns**
 
-- `dict[str, Tensor]`: `name` mapped to the main value, plus each sub-metric under its own key. A dictionary result gives only the sub-metrics.
+| Type | Description |
+| --- | --- |
+| `dict[str, Tensor]` | `name` mapped to the main value, plus each sub-metric under its own key. A dictionary result gives only the sub-metrics. |
 
 **Raises**
 
-- `ValueError`: When `values` has none of the three forms.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `values` has none of the three forms. |
 
-## Attributes
+## Module Attributes {% id="utils-Module-Attributes" %}
 
-### A
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Module-Attributes-A" %}`A`{% /link %} |  |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.lightning.utils" scroll-to="utils-Module-Attributes-T" %}`T`{% /link %} |  |
+
+### {% badge kind="data" %}type variable{% /badge %} `A` {% id="utils-Module-Attributes-A" %}
+
+```python
+A = TypeVar('A', BaseLoss, BaseMetric, BaseVisualizer)
+```
 
 
 
-### T
+### {% badge kind="data" %}type variable{% /badge %} `T` {% id="utils-Module-Attributes-T" %}
+
+```python
+T = TypeVar('T', bound=BaseAttachedModule)
+```

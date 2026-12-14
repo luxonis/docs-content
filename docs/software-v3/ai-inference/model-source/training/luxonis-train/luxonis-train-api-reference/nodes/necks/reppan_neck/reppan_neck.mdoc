@@ -10,9 +10,17 @@ Python API: `luxonis_train.nodes.necks.reppan_neck.reppan_neck`
 
 The RepPAN neck of YOLOv6, which merges the backbone features top down and then bottom up.
 
-## Classes
+## Classes {% id="reppan_neck-Classes" %}
 
-### RepPANNeck
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.reppan_neck" scroll-to="reppan_neck-Classes-RepPANNeck" %}`RepPANNeck`{% /link %} | RepPAN neck of YOLOv6 that fuses features across scales. |
+
+### {% badge kind="class" %}class{% /badge %} `RepPANNeck` {% id="reppan_neck-Classes-RepPANNeck" %}
+
+```python
+class RepPANNeck(BaseNode)
+```
 
 RepPAN neck of YOLOv6 that fuses features across scales.
 
@@ -90,12 +98,39 @@ A node entry in the `model.nodes` section of a config:
     - {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.keypoint_detection.v1.model" scroll-to="model-Classes-KeypointDetectionModel" %}KeypointDetectionModel{% /link %}
   - Pretrained weights: available for the `"n"`, `"s"`, and `"l"` variants through `weights: download`
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `down_blocks` |  |  |
+| `in_channels` | `list[int]` |  |
+| `in_height` | `list[int]` |  |
+| `in_width` | `list[int]` |  |
+| `up_blocks` |  |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.reppan_neck" scroll-to="reppan_neck-Classes-RepPANNeck-__init__" %}`__init__`{% /link %} | Build the fusion steps for `n_heads` scales. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.reppan_neck" scroll-to="reppan_neck-Classes-RepPANNeck-forward" %}`forward`{% /link %} | Fuse the last `n_heads` feature maps top down, then bottom up. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.reppan_neck" scroll-to="reppan_neck-Classes-RepPANNeck-get_variants" %}`get_variants`{% /link %} | Return the default variant `"n"` and the four size variants. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.reppan_neck" scroll-to="reppan_neck-Classes-RepPANNeck-get_weights_url" %}`get_weights_url`{% /link %} | Return the URL of the COCO checkpoint of the variant. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="reppan_neck-Classes-RepPANNeck-__init__" %}
 
 ```python
-def __init__(n_heads: Literal[2, 3, 4] = 3, channels_list: list[int] | None = None, n_repeats: list[int] | None = None, depth_multiplier: float = 0.33, width_multiplier: float = 0.25, block: Literal['RepBlock', 'CSPStackRepBlock'] = 'RepBlock', e: float | None = None, weights: str = 'yolo', **kwargs):
+def __init__(
+    n_heads: Literal[2, 3, 4] = 3,
+    channels_list: list[int] | None = None,
+    n_repeats: list[int] | None = None,
+    depth_multiplier: float = 0.33,
+    width_multiplier: float = 0.25,
+    block: Literal['RepBlock', 'CSPStackRepBlock'] = 'RepBlock',
+    e: float | None = None,
+    weights: str = 'yolo',
+    **kwargs,
+)
 ```
 
 Build the fusion steps for `n_heads` scales.
@@ -115,27 +150,31 @@ Two heads keep only top-down step 1 and bottom-up step 2. The outputs then have 
 
 Four heads add a third top-down step with `channels_list[1] // 2` output channels and `n_repeats[1]` blocks. They also add a first bottom-up step with `channels_list[1] // 2` channels after the downsampling, `channels_list[1]` output channels, and `n_repeats[2]` blocks. The outputs then have `channels_list[1] // 2`, `channels_list[1]`, `channels_list[3]`, and `channels_list[5]` channels.
 
-**Parameters**
+**Args**
 
-- `n_heads` (`Literal[2, 3, 4]`): Number of scales that the neck fuses and returns. It is usually equal to the `n_heads` of the head after the neck. Defaults to `3`.
-- `channels_list` (`list[int] | None`): Six channel counts for the steps, before `width_multiplier` scales them. Extra items have no effect. `None` or an empty list selects `[256, 128, 128, 256, 256, 512]`.
-- `n_repeats` (`list[int] | None`): Four numbers of RepVGG-style blocks for the steps, before `depth_multiplier` scales them. `None` or an empty list selects `[12, 12, 12, 12]`.
-- `depth_multiplier` (`float`): Factor for each `n_repeats` value above `1`. The neck rounds the result with the Python `round`, with a minimum of `1`. Values of `1` or less do not change. Defaults to `0.33`.
-- `width_multiplier` (`float`): Factor for each `channels_list` value. The neck rounds the result up to a multiple of `8`. Defaults to `0.25`.
-- `block` (`Literal['RepBlock', 'CSPStackRepBlock']`): Type of the steps. `"RepBlock"` builds {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.blocks" scroll-to="blocks-Classes-RepUpBlock" %}RepUpBlock{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.blocks" scroll-to="blocks-Classes-RepDownBlock" %}RepDownBlock{% /link %}. `"CSPStackRepBlock"` builds {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.blocks" scroll-to="blocks-Classes-CSPUpBlock" %}CSPUpBlock{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.blocks" scroll-to="blocks-Classes-CSPDownBlock" %}CSPDownBlock{% /link %}. The neck does not check the value, so any other string also builds the CSP steps. Defaults to `"RepBlock"`.
-- `e` (`float | None`): Fraction of the output channels in each path of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-CSPStackRepBlock" %}CSPStackRepBlock{% /link %}. The neck reads it only when `block` is `"CSPStackRepBlock"`. `None` or `0` selects `0.5`. Defaults to `None`.
-- `weights` (`str`): Source or initialization method of the weights, as in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. `"download"` loads the COCO checkpoint from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.reppan_neck" scroll-to="reppan_neck-Classes-RepPANNeck-Methods-get_weights_url" %}get_weights_url{% /link %}. Only the `"n"`, `"s"`, and `"l"` variants have a checkpoint. Defaults to `"yolo"`.
-- `**kwargs`: Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}, such as `input_shapes` and `original_in_shape`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `n_heads` | `Literal[2, 3, 4]` | Number of scales that the neck fuses and returns. It is usually equal to the `n_heads` of the head after the neck. Defaults to `3`. | `3` |
+| `channels_list` | `list[int] \| None` | Six channel counts for the steps, before `width_multiplier` scales them. Extra items have no effect. `None` or an empty list selects `[256, 128, 128, 256, 256, 512]`. | `None` |
+| `n_repeats` | `list[int] \| None` | Four numbers of RepVGG-style blocks for the steps, before `depth_multiplier` scales them. `None` or an empty list selects `[12, 12, 12, 12]`. | `None` |
+| `depth_multiplier` | `float` | Factor for each `n_repeats` value above `1`. The neck rounds the result with the Python `round`, with a minimum of `1`. Values of `1` or less do not change. Defaults to `0.33`. | `0.33` |
+| `width_multiplier` | `float` | Factor for each `channels_list` value. The neck rounds the result up to a multiple of `8`. Defaults to `0.25`. | `0.25` |
+| `block` | `Literal['RepBlock', 'CSPStackRepBlock']` | Type of the steps. `"RepBlock"` builds {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.blocks" scroll-to="blocks-Classes-RepUpBlock" %}RepUpBlock{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.blocks" scroll-to="blocks-Classes-RepDownBlock" %}RepDownBlock{% /link %}. `"CSPStackRepBlock"` builds {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.blocks" scroll-to="blocks-Classes-CSPUpBlock" %}CSPUpBlock{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.blocks" scroll-to="blocks-Classes-CSPDownBlock" %}CSPDownBlock{% /link %}. The neck does not check the value, so any other string also builds the CSP steps. Defaults to `"RepBlock"`. | `'RepBlock'` |
+| `e` | `float \| None` | Fraction of the output channels in each path of a {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-CSPStackRepBlock" %}CSPStackRepBlock{% /link %}. The neck reads it only when `block` is `"CSPStackRepBlock"`. `None` or `0` selects `0.5`. Defaults to `None`. | `None` |
+| `weights` | `str` | Source or initialization method of the weights, as in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. `"download"` loads the COCO checkpoint from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.reppan_neck.reppan_neck" scroll-to="reppan_neck-Classes-RepPANNeck-get_weights_url" %}get_weights_url{% /link %}. Only the `"n"`, `"s"`, and `"l"` variants have a checkpoint. Defaults to `"yolo"`. | `'yolo'` |
+| `**kwargs` |  | Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}, such as `input_shapes` and `original_in_shape`. |  |
 
 **Raises**
 
-- `ValueError`: When `attach_index` is `"all"` and an input map has the wrong size. Each of the last `n_heads - 1` maps must have half the height and the width of the map before it. Also when `n_heads` is not `2`, `3`, or `4`.
-- `RuntimeError`: When `kwargs` has no `original_in_shape`, or has neither `input_shapes` nor `in_sizes`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When `attach_index` is `"all"` and an input map has the wrong size. Each of the last `n_heads - 1` maps must have half the height and the width of the map before it. Also when `n_heads` is not `2`, `3`, or `4`. |
+| `RuntimeError` | When `kwargs` has no `original_in_shape`, or has neither `input_shapes` nor `in_sizes`. |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="reppan_neck-Classes-RepPANNeck-forward" %}
 
 ```python
-def forward(inputs: list[Tensor]) -> list[Tensor]:
+def forward(inputs: list[Tensor]) -> list[Tensor]
 ```
 
 Fuse the last `n_heads` feature maps top down, then bottom up.
@@ -165,18 +204,22 @@ With two heads, the neck ignores the first map:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `inputs` (`list[Tensor]`): Feature maps of shape `[B, C_i, H_i, W_i]`, finest first. The channels must match the input sizes that the constructor got. Each of the last `n_heads - 1` maps has half the height and the width of the map before it.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `inputs` | `list[Tensor]` | Feature maps of shape `[B, C_i, H_i, W_i]`, finest first. The channels must match the input sizes that the constructor got. Each of the last `n_heads - 1` maps has half the height and the width of the map before it. | _required_ |
 
 **Returns**
 
-- `list[Tensor]`: `n_heads` fused maps, finest first. Each map has the height and the width of the input at its scale. For three heads, the maps have `channels_list[1]`, `channels_list[3]`, and `channels_list[5]` channels, after `width_multiplier` scales them. The constructor docstring gives the channels for two and four heads.
+| Type | Description |
+| --- | --- |
+| `list[Tensor]` | `n_heads` fused maps, finest first. Each map has the height and the width of the input at its scale. For three heads, the maps have `channels_list[1]`, `channels_list[3]`, and `channels_list[5]` channels, after `width_multiplier` scales them. The constructor docstring gives the channels for two and four heads. |
 
-##### get_variants
+#### {% badge kind="function" %}static method{% /badge %} `get_variants` {% id="reppan_neck-Classes-RepPANNeck-get_variants" %}
 
 ```python
-def get_variants() -> tuple[str, dict[str, Kwargs]]:
+def get_variants() -> tuple[str, dict[str, Kwargs]]
 ```
 
 Return the default variant `"n"` and the four size variants.
@@ -198,57 +241,20 @@ True
 
 **Returns**
 
-- `tuple[str, dict[str, Kwargs]]`: The name `"n"`, and a dictionary that maps each variant name and alias to its constructor keyword arguments.
+| Type | Description |
+| --- | --- |
+| `tuple[str, dict[str, Kwargs]]` | The name `"n"`, and a dictionary that maps each variant name and alias to its constructor keyword arguments. |
 
-##### get_weights_url
+#### {% badge kind="function" %}method{% /badge %} `get_weights_url` {% id="reppan_neck-Classes-RepPANNeck-get_weights_url" %}
 
 ```python
-def get_weights_url(self) -> str:
+def get_weights_url() -> str
 ```
 
 Return the URL of the COCO checkpoint of the variant.
 
 **Raises**
 
-- `ValueError`: When no variant built the node, or for the `"m"` variant, which has no checkpoint.
-
-#### Attributes
-
-##### down_blocks
-
-
-
-##### in_channels
-
-The number of channels of the attached inputs.
-
-It is the third dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}, so a shape with or without the batch dimension gives the same value. A list of sizes gives a list of channel counts.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### in_height
-
-The height of the attached inputs.
-
-It is the second dimension from the end of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of heights.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### in_width
-
-The width of the attached inputs.
-
-It is the last dimension of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %}. A list of sizes gives a list of widths.
-
-**Raises**
-
-- `RuntimeError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-in_sizes" %}in_sizes{% /link %} cannot find the input sizes.
-- `ValueError`: When {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Attributes-attach_index" %}attach_index{% /link %} does not fit the sizes.
-
-##### up_blocks
+| Type | Description |
+| --- | --- |
+| `ValueError` | When no variant built the node, or for the `"m"` variant, which has no checkpoint. |

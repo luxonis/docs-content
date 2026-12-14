@@ -10,9 +10,17 @@ Python API: `luxonis_train.nodes.necks.svtr_neck.svtr_neck`
 
 The SVTR neck, which refines the feature map that the OCR head reads as a sequence.
 
-## Classes
+## Classes {% id="svtr_neck-Classes" %}
 
-### SVTRNeck
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.svtr_neck" scroll-to="svtr_neck-Classes-SVTRNeck" %}`SVTRNeck`{% /link %} | SVTR neck. |
+
+### {% badge kind="class" %}class{% /badge %} `SVTRNeck` {% id="svtr_neck-Classes-SVTRNeck" %}
+
+```python
+class SVTRNeck(BaseNode)
+```
 
 SVTR neck.
 
@@ -60,39 +68,77 @@ A node entry in the `model.nodes` section of a config:
   - Attach index: `-1`, the last output of the input node
   - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.ocr_recognition.v1.model" scroll-to="model-Classes-OCRRecognitionModel" %}OCRRecognitionModel{% /link %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `conv1` |  |  |
+| `conv1x1` |  |  |
+| `conv2` |  |  |
+| `conv3` |  |  |
+| `conv4` |  |  |
+| `in_channels` | `int` |  |
+| `norm` |  |  |
+| `svtr_block` |  |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.svtr_neck" scroll-to="svtr_neck-Classes-SVTRNeck-__init__" %}`__init__`{% /link %} | Build the convolutions and the SVTR blocks. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.svtr_neck" scroll-to="svtr_neck-Classes-SVTRNeck-forward" %}`forward`{% /link %} | Refine a feature map with the SVTR blocks. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.svtr_neck" scroll-to="svtr_neck-Classes-SVTRNeck-initialize_weights" %}`initialize_weights`{% /link %} | Initialize the linear and the layer norm layers. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="svtr_neck-Classes-SVTRNeck-__init__" %}
 
 ```python
-def __init__(dims: int = 64, depth: int = 2, mid_channels: int = 120, use_guide: bool = False, n_heads: int = 8, mlp_ratio: float = 2.0, drop_rate: float = 0.1, attn_drop_rate: float = 0.1, drop_path: float = 0.0, kernel_size: tuple[int, int] = (3, 3), qk_scale: float | None = None, mixer: Literal['global', 'local', 'conv'] = 'global', height: int | None = None, width: int | None = None, prenorm: bool = False, **kwargs):
+def __init__(
+    dims: int = 64,
+    depth: int = 2,
+    mid_channels: int = 120,
+    use_guide: bool = False,
+    n_heads: int = 8,
+    mlp_ratio: float = 2.0,
+    drop_rate: float = 0.1,
+    attn_drop_rate: float = 0.1,
+    drop_path: float = 0.0,
+    kernel_size: tuple[int, int] = (3, 3),
+    qk_scale: float | None = None,
+    mixer: Literal['global', 'local', 'conv'] = 'global',
+    height: int | None = None,
+    width: int | None = None,
+    prenorm: bool = False,
+    **kwargs,
+)
 ```
 
 Build the convolutions and the SVTR blocks.
 
-**Parameters**
+**Args**
 
-- `dims` (`int`): The number of output channels.
-- `depth` (`int`): The number of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock" %}SVTRBlock{% /link %} layers.
-- `mid_channels` (`int`): The number of channels of each token. It must be a multiple of `n_heads`.
-- `use_guide` (`bool`): Whether the neck reads a detached copy of the input. With `True`, no gradient flows from the neck back to the input node.
-- `n_heads` (`int`): The number of attention heads of each block, or the number of convolution groups of the `"conv"` mixer.
-- `mlp_ratio` (`float`): The number of hidden features of each MLP, as a multiple of `mid_channels`.
-- `drop_rate` (`float`): The dropout probability of the dropout layers of the MLPs, and after the attention outputs.
-- `attn_drop_rate` (`float`): The dropout probability of the attention weights.
-- `drop_path` (`float`): The probability that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %} drops a residual branch for a sample in training mode. `0.0` turns it off.
-- `kernel_size` (`tuple[int, int]`): The kernel of the two {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers with ⌊*C* ⁄ 8⌋ output channels. The padding is `kernel_size[0] // 2` on all sides. Use the same odd number twice. Other values change the size of the map, and the concatenation raises `RuntimeError`. The blocks do not use this value.
-- `qk_scale` (`float | None`): The scale of the attention queries. `None` or `0` gives 1 ⁄ √(*d*), where *d* is `mid_channels // n_heads`.
-- `mixer` (`Literal['global', 'local', 'conv']`): The token mixer of every block. `"global"` attends to all tokens. `"local"` attends to a `7x11` window of tokens. Its mask stays on the CPU, so it works only for an input on the CPU. `"conv"` uses a grouped `7x11` convolution.
-- `height` (`int | None`): The height of the input map. The `"local"` and `"conv"` mixers need it. Without it, the blocks raise `ValueError`.
-- `width` (`int | None`): The width of the input map. The `"local"` and `"conv"` mixers need it. Without it, the blocks raise `ValueError`.
-- `prenorm` (`bool`): The place of the norm layers in each block. `False` puts them before the branches. `True` puts them after the residual sums. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock" %}SVTRBlock{% /link %}.
-- `**kwargs`: Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold `input_shapes` or `in_sizes`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `dims` | `int` | The number of output channels. | `64` |
+| `depth` | `int` | The number of {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock" %}SVTRBlock{% /link %} layers. | `2` |
+| `mid_channels` | `int` | The number of channels of each token. It must be a multiple of `n_heads`. | `120` |
+| `use_guide` | `bool` | Whether the neck reads a detached copy of the input. With `True`, no gradient flows from the neck back to the input node. | `False` |
+| `n_heads` | `int` | The number of attention heads of each block, or the number of convolution groups of the `"conv"` mixer. | `8` |
+| `mlp_ratio` | `float` | The number of hidden features of each MLP, as a multiple of `mid_channels`. | `2.0` |
+| `drop_rate` | `float` | The dropout probability of the dropout layers of the MLPs, and after the attention outputs. | `0.1` |
+| `attn_drop_rate` | `float` | The dropout probability of the attention weights. | `0.1` |
+| `drop_path` | `float` | The probability that {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-DropPath" %}DropPath{% /link %} drops a residual branch for a sample in training mode. `0.0` turns it off. | `0.0` |
+| `kernel_size` | `tuple[int, int]` | The kernel of the two {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.blocks.blocks" scroll-to="blocks-Classes-ConvBlock" %}ConvBlock{% /link %} layers with ⌊*C* ⁄ 8⌋ output channels. The padding is `kernel_size[0] // 2` on all sides. Use the same odd number twice. Other values change the size of the map, and the concatenation raises `RuntimeError`. The blocks do not use this value. | `(3, 3)` |
+| `qk_scale` | `float \| None` | The scale of the attention queries. `None` or `0` gives 1 ⁄ √(*d*), where *d* is `mid_channels // n_heads`. | `None` |
+| `mixer` | `Literal['global', 'local', 'conv']` | The token mixer of every block. `"global"` attends to all tokens. `"local"` attends to a `7x11` window of tokens. Its mask stays on the CPU, so it works only for an input on the CPU. `"conv"` uses a grouped `7x11` convolution. | `'global'` |
+| `height` | `int \| None` | The height of the input map. The `"local"` and `"conv"` mixers need it. Without it, the blocks raise `ValueError`. | `None` |
+| `width` | `int \| None` | The width of the input map. The `"local"` and `"conv"` mixers need it. Without it, the blocks raise `ValueError`. | `None` |
+| `prenorm` | `bool` | The place of the norm layers in each block. `False` puts them before the branches. `True` puts them after the residual sums. See {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.necks.svtr_neck.blocks" scroll-to="blocks-Classes-SVTRBlock" %}SVTRBlock{% /link %}. | `False` |
+| `**kwargs` |  | Keyword arguments for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode" %}BaseNode{% /link %}. They must hold `input_shapes` or `in_sizes`. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="svtr_neck-Classes-SVTRNeck-forward" %}
 
 ```python
-def forward(x: Tensor) -> Tensor:
+def forward(x: Tensor) -> Tensor
 ```
 
 Refine a feature map with the SVTR blocks.
@@ -111,61 +157,35 @@ torch.Size([2, 32, 1, 16])
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `x` (`Tensor`): The feature map of shape `[B, in_channels, H, W]`. With the `"local"` or `"conv"` mixer, `H` and `W` must be `height` and `width`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `x` | `Tensor` | The feature map of shape `[B, in_channels, H, W]`. With the `"local"` or `"conv"` mixer, `H` and `W` must be `height` and `width`. | _required_ |
 
 **Returns**
 
-- `Tensor`: The refined map of shape `[B, dims, H, W]`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-run" %}BaseNode.run{% /link %} puts it under the `"features"` key.
+| Type | Description |
+| --- | --- |
+| `Tensor` | The refined map of shape `[B, dims, H, W]`. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-run" %}BaseNode.run{% /link %} puts it under the `"features"` key. |
 
-##### initialize_weights
+#### {% badge kind="function" %}method{% /badge %} `initialize_weights` {% id="svtr_neck-Classes-SVTRNeck-initialize_weights" %}
 
 ```python
-def initialize_weights(method: str | None = None):
+def initialize_weights(method: str | None = None)
 ```
 
 Initialize the linear and the layer norm layers.
 
-The node calls the method after construction, unless `weights` asks for a checkpoint. The method first calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-initialize_weights" %}BaseNode.initialize_weights{% /link %} with `method`. Then it changes these layers:
+The node calls the method after construction, unless `weights` asks for a checkpoint. The method first calls {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-initialize_weights" %}BaseNode.initialize_weights{% /link %} with `method`. Then it changes these layers:
 
 - Every `torch.nn.Linear` draws its weight from a normal distribution with the mean `0` and the standard deviation `0.02`, truncated to `[-2, 2]`. Its bias becomes `0`.
 - Every `torch.nn.LayerNorm` gets the weight `1` and the bias `0`.
 
 After the first step, the method does not change the convolutions and the batch norms.
 
-**Parameters**
+**Args**
 
-- `method` (`str | None`): The method for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-Methods-initialize_weights" %}BaseNode.initialize_weights{% /link %}. `"yolo"` changes the batch norms and makes every ReLU run in place, also the ReLU layers of the MLPs. Other values change nothing there.
-
-#### Attributes
-
-##### conv1
-
-
-
-##### conv1x1
-
-
-
-##### conv2
-
-
-
-##### conv3
-
-
-
-##### conv4
-
-
-
-##### in_channels
-
-
-
-##### norm
-
-
-
-##### svtr_block
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `method` | `str \| None` | The method for {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.base_node" scroll-to="base_node-Classes-BaseNode-initialize_weights" %}BaseNode.initialize_weights{% /link %}. `"yolo"` changes the batch norms and makes every ReLU run in place, also the ReLU layers of the MLPs. Other values change nothing there. | `None` |

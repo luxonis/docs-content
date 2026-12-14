@@ -34,7 +34,7 @@ auto align = pipeline.create<dai::node::ImageAlign>();
 
 ## How it works
 
-ImageAlign aligns `input` frame and aligns it to `inputAlignTo` frame. The `inputAlignTo` is only read once to extract the frame metadata, then the `input` frame is reprojected and aligned to it based on
+ImageAlign takes the `input` frame and aligns it to `inputAlignTo` frame. Only the frame metadata of `inputAlignTo` is used. The node waits for the first `inputAlignTo` frame and then uses the latest one, so `inputAlignTo` can have a lower frame rate than `input`. The `input` frame is reprojected and aligned to it based on
 the extrinsic calibration between the two sensors.
 
 ## Usage
@@ -45,7 +45,7 @@ the extrinsic calibration between the two sensors.
 ```python
 with dai.Pipeline() as pipeline:
     rgb_cam = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
-    video_stream = rgb_cam.requestOutput(size=(1280, 960))
+    video_stream = rgb_cam.requestOutput(size=(1280, 960), enableUndistortion=True)
 
     # Create left/right stereo cameras & StereoDepth node
     left = pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
@@ -57,15 +57,15 @@ with dai.Pipeline() as pipeline:
 
     # Now create ImageAlign node and align stereo depth to RGB stream
     img_align = pipeline.create(dai.node.ImageAlign)
-    stereo.depth.link(align.input)
-    video_stream.link(align.inputAlignTo)
+    stereo.depth.link(img_align.input)
+    video_stream.link(img_align.inputAlignTo)
 
     # If you want to have synchronized aligned depth and color stream, you'd want to use Sync node
     sync = pipeline.create(dai.node.Sync)
     img_align.outputAligned.link(sync.inputs['aligned_depth'])
     video_stream.link(sync.inputs["color"])
 
-    # Create an output queue, so you can get sycned frames to the host computer
+    # Create an output queue, so you can get synced frames to the host computer
     queue = sync.out.createOutputQueue()
 
     # ...
@@ -78,7 +78,7 @@ dai::Pipeline pipeline;
 
 // Create RGB Camera
 auto rgbCam = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_A);
-auto videoStream = rgbCam->requestOutput({1280, 960});
+auto videoStream = rgbCam->requestOutput({1280, 960}, std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
 
 // Create left and right stereo cameras
 auto left = pipeline.create<dai::node::Camera>()->build(dai::CameraBoardSocket::CAM_B);
@@ -91,12 +91,12 @@ right->requestOutput({640, 400})->link(stereo->right);
 // Create ImageAlign node
 auto imgAlign = pipeline.create<dai::node::ImageAlign>();
 stereo->depth.link(imgAlign->input);
-videoStream.link(imgAlign->inputAlignTo);
+videoStream->link(imgAlign->inputAlignTo);
 
 // Create Sync node
 auto sync = pipeline.create<dai::node::Sync>();
 imgAlign->outputAligned.link(sync->inputs["aligned_depth"]);
-videoStream.link(sync->inputs["color"]);
+videoStream->link(sync->inputs["color"]);
 
 // Create output queue
 auto queue = sync->out.createOutputQueue();

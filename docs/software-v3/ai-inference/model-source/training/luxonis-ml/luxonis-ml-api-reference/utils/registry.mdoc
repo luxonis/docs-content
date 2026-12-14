@@ -8,9 +8,20 @@ layout = "article"
 
 Python API: `luxonis_ml.utils.registry`
 
-## Classes
+Registry of named modules and a metaclass that registers subclasses.
 
-### AutoRegisterMeta
+## Classes {% id="registry-Classes" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-AutoRegisterMeta" %}`AutoRegisterMeta`{% /link %} | Metaclass for automatically registering modules. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry" %}`Registry`{% /link %} | A registry to store and retrieve modules. |
+
+### {% badge kind="class" %}class{% /badge %} `AutoRegisterMeta` {% id="registry-Classes-AutoRegisterMeta" %}
+
+```python
+class AutoRegisterMeta(ABCMeta)
+```
 
 Metaclass for automatically registering modules.
 
@@ -36,56 +47,132 @@ Can be set as a metaclass for abstract base classes. All subclasses of that clas
 ```
 {% /alert %}
 
-#### Attributes
+**Attributes**
 
-##### REGISTRY
+| Name | Type | Description |
+| --- | --- | --- |
+| `REGISTRY` | `Registry` | The internal registry defined on the base class. |
 
-The internal registry defined on the base class.
+### {% badge kind="class" %}class{% /badge %} `Registry` {% id="registry-Classes-Registry" %}
 
-### Registry
+```python
+class Registry(Generic)
+```
 
 A registry to store and retrieve modules.
 
 The registry stores a mapping from string keys to module classes. It provides an interface to register modules and later retrieve them by their string names.
 
-#### Methods
+**Properties**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-name" %}`name`{% /link %} | `str` | The name of the registry. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-__init__" %}`__init__`{% /link %} | Create a new empty registry. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-autoregister" %}`autoregister`{% /link %} | Register subclasses of a decorated base class. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-get" %}`get`{% /link %} | Retrieve the registry record for the key. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-register" %}`register`{% /link %} | Register a module. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-register_module" %}`register_module`{% /link %} | Register a module. Deprecated, use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-register" %}register{% /link %} instead. |
+
+#### {% badge kind="data" %}property{% /badge %} `name` {% id="registry-Classes-Registry-name" %}
 
 ```python
-def __init__(name: str):
+name: str
+```
+
+The name of the registry.
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="registry-Classes-Registry-__init__" %}
+
+```python
+def __init__(name: str)
 ```
 
 Create a new empty registry.
 
-**Parameters**
+**Args**
 
-- `name` (`str`): The name of the registry, used for error messages.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `name` | `str` | The name of the registry, used for error messages. | _required_ |
 
-##### get
+#### {% badge kind="function" %}method{% /badge %} `autoregister` {% id="registry-Classes-Registry-autoregister" %}
 
 ```python
-def get(key: str) -> T:
+def autoregister() -> Callable[[T], T]
+```
+
+Register subclasses of a decorated base class.
+
+Use this decorator when the base class already needs another metaclass.
+
+{% alert status="info" title="Example" %}
+```pycon
+>>> registry = Registry(name="modules")
+>>> @registry.autoregister()
+... class Base:
+...     pass
+>>> class Foo(Base):
+...     pass
+>>> class Bar(Base, register_name="Baz"):
+...     pass
+>>> registry.get("Foo").__name__
+'Foo'
+>>> registry.get("Baz").__name__
+'Bar'
+```
+{% /alert %}
+
+{% alert status="warning" title="Warning" %}
+Type checkers cannot see the dynamically added `register` and `register_name` class keywords.
+{% /alert %}
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `Callable[[T], T]` | Decorator that installs automatic subclass registration. |
+
+#### {% badge kind="function" %}method{% /badge %} `get` {% id="registry-Classes-Registry-get" %}
+
+```python
+def get(key: str) -> T
 ```
 
 Retrieve the registry record for the key.
 
-**Parameters**
+**Args**
 
-- `key` (`str`): The name of the registered item.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `key` | `str` | The name of the registered item. | _required_ |
 
 **Returns**
 
-- `T`: The registered item corresponding to the key.
+| Type | Description |
+| --- | --- |
+| `T` | The registered item corresponding to the key. |
 
 **Raises**
 
-- `KeyError`: If the key is not found in the registry.
+| Type | Description |
+| --- | --- |
+| `KeyError` | If the key is not found in the registry. |
 
-##### register
+#### {% badge kind="function" %}method{% /badge %} `register` {% id="registry-Classes-Registry-register" %}
 
 ```python
-def register(module: T | None = None, *, name: str | None = None, force: bool = False) -> Callable[[T], T] | None:
+def register(
+    module: T | None = None,
+    *,
+    name: str | None = None,
+    force: bool = False,
+) -> Callable[[T], T] | None
 ```
 
 Register a module.
@@ -108,52 +195,71 @@ Can be used as a decorator or as a normal method:
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `module` (`T | None`): The module class to be registered.
-- `name` (`str | None`): The name of the module. If `None`, then use class name.
-- `force` (`bool`): Whether to override an existing class with the same name.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `module` | `T \| None` | The module class to be registered. | `None` |
+| `name` | `str \| None` | The name of the module. If `None`, then use class name. | `None` |
+| `force` | `bool` | Whether to override an existing class with the same name. | `False` |
 
 **Returns**
 
-- `Callable[[T], T] | None`: `None` if used as a normal method, or a decorator function if used as a decorator.
+| Type | Description |
+| --- | --- |
+| `Callable[[T], T] \| None` | `None` if used as a normal method, or a decorator function if used as a decorator. |
 
 **Raises**
 
-- `KeyError`: If a module with the same name already exists and `force` is `False`.
+| Type | Description |
+| --- | --- |
+| `KeyError` | If a module with the same name already exists and `force` is `False`. |
 
-##### register_module
+#### {% badge kind="function" %}method{% /badge %} `register_module` {% id="registry-Classes-Registry-register_module" %}
 
 ```python
-def register_module(name: str | None = None, module: T | None = None, force: bool = False) -> T | Callable[[T], T]:
+def register_module(
+    name: str | None = None,
+    module: T | None = None,
+    *,
+    force: bool = False,
+) -> T | Callable[[T], T]
 ```
 
-Register a module. Deprecated, use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-Methods-register" %}register{% /link %} instead.
+Register a module. Deprecated, use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-register" %}register{% /link %} instead.
 
 {% alert status="warning" title="Deprecated" %}
-Deprecated since version 0.6.0:Use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-Methods-register" %}register{% /link %} instead.
+Deprecated since version 0.6.0:Use {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-register" %}register{% /link %} instead.
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `name` (`str | None`): Name of the module. If `None`, the class name is used.
-- `module` (`T | None`): Module class to be registered.
-- `force` (`bool`): Whether to override an existing class with the same name.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `name` | `str \| None` | Name of the module. If `None`, the class name is used. | `None` |
+| `module` | `T \| None` | Module class to be registered. | `None` |
+| `force` | `bool` | Whether to override an existing class with the same name. | `False` |
 
 **Returns**
 
-- `T | Callable[[T], T]`: Registered module or decorator returned by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-Methods-register" %}register{% /link %}.
+| Type | Description |
+| --- | --- |
+| `T \| Callable[[T], T]` | Registered module or decorator returned by {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Classes-Registry-register" %}register{% /link %}. |
 
 **Raises**
 
-- `KeyError`: If a module with the same name already exists and `force` is `False`.
+| Type | Description |
+| --- | --- |
+| `KeyError` | If a module with the same name already exists and `force` is `False`. |
 
-#### Attributes
+## Module Attributes {% id="registry-Module-Attributes" %}
 
-##### name
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.utils.registry" scroll-to="registry-Module-Attributes-T" %}`T`{% /link %} |  |
 
-The name of the registry.
+### {% badge kind="data" %}type variable{% /badge %} `T` {% id="registry-Module-Attributes-T" %}
 
-## Attributes
-
-### T
+```python
+T = TypeVar('T', bound=type)
+```
