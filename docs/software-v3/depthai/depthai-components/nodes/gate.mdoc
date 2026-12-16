@@ -29,7 +29,7 @@ auto gate = pipeline.create<dai::node::Gate>();
 ## Inputs and Outputs
 
 
-{% depthai-node   titles=["Gate"] inputs=[{ "title": "gateControl (GateControl)", "url":"article://software-v3.depthai.api.cpp" }, { "title": "input (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] outputs=[{ "title": "output (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
+{% depthai-node   titles=["Gate"] inputs=[{ "title": "inputControl (GateControl)", "url":"article://software-v3.depthai.api.cpp" }, { "title": "input (Any message type)", "url":"article://software-v3.depthai.depthai-components.messages" }] outputs=[{ "title": "output (Any message type)", "url":"article://software-v3.depthai.depthai-components.messages" }] /%}
 
 ## Usage
 
@@ -37,7 +37,7 @@ auto gate = pipeline.create<dai::node::Gate>();
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-with dai.Pipeline(device) as pipeline:
+with dai.Pipeline() as pipeline:
     camera = pipeline.create(dai.node.Camera).build()
     cameraOut = camera.requestOutput((640, 400), fps=30)
 
@@ -55,15 +55,23 @@ with dai.Pipeline(device) as pipeline:
 
     # Open gate every odd second and close every even second
     while pipeline.isRunning():
+        frame = cameraQueue.tryGet()
+        if frame is not None:
+            cv2.imshow("camera", frame.getCvFrame())
+
         currentTime = time.monotonic()
-        if (startTime-currentTime) % 2 == 0: 
+        if int(currentTime - startTime) % 2 != 0:
             if not gateOpen:
                 gateControlQueue.send(dai.GateControl.openGate())
-                openGate = True
+                gateOpen = True
         else: 
             if gateOpen:
                 gateControlQueue.send(dai.GateControl.closeGate())
                 gateOpen = False
+
+        if cv2.waitKey(1) == ord('q'):
+            pipeline.stop()
+            break
 ```
 {% /pp-content %}
 {% option title="C++" /%}
@@ -101,6 +109,9 @@ while(pipeline.isRunning()) {
 
 {% /pp-content %}
 {% /pick-panel %}
+
+To pass only a set number of messages, send `dai.GateControl.openGate(numMessages)`. The gate closes again after `numMessages` messages.
+To start the pipeline with a closed gate, set `gate.initialConfig.open = False` before `pipeline.start()`.
 
 ## Examples of functionality
 

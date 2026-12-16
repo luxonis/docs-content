@@ -32,266 +32,436 @@ client.instances.upload_file("network.onnx", instance.id)
 Most users do not need to create and upload instances manually. The functions in {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.convert" %}hubai_sdk.services.convert{% /link %} coordinate these steps for a complete hosted conversion.
 {% /alert %}
 
-## Functions
+## Functions {% id="instances-Functions" %}
 
-### create_instance
+| Name | Description |
+| --- | --- |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-create_instance" %}`create_instance`{% /link %} | Create a model artifact beneath a variant. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-create_instance_cli" %}`create_instance_cli`{% /link %} | Creates a new model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-delete_instance" %}`delete_instance`{% /link %} | Delete a model instance from HubAI. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-delete_instance_cli" %}`delete_instance_cli`{% /link %} | Deletes a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-download_instance" %}`download_instance`{% /link %} | Download every file attached to a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-download_instance_cli" %}`download_instance_cli`{% /link %} | Downloads files from a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-get_config" %}`get_config`{% /link %} | Return the NN Archive configuration of a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-get_config_cli" %}`get_config_cli`{% /link %} | Returns the configuration of a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-get_files" %}`get_files`{% /link %} | Return metadata for files attached to a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-get_files_cli" %}`get_files_cli`{% /link %} | Returns the files of a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-get_instance" %}`get_instance`{% /link %} | Get one model instance by UUID, slug, or resource path. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-get_instance_info_cli" %}`get_instance_info_cli`{% /link %} | Returns information about a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-list_instances" %}`list_instances`{% /link %} | List model instances visible to the authenticated team. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-list_instances_cli" %}`list_instances_cli`{% /link %} | List the model instances in the HubAI. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-upload_file" %}`upload_file`{% /link %} | Upload a file directly to storage for a model instance. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-upload_file_cli" %}`upload_file_cli`{% /link %} | Uploads a file to a model instance using async upload. |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Functions-upload_quantization_zip" %}`upload_quantization_zip`{% /link %} | Upload a custom calibration archive for an export job. |
+
+### {% badge kind="function" %}function{% /badge %} `create_instance` {% id="instances-Functions-create_instance" %}
 
 ```python
-def create_instance(name: str, *, variant_id: UUID | str, model_type: ModelType, parent_id: UUID | str | None = None, quantization_mode: QuantizationMode | None = None, quantization_data: QuantizationData | None = None, tags: list[str] | None = None, input_shape: list[int] | None = None, is_deployable: bool | None = None, yolo_version: YoloVersion | None = None) -> ModelInstanceResponse:
+def create_instance(
+    name: str,
+    *,
+    variant_id: UUID | str,
+    model_type: ModelType,
+    parent_id: UUID | str | None = None,
+    quantization_mode: QuantizationMode | None = None,
+    quantization_data: QuantizationData | None = None,
+    tags: list[str] | None = None,
+    input_shape: list[int] | None = None,
+    is_deployable: bool | None = None,
+    yolo_version: YoloVersion | None = None,
+) -> ModelInstanceResponse
 ```
 
 Create a model artifact beneath a variant.
 
-**Parameters**
+**Args**
 
-- `name` (`str`): Human-readable instance name.
-- `variant_id` (`UUID | str`): UUID of the model variant that owns this instance.
-- `model_type` (`ModelType`): Source or exported artifact type.
-- `parent_id` (`UUID | str | None`): Source instance UUID when this instance is an export.
-- `quantization_mode` (`QuantizationMode | None`): Quantization mode for the model. Must be one of `INT8_STANDARD`, `INT8_ACCURACY_FOCUSED`, `INT8_INT16_MIXED`, `INT8_INT16_MIXED_ACCURACY_FOCUSED`, or `FP16_STANDARD`. `INT8_STANDARD` is standard INT8 quantization with calibration for optimal performance and model size. `INT8_ACCURACY_FOCUSED` is INT8 quantization with calibration that may improve accuracy without reducing performance or increasing model size, depending on the model. `INT8_INT16_MIXED` uses 8-bit weights and 16-bit activations across all layers for improved numeric stability and accuracy at the cost of performance and model size. `INT8_INT16_MIXED_ACCURACY_FOCUSED` is a mixed INT8 and INT16 calibration-based mode that prioritizes accuracy over throughput. `FP16_STANDARD` is FP16 quantization without calibration for models that require higher accuracy and numeric stability at the cost of performance and model size.
-- `quantization_data` (`QuantizationData | None`): Quantization data for the model. This can be one of the predefined domains `DRIVING`, `FOOD`, `GENERAL`, `INDOORS`, `RANDOM`, `WAREHOUSE`, `CLIP`, `CUSTOM`, or `UNKNOWN`, or a dataset ID. For conversion helpers, pass the local `.zip` path itself instead of `CUSTOM`; the SDK normalizes that input before instance creation.
-- `tags` (`list[str] | None`): Tags for the model instance.
-- `input_shape` (`list[int] | None`): Input shape for the model instance.
-- `is_deployable` (`bool | None`): Whether the model instance is deployable.
-- `yolo_version` (`YoloVersion | None`): YOLO version for the model instance if it is a YOLO model.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `name` | `str` | Human-readable instance name. | _required_ |
+| `variant_id` | `UUID \| str` | UUID of the model variant that owns this instance. | _required_ |
+| `model_type` | `ModelType` | Source or exported artifact type. | _required_ |
+| `parent_id` | `UUID \| str \| None` | Source instance UUID when this instance is an export. | `None` |
+| `quantization_mode` | `QuantizationMode \| None` | Quantization mode for the model. Must be one of `INT8_STANDARD`, `INT8_ACCURACY_FOCUSED`, `INT8_INT16_MIXED`, `INT8_INT16_MIXED_ACCURACY_FOCUSED`, or `FP16_STANDARD`. `INT8_STANDARD` is standard INT8 quantization with calibration for optimal performance and model size. `INT8_ACCURACY_FOCUSED` is INT8 quantization with calibration that may improve accuracy without reducing performance or increasing model size, depending on the model. `INT8_INT16_MIXED` uses 8-bit weights and 16-bit activations across all layers for improved numeric stability and accuracy at the cost of performance and model size. `INT8_INT16_MIXED_ACCURACY_FOCUSED` is a mixed INT8 and INT16 calibration-based mode that prioritizes accuracy over throughput. `FP16_STANDARD` is FP16 quantization without calibration for models that require higher accuracy and numeric stability at the cost of performance and model size. | `None` |
+| `quantization_data` | `QuantizationData \| None` | Quantization data for the model. This can be one of the predefined domains `DRIVING`, `FOOD`, `GENERAL`, `INDOORS`, `RANDOM`, `WAREHOUSE`, `CLIP`, `CUSTOM`, or `UNKNOWN`, or a dataset ID. For conversion helpers, pass the local `.zip` path itself instead of `CUSTOM`; the SDK normalizes that input before instance creation. | `None` |
+| `tags` | `list[str] \| None` | Tags for the model instance. | `None` |
+| `input_shape` | `list[int] \| None` | Input shape for the model instance. | `None` |
+| `is_deployable` | `bool \| None` | Whether the model instance is deployable. | `None` |
+| `yolo_version` | `YoloVersion \| None` | YOLO version for the model instance if it is a YOLO model. | `None` |
 
 **Returns**
 
-- `ModelInstanceResponse`: The created model instance resource.
+| Type | Description |
+| --- | --- |
+| `ModelInstanceResponse` | The created model instance resource. |
 
-### create_instance_cli
+### {% badge kind="function" %}function{% /badge %} `create_instance_cli` {% id="instances-Functions-create_instance_cli" %}
 
 ```python
-def create_instance_cli(name: str, *, variant_id: UUID | str, model_type: ModelType, parent_id: UUID | str | None = None, quantization_mode: QuantizationMode | None = None, quantization_data: QuantizationData | None = None, tags: list[str] | None = None, input_shape: list[int] | None = None, is_deployable: bool | None = None, yolo_version: YoloVersion | None = None):
+def create_instance_cli(
+    name: str,
+    *,
+    variant_id: UUID | str,
+    model_type: ModelType,
+    parent_id: UUID | str | None = None,
+    quantization_mode: QuantizationMode | None = None,
+    quantization_data: QuantizationData | None = None,
+    tags: list[str] | None = None,
+    input_shape: list[int] | None = None,
+    is_deployable: bool | None = None,
+    yolo_version: YoloVersion | None = None,
+)
 ```
 
 Creates a new model instance.
 
-### delete_instance
+### {% badge kind="function" %}function{% /badge %} `delete_instance` {% id="instances-Functions-delete_instance" %}
 
 ```python
-def delete_instance(identifier: UUID | str):
+def delete_instance(identifier: UUID | str)
 ```
 
 Delete a model instance from HubAI.
 
-**Parameters**
+**Args**
 
-- `identifier` (`UUID | str`): The model instance ID, raw slug, or exact instance resource path.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `identifier` | `UUID \| str` | The model instance ID, raw slug, or exact instance resource path. | _required_ |
 
-### delete_instance_cli
+### {% badge kind="function" %}function{% /badge %} `delete_instance_cli` {% id="instances-Functions-delete_instance_cli" %}
 
 ```python
-def delete_instance_cli(identifier: UUID | str):
+def delete_instance_cli(identifier: UUID | str)
 ```
 
 Deletes a model instance.
 
-### download_instance
+### {% badge kind="function" %}function{% /badge %} `download_instance` {% id="instances-Functions-download_instance" %}
 
 ```python
-def download_instance(identifier: UUID | str, output_dir: str | None = None, force: bool = False, model_type: ModelType | None = None) -> Path:
+def download_instance(
+    identifier: UUID | str,
+    output_dir: str | None = None,
+    force: bool = False,
+    model_type: ModelType | None = None,
+) -> Path
 ```
 
 Download every file attached to a model instance.
 
-**Parameters**
+**Args**
 
-- `identifier` (`UUID | str`): When `model_type` is omitted, the ID, raw slug, or `<model>:<variant>:<instance-hash>` resource path, optionally prefixed with `<team>/`, of the instance to download. When `model_type` is provided, the model-version ID, raw model-version slug, or `<model>:<variant>[:<version>]` resource path, optionally prefixed with `<team>/`, whose instance should be downloaded.
-- `output_dir` (`str | None`): Directory path to save the downloaded files. If not specified, the downloader creates a directory named after the model instance slug under the current working directory.
-- `force` (`bool`): Whether to force download the files even if they already exist.
-- `model_type` (`ModelType | None`): Select an instance of this type from the identified variant. The match must be unique.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `identifier` | `UUID \| str` | When `model_type` is omitted, the ID, raw slug, or `<model>:<variant>:<instance-hash>` resource path, optionally prefixed with `<team>/`, of the instance to download. When `model_type` is provided, the model-version ID, raw model-version slug, or `<model>:<variant>[:<version>]` resource path, optionally prefixed with `<team>/`, whose instance should be downloaded. | _required_ |
+| `output_dir` | `str \| None` | Directory path to save the downloaded files. If not specified, the downloader creates a directory named after the model instance slug under the current working directory. | `None` |
+| `force` | `bool` | Whether to force download the files even if they already exist. | `False` |
+| `model_type` | `ModelType \| None` | Select an instance of this type from the identified variant. The match must be unique. | `None` |
 
 **Returns**
 
-- `Path`: Path to the downloaded file. When the instance has multiple files, this is the last file processed.
+| Type | Description |
+| --- | --- |
+| `Path` | Path to the downloaded file. When the instance has multiple files, this is the last file processed. |
 
 **Raises**
 
-- `ResourceNotFoundError`: If `identifier` cannot be resolved.
-- `InputError`: If `model_type` is provided and no instance, or more than one instance, matches it.
-- `HubApiError`: If the instance has no files or a download fails.
+| Type | Description |
+| --- | --- |
+| `ResourceNotFoundError` | If `identifier` cannot be resolved. |
+| `InputError` | If `model_type` is provided and no instance, or more than one instance, matches it. |
+| `HubApiError` | If the instance has no files or a download fails. |
 
-### download_instance_cli
+### {% badge kind="function" %}function{% /badge %} `download_instance_cli` {% id="instances-Functions-download_instance_cli" %}
 
 ```python
-def download_instance_cli(identifier: UUID | str, output_dir: str | None = None, force: bool = False, model_type: ModelType | None = None):
+def download_instance_cli(
+    identifier: UUID | str,
+    output_dir: str | None = None,
+    force: bool = False,
+    model_type: ModelType | None = None,
+)
 ```
 
 Downloads files from a model instance.
 
-### get_config
+### {% badge kind="function" %}function{% /badge %} `get_config` {% id="instances-Functions-get_config" %}
 
 ```python
-def get_config(identifier: UUID | str) -> ArchiveConfigurationResponse:
+def get_config(identifier: UUID | str) -> ArchiveConfigurationResponse
 ```
 
 Return the NN Archive configuration of a model instance.
 
-**Parameters**
+**Args**
 
-- `identifier` (`UUID | str`): The model instance ID, raw slug, or exact instance resource path.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `identifier` | `UUID \| str` | The model instance ID, raw slug, or exact instance resource path. | _required_ |
 
 **Returns**
 
-- `ArchiveConfigurationResponse`: The NN archive configuration for the model instance.
+| Type | Description |
+| --- | --- |
+| `ArchiveConfigurationResponse` | The NN archive configuration for the model instance. |
 
-### get_config_cli
+### {% badge kind="function" %}function{% /badge %} `get_config_cli` {% id="instances-Functions-get_config_cli" %}
 
 ```python
-def get_config_cli(identifier: UUID | str):
+def get_config_cli(identifier: UUID | str)
 ```
 
 Returns the configuration of a model instance.
 
-### get_files
+### {% badge kind="function" %}function{% /badge %} `get_files` {% id="instances-Functions-get_files" %}
 
 ```python
-def get_files(identifier: UUID | str) -> list[ModelInstanceFileResponse]:
+def get_files(identifier: UUID | str) -> list[ModelInstanceFileResponse]
 ```
 
 Return metadata for files attached to a model instance.
 
-**Parameters**
+**Args**
 
-- `identifier` (`UUID | str`): The model instance ID, raw slug, or exact instance resource path.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `identifier` | `UUID \| str` | The model instance ID, raw slug, or exact instance resource path. | _required_ |
 
 **Returns**
 
-- `list[ModelInstanceFileResponse]`: File metadata for the model instance.
+| Type | Description |
+| --- | --- |
+| `list[ModelInstanceFileResponse]` | File metadata for the model instance. |
 
-### get_files_cli
+### {% badge kind="function" %}function{% /badge %} `get_files_cli` {% id="instances-Functions-get_files_cli" %}
 
 ```python
-def get_files_cli(identifier: UUID | str):
+def get_files_cli(identifier: UUID | str)
 ```
 
 Returns the files of a model instance.
 
-### get_instance
+### {% badge kind="function" %}function{% /badge %} `get_instance` {% id="instances-Functions-get_instance" %}
 
 ```python
-def get_instance(identifier: UUID | str) -> ModelInstanceResponse:
+def get_instance(identifier: UUID | str) -> ModelInstanceResponse
 ```
 
 Get one model instance by UUID, slug, or resource path.
 
-**Parameters**
+**Args**
 
-- `identifier` (`UUID | str`): The model instance ID, raw slug, or `<model>:<variant>:<instance-hash>` resource path, optionally prefixed with `<team>/`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `identifier` | `UUID \| str` | The model instance ID, raw slug, or `<model>:<variant>:<instance-hash>` resource path, optionally prefixed with `<team>/`. | _required_ |
 
 **Returns**
 
-- `ModelInstanceResponse`: The resolved model instance resource.
+| Type | Description |
+| --- | --- |
+| `ModelInstanceResponse` | The resolved model instance resource. |
 
-### get_instance_info_cli
+### {% badge kind="function" %}function{% /badge %} `get_instance_info_cli` {% id="instances-Functions-get_instance_info_cli" %}
 
 ```python
-def get_instance_info_cli(identifier: UUID | str):
+def get_instance_info_cli(identifier: UUID | str)
 ```
 
 Returns information about a model instance.
 
-### list_instances
+### {% badge kind="function" %}function{% /badge %} `list_instances` {% id="instances-Functions-list_instances" %}
 
 ```python
-def list_instances(*, platforms: list[ModelType] | None = None, search: str | None = None, model_id: UUID | str | None = None, variant_id: UUID | str | None = None, model_type: ModelType | None = None, parent_id: UUID | str | None = None, model_class: ModelClass | None = None, name: str | None = None, hash: str | None = None, status: Status | None = None, is_public: bool | None = None, compression_level: Literal[0, 1, 2, 3, 4, 5] | None = None, optimization_level: Literal[-100, 0, 1, 2, 3, 4] | None = None, include_model_name: bool = False, limit: int = 50, sort: str = 'updated', order: Order = 'desc') -> list[ModelInstanceResponse]:
+def list_instances(
+    *,
+    platforms: list[ModelType] | None = None,
+    search: str | None = None,
+    model_id: UUID | str | None = None,
+    variant_id: UUID | str | None = None,
+    model_type: ModelType | None = None,
+    parent_id: UUID | str | None = None,
+    model_class: ModelClass | None = None,
+    name: str | None = None,
+    hash: str | None = None,
+    status: Status | None = None,
+    is_public: bool | None = None,
+    compression_level: Literal[0, 1, 2, 3, 4, 5] | None = None,
+    optimization_level: Literal[-100, 0, 1, 2, 3, 4] | None = None,
+    include_model_name: bool = False,
+    limit: int = 50,
+    sort: str = 'updated',
+    order: Order = 'desc',
+) -> list[ModelInstanceResponse]
 ```
 
 List model instances visible to the authenticated team.
 
-**Parameters**
+**Args**
 
-- `platforms` (`list[ModelType] | None`): Filter the listed model instances by platform.
-- `search` (`str | None`): Search the listed model instances by a free-text query.
-- `model_id` (`UUID | str | None`): Filter the listed model instances by model ID.
-- `variant_id` (`UUID | str | None`): Filter the listed model instances by variant ID.
-- `model_type` (`ModelType | None`): Filter the listed model instances by model type.
-- `parent_id` (`UUID | str | None`): Filter the listed model instances by parent ID.
-- `model_class` (`ModelClass | None`): Filter the listed model instances by model class.
-- `name` (`str | None`): Filter the listed model instances by name.
-- `hash` (`str | None`): Filter the listed model instances by hash.
-- `status` (`Status | None`): Filter the listed model instances by status.
-- `is_public` (`bool | None`): Filter the listed model instances by visibility.
-- `compression_level` (`Literal[0, 1, 2, 3, 4, 5] | None`): Filter the listed model instances by compression level. Only relevant for Hailo models.
-- `optimization_level` (`Literal[-100, 0, 1, 2, 3, 4] | None`): Filter the listed model instances by optimization level. Only relevant for Hailo models.
-- `include_model_name` (`bool`): If `True`, include the model name and model variant name in the response. Otherwise, {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.utils.sdk_models" scroll-to="sdk_models-Classes-ModelInstanceResponse-Attributes-model_name" %}ModelInstanceResponse.model_name{% /link %} and {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.utils.sdk_models" scroll-to="sdk_models-Classes-ModelInstanceResponse-Attributes-model_variant_name" %}ModelInstanceResponse.model_variant_name{% /link %} are `None`. Enabling this performs two additional API requests per result.
-- `limit` (`int`): Maximum number of model instances to return.
-- `sort` (`str`): Field to sort the model instances by. It should be a field name from {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.utils.sdk_models" scroll-to="sdk_models-Classes-ModelInstanceResponse" %}ModelInstanceResponse{% /link %}, such as `"name"`, `"id"`, or `"updated"`.
-- `order` (`Order`): Sort order. Must be `"asc"` or `"desc"`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `platforms` | `list[ModelType] \| None` | Filter the listed model instances by platform. | `None` |
+| `search` | `str \| None` | Search the listed model instances by a free-text query. | `None` |
+| `model_id` | `UUID \| str \| None` | Filter the listed model instances by model ID. | `None` |
+| `variant_id` | `UUID \| str \| None` | Filter the listed model instances by variant ID. | `None` |
+| `model_type` | `ModelType \| None` | Filter the listed model instances by model type. | `None` |
+| `parent_id` | `UUID \| str \| None` | Filter the listed model instances by parent ID. | `None` |
+| `model_class` | `ModelClass \| None` | Filter the listed model instances by model class. | `None` |
+| `name` | `str \| None` | Filter the listed model instances by name. | `None` |
+| `hash` | `str \| None` | Filter the listed model instances by hash. | `None` |
+| `status` | `Status \| None` | Filter the listed model instances by status. | `None` |
+| `is_public` | `bool \| None` | Filter the listed model instances by visibility. | `None` |
+| `compression_level` | `Literal[0, 1, 2, 3, 4, 5] \| None` | Filter the listed model instances by compression level. Only relevant for Hailo models. | `None` |
+| `optimization_level` | `Literal[-100, 0, 1, 2, 3, 4] \| None` | Filter the listed model instances by optimization level. Only relevant for Hailo models. | `None` |
+| `include_model_name` | `bool` | If `True`, include the model name and model variant name in the response. Otherwise, {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.utils.sdk_models" scroll-to="sdk_models-Classes-ModelInstanceResponse" %}ModelInstanceResponse.model_name{% /link %} and {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.utils.sdk_models" scroll-to="sdk_models-Classes-ModelInstanceResponse" %}ModelInstanceResponse.model_variant_name{% /link %} are `None`. Enabling this performs two additional API requests per result. | `False` |
+| `limit` | `int` | Maximum number of model instances to return. | `50` |
+| `sort` | `str` | Field to sort the model instances by. It should be a field name from {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.utils.sdk_models" scroll-to="sdk_models-Classes-ModelInstanceResponse" %}ModelInstanceResponse{% /link %}, such as `"name"`, `"id"`, or `"updated"`. | `'updated'` |
+| `order` | `Order` | Sort order. Must be `"asc"` or `"desc"`. | `'desc'` |
 
 **Returns**
 
-- `list[ModelInstanceResponse]`: A list of matching model instance resources.
+| Type | Description |
+| --- | --- |
+| `list[ModelInstanceResponse]` | A list of matching model instance resources. |
 
-### list_instances_cli
+### {% badge kind="function" %}function{% /badge %} `list_instances_cli` {% id="instances-Functions-list_instances_cli" %}
 
 ```python
-def list_instances_cli(*, platforms: list[ModelType] | None = None, search: str | None = None, model_id: UUID | str | None = None, variant_id: UUID | str | None = None, model_type: ModelType | None = None, parent_id: UUID | str | None = None, model_class: ModelClass | None = None, name: str | None = None, hash: str | None = None, status: Status | None = None, is_public: bool | None = None, compression_level: Literal[0, 1, 2, 3, 4, 5] | None = None, optimization_level: Literal[-100, 0, 1, 2, 3, 4] | None = None, include_model_name: bool = False, limit: int = 50, sort: str = 'updated', order: Order = 'desc', field: Annotated[list[str] | None, Parameter(name=['--field', '-f'])] = None):
+def list_instances_cli(
+    *,
+    platforms: list[ModelType] | None = None,
+    search: str | None = None,
+    model_id: UUID | str | None = None,
+    variant_id: UUID | str | None = None,
+    model_type: ModelType | None = None,
+    parent_id: UUID | str | None = None,
+    model_class: ModelClass | None = None,
+    name: str | None = None,
+    hash: str | None = None,
+    status: Status | None = None,
+    is_public: bool | None = None,
+    compression_level: Literal[0, 1, 2, 3, 4, 5] | None = None,
+    optimization_level: Literal[-100, 0, 1, 2, 3, 4] | None = None,
+    include_model_name: bool = False,
+    limit: int = 50,
+    sort: str = 'updated',
+    order: Order = 'desc',
+    field: Annotated[list[str] | None, Parameter(name=['--field', '-f'])] = None,
+)
 ```
 
 List the model instances in the HubAI.
 
-### upload_file
+### {% badge kind="function" %}function{% /badge %} `upload_file` {% id="instances-Functions-upload_file" %}
 
 ```python
-def upload_file(file_path: str, identifier: UUID | str):
+def upload_file(file_path: str, identifier: UUID | str)
 ```
 
 Upload a file directly to storage for a model instance.
 
 This function initiates an async upload by first obtaining a signed upload policy from the server, then uploading the file directly to cloud storage.
 
-**Parameters**
+**Args**
 
-- `file_path` (`str`): Path to the file to upload.
-- `identifier` (`UUID | str`): The model instance ID, raw slug, or exact instance resource path.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `file_path` | `str` | Path to the file to upload. | _required_ |
+| `identifier` | `UUID \| str` | The model instance ID, raw slug, or exact instance resource path. | _required_ |
 
 **Raises**
 
-- `FileNotFoundError`: If `file_path` does not exist.
-- `ResourceNotFoundError`: If `identifier` cannot be resolved.
-- `HubApiError`: If the signed upload or its asynchronous job fails.
+| Type | Description |
+| --- | --- |
+| `FileNotFoundError` | If `file_path` does not exist. |
+| `ResourceNotFoundError` | If `identifier` cannot be resolved. |
+| `HubApiError` | If the signed upload or its asynchronous job fails. |
 
-### upload_file_cli
+### {% badge kind="function" %}function{% /badge %} `upload_file_cli` {% id="instances-Functions-upload_file_cli" %}
 
 ```python
-def upload_file_cli(file_path: str, identifier: UUID | str):
+def upload_file_cli(file_path: str, identifier: UUID | str)
 ```
 
 Uploads a file to a model instance using async upload.
 
-### upload_quantization_zip
+### {% badge kind="function" %}function{% /badge %} `upload_quantization_zip` {% id="instances-Functions-upload_quantization_zip" %}
 
 ```python
-def upload_quantization_zip(file_path: str, job_id: UUID | str):
+def upload_quantization_zip(file_path: str, job_id: UUID | str)
 ```
 
 Upload a custom calibration archive for an export job.
 
-**Parameters**
+**Args**
 
-- `file_path` (`str`): Path to a local ZIP archive containing calibration inputs.
-- `job_id` (`UUID | str`): Export job UUID returned by HubAI.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `file_path` | `str` | Path to a local ZIP archive containing calibration inputs. | _required_ |
+| `job_id` | `UUID \| str` | Export job UUID returned by HubAI. | _required_ |
 
 **Raises**
 
-- `FileNotFoundError`: If `file_path` does not exist.
-- `InputError`: If the file does not have a `.zip` extension.
-- `HubApiError`: If HubAI cannot issue or complete the upload.
+| Type | Description |
+| --- | --- |
+| `FileNotFoundError` | If `file_path` does not exist. |
+| `InputError` | If the file does not have a `.zip` extension. |
+| `HubApiError` | If HubAI cannot issue or complete the upload. |
 
-## Attributes
+## Module Attributes {% id="instances-Module-Attributes" %}
 
-### app
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Module-Attributes-app" %}`app`{% /link %} |  |  |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Module-Attributes-INSTANCE_INFO_KEYS" %}`INSTANCE_INFO_KEYS`{% /link %} | `list[str]` |  |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Module-Attributes-INSTANCE_LIST_KEYS" %}`INSTANCE_LIST_KEYS`{% /link %} | `list[str]` |  |
+| {% link href="article://cloud.hubai.model-registry.hubai-sdk.hubai-sdk-api-reference.services.instances" scroll-to="instances-Module-Attributes-INSTANCE_LIST_KEYS_WITH_MODEL" %}`INSTANCE_LIST_KEYS_WITH_MODEL`{% /link %} | `list[str]` |  |
+
+### {% badge kind="data" %}variable{% /badge %} `app` {% id="instances-Module-Attributes-app" %}
+
+```python
+app = App(
+    name='instance',
+    help='Model instances Interactions',
+    group='Resource Management',
+)
+```
 
 
 
-### INSTANCE_INFO_KEYS
+### {% badge kind="data" %}constant{% /badge %} `INSTANCE_INFO_KEYS` {% id="instances-Module-Attributes-INSTANCE_INFO_KEYS" %}
+
+```python
+INSTANCE_INFO_KEYS: list[str] = ...
+```
 
 
 
-### INSTANCE_LIST_KEYS
+### {% badge kind="data" %}constant{% /badge %} `INSTANCE_LIST_KEYS` {% id="instances-Module-Attributes-INSTANCE_LIST_KEYS" %}
+
+```python
+INSTANCE_LIST_KEYS: list[str] = [
+    'slug',
+    'id',
+    'model_type',
+    'is_nn_archive',
+    'model_precision_type',
+]
+```
 
 
 
-### INSTANCE_LIST_KEYS_WITH_MODEL
+### {% badge kind="data" %}constant{% /badge %} `INSTANCE_LIST_KEYS_WITH_MODEL` {% id="instances-Module-Attributes-INSTANCE_LIST_KEYS_WITH_MODEL" %}
+
+```python
+INSTANCE_LIST_KEYS_WITH_MODEL: list[str] = [
+    'model_name',
+    'model_variant_name',
+    'slug',
+    'id',
+    'model_type',
+    'is_nn_archive',
+    'model_precision_type',
+]
+```

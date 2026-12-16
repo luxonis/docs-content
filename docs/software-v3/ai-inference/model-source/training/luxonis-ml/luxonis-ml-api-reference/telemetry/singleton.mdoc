@@ -8,28 +8,53 @@ layout = "article"
 
 Python API: `luxonis_ml.telemetry.singleton`
 
-## Classes
+Shared telemetry instances, one for each library and component.
 
-### TelemetryKey
+{% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.singleton" scroll-to="singleton-Functions-get_or_init" %}get_or_init{% /link %} creates an instance once and reuses it later. The optional exit handler shuts down every instance at exit.
 
+## Classes {% id="singleton-Classes" %}
 
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.singleton" scroll-to="singleton-Classes-TelemetryKey" %}`TelemetryKey`{% /link %} | Lookup key of one shared {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.client" scroll-to="client-Classes-Telemetry" %}Telemetry{% /link %} instance. |
 
-#### Attributes
-
-##### library_name
-
-
-
-##### source_component
-
-
-
-## Functions
-
-### get_or_init
+### {% badge kind="class" %}class{% /badge %} `TelemetryKey` {% id="singleton-Classes-TelemetryKey" %}
 
 ```python
-def get_or_init(library_name: str, *, source_component: str | None = None, library_version: str | None = None, config: TelemetryConfig | None = None, context_providers: list[ContextProvider] | None = None, system_context_providers: list[SystemContextProvider] | None = None, register_exit_handler: bool = True) -> Telemetry:
+class TelemetryKey
+```
+
+Lookup key of one shared {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.client" scroll-to="client-Classes-Telemetry" %}Telemetry{% /link %} instance.
+
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `library_name` | `str` | Name of the library that emits telemetry. |
+| `source_component` | `str` | Name of the emitting component. |
+
+## Functions {% id="singleton-Functions" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.singleton" scroll-to="singleton-Functions-get_or_init" %}`get_or_init`{% /link %} | Return an existing telemetry instance or initialize one. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.singleton" scroll-to="singleton-Functions-get_telemetry" %}`get_telemetry`{% /link %} | Return a telemetry instance by singleton identity. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.singleton" scroll-to="singleton-Functions-initialize_telemetry" %}`initialize_telemetry`{% /link %} | Initialize and return a telemetry instance for one emitter. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.telemetry.singleton" scroll-to="singleton-Functions-shutdown_on_exit" %}`shutdown_on_exit`{% /link %} | Register an exit handler to flush telemetry on shutdown. |
+
+### {% badge kind="function" %}function{% /badge %} `get_or_init` {% id="singleton-Functions-get_or_init" %}
+
+```python
+def get_or_init(
+    library_name: str,
+    *,
+    source_component: str | None = None,
+    library_version: str | None = None,
+    config: TelemetryConfig | None = None,
+    context_providers: list[ContextProvider] | None = None,
+    system_context_providers: list[SystemContextProvider] | None = None,
+    register_exit_handler: bool = True,
+) -> Telemetry
 ```
 
 Return an existing telemetry instance or initialize one.
@@ -43,63 +68,88 @@ A second call for the same key does not rebuild the instance, and it reconciles 
 This lets several integration points contribute telemetry context without a rebuild of the singleton.
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `library_name` (`str`): Name of the library emitting telemetry.
-- `source_component` (`str | None`): Optional emitter/component name for the singleton instance. If omitted, the library name is reused.
-- `library_version` (`str | None`): Version string for the library.
-- `config` (`TelemetryConfig | None`): Optional telemetry configuration.
-- `context_providers` (`list[ContextProvider] | None`): Callables that return extra context to attach to every event.
-- `system_context_providers` (`list[SystemContextProvider] | None`): Callables that return extra context to attach only when system metadata is requested.
-- `register_exit_handler` (`bool`): Whether to flush telemetry on process exit.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `library_name` | `str` | Name of the library emitting telemetry. | _required_ |
+| `source_component` | `str \| None` | Optional emitter/component name for the singleton instance. If omitted, the library name is reused. | `None` |
+| `library_version` | `str \| None` | Version string for the library. | `None` |
+| `config` | `TelemetryConfig \| None` | Optional telemetry configuration. | `None` |
+| `context_providers` | `list[ContextProvider] \| None` | Callables that return extra context to attach to every event. | `None` |
+| `system_context_providers` | `list[SystemContextProvider] \| None` | Callables that return extra context to attach only when system metadata is requested. | `None` |
+| `register_exit_handler` | `bool` | Whether to flush telemetry on process exit. | `True` |
 
 **Returns**
 
-- `Telemetry`: The existing or newly initialized telemetry instance for the `(library_name, source_component)` key.
+| Type | Description |
+| --- | --- |
+| `Telemetry` | The existing or newly initialized telemetry instance for the `(library_name, source_component)` key. |
 
-### get_telemetry
+### {% badge kind="function" %}function{% /badge %} `get_telemetry` {% id="singleton-Functions-get_telemetry" %}
 
 ```python
-def get_telemetry(library_name: str | None = None, *, source_component: str | None = None) -> Telemetry | None:
+def get_telemetry(
+    library_name: str | None = None,
+    *,
+    source_component: str | None = None,
+) -> Telemetry | None
 ```
 
 Return a telemetry instance by singleton identity.
 
-**Parameters**
+**Args**
 
-- `library_name` (`str | None`): Optional library/product name to filter by.
-- `source_component` (`str | None`): Optional emitter/component name to filter by.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `library_name` | `str \| None` | Optional library/product name to filter by. | `None` |
+| `source_component` | `str \| None` | Optional emitter/component name to filter by. | `None` |
 
 **Returns**
 
-- `Telemetry | None`: The matching telemetry instance when the lookup resolves to one instance. Ambiguous lookups return `None`.
+| Type | Description |
+| --- | --- |
+| `Telemetry \| None` | The matching telemetry instance when the lookup resolves to one instance. Ambiguous lookups return `None`. |
 
-### initialize_telemetry
+### {% badge kind="function" %}function{% /badge %} `initialize_telemetry` {% id="singleton-Functions-initialize_telemetry" %}
 
 ```python
-def initialize_telemetry(*, library_name: str, source_component: str | None = None, library_version: str | None = None, config: TelemetryConfig | None = None, context_providers: list[ContextProvider] | None = None, system_context_providers: list[SystemContextProvider] | None = None, register_exit_handler: bool = True) -> Telemetry:
+def initialize_telemetry(
+    *,
+    library_name: str,
+    source_component: str | None = None,
+    library_version: str | None = None,
+    config: TelemetryConfig | None = None,
+    context_providers: list[ContextProvider] | None = None,
+    system_context_providers: list[SystemContextProvider] | None = None,
+    register_exit_handler: bool = True,
+) -> Telemetry
 ```
 
 Initialize and return a telemetry instance for one emitter.
 
-**Parameters**
+**Args**
 
-- `library_name` (`str`): Name of the library emitting telemetry.
-- `source_component` (`str | None`): Optional emitter/component name. If omitted, the library name is reused.
-- `library_version` (`str | None`): Optional version string for the library.
-- `config` (`TelemetryConfig | None`): Optional telemetry configuration.
-- `context_providers` (`list[ContextProvider] | None`): Optional list of context provider callables.
-- `system_context_providers` (`list[SystemContextProvider] | None`): Optional list of system context provider callables.
-- `register_exit_handler` (`bool`): Whether to flush telemetry on process exit.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `library_name` | `str` | Name of the library emitting telemetry. | _required_ |
+| `source_component` | `str \| None` | Optional emitter/component name. If omitted, the library name is reused. | `None` |
+| `library_version` | `str \| None` | Optional version string for the library. | `None` |
+| `config` | `TelemetryConfig \| None` | Optional telemetry configuration. | `None` |
+| `context_providers` | `list[ContextProvider] \| None` | Optional list of context provider callables. | `None` |
+| `system_context_providers` | `list[SystemContextProvider] \| None` | Optional list of system context provider callables. | `None` |
+| `register_exit_handler` | `bool` | Whether to flush telemetry on process exit. | `True` |
 
 **Returns**
 
-- `Telemetry`: The initialized telemetry instance for the exact `(library_name, source_component)` key.
+| Type | Description |
+| --- | --- |
+| `Telemetry` | The initialized telemetry instance for the exact `(library_name, source_component)` key. |
 
-### shutdown_on_exit
+### {% badge kind="function" %}function{% /badge %} `shutdown_on_exit` {% id="singleton-Functions-shutdown_on_exit" %}
 
 ```python
-def shutdown_on_exit():
+def shutdown_on_exit()
 ```
 
 Register an exit handler to flush telemetry on shutdown.

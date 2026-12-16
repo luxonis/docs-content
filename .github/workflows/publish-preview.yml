@@ -36,29 +36,23 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Compute changed translation inputs
-        run: |
-          BASE_SHA="${{ github.event.pull_request.base.sha }}"
-          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
-          CHANGED_DOCS=$(git diff "$BASE_SHA" "$HEAD_SHA" --name-only | grep '^docs/.*\.mdoc$' | sed 's|^docs/||' | tr '\n' ',' | sed 's|,$||' || true)
-          CHANGED_PARTIALS=$(git diff "$BASE_SHA" "$HEAD_SHA" --name-only | grep '^partials/.*\.mdoc$' | sed 's|^partials/||' | tr '\n' ',' | sed 's|,$||' || true)
-          echo "TRANSLATE_PATHS=${CHANGED_DOCS}" >> "$GITHUB_ENV"
-          echo "TRANSLATE_PARTIAL_PATHS=${CHANGED_PARTIALS}" >> "$GITHUB_ENV"
       - name: Compute short preview id
         run: |
           SHORT_SHA=$(echo "${{ github.event.pull_request.head.sha }}" | cut -c1-8)
           PREVIEW_ID="content-pr-${{ github.event.pull_request.number }}-${SHORT_SHA}-${{ github.run_id }}-${{ github.run_attempt }}"
           echo "PREVIEW_ID=${PREVIEW_ID}" >> "$GITHUB_ENV"
           echo "DOCS_R2_PREFIX=previews/${PREVIEW_ID}" >> "$GITHUB_ENV"
-      - name: Generate complete zh translation tree
+      # Previews never call the translation API: zh pages come from the production
+      # cache, and pages changed in the PR stay English until the merge to main translates them.
+      - name: Restore zh translation tree from cache
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ASSETS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || secrets.R2_ASSETS_ACCESS_KEY_ID }}
           R2_ASSETS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || secrets.R2_ASSETS_SECRET_ACCESS_KEY }}
           TRANSLATION_R2_BUCKET: docs-translations
-          TRANSLATION_R2_PREFIX: preview
-          TRANSLATION_R2_FALLBACK_PREFIXES: v1
+          TRANSLATION_R2_PREFIX: v1
+          TRANSLATION_R2_FALLBACK_PREFIXES: preview
+          TRANSLATION_CACHE_ONLY: 'true'
           FULL_REGENERATION: 'true'
         run: npm run translate:zh
       - name: Read latest production runtime

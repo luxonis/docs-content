@@ -10,9 +10,17 @@ Python API: `luxonis_train.assigners.tal_assigner`
 
 The task-aligned assigner, which selects the positive anchors by the predicted class score and the IoU of the predicted box together.
 
-## Classes
+## Classes {% id="tal_assigner-Classes" %}
 
-### TaskAlignedAssigner
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner" %}`TaskAlignedAssigner`{% /link %} | Task-aligned assigner (TAL) from TOOD. |
+
+### {% badge kind="class" %}class{% /badge %} `TaskAlignedAssigner` {% id="tal_assigner-Classes-TaskAlignedAssigner" %}
+
+```python
+class TaskAlignedAssigner(nn.Module)
+```
 
 Task-aligned assigner (TAL) from TOOD.
 
@@ -40,30 +48,56 @@ Both maxima are over the positive anchors of the box.
 - The implementation adapts the code of [PPYOLOE_pytorch](https://github.com/Nioolek/PPYOLOE_pytorch/blob/master/ppyoloe/assigner/tal_assigner.py), which has the [Apache License, Version 2.0](https://github.com/Nioolek/PPYOLOE_pytorch/tree/master?tab=Apache-2.0-1-ov-file#readme).
 {% /alert %}
 
-#### Methods
+**Methods**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner-__init__" %}`__init__`{% /link %} | Initialize the task-aligned assigner. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.assigners.tal_assigner" scroll-to="tal_assigner-Classes-TaskAlignedAssigner-forward" %}`forward`{% /link %} | Assign each anchor to a ground truth box or to the background. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="tal_assigner-Classes-TaskAlignedAssigner-__init__" %}
 
 ```python
-def __init__(n_classes: int, topk: int = 13, alpha: float = 1.0, beta: float = 6.0, eps: float = 1e-09, strides: Sequence[int] | Tensor | None = None, skip_stal: bool = False):
+def __init__(
+    n_classes: int,
+    topk: int = 13,
+    alpha: float = 1.0,
+    beta: float = 6.0,
+    eps: float = 1e-09,
+    strides: Sequence[int] | Tensor | None = None,
+    skip_stal: bool = False,
+)
 ```
 
 Initialize the task-aligned assigner.
 
-**Parameters**
+**Args**
 
-- `n_classes` (`int`): Number of classes in the dataset. The label `n_classes` marks a background anchor in the output.
-- `topk` (`int`): Number of anchors with the highest alignment metric that the assigner selects for each ground truth box. It must not be larger than the number of anchors.
-- `alpha` (`float`): The exponent *α* of the class score in the alignment metric.
-- `beta` (`float`): The exponent *β* of the overlap *u* in the alignment metric.
-- `eps` (`float`): A small value that prevents a division by zero in the score normalization and in the object keypoint similarity.
-- `strides` (`Sequence[int] | Tensor | None`): The strides of the detection head in pixels, for example `[8, 16, 32]`. The assigner sorts them and removes duplicates. STAL needs the strides, so `None` or an empty value turns STAL off.
-- `skip_stal` (`bool`): `True` turns STAL off. When `skip_stal` is `False` and `strides` is `None` or empty, the assigner logs a warning and turns STAL off.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `n_classes` | `int` | Number of classes in the dataset. The label `n_classes` marks a background anchor in the output. | _required_ |
+| `topk` | `int` | Number of anchors with the highest alignment metric that the assigner selects for each ground truth box. It must not be larger than the number of anchors. | `13` |
+| `alpha` | `float` | The exponent *α* of the class score in the alignment metric. | `1.0` |
+| `beta` | `float` | The exponent *β* of the overlap *u* in the alignment metric. | `6.0` |
+| `eps` | `float` | A small value that prevents a division by zero in the score normalization and in the object keypoint similarity. | `1e-09` |
+| `strides` | `Sequence[int] \| Tensor \| None` | The strides of the detection head in pixels, for example `[8, 16, 32]`. The assigner sorts them and removes duplicates. STAL needs the strides, so `None` or an empty value turns STAL off. | `None` |
+| `skip_stal` | `bool` | `True` turns STAL off. When `skip_stal` is `False` and `strides` is `None` or empty, the assigner logs a warning and turns STAL off. | `False` |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="tal_assigner-Classes-TaskAlignedAssigner-forward" %}
 
 ```python
-def forward(pred_scores: Tensor, pred_bboxes: Tensor, anchor_points: Tensor, gt_labels: Tensor, gt_bboxes: Tensor, mask_gt: Tensor, pred_kpts: Tensor | None = None, gt_kpts: Tensor | None = None, sigmas: Tensor | None = None, area_factor: float | None = None) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
+def forward(
+    pred_scores: Tensor,
+    pred_bboxes: Tensor,
+    anchor_points: Tensor,
+    gt_labels: Tensor,
+    gt_bboxes: Tensor,
+    mask_gt: Tensor,
+    pred_kpts: Tensor | None = None,
+    gt_kpts: Tensor | None = None,
+    sigmas: Tensor | None = None,
+    area_factor: float | None = None,
+) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]
 ```
 
 Assign each anchor to a ground truth box or to the background.
@@ -109,18 +143,20 @@ The box holds the centers of the first two anchors. Both predicted boxes have an
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `pred_scores` (`Tensor`): Predicted class probabilities in `[0, 1]` with shape `[bs, n_anchors, n_classes]`. The losses give the sigmoid of the class logits.
-- `pred_bboxes` (`Tensor`): Predicted boxes with shape `[bs, n_anchors, 4]`.
-- `anchor_points` (`Tensor`): Anchor centers `(x, y)` with shape `[n_anchors, 2]`.
-- `gt_labels` (`Tensor`): Class index of each ground truth box with shape `[bs, n_max_boxes, 1]`.
-- `gt_bboxes` (`Tensor`): Ground truth boxes with shape `[bs, n_max_boxes, 4]`.
-- `mask_gt` (`Tensor`): `1` for a real box and `0` for a padded slot, with shape `[bs, n_max_boxes, 1]`.
-- `pred_kpts` (`Tensor | None`): Predicted keypoints with shape `[bs, n_anchors, n_kpts, 3]`. The assigner reads only `x` and `y`.
-- `gt_kpts` (`Tensor | None`): Ground truth keypoints as `(x, y, visibility)` with shape `[bs, n_max_boxes, n_kpts, 3]`.
-- `sigmas` (`Tensor | None`): One sigma per keypoint with shape `[n_kpts]`.
-- `area_factor` (`float | None`): The factor that scales the area of a ground truth box to the pose area.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `pred_scores` | `Tensor` | Predicted class probabilities in `[0, 1]` with shape `[bs, n_anchors, n_classes]`. The losses give the sigmoid of the class logits. | _required_ |
+| `pred_bboxes` | `Tensor` | Predicted boxes with shape `[bs, n_anchors, 4]`. | _required_ |
+| `anchor_points` | `Tensor` | Anchor centers `(x, y)` with shape `[n_anchors, 2]`. | _required_ |
+| `gt_labels` | `Tensor` | Class index of each ground truth box with shape `[bs, n_max_boxes, 1]`. | _required_ |
+| `gt_bboxes` | `Tensor` | Ground truth boxes with shape `[bs, n_max_boxes, 4]`. | _required_ |
+| `mask_gt` | `Tensor` | `1` for a real box and `0` for a padded slot, with shape `[bs, n_max_boxes, 1]`. | _required_ |
+| `pred_kpts` | `Tensor \| None` | Predicted keypoints with shape `[bs, n_anchors, n_kpts, 3]`. The assigner reads only `x` and `y`. | `None` |
+| `gt_kpts` | `Tensor \| None` | Ground truth keypoints as `(x, y, visibility)` with shape `[bs, n_max_boxes, n_kpts, 3]`. | `None` |
+| `sigmas` | `Tensor \| None` | One sigma per keypoint with shape `[n_kpts]`. | `None` |
+| `area_factor` | `float \| None` | The factor that scales the area of a ground truth box to the pose area. | `None` |
 
 **Returns**
 
@@ -135,4 +171,6 @@ The box holds the centers of the first two anchors. Both predicted boxes have an
 
 **Raises**
 
-- `ValueError`: When some, but not all, of `pred_kpts`, `gt_kpts`, `sigmas`, and `area_factor` are `None`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | When some, but not all, of `pred_kpts`, `gt_kpts`, `sigmas`, and `area_factor` are `None`. |

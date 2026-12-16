@@ -1,0 +1,384 @@
+---
+title = 'Keypoints'
+description = "Keypoints mark points of a detected object, such as the joints of a person. They move with their detection to other images and cameras, and they can get a 3D position from depth."
+---
+
+# Keypoints
+
+On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, a network found a person in its 512 × 512 input, and DepthAI moved the bounding box to the 1920 × 1080 preview. A pose network also finds points on the person, such as the head, the shoulders and the hands. These points are **keypoints**.
+
+A keypoint is a **point that belongs to a detection**. It is in the same image as the bounding box of its detection, and it moves with the box to other images:
+
+{% img src="software/depthai/keypoints/keypoints-transform-to.webp" alt="The seven keypoints and eight edges of the person in the 512 × 512 NN input, and the same skeleton in the 1920 × 1080 preview after transformTo()" /%}
+
+With keypoints you can:
+
+- **Draw a skeleton** on any image of the camera, for example on the preview.
+- **Measure each keypoint in 3D** with the {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} node, for example the left hand at (−250, 150, 1800) mm.
+- **Move keypoints to another camera** at their own depth, for example from the color camera to a mono camera.
+
+The examples use the person from the ImgTransformations page, with seven keypoints: the head, the left and right shoulder, the left and right hand, and the left and right hip (left and right as seen in the image).
+
+## What a keypoint stores
+
+{% table %}
+- Data
+- Read with
+- Meaning
+---
+- Position
+- `imageCoordinates`
+- A `Point3f` in the image of the detection. x and y are normalized for keypoints from a network. z is 0 for 2D keypoints. Beta parsers with 3D keypoints fill z, but clip it to 0–1 like x and y, so it is not a distance.
+---
+- Confidence
+- `confidence`
+- 0 to 1. −1 means not set.
+---
+- Name
+- `label`, `labelName`
+- Which keypoint it is, for example `"head"`. The {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %} leaves `label` at 0. It sets `labelName` only when the NN Archive of the model lists the keypoint names. With the DetectionParser, the index in the list always identifies the keypoint, because the model sets the order. The beta parsers drop keypoints below the score threshold, so there the index can change. Identify those keypoints by `labelName`.
+---
+- 3D position
+- `spatialCoordinates`
+- Only in a `SpatialKeypoint`. X, Y and Z in the camera of the detection image, in millimeters by default. (0, 0, 0) when no valid depth was found.
+---
+- Edges
+- `getEdges()`
+- Pairs of keypoint indices to connect, for example [0, 1] from the head to the left shoulder. The detection stores them, not the keypoint.
+{% /table %}
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+for detection in detections.detections:
+    keypoints = detection.getKeypoints()  # dai.Keypoint objects, in the order of the model
+    edges = detection.getEdges()          # [[0, 1], [0, 2], ...]
+    points = detection.getKeypoints2f()   # x and y as dai.Point2f
+    for keypoint in keypoints:
+        position = keypoint.imageCoordinates
+        print(keypoint.labelName, position.x, position.y, keypoint.confidence)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+for(const auto& detection : detections->detections) {
+    auto keypoints = detection.getKeypoints();  // std::vector<dai::Keypoint>, in the order of the model
+    auto edges = detection.getEdges();          // {{0, 1}, {0, 2}, ...}
+    auto points = detection.getKeypoints2f();   // x and y as dai::Point2f
+    for(const auto& keypoint : keypoints) {
+        const auto& position = keypoint.imageCoordinates;
+        std::cout << keypoint.labelName << " " << position.x << " " << position.y << " " << keypoint.confidence << "\n";
+    }
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+For the person, the first keypoint is the head at (0.6269, 0.2813), with a confidence of 0.9. `getKeypoints()` returns copies. To change a keypoint, change it in the list and set the list again. `setKeypoints()` clears the edges, so pass them again:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+keypoints = detection.getKeypoints()
+keypoints[0].confidence = 0.5
+detection.setKeypoints(keypoints, detection.getEdges())
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto keypoints = detection.getKeypoints();
+keypoints[0].confidence = 0.5f;
+detection.setKeypoints(keypoints, detection.getEdges());
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Connecting keypoints into a skeleton
+
+Edges tell which keypoints to connect. Each edge is a pair of indices in the keypoint list. The DetectionParser takes the edges from the NN Archive of the model (`skeleton_edges`), or from `setKeypointEdges()`. The person in the scene has eight edges, drawn as lines in the figure above.
+
+To set keypoints and edges yourself, for example on the host:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+keypoints = [
+    dai.Keypoint(dai.Point2f(0.6269, 0.2813), 0.9, 0, "head"),
+    dai.Keypoint(dai.Point2f(0.5232, 0.3713), 0.9, 1, "left shoulder"),
+    dai.Keypoint(dai.Point2f(0.6485, 0.4169), 0.9, 2, "right shoulder"),
+]
+detection.setKeypoints(keypoints, [[0, 1], [0, 2], [1, 2]])
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+std::vector<dai::Keypoint> keypoints = {
+    dai::Keypoint(dai::Point2f(0.6269f, 0.2813f), 0.9f, 0, "head"),
+    dai::Keypoint(dai::Point2f(0.5232f, 0.3713f), 0.9f, 1, "left shoulder"),
+    dai::Keypoint(dai::Point2f(0.6485f, 0.4169f), 0.9f, 2, "right shoulder"),
+};
+detection.setKeypoints(keypoints, {{0, 1}, {0, 2}, {1, 2}});
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+DepthAI checks the edges when you set them:
+
+{% table %}
+- Call
+- Result
+---
+- `setEdges([[0, 3]])` with three keypoints
+- `ValueError` (C++: `std::invalid_argument`): "Edge index out of range."
+---
+- `setEdges([[1, 1]])`
+- `ValueError` (C++: `std::invalid_argument`): "Self-loop edges are not allowed."
+---
+- `setEdges()` on a detection without keypoints
+- `RuntimeError` (C++: `std::runtime_error`): "No keypoints set, cannot set edges."
+---
+- `setKeypoints(keypoints)` without edges
+- Clears the edges.
+{% /table %}
+
+After an error, the detection still holds the edges you passed. Set valid edges again.
+
+## Drawing keypoints on another image
+
+`transformTo()` maps the keypoints of each detection into the target image, and the Align node does the same in the pipeline. In the figure at the top, the head at (0.6269, 0.2813) in the NN input lands at (1008.0, 271.2) px in the preview. The keypoints keep their confidence, names and edges.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+previewDetections = detections.transformTo(previewFrame.getTransformation())
+
+image = previewFrame.getCvFrame()
+height, width = image.shape[:2]
+for detection in previewDetections.detections:
+    points = [(int(p.x * width), int(p.y * height)) for p in detection.getKeypoints2f()]
+    for a, b in detection.getEdges():
+        cv2.line(image, points[a], points[b], (0, 255, 0), 2)
+    for point in points:
+        cv2.circle(image, point, 4, (0, 0, 255), -1)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto previewDetections = detections->transformTo(previewFrame->getTransformation());
+
+cv::Mat image = previewFrame->getCvFrame();
+for(const auto& detection : previewDetections.detections) {
+    std::vector<cv::Point> points;
+    for(const auto& p : detection.getKeypoints2f()) points.emplace_back(p.x * image.cols, p.y * image.rows);
+    for(const auto& [a, b] : detection.getEdges()) cv::line(image, points[a], points[b], cv::Scalar(0, 255, 0), 2);
+    for(const auto& point : points) cv::circle(image, point, 4, cv::Scalar(0, 0, 255), -1);
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+A keypoint list without a detection does not store a transformation. Give both transformations to `KeypointsList.transformTo()`:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+keypointsList = dai.KeypointsList()
+keypointsList.setKeypoints(keypoints)
+previewKeypoints = keypointsList.transformTo(nnTransformation, previewTransformation)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::KeypointsList keypointsList;
+keypointsList.setKeypoints(keypoints);
+auto previewKeypoints = keypointsList.transformTo(nnTransformation, previewTransformation);
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+Between two cameras, `ImgDetections.transformTo()` maps keypoints without depth, as if they were very far away. For near objects, measure the keypoints in 3D first, as shown below.
+
+{% alert status="warning" title="Keypoints have no unit flag" %}
+A keypoint does not store whether it is normalized. `transformTo()` and the Align node guess: when x and y are both from 0 to 1, the keypoint is normalized, otherwise it is in pixels. The four corners (0, 0), (1, 0), (0, 1) and (1, 1) count as pixels. The guess is wrong for:
+
+- A normalized keypoint outside the image. Results are not clamped, so a `transformTo()` into an image that does not show the keypoint gives such values.
+- A normalized keypoint at a corner. The DetectionParser clamps keypoints to 0–1, so a keypoint beyond a corner of the NN input lands exactly on that corner.
+- A pixel keypoint in the top-left pixel of the image.
+{% /alert %}
+
+The returned keypoint has no unit flag either, so your code reads it in the wrong unit too. Mapped from the NN input to the preview:
+
+{% table %}
+- Keypoint in the NN input
+- `transformTo()` returns
+- Correct position in the preview
+---
+- (1.02, 0.5), normalized
+- (270.26, 217.51), in pixels
+- (0.7749, 0.3221) = (1487.7, 347.9) px
+---
+- (1.0, 1.0), normalized
+- (270.58, 218.52), in pixels
+- (0.8605, 0.7988) = (1652.1, 862.7) px
+---
+- (0.5, 0.8) px
+- (0.5577, 0.7819), normalized = (1070.8, 844.5) px
+- (269.44, 218.48) px
+{% /table %}
+
+When keypoints can be outside 0–1, map them yourself with a unit flag:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+for keypoint in detection.getKeypoints():
+    point = dai.Point2f(keypoint.imageCoordinates.x, keypoint.imageCoordinates.y, True)  # normalized
+    previewPoint = nnTransformation.remapPointTo(previewTransformation, point)
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+for(const auto& keypoint : detection.getKeypoints()) {
+    dai::Point2f point(keypoint.imageCoordinates.x, keypoint.imageCoordinates.y, true);  // normalized
+    auto previewPoint = nnTransformation.remapPointTo(previewTransformation, point);
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+## Measuring keypoints in 3D
+
+To get the 3D position of each keypoint, link the detections and a depth image to the {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} node. It reads the depth in a circle around each keypoint, with a radius of 10 px of the depth image by default. The output is {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}, with a `SpatialKeypoint` for each keypoint. Align the depth to the NN input first:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+align = pipeline.create(dai.node.Align)
+stereo.depth.link(align.input)
+detectionNetwork.passthrough.link(align.inputAlignTo)  # align the depth to the NN input
+
+spatialCalculator = pipeline.create(dai.node.SpatialLocationCalculator)
+spatialCalculator.initialConfig.setCalculateSpatialKeypoints(True)  # default
+spatialCalculator.initialConfig.setKeypointRadius(10)               # px of the depth image
+detectionNetwork.out.link(spatialCalculator.inputDetections)
+align.outputAligned.link(spatialCalculator.inputDepth)
+spatialQueue = spatialCalculator.outputDetections.createOutputQueue()
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto align = pipeline.create<dai::node::Align>();
+stereo->depth.link(align->input);
+detectionNetwork->passthrough.link(align->inputAlignTo);  // align the depth to the NN input
+
+auto spatialCalculator = pipeline.create<dai::node::SpatialLocationCalculator>();
+spatialCalculator->initialConfig->setCalculateSpatialKeypoints(true);  // default
+spatialCalculator->initialConfig->setKeypointRadius(10);               // px of the depth image
+detectionNetwork->out.link(spatialCalculator->inputDetections);
+align->outputAligned.link(spatialCalculator->inputDepth);
+auto spatialQueue = spatialCalculator->outputDetections.createOutputQueue();
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+On RVC2, link `detectionNetwork.passthrough` to `inputAlignTo` of {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %} instead, as the [Spatial keypoints example](https://github.com/luxonis/depthai-core/blob/main/examples/python/SpatialLocationCalculator/spatial_keypoints.py) does.
+
+Read the 3D position of each keypoint from `spatialCoordinates`:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+spatialDetections = spatialQueue.get()
+for detection in spatialDetections.detections:
+    for keypoint in detection.getKeypoints():
+        p = keypoint.spatialCoordinates
+        print(keypoint.labelName, p.x, p.y, p.z)  # mm, in the camera of the NN input
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto spatialDetections = spatialQueue->get<dai::SpatialImgDetections>();
+for(const auto& detection : spatialDetections->detections) {
+    for(const auto& keypoint : detection.getKeypoints()) {
+        const auto& p = keypoint.spatialCoordinates;  // mm, in the camera of the NN input
+        std::cout << keypoint.labelName << " " << p.x << " " << p.y << " " << p.z << "\n";
+    }
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+On RVC4 and on the host, the output detections have no edges. To draw the skeleton, take the edges from the input `ImgDetections`.
+
+{% img src="software/depthai/keypoints/spatial-keypoints.webp" alt="The depth area that each keypoint reads: on the person when the depth is aligned to the NN input, and on the wall for the shoulders and hands when it is not aligned" /%}
+
+In the figure, the NN input is the center 800 × 800 square of the 1280 × 800 color image, scaled to 512 × 512. The person stands 1800 mm from the camera, in front of a wall at 3500 mm. With the depth aligned, each keypoint reads the person, for example the left hand at (−250.0, 150.0, 1800.0) mm. Without alignment, the shoulders and the hands read the wall at 3500 mm. A keypoint with no valid depth in its circle, for example in a hole of the depth image, gets (0, 0, 0).
+
+{% alert status="warning" title="Keypoints are not moved into the depth image" %}
+On RVC4 and on the host, the SpatialLocationCalculator reads each keypoint at its normalized position in the depth image. It does not use the transformations, so a depth image with another view than the NN input gives the depth of the wrong place. Align the depth to the NN input, as in the code above.
+{% /alert %}
+
+To choose the radius, the algorithm and the depth thresholds, see {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}. To draw the spatial keypoints on another camera, use `transformTo()` of {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %} or the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node. Both move each keypoint at its own depth.
+
+## Where keypoints are used
+
+{% table %}
+- Message or node
+- Keypoints
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}
+- Each `ImgDetection` has keypoints and edges. The {% link href="article://software-v3.depthai.depthai-components.nodes.detection_network" %}DetectionNetwork{% /link %} and the DetectionParser fill them for pose models. `transformTo()` maps them with the bounding box.
+---
+- {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
+- Each `SpatialImgDetection` has `SpatialKeypoint` objects with spatial coordinates. `transformTo()` projects them at their own depth.
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}
+- Computes the spatial coordinates of each keypoint: `setCalculateSpatialKeypoints()`, `setKeypointRadius()`.
+---
+- {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %}
+- Moves the keypoints of `ImgDetections` and `SpatialImgDetections`, like `transformTo()`.
+---
+- `dai.beta.Keypoints`
+- A keypoint list with edges and a transformation, but without a detection. The beta parsers `KeypointParser`, `HRNetParser` and `SuperAnimalParser` send it, see {% link href="article://software-v3.depthai.examples.beta-features" %}Beta Features{% /link %}. `transformTo(target)` maps it. The Align node does not accept it, so use `transformTo()`.
+{% /table %}
+
+## Good practices
+
+**Do:**
+
+- Align the depth to the NN input before the SpatialLocationCalculator.
+- Identify keypoints by their index when `labelName` is empty.
+- Pass the edges again when you call `setKeypoints()`.
+- Use SpatialImgDetections to move keypoints of near objects to another camera.
+- Map keypoints with `remapPointTo()` and a unit flag when they can be outside 0–1.
+
+**Avoid:**
+
+- A `transformTo()` chain through an image that does not show the keypoints.
+- Reading `imageCoordinates.z` as a distance.
+- Using a spatial keypoint with Z = 0 as a position: no valid depth was found.
+
+## Reference
+
+{% library-context library="depthai-core" %}
+{% sdk-reference start-with="dai::Keypoint" /%}
+{% sdk-reference start-with="dai::SpatialKeypoint" /%}
+{% /library-context %}
+
+{% partial file="software/footer-short" /%}

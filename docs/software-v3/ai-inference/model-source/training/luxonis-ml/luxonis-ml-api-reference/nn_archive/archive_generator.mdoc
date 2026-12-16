@@ -8,66 +8,86 @@ layout = "article"
 
 Python API: `luxonis_ml.nn_archive.archive_generator`
 
-## Classes
+Generator of NN Archive files from a config and model executables.
 
-### ArchiveGenerator
+## Classes {% id="archive_generator-Classes" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.nn_archive.archive_generator" scroll-to="archive_generator-Classes-ArchiveGenerator" %}`ArchiveGenerator`{% /link %} | Build NN Archive files from configuration and model executables. |
+
+### {% badge kind="class" %}class{% /badge %} `ArchiveGenerator` {% id="archive_generator-Classes-ArchiveGenerator" %}
+
+```python
+class ArchiveGenerator
+```
 
 Build NN Archive files from configuration and model executables.
 
-The generated archive is a compressed tar file that contains `config.json` and the provided executable files.
+The generated archive is a compressed tar file that contains `config.json`, the provided executables, and any declared runtime dependency libraries.
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Type | Description |
+| --- | --- | --- |
+| `archive_name` |  | Archive file name, including the `.tar` and compression suffix. |
+| `cfg` |  | Validated archive configuration. |
+| `compression` | `Literal['xz', 'gz', 'bz2']` | Compression algorithm used for the tar archive. |
+| `executables_paths` |  | Paths to executable files included in the archive. |
+| `runtime_dependency_paths` |  | Mapping from declared archive paths to local runtime library files. |
+| `save_path` |  | Directory where the archive is written. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.nn_archive.archive_generator" scroll-to="archive_generator-Classes-ArchiveGenerator-__init__" %}`__init__`{% /link %} | Create a generator for an NN Archive. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-ml.luxonis-ml-api-reference.nn_archive.archive_generator" scroll-to="archive_generator-Classes-ArchiveGenerator-make_archive" %}`make_archive`{% /link %} | Generate the NN Archive file. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="archive_generator-Classes-ArchiveGenerator-__init__" %}
 
 ```python
-def __init__(archive_name: str, save_path: PathType, cfg_dict: dict, executables_paths: list[PathType], compression: Literal['xz', 'gz', 'bz2'] = 'xz'):
+def __init__(
+    archive_name: str,
+    save_path: PathType,
+    cfg_dict: dict,
+    executables_paths: list[PathType],
+    compression: Literal['xz', 'gz', 'bz2'] = 'xz',
+    *,
+    runtime_dependency_paths: dict[str, PathType] | None = None,
+)
 ```
 
 Create a generator for an NN Archive.
 
-**Parameters**
+**Args**
 
-- `archive_name` (`str`): Desired archive file name. The `.tar` and compression suffix are added if missing.
-- `save_path` (`PathType`): Directory where the archive should be written.
-- `cfg_dict` (`dict`): Archive configuration used to build `config.json`.
-- `executables_paths` (`list[PathType]`): Paths to model executable files to include.
-- `compression` (`Literal['xz', 'gz', 'bz2']`): Compression algorithm for the tar archive.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `archive_name` | `str` | Desired archive file name. The `.tar` and compression suffix are added if missing. | _required_ |
+| `save_path` | `PathType` | Directory where the archive should be written. | _required_ |
+| `cfg_dict` | `dict` | Archive configuration used to build `config.json`. | _required_ |
+| `executables_paths` | `list[PathType]` | Paths to model executable files to include. | _required_ |
+| `compression` | `Literal['xz', 'gz', 'bz2']` | Compression algorithm for the tar archive. | `'xz'` |
+| `runtime_dependency_paths` | `dict[str, PathType] \| None` | Local files to bundle at the paths declared in `model.runtime_dependencies`. | `None` |
 
 **Raises**
 
-- `ValueError`: If `compression` is not one of `"xz"`, `"gz"`, or `"bz2"`.
+| Type | Description |
+| --- | --- |
+| `ValueError` | If `compression` is not one of `"xz"`, `"gz"`, or `"bz2"`, or if the supplied library paths do not match the manifest or collide with other archive members. |
+| `FileNotFoundError` | If a runtime dependency file does not exist. |
 
-##### make_archive
+#### {% badge kind="function" %}method{% /badge %} `make_archive` {% id="archive_generator-Classes-ArchiveGenerator-make_archive" %}
 
 ```python
-def make_archive(self) -> Path:
+def make_archive() -> Path
 ```
 
 Generate the NN Archive file.
 
 **Returns**
 
-- `Path`: Path to the generated archive.
-
-#### Attributes
-
-##### archive_name
-
-Archive file name, including the `.tar` and compression suffix.
-
-##### cfg
-
-Validated archive configuration.
-
-##### compression
-
-Compression algorithm used for the tar archive.
-
-##### executables_paths
-
-Paths to executable files included in the archive.
-
-##### save_path
-
-Directory where the archive is written.
+| Type | Description |
+| --- | --- |
+| `Path` | Path to the generated archive. |

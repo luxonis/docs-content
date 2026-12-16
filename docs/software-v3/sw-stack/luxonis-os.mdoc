@@ -8,7 +8,7 @@ Luxonis OS is a custom Linux distribution based on Yocto. It is custom-designed 
 {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} chip, as the chip
 has 6core ARM CPU. The OS is **pre-installed on all OAK4 cameras** and can be updated for latest features.
 
-**We assume you already know how to {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}connect to your device using SSH or ADB{% /link %} as this is required for transferring files and sending some update commands.**
+**We assume you already know how to {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Connect to the camera through SSH or ADB" %}connect to your device using SSH or ADB{% /link %} as this is required for transferring files and sending some update commands.**
 
 First **check your OS version** by connecting to the device either through SSH or ADB and run the following command on the device:
 
@@ -101,7 +101,7 @@ reboot  # reboot device after update
 
 #### Option 2: Update using a downloaded OTA update file
 1. Download the [OTA update file](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-{{ $os_version }}.zip) for the **latest {{ $os_version }} version** (other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}).
-2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
+2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
 3. SSH or ADB into the camera and run the following commands **on the device**:
 
 ```bash
@@ -156,7 +156,7 @@ This should be used only if the other methods don't work. Be careful to write co
 {% /alert %}
 
 1. Download the [OTA update file](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-{{ $os_version }}.zip) for the **latest version** (other versions available in {% link href="scroll-to://Changelog" %}Changelog{% /link %}).
-2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="OAK4 Advanced-Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
+2. Copy the downloaded `full_update_luxonis_ext4-{{ $os_version }}.zip` image (via `scp` or `adb push`) to the device - see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Connect to the camera through SSH or ADB" %}Direct access to the device{% /link %}.
 3. SSH or ADB into the camera and run the following commands **on the device**:
 
 ```bash
@@ -192,6 +192,31 @@ Ideally, one should use {% link href="article://software-v3.oak-apps.oakctl" %}*
 
 
 ## Changelog
+### 1.49.1
+(23 November 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.49.1.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.49.1.tar.xz)
+
+Includes the changes from the unreleased `1.49.0`.
+
+* **Add M8 connector support through a new aux connector driver on OAK4-S, OAK4-D, OAK4-FFC and DEV-KIT R3/R4:**
+  * M8 GPIO pins are exposed through the connector's own gpiochip, which also sets the level shifter direction
+  * The fixed pull-up of each M8 pin is reported, and a GPIO pull the pin does not have is refused
+* **Fix USB-C startup configuration on OAK4-FFC devices with a TPS25751 USB-C controller (regression introduced in `1.48.0`)**
+* **Fix `VideoEncoder` quality setting having no effect for MJPEG, which encoded every frame at quality 100**
+* **Fix AF and AE regions landing shifted towards the frame center in cropped sensor modes, such as IMX586 at 1280x720**
+* **Improve user data filesystem reliability after power loss:**
+  * The user data filesystem is repaired at boot after a power cut corrupts its journal, instead of booting into emergency mode
+  * The user data filesystem is mounted with synchronous journal commits, so a power cut cannot leave a half-written transaction that blocks the mount
+* **Bump `oak-agent` to `v0.29.0`, `oakctl` to `v0.32.0` and `agentconfd` daemon to `v1.20.0`**
+
+### 1.48.0
+(12 November 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.48.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.48.0.tar.xz)
+
+* **Add Mono OG05 (OG05B1B) camera board support on OAK4-FFC 4-lane camera ports, with DepthAI selecting the sensor driver per camera socket (requires DepthAI `3.12.1` or newer)**
+* **Fix OAK4-FFC CAM_B and CAM_C delivering no frames with `AUTO` frame synchronization, caused by swapped FSYNC routing**
+* **Fix camera hang when a camera module EEPROM is read while an autofocus camera streams**
+* **Fix USB-C cable-orientation handling on OAK4 devices with a TPS25750 USB-C controller**
+* **Fix packet loss on USB networking with Windows hosts**
+
 ### 1.47.0
 (4 November 2026) - [OTA update](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/OTA/full_update_luxonis_ext4-1.47.0.zip), [Full OS Flash](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/PRODUCTION/luxonis_os_rvc4-1.47.0.tar.xz)
 
@@ -301,8 +326,6 @@ Devices with a factory-programmed Ethernet MAC keep it. Devices that used the ra
 * **Fix device crashes under sustained high-throughput networking and high memory pressure:**
   * The Realtek PCIe Ethernet driver now requests an atomic DMA context from the Qualcomm SMMU
 * **Improve bootloader board configuration handling for hardware detection, buttons, and power capabilities**
-* **Fix device model parsing for OAK4-Lite devices in CamX:**
-  * Regression introduced in `1.36.0`
 * **Bump `depthai-gate` to `v0.0.29`:**
   * Fix RVC4 USB crashdump retrieval
 * **Bump `agentconfd` daemon to `v1.13.2`, CLI to `v1.8.1`, messages to `v1.7.1`, and setup app to `v1.2.1`:**
@@ -726,7 +749,7 @@ Devices with a factory-programmed Ethernet MAC keep it. Devices that used the ra
 - Fixed CDAF autofocus.
 - Added manual‑focus actuator control.
 - Updated **oak‑agent** and bundled default apps.
-- Tested with DepthAI v3 – {% link href="article://software-v3.depthai.release-notes" scroll-to="Release Notes-DepthAI V3-DepthAI 3.0.0a11" %}3.0.0a11{% /link %}.
+- Tested with DepthAI v3 – {% link href="article://software-v3.depthai.release-notes" scroll-to="DepthAI 3.0.0a11" %}3.0.0a11{% /link %}.
 
 ### 1.1
 
@@ -760,7 +783,7 @@ Devices with a factory-programmed Ethernet MAC keep it. Devices that used the ra
 
 (19 Nov 2024) – [Download](https://luxonisos-rvc4.fra1.digitaloceanspaces.com/snapshots/luxonis_os_rvc4-r851.0.25.tar.xz)
 
-- Requires DepthAI {% link href="article://software-v3.depthai.release-notes" scroll-to="Release Notes-DepthAI V3-DepthAI 3.0.0a8" %}3.0.0a8{% /link %}.
+- Requires DepthAI {% link href="article://software-v3.depthai.release-notes" scroll-to="DepthAI 3.0.0a8" %}3.0.0a8{% /link %}.
 - Added multiple SNPE versions.
 - Added USB support for **Mediatek MT7601U** Wi‑Fi chip.
 - Fixed communication with Windows host (USB‑peripheral mode).

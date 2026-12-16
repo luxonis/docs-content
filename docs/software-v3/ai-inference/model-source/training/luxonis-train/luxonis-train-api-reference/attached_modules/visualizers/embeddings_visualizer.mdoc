@@ -10,9 +10,17 @@ Python API: `luxonis_train.attached_modules.visualizers.embeddings_visualizer`
 
 Projects the embeddings of a batch to two dimensions with PCA and draws them colored by identity label.
 
-## Classes
+## Classes {% id="embeddings_visualizer-Classes" %}
 
-### EmbeddingsVisualizer
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer" %}`EmbeddingsVisualizer`{% /link %} | Visualize embedding spaces as two-dimensional plots. |
+
+### {% badge kind="class" %}class{% /badge %} `EmbeddingsVisualizer` {% id="embeddings_visualizer-Classes-EmbeddingsVisualizer" %}
+
+```python
+class EmbeddingsVisualizer(BaseVisualizer)
+```
 
 Visualize embedding spaces as two-dimensional plots.
 
@@ -51,64 +59,95 @@ Attached to a `GhostFaceNetHead` in `model.nodes`:
   - Used by: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.config.predefined_models.embeddings.v1.model" scroll-to="model-Classes-EmbeddingsModel" %}EmbeddingsModel{% /link %}
   - Nodes: {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.nodes.heads.ghostfacenet_head" scroll-to="ghostfacenet_head-Classes-GhostFaceNetHead" %}GhostFaceNetHead{% /link %}
 
-#### Methods
+**Attributes**
 
-##### __init__
+| Name | Description |
+| --- | --- |
+| `supported_tasks` |  |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-__init__" %}`__init__`{% /link %} | Initialize the visualizer and store the outlier threshold. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-forward" %}`forward`{% /link %} | Project the embeddings to two dimensions and plot them. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-kde_plot" %}`kde_plot`{% /link %} | Draw one filled KDE per label on the axes. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-plot_to_tensor" %}`plot_to_tensor`{% /link %} | Render a plot of the projected embeddings as an image tensor. |
+| {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-scatter_plot" %}`scatter_plot`{% /link %} | Draw all points on the axes, colored by label. |
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="embeddings_visualizer-Classes-EmbeddingsVisualizer-__init__" %}
 
 ```python
-def __init__(z_score_threshold: float = 3, **kwargs):
+def __init__(z_score_threshold: float = 3, **kwargs)
 ```
 
 Initialize the visualizer and store the outlier threshold.
 
-**Parameters**
+**Args**
 
-- `z_score_threshold` (`float`): Limit for the absolute z-score of a projected point. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-Methods-forward" %}forward{% /link %} keeps a point only when the absolute z-score of each of its two coordinates is below the limit. The z-scores use the mean and the standard deviation of the batch on each axis. Defaults to `3`.
-- `**kwargs`: Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer" %}BaseVisualizer{% /link %}, such as `scale` and `node`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `z_score_threshold` | `float` | Limit for the absolute z-score of a projected point. {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-forward" %}forward{% /link %} keeps a point only when the absolute z-score of each of its two coordinates is below the limit. The z-scores use the mean and the standard deviation of the batch on each axis. Defaults to `3`. | `3` |
+| `**kwargs` |  | Keyword arguments forwarded to {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer" %}BaseVisualizer{% /link %}, such as `scale` and `node`. |  |
 
-##### forward
+#### {% badge kind="function" %}method{% /badge %} `forward` {% id="embeddings_visualizer-Classes-EmbeddingsVisualizer-forward" %}
 
 ```python
-def forward(prediction_canvas: Tensor, target_canvas: Tensor, predictions: Tensor, target: Tensor) -> tuple[Tensor, Tensor]:
+def forward(
+    prediction_canvas: Tensor,
+    target_canvas: Tensor,
+    predictions: Tensor,
+    target: Tensor,
+) -> tuple[Tensor, Tensor]
 ```
 
 Project the embeddings to two dimensions and plot them.
 
-The method replaces `NaN` and infinite values with `0`. When `predictions` is a CPU tensor, this replacement writes into it. Then it fits a two-component PCA with `random_state=42`. When the explained variance of the second component is below `1e-12`, the embeddings are effectively one-dimensional. The method then fixes the sign of the first projected coordinates. It computes their dot product with the row sums of the embeddings and flips the coordinates when the product is negative. Next, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer" %}_filter_outliers{% /link %} drops the points whose absolute z-score reaches `z_score_threshold` on either axis. Finally it renders a KDE plot and a scatter plot with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-Methods-kde_plot" %}kde_plot{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-Methods-scatter_plot" %}scatter_plot{% /link %}. The method ignores both canvases.
+The method replaces `NaN` and infinite values with `0`. When `predictions` is a CPU tensor, this replacement writes into it. Then it fits a two-component PCA with `random_state=42`. When the explained variance of the second component is below `1e-12`, the embeddings are effectively one-dimensional. The method then fixes the sign of the first projected coordinates. It computes their dot product with the row sums of the embeddings and flips the coordinates when the product is negative. Next, {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer" %}_filter_outliers{% /link %} drops the points whose absolute z-score reaches `z_score_threshold` on either axis. Finally it renders a KDE plot and a scatter plot with {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-kde_plot" %}kde_plot{% /link %} and {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-scatter_plot" %}scatter_plot{% /link %}. The method ignores both canvases.
 
 Logs the number of dropped outliers at the `INFO` level.
 
-**Parameters**
+**Args**
 
-- `prediction_canvas` (`Tensor`): Ignored.
-- `target_canvas` (`Tensor`): Ignored.
-- `predictions` (`Tensor`): Embeddings of shape `[B, D]`.
-- `target` (`Tensor`): The `id` metadata label of each embedding, of shape `[B]`. The method casts it to `int`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `prediction_canvas` | `Tensor` | Ignored. | _required_ |
+| `target_canvas` | `Tensor` | Ignored. | _required_ |
+| `predictions` | `Tensor` | Embeddings of shape `[B, D]`. | _required_ |
+| `target` | `Tensor` | The `id` metadata label of each embedding, of shape `[B]`. The method casts it to `int`. | _required_ |
 
 **Returns**
 
-- `tuple[Tensor, Tensor]`: The KDE plot and the scatter plot, each a `uint8` image of shape `[1, 3, 512, 512]`.
+| Type | Description |
+| --- | --- |
+| `tuple[Tensor, Tensor]` | The KDE plot and the scatter plot, each a `uint8` image of shape `[1, 3, 512, 512]`. |
 
-##### kde_plot
+#### {% badge kind="function" %}method{% /badge %} `kde_plot` {% id="embeddings_visualizer-Classes-EmbeddingsVisualizer-kde_plot" %}
 
 ```python
-def kde_plot(ax: plt.Axes, emb: np.ndarray, labels: np.ndarray):
+def kde_plot(ax: plt.Axes, emb: np.ndarray, labels: np.ndarray)
 ```
 
 Draw one filled KDE per label on the axes.
 
-Each label gets its color from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer-Attributes-colormap" %}BaseVisualizer.colormap{% /link %}. The KDE uses `bw_adjust=1.5` and `alpha=0.9`. `warn_singular=False` silences the Seaborn warning for a label whose points cannot form a density.
+Each label gets its color from {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer-colormap" %}BaseVisualizer.colormap{% /link %}. The KDE uses `bw_adjust=1.5` and `alpha=0.9`. `warn_singular=False` silences the Seaborn warning for a label whose points cannot form a density.
 
-**Parameters**
+**Args**
 
-- `ax` (`plt.Axes`): Axes to draw on.
-- `emb` (`np.ndarray`): Projected points of shape `[N, 2]`.
-- `labels` (`np.ndarray`): Label of each point, of shape `[N]`.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `ax` | `plt.Axes` | Axes to draw on. | _required_ |
+| `emb` | `np.ndarray` | Projected points of shape `[N, 2]`. | _required_ |
+| `labels` | `np.ndarray` | Label of each point, of shape `[N]`. | _required_ |
 
-##### plot_to_tensor
+#### {% badge kind="function" %}static method{% /badge %} `plot_to_tensor` {% id="embeddings_visualizer-Classes-EmbeddingsVisualizer-plot_to_tensor" %}
 
 ```python
-def plot_to_tensor(embeddings_2d: np.ndarray, ids_np: np.ndarray, plot_func: Callable[[plt.Axes, np.ndarray, np.ndarray], None]) -> Tensor:
+def plot_to_tensor(
+    embeddings_2d: np.ndarray,
+    ids_np: np.ndarray,
+    plot_func: Callable[[plt.Axes, np.ndarray, np.ndarray], None],
+) -> Tensor
 ```
 
 Render a plot of the projected embeddings as an image tensor.
@@ -127,32 +166,34 @@ torch.Size([1, 3, 512, 512])
 ```
 {% /alert %}
 
-**Parameters**
+**Args**
 
-- `embeddings_2d` (`np.ndarray`): Projected points of shape `[N, 2]`. May be empty; then the axis limits stay at their defaults.
-- `ids_np` (`np.ndarray`): Labels of shape `[N]`.
-- `plot_func` (`Callable[[plt.Axes, np.ndarray, np.ndarray], None]`): Draws on the axes it receives, for example {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-Methods-kde_plot" %}kde_plot{% /link %} or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-Methods-scatter_plot" %}scatter_plot{% /link %}.
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `embeddings_2d` | `np.ndarray` | Projected points of shape `[N, 2]`. May be empty; then the axis limits stay at their defaults. | _required_ |
+| `ids_np` | `np.ndarray` | Labels of shape `[N]`. | _required_ |
+| `plot_func` | `Callable[[plt.Axes, np.ndarray, np.ndarray], None]` | Draws on the axes it receives, for example {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-kde_plot" %}kde_plot{% /link %} or {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.embeddings_visualizer" scroll-to="embeddings_visualizer-Classes-EmbeddingsVisualizer-scatter_plot" %}scatter_plot{% /link %}. | _required_ |
 
 **Returns**
 
-- `Tensor`: A `uint8` image of shape `[1, 3, 512, 512]`.
+| Type | Description |
+| --- | --- |
+| `Tensor` | A `uint8` image of shape `[1, 3, 512, 512]`. |
 
-##### scatter_plot
+#### {% badge kind="function" %}method{% /badge %} `scatter_plot` {% id="embeddings_visualizer-Classes-EmbeddingsVisualizer-scatter_plot" %}
 
 ```python
-def scatter_plot(ax: plt.Axes, emb: np.ndarray, labels: np.ndarray):
+def scatter_plot(ax: plt.Axes, emb: np.ndarray, labels: np.ndarray)
 ```
 
 Draw all points on the axes, colored by label.
 
-Uses `s=300`, `alpha=0.9`, and no legend. The palette maps each label to its color in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer-Attributes-colormap" %}BaseVisualizer.colormap{% /link %}.
+Uses `s=300`, `alpha=0.9`, and no legend. The palette maps each label to its color in {% link href="article://software-v3.ai-inference.model-source.training.luxonis-train.luxonis-train-api-reference.attached_modules.visualizers.base_visualizer" scroll-to="base_visualizer-Classes-BaseVisualizer-colormap" %}BaseVisualizer.colormap{% /link %}.
 
-**Parameters**
+**Args**
 
-- `ax` (`plt.Axes`): Axes to draw on.
-- `emb` (`np.ndarray`): Projected points of shape `[N, 2]`.
-- `labels` (`np.ndarray`): Label of each point, of shape `[N]`.
-
-#### Attributes
-
-##### supported_tasks
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `ax` | `plt.Axes` | Axes to draw on. | _required_ |
+| `emb` | `np.ndarray` | Projected points of shape `[N, 2]`. | _required_ |
+| `labels` | `np.ndarray` | Label of each point, of shape `[N]`. | _required_ |
