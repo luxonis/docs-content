@@ -79,7 +79,11 @@ If you have multiple devices or the device is not in the same network as your PC
 oakctl connect 10.0.1.24
 ```
 
-`oakctl` doesn't store the device password. After you enter it once, `oakctl` keeps a session for that device and asks for the password again only after the device reboots. For scripts, pass the password with the global `--password <PASSWORD>` option.
+Devices require authentication. `oakctl` first tries the default passwords and asks for the device password (the one set during device setup) if they don't work. After that, it keeps a session for that device and asks again only after the device reboots. To skip the prompt, for example in scripts, pass the device password with the global `--password` option, placed before the command:
+
+```bash
+oakctl --password '<device-password>' app list
+```
 
 A connection to a device can be inspected using `oakctl device connection get`, or cleared with `oakctl device connection unset`.
 
@@ -597,12 +601,17 @@ Devices have SSH access disabled by default. You can enable it using the followi
 oakctl device unlock
 ```
 
-This command will prompt you to set a password.
+Unlocking involves two different passwords:
 
-Use `-y` and `--password` to enable root SSH password login without prompts:
+- **Device password**: the one set during device setup, which `oakctl` needs to sign in to the device (see Connect to a device above). Pass it with the global `--password` before `device unlock`.
+- **Root password**: a new password for SSH login as `root`, which `oakctl device unlock` asks you to set. Its own `--password` option, after `unlock`, sets this one.
+
+Installed apps and data are kept.
+
+To unlock without prompts:
 
 ```bash
-oakctl device unlock -d <DEVICE> -y --password '<new-root-password>'
+oakctl --password '<device-password>' device unlock -d <DEVICE> -y --password '<new-root-password>'
 ```
 
 Empty passwords are accepted.
