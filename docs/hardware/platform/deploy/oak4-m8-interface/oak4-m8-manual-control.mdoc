@@ -37,19 +37,19 @@ Each board section in the "Board reference" section has a pinout table and a USB
 
 Most M8 lines are on the GPIO chip `f000000.pinctrl`. To set a line, give the chip, the line number, and the level. This command sets line 32 to 1:
 
-```sh
+```bash
 gpioset f000000.pinctrl 32=1
 ```
 
 The DEV-KIT tables name some lines, such as `SWITCH2`, instead of giving a number. These lines are on an I/O expander. `gpiofind` prints the chip and line of a name, so this command sets `SWITCH2` to 1:
 
-```sh
+```bash
 gpioset $(gpiofind SWITCH2)=1
 ```
 
 `gpioget` reads a line and prints 0 or 1. It also switches the line to input. To switch a line to input without printing the level, send the output to `/dev/null`:
 
-```sh
+```bash
 gpioget f000000.pinctrl 20             # print the level of line 20
 gpioget f000000.pinctrl 20 >/dev/null  # switch line 20 to input only
 ```
@@ -68,7 +68,7 @@ If the pin has no direction line, skip steps 2 and 4. When pins 1 and 6 change t
 
 On OAK4-FFC R2, these commands make pin 6 the strobe output:
 
-```sh
+```bash
 gpioget f000000.pinctrl 95 >/dev/null   # step 1: pin 6 GPIO line to input
 gpioset f000000.pinctrl 74=1            # step 2: pin 6 direction to output
 gpioset f000000.pinctrl 45=1            # step 3: pin 6 select line for strobe
@@ -79,7 +79,7 @@ gpioset f000000.pinctrl 44=0            # step 3: pin 6 select line for strobe
 
 DET on pin 7 reads 0 when something is attached and 1 when nothing is attached. `agentconfd` holds the DET line, so stop it first. If the DET row gives a direction line, set it as the row says. Then read the line from the GPIO line column. This example reads DET on line 123:
 
-```sh
+```bash
 systemctl stop agentconfd
 gpioget f000000.pinctrl 123
 systemctl start agentconfd
@@ -91,7 +91,7 @@ The notes of each board show how to read DET without stopping `agentconfd`.
 
 The lines in an FSYNC or strobe row only connect the pin to the STM32 microcontroller on the board. The STM32 drives or reads the signal. You control it with `stm-util` on the channel that the table gives. These commands start FSYNC output at 30 Hz on channel 11, then stop it:
 
-```sh
+```bash
 stm-util write info 1; stm-util write pin 11 30 1 1024
 stm-util write pin 11 0 0 0; stm-util write info 0
 ```
@@ -102,7 +102,7 @@ To start a strobe at 30 Hz, run `stm-util write pin <channel> 30 1 205`. To stop
 
 The M8 I2C bus is `988000.i2c`. Its bus number differs per board, so this command looks the number up and scans the bus:
 
-```sh
+```bash
 i2cdetect -y -r $(basename $(ls -d /sys/bus/platform/devices/988000.i2c/i2c-*) | cut -d- -f2)
 ```
 
@@ -112,14 +112,14 @@ The USB2 route table of each board gives the level of the select line for each r
 
 If the board notes say so, stop `agentconfd` before you route USB2. To route USB2 to M8 pins 3 and 4, first make the camera the USB host, then set the select line. This example is for a board whose table gives `32=1` for M8 pins 3 and 4:
 
-```sh
+```bash
 echo host > /sys/class/usb_role/a600000.ssusb-role-switch/role
 gpioset f000000.pinctrl 32=1
 ```
 
 To route USB2 back, first set the select line to the level for the USB-C port, then make the camera a USB device again. If you stopped `agentconfd`, start it again after these commands:
 
-```sh
+```bash
 gpioset f000000.pinctrl 32=0
 echo device > /sys/class/usb_role/a600000.ssusb-role-switch/role
 ```
@@ -130,7 +130,7 @@ If the table shows the route to M8 pins 3 and 4 as fixed, set only the USB role.
 
 `gpioset` sets a level and exits. libgpiod does not guarantee that the line keeps the level after that. Lines on `f000000.pinctrl` keep their level and direction after `gpioset` exits, so you can set those lines once. To hold a line for certain, keep `gpioset` running in the background:
 
-```sh
+```bash
 gpioset -m signal f000000.pinctrl 32=1 &
 ```
 
@@ -148,7 +148,7 @@ While `agentconfd` is stopped, the factory reset button and power monitoring do 
 
 Print the model string of the device:
 
-```sh
+```bash
 cat /proc/device-tree/model
 ```
 
