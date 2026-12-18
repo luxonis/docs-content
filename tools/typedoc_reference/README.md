@@ -31,13 +31,10 @@ export and apply those source models. Generated reference directories are
 restricted to each package's `api-reference/` subtree.
 
 The manual `update-typedoc-references.yml` workflow now imports published R2
-models using the runtime repository's shared renderer. It verifies both packages
-and opens one reference-update PR. It does not check out or expose links to the
-private source repository. The optional `runtime_ref` input selects the runtime
-revision providing the renderer, which must be landed before using `main`.
-Because `docs-runtime` is private, configure `DOCS_RUNTIME_READ_TOKEN` with
-read-only access to that repository for its checkout step. R2 credentials keep
-the existing repository secret names.
+models with `generate_frontend_references.mjs`. It verifies both packages and
+opens one reference-update PR. It does not check out or expose links to the
+private source repository, and it needs no credentials beyond the existing R2
+repository secrets.
 
 ## Frontend Libraries: published R2 models
 
@@ -45,21 +42,27 @@ The Frontend Libraries section lives under `Software v3 → DepthAI → Tools`.
 Its homepage, guides, and package homepages are handwritten. Only each package's
 `api-reference/` directory is replaced by regeneration.
 
-The runtime repository supplies the shared reflection renderer and R2 importer:
+To regenerate both reference trees from the bucket, from the `docs-content`
+repository root:
 
 ```bash
-cd ../docs-runtime
 infisical run --env=prod --path=/repo/docs-runtime -- \
-  node tools/generate-frontend-references.mjs
+  node tools/typedoc_reference/generate_frontend_references.mjs
 ```
 
-Set `DOCS_CONTENT_DIR` when the content checkout is elsewhere. The importer uses
+Set `DOCS_CONTENT_DIR` to write into another content checkout. The importer uses
 existing `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` / `R2_ASSETS_ACCESS_KEY_ID`, and
 `R2_SECRET_ACCESS_KEY` / `R2_ASSETS_SECRET_ACCESS_KEY` configuration. It reads
 `docs-content/release.json` and verifies both JSON reflection models under
 `library-cache/schemas/depthai-viewer/<version>/` for every listed version before
 replacing either reference tree. It applies semantic-version ordering, including
 prerelease identifiers. It never uploads artifacts or changes the release index.
+
+`typedoc_renderer.mjs` is a copy of `docs-runtime` `src/reference/typedoc.mjs`,
+which renders these references on the live site. The copy only writes the
+searchable snapshot and heading IDs into the generated pages, so the site stays
+correct if the two drift. Keep `symbolSlug` identical to the runtime's: it names
+the pages that the runtime's API cross-links point to.
 
 The exporter uses stable public export names for page paths rather than private
 source directories. Each generated page wraps a searchable Markdown snapshot in
@@ -72,12 +75,16 @@ builds; selectors read the live bucket-root index rather than that snapshot.
 For isolated local tests, `FRONTEND_ARTIFACTS_DIR` can point to a directory with
 `release.json` and the same `library-cache/...` layout. Fixture-based runs print
 that they do not constitute bucket verification. Do not publish fixture output.
+The generator's tests use such fixtures:
+
+```bash
+node --test tools/typedoc_reference/tests/generate_frontend_references.test.mjs
+```
 
 Viewer Common's model covers the main entry point. `/visualizer` and `/vite` are
-not separately configured documentation entry points. The source upload workflow
-is on `feat/upload-tsdoc`; verify its published artifacts before integration.
-On 2026-10-06, `release.json` and both `4.2.0` models were verified in the bucket;
-the committed generated trees come from those artifacts.
+not separately configured documentation entry points. The models are uploaded by
+the "Upload TypeDoc references" workflow in `depthai-web-viewer`, which also
+adds each version to the bucket's `release.json`.
 
 To retain the verified models for Worker integration tests, set
 `FRONTEND_ARTIFACTS_CACHE_DIR` to an ignored local directory during the R2 import.

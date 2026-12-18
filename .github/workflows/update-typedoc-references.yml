@@ -2,11 +2,6 @@ name: Update TypeScript API references
 
 on:
   workflow_dispatch:
-    inputs:
-      runtime_ref:
-        description: Runtime revision containing the shared TypeDoc renderer
-        default: main
-        required: true
 
 concurrency:
   group: update-typedoc-references
@@ -25,32 +20,13 @@ jobs:
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || secrets.R2_ASSETS_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v5
-      - name: Validate private runtime read access
-        env:
-          DOCS_RUNTIME_READ_TOKEN: ${{ secrets.DOCS_RUNTIME_READ_TOKEN }}
-        run: |
-          if [ -z "$DOCS_RUNTIME_READ_TOKEN" ]; then
-            echo "::error::Configure DOCS_RUNTIME_READ_TOKEN with read access to luxonis/docs-runtime."
-            exit 1
-          fi
-      - uses: actions/checkout@v5
-        with:
-          repository: luxonis/docs-runtime
-          ref: ${{ inputs.runtime_ref }}
-          token: ${{ secrets.DOCS_RUNTIME_READ_TOKEN }}
-          path: _runtime
-          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: _runtime/package-lock.json
       - run: npm ci --ignore-scripts
-        working-directory: _runtime
       - name: Verify released artifacts and regenerate both references
-        env:
-          DOCS_CONTENT_DIR: ${{ github.workspace }}
-        run: node _runtime/tools/generate-frontend-references.mjs
+        run: node tools/typedoc_reference/generate_frontend_references.mjs
       - name: Open reference update PR
         uses: peter-evans/create-pull-request@v7
         with:

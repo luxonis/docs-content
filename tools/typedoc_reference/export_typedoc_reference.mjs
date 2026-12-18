@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { renderTypeDoc, symbolSlug } from "./typedoc_renderer.mjs";
 
 const REFLECTION_KIND = {
   Class: 128,
@@ -414,7 +415,6 @@ async function writeNavigationFiles(outputDir, pages, rootSidebarName) {
 }
 
 async function exportFrontend({ args, doc, packageName, projectName, outputDir }) {
-  const { renderTypeDoc, symbolSlug } = await import((await import("node:url")).pathToFileURL(path.resolve(args.renderer)));
   const library = requireArg(args, "library");
   const version = requireArg(args, "version");
   const models = JSON.parse(await readFile(requireArg(args, "models"), "utf8"));
@@ -457,7 +457,7 @@ async function main() {
   const packageName = args["package-name"] || doc.packageName || doc.name;
   const projectName = args["project-name"] || doc.name || packageName;
 
-  if (args["renderer"]) {
+  if (args.frontend) {
     await exportFrontend({ args, doc, packageName, projectName, outputDir });
     return;
   }
