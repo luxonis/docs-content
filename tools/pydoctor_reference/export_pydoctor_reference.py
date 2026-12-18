@@ -814,9 +814,17 @@ def iter_page_members(
         if child.privacyClass is model.PrivacyClass.PUBLIC
         and page_lookup.get(child.fullName()) is not None
         and page_lookup[child.fullName()].rel_path == page_path
-        and (not child.name.startswith("_") or child.name == "__init__")
+        and renders_in_owner_section(child.name)
     ]
     return sorted(members, key=member_sort_key)
+
+
+def renders_in_owner_section(name: str) -> bool:
+    """Whether a member nested in a class gets its own section there.
+
+    ``__init__`` is the only underscore-named member that is rendered.
+    """
+    return not name.startswith("_") or name == "__init__"
 
 
 def render_member_sections(
@@ -1585,8 +1593,11 @@ def heading_path_for_object(
     if parent_target.rel_path != obj_target.rel_path:
         return (member_heading(page_obj, obj), obj.name)
     assert model is not None
-    if is_table_only_member(obj):
-        # Rendered as a table row only: link to the owning class instead.
+    if is_table_only_member(obj) or (
+        isinstance(parent, model.Class) and not renders_in_owner_section(obj.name)
+    ):
+        # No section of its own (a table row only, or a member such as
+        # ``__call__`` that is not rendered): link to the owning class instead.
         return heading_path_for_object(page_obj, parent, page_lookup)
     if isinstance(parent, model.Class):
         return (*heading_path_for_object(page_obj, parent, page_lookup), obj.name)
@@ -2120,6 +2131,12 @@ class MarkdownRenderer:
             direct_target = self.page_lookup.get(resolved_title) or prefix_match_target(
                 self.page_lookup, resolved_title
             )
+        elif href.startswith("#") and plain_text:
+            # pydoctor links a name imported into the current module as a bare
+            # "#name" fragment with no title. When the link text is the full
+            # dotted name of a documented object, link to where it is documented
+            # rather than to a heading this page does not have.
+            direct_target = self.page_lookup.get(plain_text)
 
         if direct_target is not None:
             if direct_target.article_path == self.current_article_path:

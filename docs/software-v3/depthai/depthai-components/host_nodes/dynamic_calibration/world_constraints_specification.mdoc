@@ -1,0 +1,125 @@
+---
+title = "Marker-Assisted Specification"
+description = "Tested accuracy of DynamicCalibration with a known marker size, the operating limits, and how to estimate the marker-related depth error for your setup."
+tags = ['rvc2', 'rvc4']
+---
+
+# Marker-Assisted Specification
+
+With **Marker-Assisted Calibration**, `DynamicCalibration` uses a printed marker of known size to correct the depth scale of a stereo calibration. It refines the camera orientations and keeps camera centers and baseline lengths fixed. This page covers the operating limits, the reported accuracy, and how to estimate the marker-related error for your own setup.
+
+The results cover the **known marker size constraint** only. They do not establish accuracy for marker-to-marker or marker-to-camera distance constraints. To prepare the markers, see {% link href="article://hardware.platform.depth.dynamic-calibration.calibration-markers" %}Marker-Assisted Calibration{% /link %}. For API configuration, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration.world_constraints" %}Marker-Assisted Calibration{% /link %}.
+
+{% grid style="4-4-4" gap="small" %}
+{% large-card title="21 / 21 improved" %}
+Calibrations improved by one Luxonis Marker 25–45 px across in the image.
+{% /large-card %}
+{% large-card title="4.68 % → 1.49 %" %}
+Depth error without and with that marker.
+{% /large-card %}
+{% large-card title="0.05 px" %}
+Median detection noise of a Luxonis Marker 30–70 px across, in simulated captures.
+{% /large-card %}
+{% /grid %}
+
+{% gap height=24 /%}
+
+## In short
+
+- **One marker of known size makes depth more accurate.** In the tests, a single Luxonis Marker lowered the calculated depth error from about 4–5 % to 1.5–3 %, at every marker size. {% link href="scroll-to://Depth error with and without a marker" %}See the results{% /link %}.
+- **Use Luxonis Markers.** They improved more calibrations than ArUco, which became less reliable above 45 px.
+- **Keep each marker at least 25 px across in the image.** Smaller detections are ignored. {% link href="article://hardware.platform.depth.dynamic-calibration.calibration-markers" scroll-to="Marker-Assisted Calibration-Place the markers" %}See how to place the markers{% /link %}.
+- **Measure the printed size precisely.** A size error passes straight into depth and grows with distance: for 1 % depth error at four times the marker's distance, the size must be right to 0.25 %. {% link href="scroll-to://Error from the entered size" %}Estimate it for your setup{% /link %}.
+- **Check the result against an independent reference.** The figures on this page describe the tests, not a guaranteed accuracy. {% link href="scroll-to://Validate your setup" %}See how to validate{% /link %}.
+
+## How the results were measured
+
+The detection noise results come from **simulated captures of a stereo camera**: one marker observed across about **20–25 frames**, with its exact size supplied. The calibration results come from stereo calibration tests using **one marker per calibration**. No AprilTag-specific results are available.
+
+### What the errors measure
+
+{% img src="software/depthai/nodes/world-constraints/marker-errors.webp" alt="Left: the printed marker is smaller than the size entered in DepthAI, so calibration scales depth by the same relative error, which grows with distance. Right: detected marker corners scatter around the true outline from frame to frame." max-width="720" /%}
+
+- **Size error** is the relative difference between the size entered in DepthAI and the actual printed size. It is a bias: it scales depth the same way every time, and more markers printed with the same scaling do not remove it.
+- **Detection noise** is how far the detected marker geometry scatters, expressed as an equivalent disparity error in pixels. It varies from frame to frame, so more observations reduce it.
+- **Depth error** is the relative error of measured depth after calibration, in percent.
+
+## Results
+
+### Depth error with and without a marker
+
+For each marker size, the chart compares a Luxonis Marker with ArUco. Each row starts at the depth error without a marker and points to the error with one marker. Green means the marker helped; orange means it made depth worse.
+
+{% img src="software/depthai/nodes/world-constraints/marker-results.webp" alt="Depth error before and after adding one marker, by marker size. 25–45 px: Luxonis Marker 4.68 % to 1.49 % (21 of 21 improved), ArUco 4.72 % to 3.45 % (14 of 18). 45–70 px: Luxonis Marker 3.84 % to 2.98 % (6 of 8), ArUco 3.84 % to 4.08 % (4 of 10). Over 70 px: Luxonis Marker 4.30 % to 2.01 % (7 of 8), ArUco 4.12 % to 8.94 % (1 of 9)." max-width="720" /%}
+
+- **Luxonis Markers improved depth at every marker size**, from about 4 % to 1.5–3 %.
+- **The marker type matters more than the size.** ArUco became less reliable above 45 px, in line with its higher {% link href="scroll-to://Detection noise by marker size" %}detection noise{% /link %} at those sizes. Luxonis Markers did not show this.
+- The 45–70 px and over 70 px groups have only 8–10 calibrations each, so their averages are less certain than the 25–45 px group.
+
+{% alert status="info" variant="left-accent" title="Calculated depth error, not a measurement" %}
+The depth errors above are calculated from the calibration result. They are not depth measured against a physical reference. The tests do not specify the depth evaluation distance, how errors were aggregated, or the dataset revision, so treat the values as observed behavior, not as a guaranteed accuracy. Validate the result on your own setup.
+{% /alert %}
+
+### Detection noise by marker size
+
+Median detection noise, as an equivalent disparity error:
+
+| Marker size in image | Luxonis Marker | ArUco |
+| --- | --- | --- |
+| < 30 px | 0.08–0.11 px | 0.18–0.23 px |
+| 30–70 px | 0.05 px | 0.08 px |
+| > 70 px | 0.025 px | 0.22 px |
+
+The `< 30 px` row is the reported test bucket. It does not change the runtime rule: detections below 25 px are ignored.
+
+### Size error
+
+In the size-error tests, the measured error matched the {% link href="scroll-to://Error from the entered size" %}predicted error{% /link %} closely: the median measured/predicted ratio was **0.99**, with a 10th–90th percentile range of **0.90–1.03**.
+
+## Estimate the error for your setup
+
+A marker adds two kinds of error to depth: an error in the **entered marker size** and **detection noise**. The formulas below estimate each one so you can plan a setup before you test it.
+
+{% alert status="info" variant="left-accent" title="Theoretical estimates" %}
+These formulas are small-error approximations, not depth measurements. They cover only the marker-related error, not every source of stereo depth error.
+{% /alert %}
+
+### Error from the entered size
+
+If the size you enter differs from the real printed size, depth is scaled by the same relative error at the marker's distance, and the error grows in proportion to distance:
+
+{% formula latex="\\text{depth error [\\%]} \\approx \\text{size error [\\%]} \\cdot \\frac{\\text{measured distance [m]}}{\\text{marker distance [m]}}" /%}
+
+The size error is `(entered size − printed size) / printed size`. The chart shows the depth error for a marker at 2 m:
+
+{% line-chart file="marker_size_error_depth_error" height=360 /%}
+
+Turn the formula around to find how precisely you must measure the print for a given depth error budget:
+
+{% formula latex="\\text{allowed size error [\\%]} \\leq \\text{depth error budget [\\%]} \\cdot \\frac{\\text{marker distance [m]}}{\\text{measured distance [m]}}" /%}
+
+**Example:** a marker at 2 m, with at most 1 % depth error at 8 m:
+
+{% img src="software/depthai/nodes/world-constraints/size-error-example.webp" alt="Worked example in three steps. 1: a 100 mm marker at 2 m is entered as 100.25 mm, 0.25 % too large. 2: the depth error grows with distance, 0.25 % at 2 m up to 1 % at 8 m, which just reaches the 1 % budget. 3: the size must be known to 0.25 %, within 0.25 mm on a 100 mm marker or 0.375 mm on a 150 mm marker." max-width="720" /%}
+
+The same ruler error matters less on a larger print, because it is a smaller fraction of the size. A marker placed farther away also reduces the effect of size error, but it appears smaller in the image.
+
+### Error from detection noise
+
+Detection noise acts like a small disparity error. Its effect grows with distance and shrinks with focal length and baseline:
+
+{% formula latex="\\text{depth error [\\%]} \\approx 100 \\cdot \\frac{\\text{detection noise [px]} \\cdot \\text{measured distance [m]}}{\\text{focal length [px]} \\cdot \\text{baseline [m]}}" /%}
+
+The chart shows this for an example stereo camera where focal length × baseline ≈ 43 px·m, using the Luxonis Marker detection noise from the {% link href="scroll-to://Detection noise by marker size" %}table above{% /link %}:
+
+{% line-chart file="marker_detection_noise_depth_error" height=360 /%}
+
+Recalculate with the focal length and baseline of your camera; these values do not apply unchanged to other models or resolutions.
+
+## Validate your setup
+
+Use an independent physical reference at the distances your application needs to measure. Compare depth before and after calibration under the same scene and pipeline settings. A distance inferred from the same marker used for calibration is not an independent accuracy check.
+
+Repeat the check across the working field of view and distance range, and accept the calibration against your application's error limit. Marker observations, a successful optimization, and a small reported rotation change each describe part of the process; none alone proves the resulting depth accuracy.
+
+{% partial file="software/footer-short" /%}

@@ -16,82 +16,67 @@ This integration shows the main path from an official RF-DETR checkpoint to on-d
 - convert it to an RVC4 archive with {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.online.hubai" %}Luxonis Hub{% /link %}, and
 - run it with {% link href="article://software-v3.ai-inference.inference.depthai-nodes" %}DepthAI Nodes{% /link %}.
 
-The linked tutorial is validated with **RF-DETR `1.7.1`** and **RF-DETR Nano**, but the same general approach can be used for other RF-DETR variants as long as the relevant modules are present.
+The [RVC4 conversion tutorial](https://github.com/luxonis/ai-tutorials/blob/main/conversion/rfdetr_rvc4_conversion.ipynb) uses `rfdetr==1.13.1` and defaults to RF-DETR Nano. It covers Nano, Small, Medium, and Large for both detection and instance segmentation, plus Atto, Femto, and Pico for detection.
 
 If you only need a ready-to-run model, **RF-DETR Nano** is already available in the {% link href="article://software-v3.ai-inference.model-source.zoo" %}Model Zoo{% /link %}: [RF-DETR Nano model card](https://models.luxonis.com/luxonis/rf-detr-nano/aim_XhzwWA4gawZ1a5g5ayirrb) and [RF-DETR Nano Instance Segmentation model card](https://models.luxonis.com/luxonis/rf-detr-nano-instance-segmentation/aim_VWNN4569rNtANS9owXTJCJ).
-The steps below focus primarily on the detection model, but the same process can also be applied to the instance segmentation variant, as demonstrated in the linked notebook.
-
 
 ## Usage
 
-{% alert %}
-For the full end-to-end notebook, see the [RF-DETR RVC4 conversion tutorial](https://github.com/luxonis/ai-tutorials/blob/main/conversion/rfdetr_rvc4_conversion.ipynb).
-{% /alert %}
+You can export the model, create the {% link href="article://software-v3.ai-inference.nn-archive" %}NN Archive{% /link %}, and convert it with {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.online.hubai" %}Luxonis Hub{% /link %} in Colab. Run inference locally on an RVC4 device.
 
-You can run the export, archive creation, and Luxonis Hub conversion steps in Colab. The final inference step must run on a machine that can access an **RVC4** device.
-
-### Main steps
-
-1. Install the required packages and clone the official `rf-detr` repository at a known-good version.
-2. Apply a small runtime class injection before export so the generated ONNX graph is compatible with the RVC4 conversion flow, without modifying the upstream RF-DETR source tree.
-3. Export the model to `ONNX` with a fixed `384x384` input and `opset 17`.
-4. Create an {% link href="article://software-v3.ai-inference.nn-archive" %}NN Archive{% /link %} that describes the model inputs, outputs, preprocessing, and the `RFDETRParser` head used at runtime.
-5. Convert the archive to RVC4 with the {% link href="article://cloud.hubai.model-registry.hubai-sdk" %}Luxonis Hub AI SDK{% /link %}.
-6. Run the resulting `.rvc4.tar.xz` archive with a {% link href="article://software-v3.ai-inference.inference" %}DepthAI inference pipeline{% /link %}.
-
-### Export compatibility changes
-
-Before export, RF-DETR needs a small compatibility patch so the generated ONNX graph can be converted cleanly for **RVC4**.
-
-The tutorial applies these changes at runtime through class injection rather than by editing the upstream RF-DETR source:
-- the **windowed DINOv2 backbone** is adjusted where image windows are merged back into a full spatial feature map,
-- the **`MSDeformAttn`** module is adjusted where multi-scale deformable attention computes sampling locations and attention weights.
-
-These changes do not retrain the model and do not modify the weights. They only express the same computation in a form that is more export- and conversion-friendly.
+For RF-DETR versions before 1.9.0 (detection) or 1.11.2 (segmentation), use the [previous tutorial](https://github.com/luxonis/ai-tutorials/blob/c2440db4440ce65c469a39798e25cf412aba0afd/conversion/rfdetr_rvc4_conversion.ipynb). Newer versions export directly to ONNX without patching RF-DETR.
 
 ### Export to ONNX
 
-The export step starts from the official RF-DETR model, applies the runtime compatibility patch, and writes the ONNX model:
+Load the official Nano detection weights and export the model. For Nano segmentation, replace `RFDETRNano` with `RFDETRSegNano` in the import and constructor.
 
 ```python
+from pathlib import Path
 from rfdetr import RFDETRNano
-from rvc4_class_injection import apply_rvc4_class_injection
 
-model = RFDETRNano()
-apply_rvc4_class_injection(model, require=True, verbose=True)
+model = RFDETRNano(device="cpu")
+resolution = model.model_config.resolution
 
-model.export(
+onnx_path = Path(model.export(
     output_dir="onnx_model",
-    shape=(384, 384),
+    shape=(resolution, resolution),
     batch_size=1,
     dynamic_batch=False,
     opset_version=17,
     format="onnx",
-)
+))
+model_name = onnx_path.stem
+archive_name = f"{model_name}-onnx"
 ```
+
+### Atto, Femto, and Pico
+
+These detection models require the separate `rfdetr-plus` package. With the tutorial's `rfdetr==1.13.1` environment, install `rfdetr-plus[onnx]==1.3.1` and import `RFDETRAtto`, `RFDETRFemto`, or `RFDETRPico` from `rfdetr_plus`.
+
+The constructor requires `accept_platform_model_license=True`. Read Roboflow's [Platform Model License](https://github.com/roboflow/rf-detr_plus/blob/main/LICENSE) before using these models.
 
 ### Create the NN Archive
 
-The generated archive should describe the `input` tensor, the `dets` and `labels` outputs, and an `RFDETRParser` head so runtime parsing can be configured automatically:
+The archive describes the input tensor, the `dets` and `labels` outputs, and an `RFDETRParser` head. For segmentation, include the `masks` output as well. Use the notebook’s archive configuration cell to build `cfg_dict` from the exported tensor shapes.
 
 ```python
 from luxonis_ml.nn_archive.archive_generator import ArchiveGenerator
 
 generator = ArchiveGenerator(
-    archive_name="rfdetr-nano-onnx",
+    archive_name=archive_name,
     save_path=".",
     cfg_dict=cfg_dict,
-    executables_paths=["onnx_model/rfdetr-nano.onnx"],
+    executables_paths=[str(onnx_path)],
 )
 
 archive_path = generator.make_archive()
 ```
 
-For a full example of the archive configuration, including preprocessing values and COCO class metadata, refer to the tutorial notebook.
+The pretrained models use 91 COCO ID slots, including unused IDs. Preserve those slots in the class-name list.
 
 ### Convert the NN Archive to RVC4
 
-Once the ONNX NNArchive is ready, convert it with Luxonis Hub:
+Set `HUBAI_API_KEY` to your team API key before running the conversion with the {% link href="article://cloud.hubai.model-registry.hubai-sdk" %}Luxonis Hub AI SDK{% /link %}.
 
 ```python
 import os
@@ -100,21 +85,22 @@ from hubai_sdk import HubAIClient
 client = HubAIClient(api_key=os.environ["HUBAI_API_KEY"])
 
 response = client.convert.RVC4(
-    path="rfdetr-nano-onnx.tar.xz",
-    name="rfdetr-nano-rvc4",
+    path=str(archive_path),
+    name=archive_name,
     quantization_mode="FP16_STANDARD",
     tool_version="2.41.0",
     output_dir=".",
 )
 
-print(response.downloaded_path)
+rvc4_archive_path = Path(response.downloaded_path)
+print(rvc4_archive_path)
 ```
 
 This produces the deployable RVC4 archive, typically named `rfdetr-nano-onnx.rvc4.tar.xz`.
 
-### Small inference example
+### Run inference on RVC4
 
-Because the {% link href="article://software-v3.ai-inference.nn-archive" %}NN Archive{% /link %} already declares `RFDETRParser`, {% link href="article://software-v3.ai-inference.inference.depthai-nodes" %}`ParsingNeuralNetwork`{% /link %} can wire the parser automatically:
+Run this example locally with `depthai==3.13.0` and `depthai-nodes==0.9.0`. Set `model_path` to the converted archive. If you have multiple RVC4 devices, set `DEVICE` to the IP address or ID of the one you want to use.
 
 ```python
 from pathlib import Path
@@ -122,31 +108,57 @@ from pathlib import Path
 import depthai as dai
 from depthai_nodes.node.parsing_neural_network import ParsingNeuralNetwork
 
-MODEL_PATH = Path("rfdetr-nano-onnx.rvc4.tar.xz")
-nn_archive = dai.NNArchive(str(MODEL_PATH))
-visualizer = dai.RemoteConnection(httpPort=8082)
+DEVICE = None  # Set an RVC4 device IP or ID to select a specific device.
+FPS = 10
 
-with dai.Pipeline() as pipeline:
-    cam = pipeline.create(dai.node.Camera).build(sensorFps=10)
-    cam_out = cam.requestOutput(
-        size=(384, 384),
-        fps=10,
-        type=dai.ImgFrame.Type.BGR888i,
-    )
+model_path = Path("rfdetr-nano-onnx.rvc4.tar.xz")
+nn_archive = dai.NNArchive(str(model_path))
+input_width, input_height = nn_archive.getInputSize()
+if DEVICE:
+    device_info = dai.DeviceInfo(DEVICE)
+else:
+    devices = [
+        info for info in dai.Device.getAllAvailableDevices()
+        if info.platform == dai.XLinkPlatform.X_LINK_RVC4
+    ]
+    if not devices:
+        raise RuntimeError("No RVC4 device found. Connect one or set DEVICE to its IP address.")
+    device_info = devices[0]
 
-    nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
-        input=cam_out,
-        nn_source=nn_archive,
-    )
+with dai.Device(device_info) as device:
+    if device.getPlatform() != dai.Platform.RVC4:
+        raise RuntimeError("This model requires an RVC4 device.")
 
-    visualizer.addTopic(topicName="rgb", output=nn_with_parser.passthrough)
-    visualizer.addTopic(topicName="detections", output=nn_with_parser.out)
+    with dai.Pipeline(device) as pipeline:
+        cam = pipeline.create(dai.node.Camera).build(sensorFps=FPS)
+        cam_out = cam.requestOutput(
+            size=(input_width, input_height),
+            fps=FPS,
+            type=dai.ImgFrame.Type.BGR888i,  # Required by NeuralNetwork.build.
+            resizeMode=dai.ImgResizeMode.STRETCH,
+        )
+        nn_with_parser = pipeline.create(ParsingNeuralNetwork).build(
+            input=cam_out,
+            nnSource=nn_archive,
+        )
+        nn_with_parser.setBackendProperties({
+            "runtime": "dsp",
+            "performance_profile": "high_performance",
+        })
+        nn_with_parser.setNumInferenceThreads(2)
 
-    pipeline.start()
-    visualizer.registerPipeline(pipeline)
+        visualizer = dai.RemoteConnection(httpPort=8082)
+        visualizer.addTopic("rgb", nn_with_parser.passthrough)
+        visualizer.addTopic("rfdetr", nn_with_parser.out)
 
-    while pipeline.isRunning():
-        pipeline.processTasks()
+        pipeline.start()
+        visualizer.registerPipeline(pipeline)
+        print("Open http://localhost:8082 and press q to stop.")
+
+        while pipeline.isRunning():
+            pipeline.processTasks()
+            if visualizer.waitKey(1) == ord("q"):
+                break
 ```
 
-For a complete script with device checks, model validation, and a ready-to-use local visualizer flow, use the tutorial linked above.
+Open [http://localhost:8082](http://localhost:8082) to view the results. Press `q` in the viewer to stop.
