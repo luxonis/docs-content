@@ -157,7 +157,7 @@ Report the location and disk usage of the modelconverter cache.
 ### {% badge kind="function" %}function{% /badge %} `catch_exceptions` {% id="CLI-Functions-catch_exceptions" %}
 
 ```python
-def catch_exceptions()
+def catch_exceptions() -> Generator[None, None, None]
 ```
 
 Log any exception raised in the block and exit.
@@ -188,10 +188,16 @@ Export the model for the specified platform.
 | `platform` | `Platform` | The platform to export the model for. | _required_ |
 | `*opts` | `str` | A list of optional CLI overrides for the configuration file. |  |
 | `path` | `str \| None` | A URL or a path to the configuration file, NN Archive or a standalone model file. | `None` |
-| `output_dir` | `str \| None` | Name of the directory where the exported model will be saved. | `None` |
+| `output_dir` | `str \| None` | Directory under `output/` for all conversion results when running through Docker. Defaults to `<name>_to_<platform>_<YYYY_MM_DD_HH_MM_SS>` (UTC), with the package name sanitized for the directory. | `None` |
 | `to` | `Literal['native', 'nn_archive']` | Whether to export the model to a simple model file or a Luxonis NN Archive. | `'nn_archive'` |
-| `main_stage` | `str \| None` | Name of the stage with the main model. Only needed for multistage configs and when converting to NN Archive. When converting from NN Archive, the stage names are named the same as the model files without the suffix. | `None` |
+| `main_stage` | `str \| None` | Name of the stage with the main model. Only needed for multistage configs and when converting to NN Archive. When converting from NN Archive, the main stage uses `model.metadata.name`; postprocessor stages use their model filenames without the suffix. The package `name` does not rename archive stages. | `None` |
 | `archive_preprocess` | `bool` | Force preprocessing into NN Archive metadata instead of embedding it in the model. Only valid with `to="nn_archive"`. Without this option, preprocessing is first embedded when possible and otherwise falls back to archive metadata for NN Archive output. | `False` |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `SystemExit` | If the conversion fails or is interrupted. The exit status is 130 on Ctrl-C or `SIGTERM`, 1 on a `ModelconverterException` and 2 on any other `Exception`. A `SystemExit` from the conversion itself keeps its own status. |
 
 ### {% badge kind="function" %}function{% /badge %} `infer` {% id="CLI-Functions-infer" %}
 
@@ -253,6 +259,12 @@ The `convert`, `infer` and `shell` commands run in a docker container, unless th
 | `image` | `Annotated[str \| None, Parameter(['image', 'docker-image'], group=docker_parameters)]` | Full name of the docker image to use. If the name includes a tag (e.g. `:latest`), it will be used as is and the `--tool-version` argument will be ignored. | `None` |
 | `memory` | `Annotated[str \| None, Parameter(group=docker_parameters)]` | Amount of memory to allocate to the docker container, as a number with an optional binary unit: `4g` for four gibibytes, `512m`, `2GiB`, or a bare count of bytes. By default, uses all available system memory. | `None` |
 | `cpus` | `Annotated[float \| None, Parameter(group=docker_parameters)]` | Number of CPU cores to allocate to the docker container. Can be a fractional number, e.g. `0.5` for half a core. By default, uses all available CPU cores. | `None` |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `ValueError` | If `memory` is not a positive size or `cpus` is not a positive number. |
 
 ### {% badge kind="function" %}function{% /badge %} `shell` {% id="CLI-Functions-shell" %}
 

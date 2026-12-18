@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import difflib
 import importlib
 import json
 import re
@@ -25,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import warnings
+from collections.abc import Mapping
 from pathlib import Path
 
 from .common import Finding, Result, Snippet, collect_snippets, load_config
@@ -82,8 +84,36 @@ def _dotted(node: ast.Attribute) -> list[str] | None:
     return parts[::-1]
 
 
-def check_symbols(tree: ast.AST, dai_module) -> list[tuple[int, str]]:
-    """Return (snippet line, message) for every `dai.*` path that does not resolve."""
+def _public(obj) -> list[str]:
+    return [n for n in dir(obj) if not n.startswith("_")]
+
+
+def suggest(name: str, owner, dai_module=None, owner_path: str = "") -> str:
+    """What the docs probably meant by the missing `owner.name`, or "".
+
+    Tries, in order: a different capitalisation (`getRgbFrame` -> `getRGBFrame`),
+    the same name under `dai.node` for a missing top-level `dai.X`, close
+    spellings, and finally the valid values of an enum.
+    """
+    members = _public(owner)
+    prefix = f"{owner_path}." if owner_path else ""
+    same = [m for m in members if m.lower() == name.lower()]
+    if same:
+        return f"Did you mean `{prefix}{same[0]}`?"
+    if dai_module is not None and owner is dai_module and hasattr(getattr(dai_module, "node", None), name):
+        return f"Did you mean `dai.node.{name}`?"
+    close = difflib.get_close_matches(name, members, n=2, cutoff=0.75)
+    if close:
+        return "Did you mean " + " or ".join(f"`{prefix}{c}`" for c in close) + "?"
+    values = getattr(owner, "__members__", None)
+    # Only for an enum itself, not a class that happens to contain one.
+    if isinstance(values, Mapping) and values and all(isinstance(v, owner) for v in values.values()):
+        return "Valid values: " + ", ".join(f"`{v}`" for v in list(values)[:12]) + "."
+    return ""
+
+
+def check_symbols(tree: ast.AST, dai_module) -> list[tuple[int, str, str]]:
+    """Return (snippet line, message, hint) for every `dai.*` path that does not resolve."""
     warnings.simplefilter("ignore", DeprecationWarning)  # deprecated aliases still resolve
     aliases = depthai_aliases(tree)
     inner = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
@@ -102,7 +132,8 @@ def check_symbols(tree: ast.AST, dai_module) -> list[tuple[int, str]]:
                 break
             if not hasattr(obj, part):
                 where = ".".join(["dai", *parts[1:i]])
-                problems.append((node.lineno, f"`{where}` has no attribute `{part}`"))
+                problems.append((node.lineno, f"`{where}` has no attribute `{part}`",
+                                 suggest(part, obj, dai_module, where)))
                 break
             obj = getattr(obj, part)
     return problems
@@ -269,14 +300,22 @@ def run_pyright(files: dict[str, tuple[Snippet, list[int], int]], workdir: Path,
                 continue  # call/argument error on a method whose stub lacks overloads
             if _LIST_ARGUMENT.match(message) and gaps.calls_vector_method(code_line, snippet.code):
                 continue  # a list passed where a bound vector is accepted
-            findings.append(_finding(snippet, snippet_line, "types", message))
+            hint = ""
+            if missing:
+                # Several runtime classes can share a name (`Device` is also an enum).
+                # `type[X]` means access on the class, else on an instance: then skip enums.
+                on_class = f'"type[{missing.group(2)}]"' in message
+                owners = [c for c in gaps.classes.get(missing.group(2), [])
+                          if on_class or not isinstance(getattr(c, "__members__", None), Mapping)]
+                hint = next((h for cls in owners if (h := suggest(missing.group(1), cls))), "")
+            findings.append(_finding(snippet, snippet_line, "types", message, hint))
     return findings
 
 
 _GENERIC_OVERLOAD = re.compile(r'No overloads for "\w+" match the provided arguments$')
 
 
-def _finding(snippet: Snippet, snippet_line: int, check: str, message: str) -> Finding:
+def _finding(snippet: Snippet, snippet_line: int, check: str, message: str, hint: str = "") -> Finding:
     code_lines = snippet.code.splitlines()
     code_line = code_lines[snippet_line - 1].strip() if 0 < snippet_line <= len(code_lines) else ""
     return Finding(
@@ -286,6 +325,7 @@ def _finding(snippet: Snippet, snippet_line: int, check: str, message: str) -> F
         check=check,
         message=message,
         code_line=code_line,
+        hint=hint,
     )
 
 
@@ -307,8 +347,8 @@ def run(target: str, core_sha: str) -> Result:
                 result.findings.append(_finding(snippet, snippet_line, "syntax", f"SyntaxError: {error.msg}"))
                 continue
             tree = ast.parse(code)
-            for lineno, message in check_symbols(tree, dai):
-                result.findings.append(_finding(snippet, line_map[lineno - 1], "symbol", message))
+            for lineno, message, hint in check_symbols(tree, dai):
+                result.findings.append(_finding(snippet, line_map[lineno - 1], "symbol", message, hint))
             prelude = prelude_for(tree, config)
             name = f"s{n:04d}.py"
             (workdir / name).write_text("\n".join(prelude) + "\n" + code + "\n")

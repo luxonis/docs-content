@@ -1,0 +1,159 @@
+---
+title = "measure_anything_detector"
+description = "Generated API reference for depthai_nodes.node.measure_anything_detector.measure_anything_detector."
+layout = "article"
+---
+
+# measure_anything_detector
+
+Python API: `depthai_nodes.node.measure_anything_detector.measure_anything_detector`
+
+One frozen detection and visibility call per calibrated source scene.
+
+## Classes {% id="measure_anything_detector-Classes" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector.measure_anything_detector" scroll-to="measure_anything_detector-Classes-MeasureAnythingDetector" %}`MeasureAnythingDetector`{% /link %} | Find objects eligible for measurement in calibrated point-cloud scenes. |
+
+### {% badge kind="class" %}class{% /badge %} `MeasureAnythingDetector` {% id="measure_anything_detector-Classes-MeasureAnythingDetector" %}
+
+```python
+class MeasureAnythingDetector(dai.node.ThreadedHostNode)
+```
+
+Find objects eligible for measurement in calibrated point-cloud scenes.
+
+Install `depthai-nodes[measure-anything]` for the bundled algorithm's dependencies. The published accuracy applies to its evaluated parcel and camera profile. The packaged `visualization.html` in `depthai_nodes/algorithms/measure_anything/implementation/` explains the algorithm, measured examples, accuracy and performance scopes.
+
+Connect a millimeter XYZ point cloud and calibrated color, left and right images through `build()`. A host `Sync` node matches the four streams by device timestamp with a span below 10 ms. They must share a device clock and capture the same scene interval; sequence counters may differ. Incomplete groups are skipped. The images need not be the original cloud-source frames.
+
+The evaluated image profile is unrectified color at 2000x1500 and unrectified left/right at 1280x800, preserving the native field of view and orientation. Color accepts NV12 or native 8-bit RGB/BGR formats. Mono views accept GRAY8 or RAW8. The first configured scene with valid message types checks sizes and logs one warning with expected and received values if they differ. Processing continues without resizing, rectification or threshold scaling. Other profiles have no equivalent accuracy guarantee. Matching dimensions alone do not establish matching geometry. NeuralDepth at 768x480 is the reference depth profile; this node receives XYZ and cannot check that grid.
+
+Each image's `ImgTransformation` must describe its delivered pixels, including intrinsics, distortion, crop/scale and camera pose. All inputs must identify the same calibrated reference frame. XYZ and `SupportPlane` use that frame and millimeters. Native PointCloud producers use DEFAULT coordinates, calibrated translation and an identity custom transform. Keep the cloud coordinate configuration fixed while running. The reference camera must be above the support surface. Either plane-normal sign is accepted; a plane through the reference origin is invalid.
+
+The initial `SupportPlane` in `build()` is optional. While unset, this node consumes synchronized groups without scene decoding, algorithm calls or outputs. A `MeasureAnythingDetectorConfig` on `inputConfig` activates processing without rebuilding the pipeline. One queued update is applied before each scene when available; the active state otherwise persists. An update received during processing applies to a later scene. Use a blocking producer queue. A full queue blocks its sender, so send bursts from another thread if the caller must also supply scene messages.
+
+`out` emits a `MeasureAnythingDetections` batch with eligible objects' independent, immutable float32 point arrays in selected source-point order. It carries the exact upward plane snapshot, frame identity, source timing, algorithm identity and proposal decisions. Candidate IDs are frame-local proposal indices. A successful empty frame differs from a failed frame. The dimensioner consumes the batch's plane rather than a later config. There is no tracking, temporal smoothing or public algorithm-settings API. Nested Python values remain in one host runtime and do not serialize through XLink or RemoteConnection.
+
+{% alert status="info" title="Example" %}
+With existing outputs carrying native calibration metadata:
+
+```text
+from depthai_nodes.message import MeasureAnythingDetectorConfig, SupportPlane
+from depthai_nodes.node import MeasureAnythingDetector, MeasureAnythingDimensioner
+
+detector = pipeline.create(MeasureAnythingDetector).build(
+    pointCloud, color, left, right
+)
+configQueue = detector.inputConfig.createInputQueue(blocking=True)
+dimensioner = pipeline.create(MeasureAnythingDimensioner).build(detector.out)
+results = dimensioner.out.createOutputQueue()
+
+pipeline.start()
+supportPlane = SupportPlane.fromJsonFile("support_plane.json")
+configQueue.send(MeasureAnythingDetectorConfig(supportPlane=supportPlane))
+```
+{% /alert %}
+
+**Properties**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector.measure_anything_detector" scroll-to="measure_anything_detector-Classes-MeasureAnythingDetector-inputConfig" %}`inputConfig`{% /link %} | `dai.Node.Input` | Optional runtime updates, applied in queue order between scenes. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector.measure_anything_detector" scroll-to="measure_anything_detector-Classes-MeasureAnythingDetector-out" %}`out`{% /link %} | `dai.Node.Output` | One eligible-object batch or failure per processed synchronized group. |
+
+**Methods**
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector.measure_anything_detector" scroll-to="measure_anything_detector-Classes-MeasureAnythingDetector-__init__" %}`__init__`{% /link %} |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector.measure_anything_detector" scroll-to="measure_anything_detector-Classes-MeasureAnythingDetector-build" %}`build`{% /link %} | Connect scene streams with an optional initial support plane. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector.measure_anything_detector" scroll-to="measure_anything_detector-Classes-MeasureAnythingDetector-process" %}`process`{% /link %} | Process one synchronized scene using one active plane snapshot. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector.measure_anything_detector" scroll-to="measure_anything_detector-Classes-MeasureAnythingDetector-run" %}`run`{% /link %} | Receive synchronized scenes and apply an available configuration update. |
+
+#### {% badge kind="data" %}property{% /badge %} `inputConfig` {% id="measure_anything_detector-Classes-MeasureAnythingDetector-inputConfig" %}
+
+```python
+inputConfig: dai.Node.Input
+```
+
+Optional runtime updates, applied in queue order between scenes.
+
+#### {% badge kind="data" %}property{% /badge %} `out` {% id="measure_anything_detector-Classes-MeasureAnythingDetector-out" %}
+
+```python
+out: dai.Node.Output
+```
+
+One eligible-object batch or failure per processed synchronized group.
+
+#### {% badge kind="function" %}method{% /badge %} `__init__` {% id="measure_anything_detector-Classes-MeasureAnythingDetector-__init__" %}
+
+```python
+def __init__()
+```
+
+
+
+#### {% badge kind="function" %}method{% /badge %} `build` {% id="measure_anything_detector-Classes-MeasureAnythingDetector-build" %}
+
+```python
+def build(
+    pointCloud: dai.Node.Output,
+    color: dai.Node.Output,
+    left: dai.Node.Output,
+    right: dai.Node.Output,
+    supportPlane: SupportPlane | None = None,
+) -> MeasureAnythingDetector
+```
+
+Connect scene streams with an optional initial support plane.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `pointCloud` | `dai.Node.Output` | `dai.PointCloudData` with finite millimeter XYZ in the common calibration reference frame. Native PointCloud producers must use DEFAULT coordinates, calibrated translation, and an identity custom transform. Organized clouds are optional. | _required_ |
+| `color` | `dai.Node.Output` | Unrectified 2000x1500 NV12 or native 8-bit RGB/BGR images of the same capture interval. | _required_ |
+| `left` | `dai.Node.Output` | Unrectified 1280x800 calibrated mono images of the same scene and capture interval. | _required_ |
+| `right` | `dai.Node.Output` | Unrectified 1280x800 calibrated mono images of the same scene and capture interval. | _required_ |
+| `supportPlane` | `SupportPlane \| None` | Optional initial plane in the point cloud's reference frame. The reference camera must be above the surface. Either normal sign is accepted. If omitted, incoming groups are consumed without processing or output until `inputConfig` supplies a plane. | `None` |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `MeasureAnythingDetector` | This connected node. |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `RuntimeError` | If already built. |
+| `TypeError` | If `supportPlane` is neither a `SupportPlane` nor `None`. |
+| `ValueError` | If a native PointCloud producer has incompatible coordinates or units. Its coordinate configuration must remain fixed at runtime. |
+| `ImportError` | If the measure-anything extra dependencies are missing. |
+
+#### {% badge kind="function" %}method{% /badge %} `process` {% id="measure_anything_detector-Classes-MeasureAnythingDetector-process" %}
+
+```python
+def process(
+    pointCloud: dai.Buffer,
+    color: dai.Buffer,
+    left: dai.Buffer,
+    right: dai.Buffer,
+)
+```
+
+Process one synchronized scene using one active plane snapshot.
+
+Without a configured support plane, return without processing or output. Input datatype checks happen here. Private conversion helpers receive validated scene messages. Invalid inputs, plane geometry, metadata, or callback results produce a failed batch. The source point cloud's native timestamps and sequence number are preserved on every emitted result.
+
+#### {% badge kind="function" %}method{% /badge %} `run` {% id="measure_anything_detector-Classes-MeasureAnythingDetector-run" %}
+
+```python
+def run()
+```
+
+Receive synchronized scenes and apply an available configuration update.

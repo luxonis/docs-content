@@ -6,6 +6,7 @@ import path from "node:path";
 import * as TOML from "@ltd/j-toml";
 import { checkSdkReferences } from "./check-sdk-references.mjs";
 import { buildLastUpdatedMap } from "./last-updated.mjs";
+import { productSlug } from "./product-slug.mjs";
 
 const releaseId = process.env.CONTENT_RELEASE_ID ?? process.env.GITHUB_SHA ?? "local";
 const outputDir = process.env.CONTENT_BUNDLE_DIR ?? "dist/content-bundle";
@@ -249,7 +250,7 @@ function productCatalogEntries(productCatalog) {
     .sort((left, right) => left.name.localeCompare(right.name))
     .map((product) => ({
       title: product.name,
-      route: `/hardware/products/${product.name}`,
+      route: `/hardware/products/${productSlug(product.name)}`,
       description: product.description ?? undefined,
     }));
 }

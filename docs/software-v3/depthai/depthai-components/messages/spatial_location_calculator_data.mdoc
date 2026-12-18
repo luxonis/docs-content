@@ -1,11 +1,68 @@
 ---
 title='SpatialLocationCalculatorData'
-description = "SpatialLocationCalculatorData carries spatial coordinates computed for configured depth ROIs."
+description = "SpatialLocationCalculatorData carries the 3D point and the depth statistics of each region of a SpatialLocationCalculator."
 ---
 
 # SpatialLocationCalculatorData
 
-This message is an output from the [SpatialLocationCalculator](article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator) node.
+SpatialLocationCalculatorData is the `out` message of {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %}: **one `SpatialLocations` for each region of the config, in the same order**.
+
+The node sends one message for each depth image. The message has the sequence number and the timestamp of that depth image. Detections with X, Y and Z come on another output, as {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}.
+
+## What it stores
+
+Read the list with `getSpatialLocations()`. Each `SpatialLocations` has:
+
+{% table %}
+- Field
+- Meaning
+---
+- `spatialCoordinates`
+- X, Y and Z of the region, in the unit of the depth image (millimeters by default). The axes are the ones of the camera that the depth image describes: X to the right, Y down, Z forward.
+---
+- `config`
+- The region and the settings that gave this result, as you set them (a normalized region stays normalized, `AUTO` stays −1).
+---
+- `depthAverage`
+- The average of the pixels that the node used.
+---
+- `depthMin`, `depthMax`
+- The nearest and the farthest pixel that the node used.
+---
+- `depthAveragePixelCount`
+- The number of pixels that the node used, after the thresholds and the step size.
+---
+- `depthMedian`, `depthMode`
+- Always 0 on RVC4 and on the host. On RVC2, only the one of the selected algorithm is filled. Read the result of the selected algorithm from `spatialCoordinates.z`.
+{% /table %}
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+qOut = spatialCalc.out.createOutputQueue()
+pipeline.start()
+for loc in qOut.get().getSpatialLocations():
+    r = loc.config.roi                             # the region of this result
+    z = loc.spatialCoordinates.z                   # mm
+    print(f"({r.x:.2f}, {r.y:.2f}): Z {z:.0f} mm from {loc.depthAveragePixelCount} px")
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto qOut = spatialCalc->out.createOutputQueue();
+pipeline.start();
+for(const auto& loc : qOut->get<dai::SpatialLocationCalculatorData>()->getSpatialLocations()) {
+    const auto& r = loc.config.roi;                // the region of this result
+    float z = loc.spatialCoordinates.z;            // mm
+    std::cout << "(" << r.x << ", " << r.y << "): Z " << z << " mm from " << loc.depthAveragePixelCount << " px\n";
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+For the box of a person at 1800 mm, with the default `MEDIAN`, the node returned Z 1803 mm from 41,593 px, `depthMin` 1789 mm and `depthMax` 3513 mm (the wall). On RVC4 and on the host, a region that goes past the edge of the depth image returns zeros. The {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" %}SpatialLocationCalculator{% /link %} page explains these values.
 
 ## Examples of functionality
 

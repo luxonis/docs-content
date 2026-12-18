@@ -158,6 +158,9 @@ Each entry lists the Markdoc tag name, rendered component, allowed children, and
 #### [`line-chart.ts`](src/schema/tags/line-chart.ts)
 - `line-chart` → `LineChart`; attributes: `file` (String, required; resolves `charts/<file>.json`), `height` (String, optional), plus optional `width`. Validates JSON via `LineChartSchema` and normalizes numeric series.
 
+#### [`marker-size-calculator.ts`](src/schema/tags/marker-size-calculator.ts)
+- `marker-size-calculator` → `MarkerSizeCalculator`; self-closing; no attributes. Interactive calibration marker print-size calculator.
+
 #### [`loop.ts`](src/schema/tags/loop.ts)
 - `loop` → inline transformer; attributes: `data` (Array/Object, required), `partial` (String, required). Iterates over `data`, instantiates `{% partial file="..." variables={ item } /%}` for each element, flattening the rendered nodes.
 

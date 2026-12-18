@@ -29,6 +29,28 @@ The issue has two sections:
   Entries marked *passes on develop* usually document an API that is not
   released yet.
 
+### Reading the report
+
+Each section starts with a summary (problems, lines, pages, and a table by kind),
+then lists **problems**, not raw checker messages, most widespread first. The
+grouping is done by [`explain.py`](explain.py):
+
+- **One problem per cause.** The same missing API on ten lines is one entry that
+  says it *repeats on 10 lines*, also across Python and C++ and across pages.
+  Consecutive lines collapse into one range, and the symbol check and pyright
+  reporting the same line count once.
+- **A plain title and kind**: *API doesn't exist*, *Wrong call or usage* (for example,
+  `NeuralNetwork.build(...)` called on the class, `.` used on a pointer), or
+  *Syntax error* (Python syntax in a C++ tab, an invisible character).
+- **Fix**, when the checker can tell: the closest existing name (`getRGBFrame`
+  for `getRgbFrame`), the valid values of an enum, a `dai.node.` path, or the
+  compiler's own suggestion.
+- **Where**, per location: the published page and the section heading it is under
+  (a snippet in a partial is listed under every page that includes it), the
+  source line on GitHub, and the code. When a page repeats a heading, the page
+  link opens its first occurrence; the source link is always exact.
+- **Checker output**: the original pyright or compiler messages, collapsed.
+
 ## What is checked
 
 Inline ` ```python ` / ` ```py ` / ` ```cpp ` fences in `docs/software-v3/**` and

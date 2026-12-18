@@ -1,0 +1,274 @@
+---
+title = "scene"
+description = "Generated API reference for depthai_nodes.algorithms.measure_anything.implementation.scene."
+layout = "article"
+---
+
+# scene
+
+Python API: `depthai_nodes.algorithms.measure_anything.implementation.scene`
+
+Scene types and calibrated 3D-to-image projection for the measurement algorithm.
+
+## Classes {% id="scene-Classes" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Classes-CameraView" %}`CameraView`{% /link %} | One delivered image and its calibrated scene-to-camera projection. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Classes-CandidateResult" %}`CandidateResult`{% /link %} | A proposed segment and its measurement-eligibility decision. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Classes-Cuboid" %}`Cuboid`{% /link %} | An oriented footprint and optional height relative to a support plane. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Classes-PointCloud" %}`PointCloud`{% /link %} | XYZ samples in one metric scene coordinate frame. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Classes-Scene" %}`Scene`{% /link %} | Point cloud, support plane and calibrated images for one capture interval. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Classes-SceneError" %}`SceneError`{% /link %} | A frozen artifact or its scene metadata could not be decoded. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Classes-Segment" %}`Segment`{% /link %} | Rows of a scene cloud belonging to one proposed object. |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Classes-SupportPlane" %}`SupportPlane`{% /link %} | A unit-normal plane defining zero height in the scene frame. |
+
+### {% badge kind="class" %}class{% /badge %} `CameraView` {% id="scene-Classes-CameraView" %}
+
+```python
+class CameraView
+```
+
+One delivered image and its calibrated scene-to-camera projection.
+
+Calibration describes the image's actual pixel grid, including any crop, scale or rectification. Transform translations use millimeters.
+
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `distortion_coefficients` | `tuple[float, ...]` | Coefficients for the selected distortion model. |
+| `distortion_model` | `str` | Perspective, fisheye or undistorted projection model. |
+| `image` | `NDArray[np.uint8]` | Read-only uint8 RGB `(H, W, 3)` or mono `(H, W)` pixels. |
+| `intrinsics` | `Matrix3` | Camera intrinsic matrix for the delivered image coordinates. |
+| `role` | `CameraRole` | The color, left or right view identifier. |
+| `scene_to_camera_mm` | `Matrix4` | Homogeneous transform from scene XYZ to camera XYZ. |
+
+### {% badge kind="class" %}class{% /badge %} `CandidateResult` {% id="scene-Classes-CandidateResult" %}
+
+```python
+class CandidateResult
+```
+
+A proposed segment and its measurement-eligibility decision.
+
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `decision` | `CandidateDecision` | Eligibility outcome. Only eligible segments enter measurement. |
+| `segment` | `Segment` | Source-cloud rows retained for this proposal. |
+
+### {% badge kind="class" %}class{% /badge %} `Cuboid` {% id="scene-Classes-Cuboid" %}
+
+```python
+class Cuboid
+```
+
+An oriented footprint and optional height relative to a support plane.
+
+The base center lies on the plane. The length axis is unit length and tangent to the plane. The width axis is the plane normal crossed with the length axis. Length is at least width. This container retains geometry without validating it; the message adapter checks the emitted result.
+
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `base_center_mm` | `Vec3` | Footprint center in the scene frame, in millimeters. |
+| `height_mm` | `float \| None` | Supported height above the plane, or `None` if unavailable. |
+| `length_axis` | `Vec3` | Unit vector along the longer footprint side. |
+| `length_mm` | `float` | Longer footprint extent in millimeters. |
+| `width_mm` | `float` | Shorter footprint extent in millimeters. |
+
+### {% badge kind="class" %}class{% /badge %} `PointCloud` {% id="scene-Classes-PointCloud" %}
+
+```python
+class PointCloud
+```
+
+XYZ samples in one metric scene coordinate frame.
+
+The container retains the supplied array without copying or validating it. Computation expects finite float32 points and treats the array as read-only.
+
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `frame` | `str` | Coordinate-frame identifier shared with the support plane. |
+| `xyz_mm` | `NDArray[np.float32]` | An `(N, 3)` array in millimeters. Row order defines segment indices. |
+
+### {% badge kind="class" %}class{% /badge %} `Scene` {% id="scene-Classes-Scene" %}
+
+```python
+class Scene
+```
+
+Point cloud, support plane and calibrated images for one capture interval.
+
+The cloud and plane share a coordinate frame. Each view maps that frame to its camera coordinates. Scene arrays remain unchanged during detection, visibility checks and measurement.
+
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `cloud` | `PointCloud` | Source XYZ samples whose row ordering defines all segments. |
+| `plane` | `SupportPlane` | Upward support plane used for foreground heights and cuboid placement. |
+| `views` | `tuple[CameraView, ...]` | Retained calibrated color and mono views for visibility checks. |
+
+### {% badge kind="class" %}exception{% /badge %} `SceneError` {% id="scene-Classes-SceneError" %}
+
+```python
+class SceneError(ValueError)
+```
+
+A frozen artifact or its scene metadata could not be decoded.
+
+### {% badge kind="class" %}class{% /badge %} `Segment` {% id="scene-Classes-Segment" %}
+
+```python
+class Segment
+```
+
+Rows of a scene cloud belonging to one proposed object.
+
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `point_indices` | `NDArray[np.int32]` | Unique int32 indices into the scene cloud. Their order is retained when object points are extracted. |
+
+### {% badge kind="class" %}class{% /badge %} `SupportPlane` {% id="scene-Classes-SupportPlane" %}
+
+```python
+class SupportPlane
+```
+
+A unit-normal plane defining zero height in the scene frame.
+
+Signed height in millimeters is `xyz_mm @ normal + offset_mm`. The normal points upward from the support surface. The message adapter establishes this orientation before constructing the computation scene.
+
+**Attributes**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `frame` | `str` | Coordinate-frame identifier shared with the point cloud. |
+| `normal` | `Vec3` | Unit normal expressed in the scene coordinate frame. |
+| `offset_mm` | `float` | Constant term in the plane equation, in millimeters. |
+
+## Functions {% id="scene-Functions" %}
+
+| Name | Description |
+| --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Functions-project_points" %}`project_points`{% /link %} | Project scene XYZ into a calibrated image while preserving point order. |
+
+### {% badge kind="function" %}function{% /badge %} `project_points` {% id="scene-Functions-project_points" %}
+
+```python
+def project_points(xyz_mm: NDArray, view: CameraView) -> NDArray[np.float64]
+```
+
+Project scene XYZ into a calibrated image while preserving point order.
+
+The view's transform and lens model produce image coordinates without clipping, resizing or rectifying the image. Points with nonpositive camera Z or nonfinite projections produce NaN rows. Finite pixels outside the image remain available for the caller to clip.
+
+**Args**
+
+| Name | Type | Description | Default |
+| --- | --- | --- | --- |
+| `xyz_mm` | `NDArray` | An `(N, 3)` array of scene coordinates in millimeters. | _required_ |
+| `view` | `CameraView` | Image-grid calibration and scene-to-camera transform. | _required_ |
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `NDArray[np.float64]` | A float64 `(N, 3)` array containing pixel u, pixel v and camera Z in millimeters for each input row. |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `SceneError` | If XYZ has the wrong shape or the lens model and coefficient count are unsupported. |
+
+## Module Attributes {% id="scene-Module-Attributes" %}
+
+| Name | Type | Description |
+| --- | --- | --- |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-CAMERA_ROLES" %}`CAMERA_ROLES`{% /link %} | `tuple[CameraRole, ...]` |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-CameraRole" %}`CameraRole`{% /link %} |  |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-CandidateDecision" %}`CandidateDecision`{% /link %} |  |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-InputMode" %}`InputMode`{% /link %} |  |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-Matrix3" %}`Matrix3`{% /link %} |  |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-Matrix4" %}`Matrix4`{% /link %} |  |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-PlaneEstimator" %}`PlaneEstimator`{% /link %} |  |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-Vec3" %}`Vec3`{% /link %} |  |  |
+| {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.algorithms.measure_anything.implementation.scene" scroll-to="scene-Module-Attributes-Vec4" %}`Vec4`{% /link %} |  |  |
+
+### {% badge kind="data" %}constant{% /badge %} `CAMERA_ROLES` {% id="scene-Module-Attributes-CAMERA_ROLES" %}
+
+```python
+CAMERA_ROLES: tuple[CameraRole, ...] = ('color', 'left', 'right')
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `CameraRole` {% id="scene-Module-Attributes-CameraRole" %}
+
+```python
+CameraRole = Literal['color', 'left', 'right']
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `CandidateDecision` {% id="scene-Module-Attributes-CandidateDecision" %}
+
+```python
+CandidateDecision = Literal['eligible', 'background', 'partially_visible', 'uncertain']
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `InputMode` {% id="scene-Module-Attributes-InputMode" %}
+
+```python
+InputMode = Literal['supplied_plane', 'estimated_plane']
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `Matrix3` {% id="scene-Module-Attributes-Matrix3" %}
+
+```python
+Matrix3 = tuple[Vec3, Vec3, Vec3]
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `Matrix4` {% id="scene-Module-Attributes-Matrix4" %}
+
+```python
+Matrix4 = tuple[Vec4, Vec4, Vec4, Vec4]
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `PlaneEstimator` {% id="scene-Module-Attributes-PlaneEstimator" %}
+
+```python
+PlaneEstimator = Callable[[PointCloud, tuple[CameraView, ...], Vec3], SupportPlane]
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `Vec3` {% id="scene-Module-Attributes-Vec3" %}
+
+```python
+Vec3 = tuple[float, float, float]
+```
+
+
+
+### {% badge kind="data" %}type alias{% /badge %} `Vec4` {% id="scene-Module-Attributes-Vec4" %}
+
+```python
+Vec4 = tuple[float, float, float, float]
+```

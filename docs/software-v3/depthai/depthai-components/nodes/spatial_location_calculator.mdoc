@@ -1,118 +1,455 @@
 ---
 title='SpatialLocationCalculator'
-description = "SpatialLocationCalculator computes ROI spatial coordinates from an input depth map."
+description = "SpatialLocationCalculator turns a region of a depth image, a detection or a keypoint into one 3D point: X, Y and Z in depth units (millimeters by default)."
 tags=['rvc2','rvc4']
 ---
 
 # SpatialLocationCalculator
 
+On the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page, a detection network found the person in its 512 × 512 input and reported a box. The box tells you where the person is in the image, but not how far away. The depth image has a distance for each pixel. Inside the person's box there are 169,182 depth pixels: the person, the wall behind, a part of the floor and holes with no depth.
 
-**SpatialLocationCalculator node** calculates the spatial coordinates of the ROI (region-of-interest) based on the
-`depth` map from the `inputDepth`. By default, it will take the median of the depth values in the ROI and remove the ones out of range.
+SpatialLocationCalculator calculates the depth inside a region. It **combines the depth values of the region into one Z**, and puts the center of the region at that Z. So each region gives **one 3D point**: X, Y and Z in the coordinate system of the camera, in millimeters by default.
 
-If you link ImgDetections to `inputDetections`, the node also calculates the spatial coordinates of each detection and sends them as SpatialImgDetections on `outputDetections`.
+{% img src="software/depthai/spatial-location-calculator/slc-overview.webp" alt="The person's box on the color image and on the depth image, with the result X −0.6, Y 124.8, Z 1803 mm" /%}
 
-ImgDetections that you send from the host must have the transformation of the image that their coordinates refer to (`setTransformation()`). Use the transformation of the depth frame only when the detection coordinates are in depth image coordinates. Without a transformation, the node does not send spatial detections. On RVC4, the node stops and the device connection is lost.
+The box on the depth image also contains the wall and black holes with no depth. The median still lands on the person: 1803 mm, for a person at 1800 mm.
 
-You can also calculate spatial coordinates on host side, [demo here](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/calc-spatial-on-host).
-The demo also has logic similar to the one performed on the device (`utils/measure_distance.py` file).
+With it you can:
 
-{% img src="software-v3/depthai/depthai-components/nodes/colorized-depth-frame-with-a-roi-box-and-its-spatial-x-y.webp" alt="Colorized depth frame with a ROI box and its spatial X, Y and Z coordinates" /%}
+- **Measure fixed regions of the depth image**, for example the distance to a conveyor belt in the middle of the image.
+- **Add X, Y and Z to detections**, for example the position of each person that a YOLO network finds.
+- **Measure keypoints**, for example the 3D position of a hand from a pose network.
+- **Ignore the background with a segmentation mask**, for example to measure a person without the wall behind them.
+
+{% link href="article://software-v3.depthai.depthai-components.nodes.spatial_detection_network" %}SpatialDetectionNetwork{% /link %} contains this node. Use SpatialDetectionNetwork when you only need detections with X, Y and Z. Use SpatialLocationCalculator when you need fixed regions, keypoints, segmentation masks or the output of your own network.
 
 ## How to place it
-
-
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-
 pipeline = dai.Pipeline()
 spatialCalc = pipeline.create(dai.node.SpatialLocationCalculator)
-
 ```
 {% /pp-content %}
 
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
-
 dai::Pipeline pipeline;
 auto spatialCalc = pipeline.create<dai::node::SpatialLocationCalculator>();
-
-
-
 ```
 {% /pp-content %}
 {% /pick-panel %}
 
 ## Inputs and Outputs
 
-
 {% depthai-node   titles=["Spatial Location Calculator"] inputs=[{ "title": "inputConfig(SpatialLocationCalculatorConfig)", "url":"article://software-v3.depthai.depthai-components.messages.spatial_location_calculator_config" }, { "title": "inputDepth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }, { "title": "inputDetections (ImgDetections)", "url":"article://software-v3.depthai.depthai-components.messages.img_detections" }] outputs=[{ "title": "out (SpatialLocationCalculatorData)", "url":"article://software-v3.depthai.depthai-components.messages.spatial_location_calculator_data" }, { "title": "outputDetections (SpatialImgDetections)", "url":"article://software-v3.depthai.depthai-components.messages.spatial_img_detections" }, { "title": "passthroughDepth (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame" }] /%}
 
+- `inputDepth` takes a RAW16 depth image. The node skips other frame types with a warning. Each depth image gives one message on each output.
+- `inputDetections` is optional. When it is linked, the node waits for one detections message after each depth image.
+- `inputConfig` is optional. A new config replaces the whole current config. By default the node does not wait for it; with `inputConfig.setWaitForMessage(True)` it waits for one config per depth image.
 
-## Usage
+## What the node returns
 
-
+{% table %}
+- Data
+- Read with
+- Meaning
+---
+- Results of the regions
+- `out.getSpatialLocations()`
+- One `SpatialLocations` for each ROI in the config, in the same order. Details: {% link href="article://software-v3.depthai.depthai-components.messages.spatial_location_calculator_data" %}SpatialLocationCalculatorData{% /link %}.
+---
+- 3D point of a region
+- `loc.spatialCoordinates`
+- X, Y and Z in the depth unit (millimeters by default).
+---
+- Depth statistics of a region
+- `loc.depthAverage`, `loc.depthMin`, `loc.depthMax`, `loc.depthAveragePixelCount`
+- Statistics of the pixels that the node used, and their number.
+---
+- Detections with X, Y and Z
+- `outputDetections`
+- One `SpatialImgDetection` for each input detection, with the same box, label and confidence. Details: {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}.
+---
+- Settings used for a detection
+- `det.boundingBoxMapping`
+- The box in pixels of the detections image (after the scale factor), the thresholds and the algorithm.
+---
+- The depth image
+- `passthroughDepth`
+- The depth image that the node used.
+{% /table %}
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 ```python
-
-pipeline = dai.Pipeline()
 spatialCalc = pipeline.create(dai.node.SpatialLocationCalculator)
-spatialCalc.inputConfig.setWaitForMessage(False)
+stereo.depth.link(spatialCalc.inputDepth)
 
-# Set initial config
-config = dai.SpatialLocationCalculatorConfigData()
-config.depthThresholds.lowerThreshold = 100
-config.depthThresholds.upperThreshold = 10000
+roi = dai.SpatialLocationCalculatorConfigData()
+roi.roi = dai.Rect(dai.Point2f(0.4, 0.4), dai.Point2f(0.6, 0.6), True)  # normalized
+spatialCalc.initialConfig.addROI(roi)
 
-topLeft = dai.Point2f(0.4, 0.4)
-bottomRight = dai.Point2f(0.6, 0.6)
-config.roi = dai.Rect(topLeft, bottomRight)
-
-spatialCalc.initialConfig.addROI(config)
-
-# You can later send configs from the host (input queue) / Script node to the inputConfig
-
-
+qOut = spatialCalc.out.createOutputQueue()
+pipeline.start()
+for loc in qOut.get().getSpatialLocations():
+    c = loc.spatialCoordinates
+    print(f"X {c.x:.0f} mm, Y {c.y:.0f} mm, Z {c.z:.0f} mm")
 ```
 {% /pp-content %}
-
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
-
-dai::Pipeline pipeline;
 auto spatialCalc = pipeline.create<dai::node::SpatialLocationCalculator>();
-spatialCalc->inputConfig.setWaitForMessage(false);
+stereo->depth.link(spatialCalc->inputDepth);
 
-// Set initial config
-dai::SpatialLocationCalculatorConfigData config;
-config.depthThresholds.lowerThreshold = 100;
-config.depthThresholds.upperThreshold = 10000;
+dai::SpatialLocationCalculatorConfigData roi;
+roi.roi = dai::Rect(dai::Point2f(0.4f, 0.4f), dai::Point2f(0.6f, 0.6f), true);  // normalized
+spatialCalc->initialConfig->addROI(roi);
 
-dai::Point2f topLeft(0.4f, 0.4f);
-dai::Point2f bottomRight(0.6f, 0.6f);
-config.roi = dai::Rect(topLeft, bottomRight);
-
-spatialCalc->initialConfig->addROI(config);
-
-// You can later send configs from the host (input queue) / scripting node to the inputConfig
-
-
+auto qOut = spatialCalc->out.createOutputQueue();
+pipeline.start();
+for(const auto& loc : qOut->get<dai::SpatialLocationCalculatorData>()->getSpatialLocations()) {
+    const auto& c = loc.spatialCoordinates;
+    std::cout << "X " << c.x << " mm, Y " << c.y << " mm, Z " << c.z << " mm\n";
+}
 ```
 {% /pp-content %}
 {% /pick-panel %}
 
+The axes are the camera axes: X to the right, Y down, Z forward (see {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" %}Coordinate systems{% /link %}).
+
+## Measuring a region of the depth image
+
+Add one `SpatialLocationCalculatorConfigData` for each region. Each region has its own settings:
+
+{% table %}
+- Field
+- Default
+- Meaning
+---
+- `roi`
+- (none)
+- A `Rect`, normalized (0–1) or in pixels of the depth image.
+---
+- `depthThresholds.lowerThreshold`
+- 100
+- Pixels with a depth of this value or less are not used.
+---
+- `depthThresholds.upperThreshold`
+- 65535
+- Pixels with a depth of this value or more are not used.
+---
+- `calculationAlgorithm`
+- `MEDIAN`
+- How the node combines the depth values (see the next section).
+---
+- `stepSize`
+- `AUTO` (−1)
+- The node uses each n-th pixel in x and in y. `AUTO` is 2 for `MEDIAN` and `MODE`, 1 for the other algorithms.
+{% /table %}
+
+For each region, the node:
+
+1. Combines the depth values of the pixels in the region that pass the thresholds. This gives Z.
+2. Takes the center (u, v) of the region and the intrinsic matrix of the depth image: X = (u − cx) × Z / fx, Y = (v − cy) × Z / fy.
+
+So the point is in the coordinate system of the camera that the depth image describes. Depth aligned to CAM_A gives a point in CAM_A coordinates. The unit is the unit of the depth values: millimeters, unless you set another depth unit on StereoDepth. The thresholds use the same unit.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+roi = dai.SpatialLocationCalculatorConfigData()
+roi.roi = dai.Rect(0.41, 0.12, 0.19, 0.88, True)  # x, y, w, h, normalized
+roi.depthThresholds.lowerThreshold = 200          # mm
+roi.depthThresholds.upperThreshold = 2500         # mm
+roi.calculationAlgorithm = dai.SpatialLocationCalculatorAlgorithm.MEDIAN
+
+config = dai.SpatialLocationCalculatorConfig()
+config.setROIs([roi])
+qConfig = spatialCalc.inputConfig.createInputQueue()
+qConfig.send(config)                              # replaces all regions
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+dai::SpatialLocationCalculatorConfigData roi;
+roi.roi = dai::Rect(0.41f, 0.12f, 0.19f, 0.88f, true);  // x, y, w, h, normalized
+roi.depthThresholds.lowerThreshold = 200;              // mm
+roi.depthThresholds.upperThreshold = 2500;             // mm
+roi.calculationAlgorithm = dai::SpatialLocationCalculatorAlgorithm::MEDIAN;
+
+auto config = std::make_shared<dai::SpatialLocationCalculatorConfig>();
+config->setROIs({roi});
+auto qConfig = spatialCalc->inputConfig.createInputQueue();
+qConfig->send(config);                                 // replaces all regions
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+**The global settings of the config do not change the regions.** `setCalculationAlgorithm()`, `setDepthThresholds()` and `setStepSize()` of `SpatialLocationCalculatorConfig` are for detections and keypoints. Set the region settings in each `SpatialLocationCalculatorConfigData`.
+
+{% alert status="warning" title="A region outside the depth image returns zeros" %}
+On RVC4 and on the host, a region that goes past the edge of the depth image gives X, Y and Z of 0, and the node logs an error. A `Rect` without the normalized flag is a guess: it is normalized only when x + w ≤ 1 and y + h ≤ 1. So `dai.Rect(0.9, 0.9, 0.2, 0.1)` is read as pixels: the node measures one pixel at (0, 0) and returns a wrong point, (−3100, −1908, 3489) mm in the scene above. Keep each region inside the image, and mark normalized values: `dai.Rect(x, y, w, h, True)`.
+{% /alert %}
+
+## Choosing how depth values are combined
+
+The algorithm decides which Z a region gets. The figure shows what the person's box contains, and the Z that each algorithm returns for it. The person is at 1800 mm.
+
+{% img src="software/depthai/spatial-location-calculator/slc-algorithms.webp" alt="The pixels inside the person's box (person, wall, floor and holes) and the Z that each algorithm returns for them" /%}
+
+Look at the gap between MEDIAN and AVERAGE: 12.7 % of wall pixels put the average 229 mm behind the median.
+
+{% table %}
+- Algorithm
+- Z of the person's box
+- Use it when
+---
+- `MEDIAN` (default)
+- 1803 mm
+- The object fills more than half of the region. Background and holes do not move it.
+---
+- `MODE`
+- 1804 mm
+- The object has one main distance, for example a flat front. It is the most frequent value.
+---
+- `MIN`
+- 1789 mm
+- You need the nearest point, for example to stop before a collision. One wrong pixel changes it.
+---
+- `AVERAGE` (also `MEAN`)
+- 2032.4 mm
+- The region contains only the object, for example with a segmentation mask.
+---
+- `MAX`
+- 3513 mm
+- You need the farthest point. Here it is the wall.
+{% /table %}
+
+**Thresholds** remove pixels before the node combines them. A pixel is used only when lower < depth < upper. A pixel without depth (0) is never used, even with a lower threshold of 0: AVERAGE stays 2032.4 mm. To remove the background, set the upper threshold between the object and the background: with an upper threshold of 2500 mm, AVERAGE gives 1810.0 mm.
+
+**The step size** sets how many pixels the node reads. With `AUTO`, MEDIAN reads each second pixel in x and in y: 41,593 of the 165,777 pixels with depth in the box, and the result is the same as with step 1 (1803 mm). AVERAGE with step 4 reads 10,502 pixels and gives 2046.0 mm instead of 2032.4 mm. `depthAverage`, `depthMin` and `depthMax` also use the step.
+
+{% alert status="warning" title="depthMedian and depthMode stay 0" %}
+On RVC4 and on the host, the node fills `depthAverage`, `depthMin`, `depthMax` and `depthAveragePixelCount` for all algorithms, but `depthMedian` and `depthMode` are always 0. Read the result of the selected algorithm from `spatialCoordinates.z`.
+{% /alert %}
+
+## Adding X, Y and Z to detections
+
+Link the detections to `inputDetections`. For each detection, the node:
+
+1. Scales the box around its center with the bounding box scale factor.
+2. Moves the box to the depth image with the transformations of the detections and of the depth image (see the next section).
+3. Combines the depth values in the box with the global settings of the config. This gives Z.
+4. Puts the center of the box at that Z: X and Y are in the coordinate system of the camera of the detections.
+
+The output detections keep the box, `label`, `labelName` and `confidence` of the input detections, and the transformation of the input detections. `unit` is always `MILLIMETER`. The output has the sequence number and the timestamp of the detections; `out` has the ones of the depth image.
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+spatialCalc = pipeline.create(dai.node.SpatialLocationCalculator)
+cfg = spatialCalc.initialConfig
+cfg.setCalculationAlgorithm(dai.SpatialLocationCalculatorAlgorithm.MEDIAN)
+cfg.setDepthThresholds(100, 10000)               # mm
+cfg.setBoundingBoxScaleFactor(0.5)               # use the middle of each box
+
+align.outputAligned.link(spatialCalc.inputDepth)  # depth aligned to the NN input
+nn.out.link(spatialCalc.inputDetections)
+qDet = spatialCalc.outputDetections.createOutputQueue()
+pipeline.start()
+for det in qDet.get().detections:
+    c = det.spatialCoordinates
+    print(det.labelName, f"X {c.x:.0f}, Y {c.y:.0f}, Z {c.z:.0f} mm")
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto spatialCalc = pipeline.create<dai::node::SpatialLocationCalculator>();
+auto cfg = spatialCalc->initialConfig;
+cfg->setCalculationAlgorithm(dai::SpatialLocationCalculatorAlgorithm::MEDIAN);
+cfg->setDepthThresholds(100, 10000);                 // mm
+cfg->setBoundingBoxScaleFactor(0.5f);                // use the middle of each box
+
+align->outputAligned.link(spatialCalc->inputDepth);  // depth aligned to the NN input
+nn->out.link(spatialCalc->inputDetections);
+auto qDet = spatialCalc->outputDetections.createOutputQueue();
+pipeline.start();
+for(const auto& det : qDet->get<dai::SpatialImgDetections>()->detections) {
+    const auto& c = det.spatialCoordinates;
+    std::cout << det.labelName << " X " << c.x << ", Y " << c.y << ", Z " << c.z << " mm\n";
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+Detections use the global settings of the config:
+
+{% table %}
+- Setting
+- Default
+- Meaning
+---
+- `setCalculationAlgorithm()`
+- `MEDIAN`
+- Algorithm for boxes and keypoints.
+---
+- `setDepthThresholds(lower, upper)`
+- 100, 65535
+- Thresholds for boxes and keypoints.
+---
+- `setStepSize()`
+- `AUTO`
+- Step for boxes. Keypoints always use all pixels.
+---
+- `setBoundingBoxScaleFactor()`
+- 1.0
+- Scales each box around its center before the node reads depth. Values below 1 remove the edges of the box, where the background usually is. With AVERAGE, 0.5 gives 1800.8 mm instead of 2032.4 mm.
+---
+- `setKeypointRadius()`
+- 10
+- Radius around each keypoint, in pixels of the depth image.
+---
+- `setCalculateSpatialKeypoints()`
+- True
+- Measure the keypoints. With False, the output detections have no keypoints.
+---
+- `setUseSegmentation()`
+- True
+- Use the segmentation mask of the detections.
+---
+- `setSegmentationPassthrough()`
+- True
+- Copy the segmentation mask to the output detections.
+{% /table %}
+
+The node pairs a depth image and a detections message in the order they arrive. It does not compare timestamps. Feed both from the same camera frames, at the same frame rate.
+
+{% alert status="warning" title="The node stops without a transformation" %}
+Detections from a DetectionNetwork have a transformation. Detections that you make on the host do not. Without a transformation, the node logs "No transformation set on ImgDetections. Cannot compute spatial coordinates." and stops. Set the transformation of the image that the box coordinates refer to: `detections.setTransformation(nnInputFrame.getTransformation())`.
+{% /alert %}
+
+### Moving the box to the depth image
+
+The node compares the two transformations with `isAlignedTo()`. When the detections are aligned to the depth image, it uses the box as it is. When they are not aligned, it moves the box with `remapRectTo()` and logs the warning "DepthFrame and ImgDetections transformations are not aligned".
+
+- **The same camera, another crop or scale**: the box is moved exactly. A box from a 512 × 512 center crop of the color image gives the same result as the box in the full image: (0.0, 125.2, 1803.0) mm.
+- **A rotated box**: the node reads all pixels of the outer axis-aligned rectangle of the moved box. This rectangle contains more background.
+
+{% img src="software/depthai/spatial-location-calculator/slc-detections.webp" alt="A box from a 512 × 512 center crop moved to the depth image, and the left hand keypoint that the node reads at the wrong place" /%}
+
+Look at the blue box on the depth image: it covers the person exactly, although the network saw a crop. The red circle is for keypoints (see Measuring keypoints below).
+
+{% alert status="warning" title="Detections from another camera" %}
+`remapRectTo()` moves a box between cameras as if the object were very far away. It does not know the distance. With detections from CAM_B and depth aligned to CAM_A, the box is 8.8 px to 18.4 px to the right of the person at 1.8 m. The error is larger for nearer objects. Z is still correct here (1804 mm), but X and Y are in CAM_B coordinates. Align the depth to the NN input before this node, with {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} on RVC4, or with `inputAlignTo` of StereoDepth on RVC2.
+{% /alert %}
+
+### Rotated NN inputs
+
+To get X and Y, the node uses only fx, fy, cx and cy of the intrinsic matrix of the detections. When the NN input is rotated, for example with ImageManip, this matrix also has other terms, and the node does not use them.
+
+{% alert status="warning" title="X and Y are wrong for a rotated NN input" %}
+With the 512 × 512 NN input rotated by 20° and depth aligned to it, the keypoint of the left hand comes out at (−256.5, 20.0, 1801) mm. The correct point is (−220.1, 100.1, 1801) mm. Z is correct. Align the depth to the rotated NN input (Align moves depth correctly to a rotated target), then calculate X and Y again from Z with the full inverse matrix, as below.
+{% /alert %}
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+```python
+tr = spatialDets.getTransformation()                  # the transformation of the NN input
+Kinv = np.array(tr.getIntrinsicMatrixInv())
+w, h = tr.getSize()
+for det in spatialDets.detections:
+    for kp in det.getKeypoints():
+        p = kp.imageCoordinates                       # normalized
+        z = kp.spatialCoordinates.z                   # mm
+        x, y, _ = Kinv @ [p.x * w, p.y * h, 1.0] * z  # mm
+```
+{% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
+```cpp
+auto tr = spatialDets->getTransformation();         // the transformation of the NN input
+auto kInv = tr->getIntrinsicMatrixInv();
+auto [w, h] = tr->getSize();
+for(const auto& det : spatialDets->detections) {
+    for(const auto& kp : det.getKeypoints()) {
+        float u = kp.imageCoordinates.x * w;           // px
+        float v = kp.imageCoordinates.y * h;           // px
+        float z = kp.spatialCoordinates.z;             // mm
+        float x = (kInv[0][0] * u + kInv[0][1] * v + kInv[0][2]) * z;  // mm
+        float y = (kInv[1][0] * u + kInv[1][1] * v + kInv[1][2]) * z;  // mm
+    }
+}
+```
+{% /pp-content %}
+{% /pick-panel %}
+
+This gives the correct point of the hand, (−220.1, 100.1, 1801) mm. For a box, use `det.getBoundingBox().center` and `det.spatialCoordinates.z`. If the depth is not aligned to the rotated input, the moved box is rotated in the depth image, and its outer rectangle adds background: Z of the person's box was 3473 mm, on the wall.
+
+## Measuring keypoints
+
+When the detections have keypoints, the node also measures each keypoint. It reads all depth pixels within the keypoint radius (default 10 px of the depth image), and combines them with the global algorithm and thresholds. X and Y come from the position of the keypoint. Read the results from `det.getKeypoints()[i].spatialCoordinates`.
+
+Keep the radius smaller than the body part. For the head (radius 44 px), MEDIAN gives 1791 mm with radius 10 and 1792 mm with radius 60. AVERAGE with radius 60 gives 2396.8 mm, because the circle also covers the wall.
+
+{% alert status="warning" title="Keypoints are not moved to the depth image" %}
+On RVC4 and on the host, the node reads each keypoint at its normalized position in the depth image: x × depth width, y × depth height. It does not use the transformations. In the figure above, the network saw a center crop, so the node reads the hand 51 px too far to the left, on the wall: 3504 mm instead of 1801 mm. Keypoints in pixels give (0, 0, 0). Give normalized keypoints, and align the depth to the NN input: link `detectionNetwork.passthrough` to `inputAlignTo` of {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %}. On RVC2, the node moves keypoints to the depth image itself; you can still align the depth with `inputAlignTo` of StereoDepth, as the keypoints example does.
+{% /alert %}
+
+A keypoint without valid depth in its circle gets (0, 0, 0).
+
+## Ignoring the background with a segmentation mask
+
+When the detections have a segmentation mask, for example from an instance segmentation network, the node uses only the pixels of each box that the mask gives to that detection.
+
+{% img src="software/depthai/spatial-location-calculator/slc-segmentation.webp" alt="The pixels of the person's box that the node uses with the box only, and with the box and the segmentation mask" /%}
+
+Look at the left tile: the box contains wall (blue) and floor. With the mask, only the person is left, and AVERAGE moves from 2032.4 mm to 1801.7 mm, the true mean of the person. MIN is 1789 mm in both cases.
+
+- `setUseSegmentation(False)` ignores the mask.
+- The output detections get a copy of the mask. `setSegmentationPassthrough(False)` sends them without a mask.
+
+{% alert status="warning" title="The mask works only on aligned depth" %}
+On RVC4 and on the host, when the depth image is not aligned to the detections, the node reads the mask at the wrong positions and finds no pixels: X, Y and Z are 0. With a 640 × 400 NN input and its mask, and 1280 × 800 depth of the same camera, the result is (0, 0, 0) mm; without the mask it is 1803 mm. Align the depth to the NN input. Keep the NN input undistorted (`enableUndistortion = True`, as in the segmentation example): depth from Align has no distortion coefficients, so a distorted NN input does not count as aligned. Or call `setUseSegmentation(False)`.
+{% /alert %}
+
+## Where it runs
+
+{% table %}
+- Platform
+- Where
+- Notes
+---
+- RVC4
+- On the device
+- The same implementation as on the host. All numbers on this page apply.
+---
+- RVC2
+- On the device
+- Its own implementation. MEDIAN and MODE need depth from StereoDepth; with other depth, the node logs an error and uses AVERAGE. A region past the right or bottom edge is cut to the image; a region that starts left of or above the image gives zeros. With MEDIAN, only `depthMedian` is filled, and with MODE only `depthMode`; then `depthAverage`, `depthMin` and `depthMax` are 0. Keypoints are moved to the depth image. The segmentation mask is used only when the depth is aligned to the detections and has the size of the mask; else the node skips it with a warning. Detections that the node cannot move to the depth image stop the node.
+---
+- Host
+- `spatialCalc.setRunOnHost(True)`
+- The same results as RVC4. Use it to test with recorded or generated frames.
+{% /table %}
+
+The numbers on this page were measured on the host with DepthAI 3.12.2, on generated images with the calibration of an OAK 4 D Pro W. The depth is aligned to the color camera.
+
 ## Examples of functionality
 
-
 - [Spatial location calculator](article://software-v3.depthai.examples.spatial_location_calculator.spatial_location_calculator)
+- [Spatial segmentation](https://github.com/luxonis/depthai-core/blob/main/examples/python/SpatialLocationCalculator/spatial_segmentation.py)
+- [Spatial keypoints](https://github.com/luxonis/depthai-core/blob/main/examples/python/SpatialLocationCalculator/spatial_keypoints.py)
 
 {% partial file="software/depthai-v3/spatial-coords" /%}
 

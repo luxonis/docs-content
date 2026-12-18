@@ -12,6 +12,8 @@ Pipeline nodes for inference, postprocessing, and host-side message handling.
 
 Create nodes with `pipeline.create(...)` and connect their input and output ports. The classes in this package integrate native DepthAI inference and parsers with Python postprocessing, image utilities, and custom message handling.
 
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.image_align_depth_correction" scroll-to="image_align_depth_correction-Classes-ImageAlignDepthCorrection" %}ImageAlignDepthCorrection{% /link %} converts ImageAlign source axial millimeters into RGB target-camera axial depth before PointCloud, with explicit policy and associated provenance. See {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.utils.axial_depth" %}depthai_nodes.utils.axial_depth{% /link %}.
+
 Table of Contents
 
 Contents
@@ -28,6 +30,7 @@ Contents
   - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Utility-nodes-Message-handling-and-uploads" %}Message handling and uploads{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Support-plane" %}Support plane{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Box-measurement" %}Box measurement{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-MeasureAnything-measurement" %}MeasureAnything measurement{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node" scroll-to="node-Extending-the-package" %}Extending the package{% /link %}
 
 ## Inference and parser selection {% id="node-Inference-and-parser-selection" %}
@@ -104,8 +107,6 @@ These keypoint parsers emit `dai.beta.Keypoints`. {% link href="article://softwa
 
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.apply_colormap" scroll-to="apply_colormap-Classes-ApplyColormap" %}ApplyColormap{% /link %}: colorizes 2D maps and masks into `dai.ImgFrame` messages.
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.apply_depth_colormap" scroll-to="apply_depth_colormap-Classes-ApplyDepthColormap" %}ApplyDepthColormap{% /link %}: uses percentile normalization for depth or disparity; non-positive values are excluded from normalization and displayed as black.
-- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.depth_merger" scroll-to="depth_merger-Classes-DepthMerger" %}DepthMerger{% /link %}: combines 2D detections and aligned depth into `dai.SpatialImgDetections` using device calibration.
-- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.host_spatials_calc" scroll-to="host_spatials_calc-Classes-HostSpatialsCalc" %}HostSpatialsCalc{% /link %}: computes spatial coordinates from depth regions on the host.
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.frame_cropper" scroll-to="frame_cropper-Classes-FrameCropper" %}FrameCropper{% /link %}: crops and resizes frames using detections or groups of `dai.ImageManipConfig` messages, emitting one frame per crop.
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.tiling" scroll-to="tiling-Classes-Tiling" %}Tiling{% /link %}: produces tiled `dai.ImageManipConfig` groups and accepts runtime configuration changes.
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.img_frame_overlay" scroll-to="img_frame_overlay-Classes-ImgFrameOverlay" %}ImgFrameOverlay{% /link %}: blends two `dai.ImgFrame` streams.
@@ -131,7 +132,7 @@ This keeps class 0 detections, orders them by descending confidence, and retains
 
 ### Message handling and uploads {% id="node-Utility-nodes-Message-handling-and-uploads" %}
 
-- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.gather_data" scroll-to="gather_data-Classes-GatherData" %}GatherData{% /link %}: collects a configurable number of timestamp-matched messages per reference into {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.gathered_data" scroll-to="gathered_data-Classes-GatheredData" %}depthai_nodes.message.GatheredData{% /link %}. The default count is the number of detections in the reference message.
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.gather_data" scroll-to="gather_data-Classes-GatherData" %}GatherData{% /link %}: collects a configurable number of timestamp-matched messages per reference into {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.gathered_data" scroll-to="gathered_data-Classes-GatheredData" %}depthai_nodes.message.GatheredData{% /link %}. The default count is the number of detections in the reference message. Emits groups in order with at most 32 pending references by default, and supports optional timeouts.
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.message_collector" scroll-to="message_collector-Classes-MessageCollector" %}MessageCollector{% /link %}: batches messages within half a frame interval into {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.collection" scroll-to="collection-Classes-Collection" %}depthai_nodes.message.Collection{% /link %}, emitting when a newer timestamp falls outside the matching window.
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.snaps_uploader" scroll-to="snaps_uploader-Classes-SnapsUploader" %}SnapsUploader{% /link %}: accepts {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.snap_data" scroll-to="snap_data-Classes-SnapData" %}depthai_nodes.message.SnapData{% /link %} and delegates uploads and optional offline caching to the native EventsManager.
 
@@ -225,6 +226,12 @@ measurements = measurer.out.createOutputQueue()
 Each `BoxMeasurements` message read from `measurements` holds one result per box detection, with its box dimensions once measured.
 {% /alert %}
 
+## MeasureAnything measurement {% id="node-MeasureAnything-measurement" %}
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector.measure_anything_detector" scroll-to="measure_anything_detector-Classes-MeasureAnythingDetector" %}MeasureAnythingDetector{% /link %} selects eligible object point clouds from calibrated scene inputs. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_dimensioner.measure_anything_dimensioner" scroll-to="measure_anything_dimensioner-Classes-MeasureAnythingDimensioner" %}MeasureAnythingDimensioner{% /link %} fits their dimensions against the plane carried by each detection batch. Install `depthai-nodes[measure-anything]` for the frozen algorithm's dependencies.
+
+The node class docstrings describe wiring, input profiles, calibration, synchronization, support-plane updates, outputs and current limitations. The packaged `algorithms/measure_anything/implementation/visualization.html` provides the interactive algorithm and evidence guide. Existing box nodes retain their separate APIs and behavior.
+
 ## Extending the package {% id="node-Extending-the-package" %}
 
 {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_host_node" scroll-to="base_host_node-Classes-BaseHostNode" %}BaseHostNode{% /link %} supplies platform-specific image formats and logging for synchronized `process()` callbacks. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_threaded_host_node" scroll-to="base_threaded_host_node-Classes-BaseThreadedHostNode" %}BaseThreadedHostNode{% /link %} provides the same setup for nodes with their own `run()` loop. {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.base_parser" scroll-to="base_parser-Classes-BaseParser" %}BaseParser{% /link %} defines the common NNData input and parsed-message output interface.
@@ -235,6 +242,8 @@ Parser implementations separate tensor extraction, array computation, and messag
 
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_detector" %}box_detector{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_dimensioner" %}box_dimensioner{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_detector" %}measure_anything_detector{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.measure_anything_dimensioner" %}measure_anything_dimensioner{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers" %}parsers{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.support_plane_calibrator" %}support_plane_calibrator{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.utils" %}utils{% /link %}
@@ -244,12 +253,11 @@ Parser implementations separate tensor extraction, array computation, and messag
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.base_threaded_host_node" %}base_threaded_host_node{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.box_measurer" %}box_measurer{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.coordinates_mapper" %}coordinates_mapper{% /link %}
-- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.depth_merger" %}depth_merger{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.extended_neural_network" %}extended_neural_network{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.frame_cropper" %}frame_cropper{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.gather_data" %}gather_data{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.host_parsing_neural_network" %}host_parsing_neural_network{% /link %}
-- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.host_spatials_calc" %}host_spatials_calc{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.image_align_depth_correction" %}image_align_depth_correction{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.img_detections_filter" %}img_detections_filter{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.img_frame_overlay" %}img_frame_overlay{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.instance_to_semantic_mask" %}instance_to_semantic_mask{% /link %}

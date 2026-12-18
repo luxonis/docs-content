@@ -10,7 +10,7 @@ Python API: `depthai_nodes.message`
 
 Native parser messages and custom messages for DepthAI v3.
 
-Parser creators return native DepthAI messages. The package requires DepthAI 3.11 or newer. Use {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.creators" %}depthai_nodes.message.creators{% /link %} to construct messages from arrays and {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.utils" %}depthai_nodes.message.utils{% /link %} for copying and detection geometry.
+Parser creators return native DepthAI messages. The package requires DepthAI 3.12.0. Use {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.creators" %}depthai_nodes.message.creators{% /link %} to construct messages from arrays and {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.utils" %}depthai_nodes.message.utils{% /link %} for copying and detection geometry.
 
 Table of Contents
 
@@ -20,6 +20,7 @@ Contents
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" scroll-to="message-Custom-messages" %}Custom messages{% /link %}
   - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" scroll-to="message-Custom-messages-Support-plane" %}Support plane{% /link %}
   - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" scroll-to="message-Custom-messages-Box-measurement" %}Box measurement{% /link %}
+  - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message" scroll-to="message-Custom-messages-MeasureAnything-measurement" %}MeasureAnything measurement{% /link %}
 
 ## Native parser messages {% id="message-Native-parser-messages" %}
 
@@ -37,6 +38,8 @@ The creator functions document the required shapes, coordinate conventions, and 
 - `dai.ImgFrame` and `dai.NNData` carry images and embedding tensors.
 
 ## Custom messages {% id="message-Custom-messages" %}
+
+{% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.axial_depth" scroll-to="axial_depth-Classes-AxialDepthFrameResult" %}AxialDepthFrameResult{% /link %} associates native target-axial depth with correction provenance inside one Python runtime, including standalone OAK-4 apps.
 
 {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.collection" scroll-to="collection-Classes-Collection" %}Collection{% /link %} stores items of one runtime type. Add items with `append()` or `extend()`. The first item establishes the accepted type; an initially empty collection infers its type when populated. Assigning `items` validates the replacement list, but directly mutating the returned list bypasses that validation. `copy()` copies each item through `copy_message` and preserves the message timestamps and sequence number.
 
@@ -85,15 +88,25 @@ The fields of these messages are read-only. {% link href="article://software-v3.
 
 Boxes are measured against a support plane; see "Support plane" above.
 
+### MeasureAnything measurement {% id="message-Custom-messages-MeasureAnything-measurement" %}
+
+`MeasureAnythingDetectorConfig` holds the existing {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane" scroll-to="support_plane-Classes-SupportPlane" %}SupportPlane{% /link %} value for runtime updates through the detector's `inputConfig`. An initial support plane can be passed to `build`. Without one, scene groups are consumed without processing or output until a config supplies the plane. One queued update is applied before each scene, when available. Its state persists and its plane snapshot travels through measurement. Camera intrinsics, distortion, poses, and the reference-frame label come from native image and point-cloud transformation metadata.
+
+`MeasureAnythingDetections` holds a tuple of eligible `MeasureAnythingDetection` objects. Each retains a read-only float32 `xyz_mm` array in source-point order. `candidate_id` is a zero-based proposal index local to the frame. `decisions` preserves all proposal eligibility decisions without retaining the source cloud. Decision and source-timing records are internal output details rather than public constructors. `MeasureAnythingMeasurements` holds one `MeasureAnythingMeasurement` per detected object. Its `MeasureAnythingMeasurement.Status` distinguishes no fit, a footprint with unknown height, and a measured cuboid. `MeasureAnythingCuboid` carries the base center, length axis, length, width, and optional height. These messages preserve the frame's upward plane, complete algorithm ID, all available source timing, and `MeasureAnythingDetections.Outcome`. The same outcome enum is available through `MeasureAnythingMeasurements.Outcome`. Successful empty frames and failed frames are distinct.
+
+MeasureAnything messages retain nested Python values on one host. They have no XLink or RemoteConnection serialization.
+
 ## Child Pages
 
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.creators" %}creators{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.utils" %}utils{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.auto_support_plane_result" %}auto_support_plane_result{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.axial_depth" %}axial_depth{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_detections" %}box_detections{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.box_measurements" %}box_measurements{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.collection" %}collection{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.gathered_data" %}gathered_data{% /link %}
+- {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.measure_anything" %}measure_anything{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.snap_data" %}snap_data{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane" %}support_plane{% /link %}
 - {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.message.support_plane_calibration" %}support_plane_calibration{% /link %}

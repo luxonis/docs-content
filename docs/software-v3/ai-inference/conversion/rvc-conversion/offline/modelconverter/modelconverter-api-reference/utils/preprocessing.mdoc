@@ -81,8 +81,8 @@ Whether this snapshot contains non-identity preprocessing.
 | {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-apply_calibration_preprocessing" %}`apply_calibration_preprocessing`{% /link %} | Apply externalized color conversion and normalization to an array. |
 | {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-channels_last_4d_layout" %}`channels_last_4d_layout`{% /link %} | Move a unique channel axis last in a four-dimensional layout. |
 | {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-channels_last_image_layout" %}`channels_last_image_layout`{% /link %} | Return the NHWC/HWC counterpart of an image layout. |
+| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-channels_last_spatial_layout" %}`channels_last_spatial_layout`{% /link %} | Use HWC/NHWC for image axes, otherwise move a spatial tensor's C last. |
 | {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-input_preprocessing_required" %}`input_preprocessing_required`{% /link %} | Whether an input's color conversion or normalization is non-identity. |
-| {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-is_user_calibration_tensor" %}`is_user_calibration_tensor`{% /link %} | Whether a tensor file uses the backend-ready calibration contract. |
 | {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-normalization_required" %}`normalization_required`{% /link %} | Whether mean subtraction or scale division is non-identity. |
 | {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-read_user_calibration_tensor" %}`read_user_calibration_tensor`{% /link %} | Load an opaque user tensor in a backend-required sample shape. |
 | {% link href="article://software-v3.ai-inference.conversion.rvc-conversion.offline.modelconverter.modelconverter-api-reference.utils.preprocessing" scroll-to="preprocessing-Functions-reorder_layout" %}`reorder_layout`{% /link %} | Reorder axes, adding or removing only a singleton batch dimension. |
@@ -91,16 +91,28 @@ Whether this snapshot contains non-identity preprocessing.
 
 ```python
 def apply_calibration_preprocessing(
-    array: np.ndarray,
+    array: npt.NDArray[np.generic],
     preprocessing: CalibrationPreprocessing,
     *,
     layout: str,
-) -> np.ndarray
+) -> npt.NDArray[np.generic]
 ```
 
 Apply externalized color conversion and normalization to an array.
 
 `layout` describes the array as it exists at this point. It may omit a singleton batch axis even when the configured model layout has one, which is how a decoded image normally arrives.
+
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `npt.NDArray[np.generic]` | The preprocessed array, cast to the NumPy type of `preprocessing.data_type`. |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `ModelconverterException` | If `layout` does not match the rank of `array`, or if the channels or the data type do not suit the requested channel reversal or normalization. |
 
 ### {% badge kind="function" %}function{% /badge %} `channels_last_4d_layout` {% id="preprocessing-Functions-channels_last_4d_layout" %}
 
@@ -120,6 +132,14 @@ Return the NHWC/HWC counterpart of an image layout.
 
 A layout that does not describe an image is returned unchanged.
 
+### {% badge kind="function" %}function{% /badge %} `channels_last_spatial_layout` {% id="preprocessing-Functions-channels_last_spatial_layout" %}
+
+```python
+def channels_last_spatial_layout(layout: str) -> str
+```
+
+Use HWC/NHWC for image axes, otherwise move a spatial tensor's C last.
+
 ### {% badge kind="function" %}function{% /badge %} `input_preprocessing_required` {% id="preprocessing-Functions-input_preprocessing_required" %}
 
 ```python
@@ -134,14 +154,6 @@ def input_preprocessing_required(
 ```
 
 Whether an input's color conversion or normalization is non-identity.
-
-### {% badge kind="function" %}function{% /badge %} `is_user_calibration_tensor` {% id="preprocessing-Functions-is_user_calibration_tensor" %}
-
-```python
-def is_user_calibration_tensor(path: Path, calib: ImageCalibrationConfig) -> bool
-```
-
-Whether a tensor file uses the backend-ready calibration contract.
 
 ### {% badge kind="function" %}function{% /badge %} `normalization_required` {% id="preprocessing-Functions-normalization_required" %}
 
@@ -163,21 +175,34 @@ def read_user_calibration_tensor(
     raw_shape: list[int] | tuple[int, ...] | None = None,
     data_type: DataType,
     input_name: str,
-) -> np.ndarray
+) -> npt.NDArray[np.generic]
 ```
 
 Load an opaque user tensor in a backend-required sample shape.
 
 NumPy files carry their own shape and are returned unchanged. Raw buffers require `raw_shape` and are reshaped without reordering after their element count is validated.
 
+**Returns**
+
+| Type | Description |
+| --- | --- |
+| `npt.NDArray[np.generic]` | The array of the file, reshaped to `raw_shape` if it is a raw buffer. |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `ValueError` | If a raw buffer comes without `raw_shape`. |
+| `ModelconverterException` | If the element count of a raw buffer does not match `raw_shape`. |
+
 ### {% badge kind="function" %}function{% /badge %} `reorder_layout` {% id="preprocessing-Functions-reorder_layout" %}
 
 ```python
 def reorder_layout(
-    array: np.ndarray,
+    array: npt.NDArray[_ScalarT],
     source_layout: str,
     target_layout: str,
-) -> np.ndarray
+) -> npt.NDArray[_ScalarT]
 ```
 
 Reorder axes, adding or removing only a singleton batch dimension.

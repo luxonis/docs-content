@@ -24,9 +24,9 @@ import json
 import os
 import re
 import subprocess
-from collections import defaultdict
 from pathlib import Path
 
+from . import explain
 from .common import Finding, Result
 
 CORE_URL = "https://github.com/luxonis/depthai-core"
@@ -50,28 +50,75 @@ def _short(sha: str) -> str:
     return sha[:9] if sha else "?"
 
 
-def _finding_line(f: Finding, blob_url: str, note: str = "") -> str:
-    loc = f"[{f.file}:{f.line}]({blob_url}/{f.file}#L{f.line})"
-    code = f"<br>`{f.code_line}`" if f.code_line and "`" not in f.code_line else ""
-    note = f" _{note}_" if note else ""
-    # <code> with HTML escaping: messages contain `<T>`, `*` and `__init__`,
-    # which raw Markdown would strip or turn into emphasis.
-    message = html.escape(f.message).replace("|", "&#124;")
-    return f"- {loc} **{f.lang}/{f.check}**: <code>{message}</code>{note}{code}"
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def _code(text: str) -> str:
+    """Inline code that survives backticks, `<T>` and `|` in the text."""
+    return "<code>" + html.escape(text).replace("|", "&#124;") + "</code>"
+
+
+def _locations(problem: explain.Problem, notes: dict[int, str], blob_url: str) -> list[str]:
+    """One bullet per run of consecutive lines: docs page and section, source link, code."""
+    out = []
+    for file in problem.files:
+        found = sorted((f for f in problem.findings if f.file == file), key=lambda f: f.line)
+        for first, last in explain.ranges(sorted({f.line for f in found})):
+            run = [f for f in found if first <= f.line <= last]
+            pages = explain.locate(file, first)
+            where = " and ".join(
+                f"[{loc.page_title}{' › ' + loc.section if loc.section else ''}]({loc.url})" for loc in pages
+            ) or "_not included on any page_"
+            span = f"L{first}" if first == last else f"L{first}-L{last}"
+            source = f"[`{file.split('/')[-1]}` {span.replace('-', '–')}]({blob_url}/{file}#{span})"
+            extra = f" ({last - first + 1} lines)" if last > first else ""
+            code = f"<br>{_code(run[0].code_line)}{extra}" if run[0].code_line else extra
+            note = next((notes[id(f)] for f in run if notes.get(id(f))), "")
+            lang = f" · {explain.LANG_NAMES[run[0].lang]}" if len(problem.langs) > 1 else ""
+            out.append(f"- {where} · {source}{lang}{f' · _{note}_' if note else ''}{code}")
+    return out
+
+
+def _problem(n: int, problem: explain.Problem, notes: dict[int, str], blob_url: str) -> list[str]:
+    pages = {loc.page for file, line in problem.lines for loc in explain.locate(file, line)}
+    lines = len(problem.lines)
+    on_pages = f" on {_plural(len(pages), 'page')}" if pages else ""
+    meta = [" and ".join(f"**{explain.LANG_NAMES[lang]}**" for lang in problem.langs), problem.kind,
+            (f"**repeats on {lines} lines**" if lines > 1 else "1 line") + on_pages]
+    out = [f"#### {n}. {problem.title}", "", " · ".join(meta), ""]
+    if problem.hint:
+        out += [f"**Fix:** {problem.hint}", ""]
+    out += _locations(problem, notes, blob_url)
+    messages = list(dict.fromkeys(f"{f.check}: {f.message}" for f in problem.findings))
+    out += ["", "<details><summary>Checker output</summary>", "", *[f"- {_code(m)}" for m in messages[:5]],
+            *([f"- … and {len(messages) - 5} more"] if len(messages) > 5 else []), "", "</details>", ""]
+    return out
+
+
+def _summary_table(problems: list[explain.Problem]) -> list[str]:
+    rows = []
+    for kind in explain.KINDS:
+        of_kind = [p for p in problems if p.kind == kind]
+        if of_kind:
+            rows.append(f"| {kind} | {len(of_kind)} | {sum(len(p.lines) for p in of_kind)} |")
+    return ["| Kind | Problems | Lines |", "|---|---|---|", *rows, ""]
 
 
 def _section(title: str, findings: list[tuple[Finding, str]], blob_url: str, empty: str) -> list[str]:
-    lines = [f"### {title} ({len(findings)})", ""]
     if not findings:
-        return lines + [empty, ""]
-    by_file: dict[str, list[tuple[Finding, str]]] = defaultdict(list)
-    for f, note in findings:
-        by_file[f.file].append((f, note))
-    for file in sorted(by_file):
-        lines.append(f"<details><summary><code>{file}</code> ({len(by_file[file])})</summary>")
-        lines.append("")
-        lines.extend(_finding_line(f, blob_url, note) for f, note in sorted(by_file[file], key=lambda x: x[0].line))
-        lines.extend(["", "</details>", ""])
+        return [f"### {title}", "", empty, ""]
+    problems = explain.group([f for f, _ in findings])
+    notes = {id(f): note for f, note in findings if note}
+    n_lines = len({(f.file, f.line) for f, _ in findings})
+    n_pages = len({loc.page for f, _ in findings for loc in explain.locate(f.file, f.line)})
+    repeated = sum(1 for p in problems if len(p.lines) > 1)
+    lines = [f"### {title}: {_plural(len(problems), 'problem')}", "",
+             f"{_plural(len(problems), 'problem')} on {_plural(n_lines, 'line')} across {_plural(n_pages, 'page')}"
+             + (f"; {repeated} of them repeat on several lines" if repeated else "") + ".", ""]
+    lines += _summary_table(problems)
+    for n, problem in enumerate(problems, start=1):
+        lines += _problem(n, problem, notes, blob_url)
     return lines
 
 

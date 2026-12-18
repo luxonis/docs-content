@@ -32,9 +32,11 @@ For each reference timestamp, the node waits until the number of gathered data m
 
 The default `wait_count_fn` uses `len(reference.detections)`, which works out-of-the-box for messages that expose a `detections` attribute (e.g. `dai.ImgDetections`).
 
+By default, `preserveOrder` holds later groups behind earlier references and `maxPendingFrames` limits pending references and unmatched data messages to 32. Limits and the optional `timeout` discard whole incomplete groups. These options require references to arrive in source timestamp order. Pass `preserveOrder=False` and `maxPendingFrames=None` for ready-first, unbounded behavior.
+
 {% alert status="info" title="Note" %}
 - Timestamp matching uses `Buffer.getTimestamp().total_seconds()` and a tolerance of `1 / (camera_fps * FPS_TOLERANCE_DIVISOR)`.
-- If `wait_count_fn(reference) == 0`, the node emits immediately for that reference (with an empty items list).
+- If `wait_count_fn(reference) == 0`, an empty group is ready immediately, but ordered output waits for earlier references.
 - The node periodically polls inputs using `tryGet()` at a rate derived from `camera_fps` and `INPUT_CHECKS_PER_FPS`.
 {% /alert %}
 
@@ -94,6 +96,10 @@ def build(
     inputData: dai.Node.Output,
     inputReference: dai.Node.Output,
     waitCountFn: Callable[[TReference], int] | None = None,
+    *,
+    timeout: timedelta | None = None,
+    maxPendingFrames: int | None = 32,
+    preserveOrder: bool = True,
 ) -> GatherData[TReference, TGathered]
 ```
 
@@ -107,12 +113,21 @@ Connect the data and reference streams used for gathering.
 | `inputData` | `dai.Node.Output` | Upstream output producing the data messages to gather. | _required_ |
 | `inputReference` | `dai.Node.Output` | Upstream output producing the reference messages. | _required_ |
 | `waitCountFn` | `Callable[[TReference], int] \| None` | Optional callback returning the number of data messages expected for a given reference. If omitted, defaults to len(reference.detections). | `None` |
+| `timeout` | `timedelta \| None` | Positive wait from reference arrival before dropping an incomplete group, including when inputs are idle. None disables expiry. | `None` |
+| `maxPendingFrames` | `int \| None` | Positive limit on pending references and unmatched data messages. Oldest incomplete references and orphan messages are dropped when their respective limit is exceeded. Defaults to 32. None disables the limits. | `32` |
+| `preserveOrder` | `bool` | Emit groups in source timestamp order, holding later groups until earlier references complete or are dropped. References must arrive in order. Complete groups are emitted even after timeout. Defaults to True. False emits groups as soon as they are ready. | `True` |
 
 **Returns**
 
 | Type | Description |
 | --- | --- |
 | `GatherData[TReference, TGathered]` | The configured node instance. |
+
+**Raises**
+
+| Type | Description |
+| --- | --- |
+| `ValueError` | If FPS, timeout or the pending-frame limit is not positive. |
 
 #### {% badge kind="function" %}method{% /badge %} `run` {% id="gather_data-Classes-GatherData-run" %}
 
@@ -154,7 +169,7 @@ Set the expected gathered-item count for each reference.
 
 | Name | Type | Description | Default |
 | --- | --- | --- | --- |
-| `fn` | `Callable[[TReference], int]` | Callback accepting the reference message and returning the number of items to wait for. A count of zero emits an empty group immediately. | _required_ |
+| `fn` | `Callable[[TReference], int]` | Callback accepting the reference message and returning the number of items to wait for. A count of zero makes an empty group ready. | _required_ |
 
 ### {% badge kind="class" %}class{% /badge %} `HasDetections` {% id="gather_data-Classes-HasDetections" %}
 

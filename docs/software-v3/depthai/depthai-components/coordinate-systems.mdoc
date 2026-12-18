@@ -61,7 +61,7 @@ Camera transformations typically form a linear chain:
 
 ### Origin (reference) camera
 
-The camera with the **lowest socket index** in the calibration chain is called the **origin** (also referred to as **ref**). All extrinsics in DepthAI are expressed relative to this origin camera. For example, on a typical device with `CAM_A`, `CAM_B`, and `CAM_C`, the origin is `CAM_A`.
+The camera at the end of the calibration chain, whose extrinsics do not point to another camera, is called the **origin** (also referred to as **ref**). All extrinsics in DepthAI are expressed relative to this origin camera. For example, on a typical device with `CAM_A`, `CAM_B`, and `CAM_C`, the origin is `CAM_A`.
 
 Each image produced by DepthAI also carries its own `ImgTransformation`, which includes the camera extrinsics — the transformation from the virtual camera to the origin (typically `CAM_A` as defined above).
 
@@ -88,8 +88,8 @@ This returns the transformation matrix from `srcCamera` to `dstCamera`:
 Internally, DepthAI computes this by chaining two origin transforms:
 
 ```python
-calibration.getExtrinsicsToOrigin(srcCamera)  # returns T^src_origin
-calibration.getExtrinsicsToOrigin(dstCamera)  # returns T^dst_origin
+calibration.getExtrinsicsToOrigin(srcCamera)  # returns (T^src_origin, origin socket)
+calibration.getExtrinsicsToOrigin(dstCamera)  # returns (T^dst_origin, origin socket)
 ```
 
 The final camera-to-camera transform is then composed as:
@@ -109,6 +109,18 @@ Housing coordinate systems are coordinate frames tied to physical features of th
 All housing coordinate systems are oriented **RDF** (Right-Down-Forward), with the X-Y plane mechanically defined by the front glass. This means housing coordinate systems compensate for imperfections in the physical position of the sensors inside the device.
 
 Nodes can integrate housing coordinate systems directly — you select a target coordinate system and the output data is automatically transformed into it. For example, the {% link href="article://software-v3.depthai.depthai-components.host_nodes.pointcloud" %}PointCloud{% /link %} node lets you receive point cloud data directly in any housing or camera socket coordinate system.
+
+Housing coordinate systems need housing calibration data in the device calibration. Without this data, `getHousingCalibration()` raises an error, and a PointCloud housing target gives no point clouds. Check the calibration before you use a housing coordinate system:
+
+```python
+calibration = device.readCalibration()
+hasHousing = calibration.getEepromData().housingExtrinsics.hasValidRotationMatrix()
+print("Housing calibration:", hasHousing)
+```
+
+If `hasHousing` is `False`, use a camera socket coordinate system instead.
+
+Housing calibration is available only on OAK 4 devices: OAK 4 D, OAK 4 Pro and OAK 4 S, in the AF, FF and W variants. OAK (RVC2) devices have no per-device housing positions. On RVC2 devices with housing data, `getHousingCalibration()` returns the same transform for `VESA_*`, `FRONT_CAM_*` and `CAM_*`, so a housing target gives the same result as the camera socket coordinate system.
 
 ### Transforming to a housing coordinate system
 
@@ -135,10 +147,14 @@ Internally, this involves three steps:
 
 {% procedure-step title="Compute the housing-to-origin chain" %}
 
+These calls read the measured transforms from the calibration. By default (`useSpecTranslation=True`), `getHousingCalibration()` uses the specification translations instead.
+
 ```python
-calibration.getHousingToHousingOrigin()       # returns T^housing_housingOrigin
-calibration.getExtrinsicsToOrigin(housingOrigin)  # returns T^housingOrigin_origin
-calibration.getExtrinsicsToOrigin(srcCamera)      # returns T^srcCamera_origin
+housingExtrinsics = calibration.getEepromData().housingExtrinsics
+housingExtrinsics.getTransformationMatrix()       # returns T^housing_housingOrigin
+housingOrigin = housingExtrinsics.toCameraSocket
+calibration.getExtrinsicsToOrigin(housingOrigin)  # returns (T^housingOrigin_origin, origin socket)
+calibration.getExtrinsicsToOrigin(srcCamera)      # returns (T^srcCamera_origin, origin socket)
 ```
 
 {% /procedure-step %}

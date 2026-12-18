@@ -99,12 +99,14 @@ def Class(element: ET.Element):
     for section in sections:
         members = section.findall("memberdef")
         match section.get("kind"):
-            case "public-func":
-                functions = [Function(node) for node in members]
-            case "public-attrib":
-                variables = [Variable(node) for node in members]
+            case "public-func" | "public-static-func":
+                functions.extend(Function(node) for node in members)
+            case "public-attrib" | "public-static-attrib":
+                variables.extend(Variable(node) for node in members)
             case "public-type":
-                enums, typedefs = EnumsAndTypedefs(members)
+                section_enums, section_typedefs = EnumsAndTypedefs(members)
+                enums.extend(section_enums)
+                typedefs.extend(section_typedefs)
 
     return {
         "id": node_id,
