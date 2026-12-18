@@ -1,0 +1,115 @@
+---
+title = "Getting started"
+description = "Run a custom React frontend with a DepthAI stream and a backend service."
+layout = "article"
+---
+
+# Getting started
+
+Start with the [raw-stream example](https://github.com/luxonis/oak-examples/tree/main/custom-frontend/raw-stream). It combines a Python DepthAI v3 pipeline with a React frontend: the browser displays a camera stream and sends a message to a backend service.
+
+{% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common" %}Viewer Common{% /link %} provides the React context, connection hooks, and stream components. {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-pipeline-lib" %}Pipeline Library{% /link %} provides pipeline graph and state utilities; you can use Viewer Common's stream components without building a pipeline graph UI.
+
+## Prepare the example
+
+You need an OAK device connected to your host computer, Python 3.10 or newer, and Node.js with npm. The example recommends Node.js 24 or newer. Follow the device's setup instructions before starting the backend.
+
+Clone the examples repository and enter the app directory:
+
+```bash
+git clone https://github.com/luxonis/oak-examples.git
+cd oak-examples/custom-frontend/raw-stream
+```
+
+Create an isolated Python environment and install the example's backend dependencies:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+On Windows, activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
+
+Build the frontend using its committed dependency lockfile:
+
+```bash
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+Keep the example's `package.json`, lockfile, CSS imports, and Vite configuration together when adapting it. The [example dependency snapshot](https://github.com/luxonis/oak-examples/blob/0a440e772df1f13464ea30c14b95726d25647a35/custom-frontend/raw-stream/frontend/package.json) uses version **4.0.0** of both frontend libraries. API references in this section may cover a different release: choose the version that matches your installed package when it is available. Selecting a reference version does not change your application's dependencies.
+
+## Run locally
+
+From `custom-frontend/raw-stream`, point the backend at the built frontend and start it:
+
+```bash
+export OAKAPP_STATIC_FRONTEND_PATH="$PWD/frontend/dist"
+python main.py
+```
+
+The PowerShell equivalent is:
+
+```powershell
+$env:OAKAPP_STATIC_FRONTEND_PATH = (Resolve-Path ./frontend/dist).Path
+python main.py
+```
+
+Open `http://localhost:8082/?ws_url=ws://localhost:8765`. The HTTP server supplies the frontend assets; the WebSocket endpoint connects the browser to `dai.RemoteConnection`. Both addresses refer to the host running the backend in this local setup.
+
+Check that the **Raw Stream** panel receives frames. Then enter text and click **Send**. The backend prints the received message, and the browser console logs the response. These checks exercise both stream delivery and service requests. Stop the backend with Ctrl+C when finished.
+
+## Understand the frontend
+
+The example's `src/main.tsx` imports the library styles and places `DepthAIContext` inside `BrowserRouter`. Keep this provider above components that call `useDaiConnection` or render `Streams`.
+
+For a stream-only frontend, the essential React tree is:
+
+```tsx
+import { DepthAIContext, Streams, useDaiConnection } from '@luxonis/depthai-viewer-common';
+import { BrowserRouter } from 'react-router';
+
+function CameraView() {
+  const { connected } = useDaiConnection();
+
+  return (
+    <main>
+      <p>{connected ? 'Connected' : 'Connecting…'}</p>
+      <Streams
+        defaultTopics={['Raw Stream']}
+        allowedTopics={['Raw Stream']}
+        hideToolbar
+      />
+    </main>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <DepthAIContext>
+        <CameraView />
+      </DepthAIContext>
+    </BrowserRouter>
+  );
+}
+```
+
+This is a component excerpt, used with the example's existing entry point, styles, and build configuration. `defaultTopics` selects a stream automatically; `allowedTopics` limits which topics the component shows. Both use the exact name registered by the backend. The props above are also documented in the 4.2.0 reference.
+
+On the Python side, `main.py` creates a `dai.RemoteConnection(serveFrontend=False)`, registers the camera output with `addTopic("Raw Stream", raw_stream)`, and starts the pipeline. `serveFrontend=False` lets the example's separate `FrontendServer` serve your custom build.
+
+For two-way communication, the backend registers `"Message Service"` with `registerService`. The frontend's `MessageInput.tsx` sends the user's text with `daiConnection.postToService` and reads the callback response. That custom service name is outside the library's built-in service type; the example uses a type assertion at the call site. The backend must actually register the same name.
+
+## Develop and extend
+
+For frontend changes, run `npm run dev` inside `frontend` while the Python backend remains running. Open the URL printed by Vite and append `?ws_url=ws://localhost:8765` to connect to the local backend. Rebuild before running through the Python static server again.
+
+Keep Vite's relative asset base and the example's router basename handling when preparing an app for a hosted version path. See the [custom frontend guide](https://github.com/luxonis/oak-examples/blob/main/custom-frontend/GETTING_STARTED.md) for the broader project structure.
+
+For standalone execution on RVC4, follow the example's README and {% link href="article://software-v3.oak-apps.oakctl" %}oakctl documentation{% /link %}. The [open-vocabulary-object-detection example](https://github.com/luxonis/oak-examples/tree/main/custom-frontend/open-vocabulary-object-detection) is the next reference for inference, runtime controls, and remote WebRTC access.
+
+Continue with the {% link href="article://software-v3.depthai.tools.frontend-libraries.connection-lifecycle" %}connection lifecycle{% /link %}, or look up {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common.api-reference.depthaicontext" %}DepthAIContext{% /link %}, {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common.api-reference.streamsprops" %}StreamsProps{% /link %}, and {% link href="article://software-v3.depthai.tools.frontend-libraries.depthai-viewer-common.api-reference.usedaiconnection" %}useDaiConnection{% /link %}.
