@@ -142,16 +142,31 @@ The Devkit uses the same basic power and connectivity options as other OAK4 devi
   }
 /%}
 
-{% alert status="warning" title="Factory Mode on current units" %}
-Current OAK4 FFC units ship with Factory Mode on, so a 🟠 **Solid orange** status light is expected for this batch. Factory Mode is meant for factory testing: it removes the `root` user's password and allows SSH login with no password. Exit Factory Mode before you connect the device on your network **in one of two ways**: 
-  - If you connect with OAK Viewer, as described in {% link href="scroll-to://Connect in OAK Viewer" %}Connect in OAK Viewer{% /link %}, Viewer exits Factory Mode for you **automatically**. This requires OAK Viewer 4.4.1 or later.
+{% alert status="warning" title="Factory mode on units shipped with Luxonis OS earlier than 1.52" %}
+The OAK4 FFC is an OAK4 SoM on a carrier board, so factory mode works on it the same way as on the OAK4 SoM. See {% link href="article://hardware.platform.deploy.oak4-som-development-guide" scroll-to="Factory Mode" %}Factory Mode{% /link %} in the OAK4 SoM Development Guide. Factory mode is a mode of the Luxonis OS for factory testing. It removes the `root` user's password and allows SSH login as `root` with no password.
+
+OAK4 FFC units shipped with an earlier Luxonis OS may have factory mode on. On a Luxonis OS earlier than 1.52, factory mode shows a 🟠 **Solid orange** status light. Exit factory mode before you connect the device on your network **in one of two ways**:
+  - If you connect with OAK Viewer, as described in {% link href="scroll-to://Connect in OAK Viewer" %}Connect in OAK Viewer{% /link %}, Viewer exits factory mode for you **automatically**. This requires OAK Viewer 4.4.1 or later.
   - With an older Viewer, or without Viewer, connect to the device over SSH as `root` with no password and run:
 
   ```bash
   rm /persist/factory/enabled && cp -r /persist/factory/original_files/* / && rm -rf /persist/factory/original_files && sync && reboot
   ```
 
-  After the reboot, the device runs in normal mode. The default root password is `oelinux123`, and SSH password login is disabled.
+  After the reboot, the device runs in normal mode. The default root password is `oelinux123`, but SSH password login is disabled.
+
+An update to Luxonis OS 1.52 or later exits factory mode, but it does not restore the SSH settings that factory mode changed. If a device was in factory mode before the update, the `root` user still has no password and SSH login with no password still works. Connect to the device over SSH as `root` with no password and do these steps:
+
+- Remove the leftover factory mode files with `rm -rf /persist/factory`. Otherwise, OAK Viewer 4.4.1 or later restores the settings from before factory mode and reboots the device, and a downgrade to a Luxonis OS earlier than 1.52 turns factory mode on again.
+- Set a root password with `passwd`.
+- In `/etc/ssh/sshd_config`, change `PermitEmptyPasswords yes` to `PermitEmptyPasswords no`.
+- To turn off SSH password login, change `PasswordAuthentication yes` to `PasswordAuthentication no` in the same file.
+- To allow `root` to log in over SSH only with a key, as the OS does by default, change `PermitRootLogin yes` to `PermitRootLogin prohibit-password` in the same file.
+- Reboot the device.
+
+As an alternative to these steps, a {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Factory reset" %}factory reset{% /link %} restores the SSH settings of the OS, but it removes all configurations and data. A factory reset keeps `/persist`, so run `rm -rf /persist/factory` before the reset, while SSH login with no password still works. On a board without a reset button, such as the OAK4 FFC, start the reset with `oakctl adb shell agentconfd factory-reset` on the host computer.
+
+From Luxonis OS 1.52, the OS has no factory mode. OAK4 FFC units flashed with Luxonis OS 1.52 or later ship in normal mode. To enable SSH access in normal mode, run `oakctl device unlock` on the host computer. See the **Device Unlock (SSH)** section on the {% link href="article://software-v3.oak-apps.oakctl" %}oakctl page{% /link %}.
 {% /alert %}
 
 ### Power the barebones board
