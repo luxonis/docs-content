@@ -1,0 +1,474 @@
+---
+title="OAK4 M8 Kernel Interface (1.51.0 and later)"
+description = "Control the OAK4 M8 connector from your own C or Python program on the device through /dev/aux-connector and the linux/aux-connector.h header on Luxonis OS 1.51.0 and later: pin functions, holds, the USB mode, events, errors and the FSYNC role hint, with examples."
+---
+
+# OAK4 M8 Kernel Interface (1.51.0 and later)
+
+{% alert status="info" title="Available from Luxonis OS 1.51.0" %}
+This page applies to Luxonis OS 1.51.0 and later. Luxonis OS 1.49.0 to 1.50.x also have the M8 connector driver, but with an older USB switch that this page does not describe. To check the version, run `cat /etc/os-release` on the device and read the `VERSION` line.
+{% /alert %}
+
+The M8 connector driver in Luxonis OS has a kernel interface: the device file `/dev/aux-connector`, with the requests and structures of the header `linux/aux-connector.h`. `oakctl device aux` uses the same interface through `oak-agent`, a service on the device. Your own program on the device can use it directly to:
+
+- Hold a pin function or a USB mode while the program runs, so that nobody else changes it.
+- Wait for changes on the connector, such as an accessory that pulls DET low.
+- Read the state of the connector without oakctl.
+
+To check and change the connector by hand, see {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" %}OAK4 M8 Control{% /link %}. For the pinout and the voltage levels, see the {% link href="article://hardware.platform.deploy.oak4-m8-interface" %}OAK4 M8 Interface Guide{% /link %}.
+
+## Before you start
+
+- The header is `/usr/include/linux/aux-connector.h` on the device. To build a program on your computer, copy the header from the device, as the {% link href="scroll-to://Example in C" %}C example{% /link %} shows. It defines every constant, structure and request on this page. This page describes version 1 of the interface: `AUX_API_VERSION` is 1, and `AUX_IOC_INFO` returns it in `api_version`.
+- Only root can open `/dev/aux-connector`. The file has the mode `crw-------` and belongs to `root`. Run your program as root on the device, for example from an SSH or ADB shell, as {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Connect to the camera through SSH or ADB" %}Connect to the camera through SSH or ADB{% /link %} explains.
+- Python 3 is on the device, so the {% link href="scroll-to://Example in Python" %}Python example{% /link %} runs there as it is. Build C programs for 64-bit Arm Linux (`aarch64`), as the {% link href="scroll-to://Example in C" %}C example{% /link %} shows.
+- The kernel log can show SELinux `avc: denied` lines for a program that opens `/dev/aux-connector`. These lines end with `permissive=1`: SELinux logs the access and does not block it.
+
+## How the driver models the connector
+
+### Pins and functions
+
+`AUX_IOC_INFO` gives the number of pins, `npins`. `AUX_IOC_PIN_INFO` describes each pin by its index, from 0 to `npins - 1`:
+
+- `label` is the name of the pin on the connector, `"1"` to `"8"` on the M8. The label identifies the pin. The index follows the board's device tree and can change between releases, so look up pins by their label.
+- A fixed pin, such as USB 2.0 D+ or GND, has its role in `fixed` and no functions. Requests that change a fixed pin fail with `EINVAL`.
+- A configurable pin has one function at a time from its list in `funcs`. The functions are `AUX_FUNC_GPIO`, `AUX_FUNC_UART_RX`, `AUX_FUNC_UART_TX`, `AUX_FUNC_I2C_SDA`, `AUX_FUNC_I2C_SCL`, `AUX_FUNC_FSYNC`, `AUX_FUNC_STROBE` and `AUX_FUNC_DETECT`. Each board offers its own set, as the board table in {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" %}OAK4 M8 Control{% /link %} shows.
+- For each function, `direction` says who sets the direction. `AUX_DIR_IN` and `AUX_DIR_OUT` are fixed, `AUX_DIR_AUTO` means that the level shifter picks it, and `AUX_DIR_SELECTABLE` means that you choose `AUX_DIR_IN` or `AUX_DIR_OUT`.
+- For each function, `pulls` holds the pull-up settings that the function allows, as the bits `AUX_PULL_CAP_OFF` and `AUX_PULL_CAP_UP`. It is 0 where the board does not describe the pin's pull-up.
+- `default_function`, `default_direction` and `default_pull` are the pin's default. The pin has it after boot, and it returns to it when a hold ends.
+
+UART and I2C use two pins each, and the two pins form a unit: `uart-rx` with `uart-tx`, and `i2c-sda` with `i2c-scl`. The two pins of a unit always change together:
+
+- A request for one function of a unit switches both pins, and `AUX_IOC_ACQUIRE` holds both.
+- A request that takes one pin out of its unit takes the other pin out too. The other pin gets the same function if it has it, otherwise `gpio`, otherwise its first function outside the unit. `AUX_IOC_ACQUIRE` does not hold the other pin in this case.
+
+A pin whose function is `gpio` is a line of the connector's GPIO chip. `PIN_INFO` gives the chip label, `aux-connector`, in `gpio.chip` and the line number in `gpio.offset`, and the line is named `aux-<label>`. Use the line with libgpiod, as {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" scroll-to="Use a pin as GPIO" %}Use a pin as GPIO{% /link %} explains. These rules connect the line with the requests on this page:
+
+- A program can request the line only while the pin's function is `gpio`.
+- While a program has the line requested, `STATE` sets `AUX_PIN_FLAG_LINE` in the pin's `flags`, and the pin's function, direction and pull cannot change. Requests that would change them fail with `EBUSY`, also when the pin is the other pin of a unit.
+- A hold on the pin does not stop another program from requesting its line. To keep a GPIO pin to yourself, acquire the pin as `gpio` and request its line in the same program.
+
+### The USB switch
+
+`AUX_IOC_INFO` also gives the number of switches, `nswitches`, and `AUX_IOC_SWITCH_INFO` describes each switch by its index. On Luxonis OS 1.51.0 and later, every OAK4 board with the M8 connector has one switch, the USB switch, whose `id` is `AUX_SWITCH_USB`, and `INFO` reports the feature `AUX_FEAT_USB_DATA_PATH`. The USB switch decides both where USB 2.0 goes and whether the camera is the USB host or a USB device. Its value is a USB mode:
+
+| Mode | Constant | Value | USB 2.0 goes to | USB role of the camera |
+|---|---|---|---|---|
+| `usb-c` | `AUX_USB_USBC` | 0 | USB-C port | The USB-C controller picks the role. If the USB-C controller does not start, the camera is a USB device. |
+| `connector` | `AUX_USB_CONNECTOR` | 1 | M8 connector | Host |
+| `m8-device` | `AUX_USB_M8_DEVICE` | 2 | M8 connector | Device |
+
+Both M8 modes are USB 2.0 only. `SWITCH_INFO` lists the modes that the board offers in `values`, and `default_value` is the idle mode, which the switch takes while nothing is attached to DET. For USB on the M8 connector in general, see {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" scroll-to="Connect a USB device" %}Connect a USB device{% /link %}.
+
+While nobody holds the switch, DET decides the mode:
+
+- When an accessory pulls DET low, `detect` reads `AUX_DETECT_0`. On boards that offer `connector`, the switch then takes `connector` and looks for a USB device on the connector for the time in the module parameter `usb_scan_ms`, 5000 ms by default.
+- If a USB device appears, the switch keeps `connector` until DET no longer reads `AUX_DETECT_0`.
+- If none appears, the switch takes the idle mode.
+- While DET reads `AUX_DETECT_1` (nothing attached) or `AUX_DETECT_UNAVAILABLE` (the DET pin is a GPIO), the switch takes the idle mode.
+
+{% link href="scroll-to://Change and hold the USB mode" %}Change and hold the USB mode{% /link %} explains how requests change this.
+
+### Holders
+
+A pin or a switch is free, or it has one holder. The holder is an open file of `/dev/aux-connector` that acquired it, or a kernel driver. For example, the kernel driver `fsync-stm` holds pin 2 while a DepthAI application runs the device as FSYNC master or slave, as {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" scroll-to="Keep pin 2 free for DepthAI" %}Keep pin 2 free for DepthAI{% /link %} explains.
+
+- Only the holder can change a held pin or switch. Requests from anyone else fail with `EBUSY`.
+- The holder is the open file, not the process. Two open files in one program are two holders, and a child process that inherits the file shares its holds. Open the file with `O_CLOEXEC` if your program starts other programs.
+- A hold ends with `AUX_IOC_RELEASE` or `AUX_IOC_SWITCH_RELEASE`, or when the file closes. The file closes when the last process that has it open closes it or ends, also when that process crashes or is killed.
+- When a hold on a pin ends, the pin returns to its default. The other pin of its unit returns too, and the holder loses its holds on both pins.
+- The pins stay as they are, and the holder still loses its holds, in two cases: while another holder holds one of the two pins, and while DET reads `AUX_DETECT_0` and the return would take the DET pin out of `detect`. In the first case, both pins return when the other holder's hold ends.
+- A return that would change a pin whose GPIO line is requested waits until the line is freed. A return that fails is tried again about once a second.
+- When a hold on the USB switch ends, DET decides the mode again, as {% link href="scroll-to://The USB switch" %}The USB switch{% /link %} describes. If DET reads `AUX_DETECT_0` at that moment, the switch looks for a USB device again.
+
+`AUX_IOC_STATE` reports the holder of each pin and switch as a `struct aux_owner`:
+
+- `type` is `AUX_OWNER_NONE` (free), `AUX_OWNER_ME` (this open file), `AUX_OWNER_OTHER` (another open file) or `AUX_OWNER_KERNEL` (a kernel driver).
+- For an open file, `pid` is the process that took the hold, numbered as in the device's own process list (the initial PID namespace).
+- For a kernel driver, `name` is the driver's name, such as `fsync-stm`, and `pid` is 0.
+
+## Requests
+
+Open `/dev/aux-connector` with `O_RDWR`, and send each request with `ioctl()` and a pointer to its structure. These rules apply to every request:
+
+- Every structure starts with `size`. Set it to the `sizeof()` of the structure in the header.
+- Zero the structure before you fill it in. Reserved fields, and fields that a request does not use, must be zero, otherwise the request fails with `EINVAL`. A zero `direction` or `pull` asks for the default.
+- A request returns 0, or -1 with `errno` set as {% link href="scroll-to://Errors" %}Errors{% /link %} lists.
+- Later versions of the interface only add constants and fields, and never renumber or reuse them. The driver accepts a structure from an older header and fills in what it lacks with zeros. A structure from a newer header works too, as long as the fields that the driver does not know are zero.
+
+| Request | Structure | You fill in | The driver fills in |
+|---|---|---|---|
+| `AUX_IOC_INFO` | `struct aux_info` | `size` | `api_version`, `type`, `npins`, `nswitches`, `event_size`, `features` |
+| `AUX_IOC_PIN_INFO` | `struct aux_pin_info` | `size`, `pin` | `label`, `fixed`, `nfuncs`, `funcs`, `default_function`, `default_direction`, `default_pull`, `gpio` |
+| `AUX_IOC_SWITCH_INFO` | `struct aux_switch_info` | `size`, `sw` | `id`, `nvalues`, `values`, `default_value` |
+| `AUX_IOC_STATE` | `struct aux_state` | `size` | `detect`, `pins`, `switches`, `fsync_hint` |
+| `AUX_IOC_SET` | `struct aux_request` | `size`, `pin`, `function`, `direction`, `pull` | Nothing |
+| `AUX_IOC_ACQUIRE` | `struct aux_request` | `size`, `pin`, `function`, `direction`, `pull` | Nothing |
+| `AUX_IOC_RELEASE` | `struct aux_request` | `size`, `pin`, and `function` with `AUX_PIN_ANY` | Nothing |
+| `AUX_IOC_SET_DIR` | `struct aux_request` | `size`, `pin`, `direction` | Nothing |
+| `AUX_IOC_SWITCH_SET` | `struct aux_switch_request` | `size`, `sw`, `value` | Nothing |
+| `AUX_IOC_SWITCH_ACQUIRE` | `struct aux_switch_request` | `size`, `sw`, `value` | Nothing |
+| `AUX_IOC_SWITCH_RELEASE` | `struct aux_switch_request` | `size`, `sw` | Nothing |
+
+### Read the connector
+
+- `AUX_IOC_INFO` returns the interface version in `api_version`, the connector type in `type` (`AUX_TYPE_M8` on the M8), the numbers of pins and switches, the size of an {% link href="scroll-to://Events" %}event{% /link %} record in `event_size`, and the feature bits in `features`.
+- `AUX_IOC_PIN_INFO` and `AUX_IOC_SWITCH_INFO` describe the pin or switch with the index in `pin` or `sw`, as {% link href="scroll-to://How the driver models the connector" %}How the driver models the connector{% /link %} explains. An index out of range fails with `EINVAL`. `SWITCH_INFO` on the USB switch fails with `EAGAIN` until the switch is ready after boot.
+- `AUX_IOC_STATE` returns the current state of the whole connector.
+
+`struct aux_state` has these fields:
+
+- `detect` is the raw level of DET: `AUX_DETECT_0` (pulled low, something is attached), `AUX_DETECT_1` (nothing is attached) or `AUX_DETECT_UNAVAILABLE` (the DET pin is a GPIO).
+- `pins` has an entry for each pin index, with the current `function`, `direction` and `pull`, the holder in `owner`, and `flags`. The entries of fixed pins are zero.
+- `switches` has an entry for each switch index. For the USB switch, `value` is the current USB mode, and `flags & AUX_USB_CAUSE_MASK` says what set it: `AUX_USB_CAUSE_IDLE` (the idle mode), `AUX_USB_CAUSE_DET` (DET, during a search or after a USB device was found), `AUX_USB_CAUSE_SET` or `AUX_USB_CAUSE_ACQUIRE`. `flags` also has `AUX_USB_FLAG_SCAN` while the switch looks for a USB device, and `AUX_USB_FLAG_NOT_READY` until the switch is ready after boot.
+- `fsync_hint` is the {% link href="scroll-to://FSYNC role hint" %}FSYNC role hint{% /link %}.
+
+`pins` and `switches` have room for `AUX_MAX_PINS` and `AUX_MAX_SWITCHES` entries. Only the first `npins` and `nswitches` entries are used.
+
+### Change and hold pins
+
+`AUX_IOC_SET` and `AUX_IOC_ACQUIRE` take a `struct aux_request`:
+
+- `pin` is the pin index, or `AUX_PIN_ANY` for a function that only one pin of the board has. `gpio` always needs a pin index.
+- `function` is the new function, one of the pin's `funcs`.
+- `direction` is `AUX_DIR_DEFAULT` (0) for the default, or `AUX_DIR_IN` or `AUX_DIR_OUT` where the function's direction is selectable. A fixed direction accepts only itself. Where the level shifter picks the direction, the driver also accepts `AUX_DIR_IN` and `AUX_DIR_OUT` and leaves the choice to the level shifter.
+- `pull` is `AUX_PULL_DEFAULT` (0) for the default, or `AUX_PULL_OFF` or `AUX_PULL_UP` where the function's `pulls` allow it.
+
+`AUX_IOC_SET` changes a free pin, or a pin that you hold, and does not hold it. The change lasts until someone changes the pin again or the device reboots. `AUX_IOC_ACQUIRE` changes the pin and holds it in one step. Your holds stay when you change a pin that you hold.
+
+Each request changes one pin, or two pins when a unit is involved, and it changes all of them or none:
+
+- If another holder holds one of the pins, a program has the GPIO line of one of them requested, or the change would take the DET pin out of `detect` while DET reads `AUX_DETECT_0`, the request fails with `EBUSY` and changes nothing.
+- If a step fails while the driver switches the pins, the driver puts back every control line that it already changed, and the pins stay as they were.
+
+`AUX_IOC_RELEASE` ends your hold on a pin. Give the pin index in `pin` and leave `function` at 0, or give `AUX_PIN_ANY` in `pin` and the function in `function`. A release of a pin that nobody holds does nothing and succeeds. A release of a pin that another holder holds fails with `EBUSY`. What happens to the pins is in {% link href="scroll-to://Holders" %}Holders{% /link %}.
+
+`AUX_IOC_SET_DIR` changes the direction of the pin's current function. Give `pin` and `direction`, which is `AUX_DIR_IN` or `AUX_DIR_OUT`, and leave `function` and `pull` at 0:
+
+- Where the direction is selectable, the pin turns to the new direction.
+- Where the level shifter picks the direction, the request does nothing and succeeds.
+- Where the direction is fixed, only that direction succeeds, and the other fails with `EINVAL`.
+- The request fails with `EBUSY` while another holder holds the pin, or while a program has its GPIO line requested.
+
+For a `gpio` pin, you do not need `AUX_IOC_SET_DIR`. Setting the direction of its GPIO line with libgpiod turns the pin the same way.
+
+### Change and hold the USB mode
+
+`AUX_IOC_SWITCH_SET` and `AUX_IOC_SWITCH_ACQUIRE` take a `struct aux_switch_request` with the switch index in `sw` and the USB mode in `value`. `AUX_IOC_SWITCH_RELEASE` takes `sw`, with `value` 0.
+
+- `AUX_IOC_SWITCH_SET` sets the mode without a hold. The mode lasts until DET changes between `AUX_DETECT_0` and the other values, because an accessory is plugged in or unplugged, until another request changes it, or until the device reboots. Then DET decides again.
+- `AUX_IOC_SWITCH_ACQUIRE` sets the mode and holds it. DET does not change a held mode.
+- `AUX_IOC_SWITCH_RELEASE` and closing the file end the hold and hand the switch back to DET, as {% link href="scroll-to://Holders" %}Holders{% /link %} describes.
+- `AUX_IOC_SWITCH_SET` and `AUX_IOC_SWITCH_ACQUIRE` end a running search for a USB device.
+- The three requests return once the USB route has moved and the driver has asked the USB controller for the new role, so `STATE` shows the new mode when they return. The USB controller finishes the role change shortly after. Closing the file returns without waiting.
+- `AUX_IOC_SWITCH_RELEASE` on a switch that nobody holds does nothing. To end an `AUX_IOC_SWITCH_SET` before DET changes, acquire the current mode and then release it.
+- If the driver cannot move the route or set the USB role for `AUX_IOC_SWITCH_SET` or `AUX_IOC_SWITCH_ACQUIRE`, the request fails with that error and is undone.
+
+A mode that the board does not offer fails with `EOPNOTSUPP`, an unknown mode with `EINVAL`, and a switch that another holder holds with `EBUSY`.
+
+{% alert status="warning" title="The USB-C connection drops in the M8 modes" %}
+While the switch is in `connector` or `m8-device`, USB 2.0 is on the M8 connector, and a computer on the USB-C port loses its USB connection to the camera, ADB included. Run programs that change the USB mode from an SSH shell over Ethernet.
+{% /alert %}
+
+### The USB switch after boot
+
+After boot, the USB switch is ready once the USB controller has started, and on boards with a USB-C controller, once that controller has started too or the driver has stopped waiting for it. Until then:
+
+- `AUX_IOC_SWITCH_INFO`, `AUX_IOC_SWITCH_SET` and `AUX_IOC_SWITCH_ACQUIRE` on the USB switch fail with `EAGAIN`. `INFO` counts the switch all the same.
+- `STATE` sets `AUX_USB_FLAG_NOT_READY` in the switch's `flags`, and the FSYNC role hint is `pending`.
+
+When the switch is ready, the driver sends an `AUX_EV_READY` event. Retry the request after `EAGAIN`, or wait for that event. If the USB-C controller starts late, the driver adds `usb-c` to the modes and sends another `AUX_EV_READY`, so read `SWITCH_INFO` again after each `AUX_EV_READY`.
+
+## Errors
+
+| Error | Meaning |
+|---|---|
+| `EINVAL` | The structure's `size` is smaller than in this header or larger than the page size, or a reserved field or a field that the request does not use is not zero. The number of a function, direction, pull or USB mode is unknown. The pin or switch index is out of range, or the pin is fixed. The board has the function, but on another pin. `AUX_PIN_ANY` is given with `gpio`, or with a function that more than one pin has. The function does not allow the direction or the pull. |
+| `EOPNOTSUPP` | The board does not have the function on any pin, does not offer the USB mode, or does not describe the pull-up of the pin, and the request asks for a pull. |
+| `EBUSY` | Another holder holds a pin or switch that the request would change, including the other pin of a unit. DET reads `AUX_DETECT_0`, and the request would take the DET pin out of `detect`. A program has the GPIO line of a pin requested, and the request would change that pin. |
+| `EAGAIN` | The USB switch is not ready yet after boot, as {% link href="scroll-to://The USB switch after boot" %}The USB switch after boot{% /link %} explains. `read()` on a file opened with `O_NONBLOCK` also fails with `EAGAIN` when no event is queued. |
+| `ENODATA` | A read of the file `m8_connector_state` while the FSYNC role hint is `pending`. |
+| `ENOTTY` | The request is unknown. |
+| `EFAULT` | The pointer to the structure is not valid. |
+
+## Events
+
+Each open file of `/dev/aux-connector` has its own queue of events. It gets the changes that happen after the file was opened, so read `STATE` once after you open the file. Read events with `read()`, and wait for them with `poll()` and `POLLIN`:
+
+- `read()` returns whole `struct aux_event` records of `event_size` bytes, the size that `INFO` reports. A buffer smaller than one record fails with `EINVAL`.
+- `read()` waits until an event is queued. On a file opened with `O_NONBLOCK`, it fails with `EAGAIN` instead.
+- `timestamp_ns` is the time of the event on `CLOCK_MONOTONIC`. `index` is a pin index, or a switch index when `flags` has `AUX_EV_FLAG_SWITCH`.
+- The queue has a limited size. When it is full, the driver drops the oldest event, and the next `read()` starts with an `AUX_EV_OVERFLOW` event. Read `STATE` again after it.
+
+| Event | `index` | `value` |
+|---|---|---|
+| `AUX_EV_DETECT` | The DET pin | The new DET level, `AUX_DETECT_*` |
+| `AUX_EV_FUNCTION` | A pin, or the USB switch | The new function, or the new USB mode |
+| `AUX_EV_DIRECTION` | A pin | The new direction, `AUX_DIR_*` |
+| `AUX_EV_PULL` | A pin | The new pull, `AUX_PULL_OFF` or `AUX_PULL_UP` |
+| `AUX_EV_OWNER` | A pin or a switch | The new holder as this file sees it, `AUX_OWNER_*`. For an open file, `pid` is the process that took the hold. |
+| `AUX_EV_OVERFLOW` | 0 | 0. Events were lost. |
+| `AUX_EV_HINT` | 0 | The new FSYNC role hint, `AUX_HINT_*` |
+| `AUX_EV_SCAN` | The USB switch | 1 when a search for a USB device starts, 0 when it ends |
+| `AUX_EV_READY` | The USB switch | 0. The switch is ready, read `SWITCH_INFO`. |
+
+## FSYNC role hint
+
+The USB switch also gives a hint for the FSYNC role of the camera. DepthAI's automatic FSYNC role selection uses it, as {% link href="article://hardware.platform.deploy.oak4-m8-interface.oak4-m8-control" scroll-to="Synchronize cameras with FSYNC and strobe" %}Synchronize cameras with FSYNC and strobe{% /link %} explains. Read it in `fsync_hint` of `STATE`, wait for `AUX_EV_HINT`, or read one of two files in `/sys/bus/platform/devices/aux-connector/`. Any user can read these two files:
+
+| Hint | `fsync_role_hint` | `m8_connector_state` | When |
+|---|---|---|---|
+| `AUX_HINT_PENDING` | `pending` | The read fails with `ENODATA` | The USB switch is not ready yet after boot, or it looks for a USB device. |
+| `AUX_HINT_MASTER` | `master` | `0` | No mode is set or held, and DET does not read `AUX_DETECT_0` or a USB device was found on the connector. Also while `connector` is set or held, and while `usb-c` is set or held and DET does not read `AUX_DETECT_0`. |
+| `AUX_HINT_SLAVE` | `slave` | `1` | No mode is set or held, DET reads `AUX_DETECT_0`, and no USB device was found on the connector. Also while `usb-c` is set or held and DET reads `AUX_DETECT_0`. |
+| `AUX_HINT_STANDALONE` | `standalone` | `0` | `m8-device` is set or held. |
+
+For example, this command prints the hint:
+
+```bash
+cat /sys/bus/platform/devices/aux-connector/fsync_role_hint
+```
+
+While the hint is `pending`, `cat` fails on `m8_connector_state` with:
+
+```text
+cat: read error: No data available
+```
+
+`/run/agentconfd/m8_connector_state` is a link to `m8_connector_state`, for programs that read this path on Luxonis OS releases before 1.51.0.
+
+## Use oakctl and your program together
+
+`oakctl device aux` sends its requests to `oak-agent`, which opens `/dev/aux-connector` for each request and holds nothing. So:
+
+- `oakctl device aux set` works like `AUX_IOC_SET`, and `oakctl device aux usb set` like `AUX_IOC_SWITCH_SET`.
+- oakctl can change a pin or the USB mode that a program set without a hold, and a program can change what oakctl set.
+- oakctl cannot hold a pin or the USB mode. To hold one, use a program such as the examples below.
+
+While a program holds a pin or the USB switch, `oakctl device aux status` shows the program's name and process ID as the holder, such as `python3 (pid 2403)`, and an `oakctl device aux set` that would change it fails. Example output on OAK 4 Lite ToF while a Python program holds pin 6:
+
+```text {% never-wrap=true %}
+oakctl command failed:
+   0: set 6 strobe: pin 6 is busy, held by python3 (pid 2403)
+```
+
+## Example in Python
+
+This script holds a pin function or a USB mode until you press Ctrl+C. It looks up the pin by its label and acquires it, or waits until the USB switch is ready and acquires the USB mode. If the request fails with `EBUSY`, it reads `STATE` and prints the holders.
+
+```python
+#!/usr/bin/env python3
+"""Hold an M8 pin function or a USB mode until Ctrl+C.
+
+Usage: python3 aux_hold.py pin <label> <function>
+       python3 aux_hold.py usb <mode>
+"""
+import errno
+import fcntl
+import os
+import signal
+import struct
+import sys
+import time
+
+# Structure sizes in linux/aux-connector.h, AUX_API_VERSION 1
+INFO_SIZE, PIN_INFO_SIZE, SWITCH_INFO_SIZE, STATE_SIZE, REQUEST_SIZE = 64, 232, 80, 1320, 32
+FUNCTIONS = ["gpio", "uart-rx", "uart-tx", "i2c-sda", "i2c-scl", "fsync", "strobe", "detect"]
+USB_MODES = ["usb-c", "connector", "m8-device"]
+AUX_SWITCH_USB = 0
+AUX_OWNER_OTHER, AUX_OWNER_KERNEL = 2, 3
+
+
+def ioc(direction, nr, size):
+    """_IOC() of linux/ioctl.h. Direction 1 is _IOW, 3 is _IOWR."""
+    return direction << 30 | size << 16 | ord("Y") << 8 | nr
+
+
+AUX_IOC_INFO = ioc(3, 0, INFO_SIZE)
+AUX_IOC_PIN_INFO = ioc(3, 1, PIN_INFO_SIZE)
+AUX_IOC_SWITCH_INFO = ioc(3, 2, SWITCH_INFO_SIZE)
+AUX_IOC_STATE = ioc(3, 3, STATE_SIZE)
+AUX_IOC_ACQUIRE = ioc(1, 5, REQUEST_SIZE)
+AUX_IOC_SWITCH_ACQUIRE = ioc(1, 9, REQUEST_SIZE)
+
+
+def call(fd, request, size, *fields):
+    """Runs an ioctl on a zeroed structure that starts with its size, then the given fields."""
+    buf = bytearray(size)
+    struct.pack_into("=%dI" % (1 + len(fields)), buf, 0, size, *fields)
+    fcntl.ioctl(fd, request, buf)
+    return buf
+
+
+def usb_switch(fd, nswitches):
+    for sw in range(nswitches):
+        while True:
+            try:
+                info = call(fd, AUX_IOC_SWITCH_INFO, SWITCH_INFO_SIZE, sw)
+                break
+            except OSError as e:
+                if e.errno != errno.EAGAIN:  # EAGAIN: the USB switch is not ready yet after boot
+                    raise
+                time.sleep(1)
+        if struct.unpack_from("=I", info, 8)[0] == AUX_SWITCH_USB:
+            return sw
+    sys.exit("This board has no USB switch")
+
+
+def index(names, name, what):
+    if name not in names:
+        sys.exit("No %s %s. Use one of: %s" % (what, name, ", ".join(names)))
+    return names.index(name)
+
+
+def print_holders(fd, labels, nswitches):
+    # In struct aux_state, pins[i] starts at 8 + 56 * i and switches[k] at 904 + 48 * k,
+    # and each has its struct aux_owner 8 bytes in
+    state = call(fd, AUX_IOC_STATE, STATE_SIZE)
+    owners = [("Pin " + label, 16 + 56 * pin) for pin, label in enumerate(labels)]
+    owners += [("Switch %d" % sw, 912 + 48 * sw) for sw in range(nswitches)]
+    for name, offset in owners:
+        kind, pid, driver = struct.unpack_from("=2I32s", state, offset)
+        if kind == AUX_OWNER_KERNEL:
+            print(name, "is held by the kernel driver", driver.rstrip(b"\0").decode())
+        elif kind == AUX_OWNER_OTHER:
+            print(name, "is held by process", pid)
+
+
+def main(kind, *args):
+    fd = os.open("/dev/aux-connector", os.O_RDWR)
+    npins, nswitches = struct.unpack_from("=2I", call(fd, AUX_IOC_INFO, INFO_SIZE), 12)
+    labels = [call(fd, AUX_IOC_PIN_INFO, PIN_INFO_SIZE, pin)[8:16].rstrip(b"\0").decode()
+              for pin in range(npins)]
+    if kind == "pin":
+        request, target = AUX_IOC_ACQUIRE, index(labels, args[0], "pin")
+        value = index(FUNCTIONS, args[1], "function")
+    else:
+        request, target = AUX_IOC_SWITCH_ACQUIRE, usb_switch(fd, nswitches)
+        value = index(USB_MODES, args[0], "USB mode")
+    try:
+        # struct aux_request and struct aux_switch_request: size, pin or sw, function or value
+        call(fd, request, REQUEST_SIZE, target, value)
+    except OSError as e:
+        print("Failed:", os.strerror(e.errno), file=sys.stderr)
+        if e.errno == errno.EBUSY:
+            print_holders(fd, labels, nswitches)
+        return 1
+    print("Holding", kind, " ".join(args), "until Ctrl+C", flush=True)
+    try:
+        signal.pause()
+    except KeyboardInterrupt:
+        pass
+    os.close(fd)
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or {"pin": 4, "usb": 3}.get(sys.argv[1]) != len(sys.argv):
+        sys.exit(__doc__)
+    sys.exit(main(*sys.argv[1:]))
+```
+
+Copy the script to the device, for example to `/data/aux_hold.py`, and run it as root. This command holds the UART on pins 1 and 6, because `uart-rx` and `uart-tx` form a unit:
+
+```bash
+python3 /data/aux_hold.py pin 1 uart-rx
+```
+
+While the script runs, `oakctl device aux status` shows it as the holder of pins 1 and 6. When you press Ctrl+C, the script ends, and pins 1 and 6 return to their defaults.
+
+This command holds the camera as a USB device on the M8 connector. DET does not change the mode while the script runs, and Ctrl+C hands the switch back to DET:
+
+```bash
+python3 /data/aux_hold.py usb m8-device
+```
+
+On a board that does not offer the mode, the script prints `Failed: Operation not supported`.
+
+## Example in C
+
+This program holds a pin function until you press Ctrl+C, like the `pin` command of the Python script. It uses the structures and constants of the header.
+
+```cpp
+/* Hold an M8 pin function until Ctrl+C: aux-hold <label> <function> */
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+#include <linux/aux-connector.h>
+
+static const char *const functions[] = {
+    [AUX_FUNC_GPIO] = "gpio", [AUX_FUNC_UART_RX] = "uart-rx",
+    [AUX_FUNC_UART_TX] = "uart-tx", [AUX_FUNC_I2C_SDA] = "i2c-sda",
+    [AUX_FUNC_I2C_SCL] = "i2c-scl", [AUX_FUNC_FSYNC] = "fsync",
+    [AUX_FUNC_STROBE] = "strobe", [AUX_FUNC_DETECT] = "detect",
+};
+
+int main(int argc, char **argv)
+{
+    struct aux_info info = { .size = sizeof(info) };
+    struct aux_request req = { .size = sizeof(req) };
+    unsigned int f;
+    int fd;
+
+    if (argc != 3) {
+        fprintf(stderr, "usage: %s <label> <function>\n", argv[0]);
+        return 2;
+    }
+    for (f = 0; f < sizeof(functions) / sizeof(functions[0]); f++)
+        if (strcmp(functions[f], argv[2]) == 0)
+            break;
+    if (f == sizeof(functions) / sizeof(functions[0])) {
+        fprintf(stderr, "no function %s\n", argv[2]);
+        return 2;
+    }
+    req.function = f;
+
+    /* O_CLOEXEC: a child process must not keep the file, and the hold, open */
+    fd = open("/dev/aux-connector", O_RDWR | O_CLOEXEC);
+    if (fd < 0 || ioctl(fd, AUX_IOC_INFO, &info) < 0) {
+        perror("/dev/aux-connector");
+        return 1;
+    }
+    for (req.pin = 0; req.pin < info.npins; req.pin++) {
+        struct aux_pin_info pi = { .size = sizeof(pi), .pin = req.pin };
+
+        if (ioctl(fd, AUX_IOC_PIN_INFO, &pi) == 0 &&
+            strncmp(pi.label, argv[1], sizeof(pi.label)) == 0)
+            break;
+    }
+    if (req.pin == info.npins) {
+        fprintf(stderr, "no pin %s\n", argv[1]);
+        return 1;
+    }
+
+    /* Zero direction and pull: the defaults of the function */
+    if (ioctl(fd, AUX_IOC_ACQUIRE, &req) < 0) {
+        fprintf(stderr, "ACQUIRE pin %s %s: %s\n", argv[1], argv[2],
+            strerror(errno));
+        return 1;
+    }
+    printf("Holding pin %s %s until Ctrl+C\n", argv[1], argv[2]);
+    fflush(stdout);
+    /* Ctrl+C ends the process, and the closed file releases the pin */
+    pause();
+    return 0;
+}
+```
+
+To build it on your computer with a cross compiler for `aarch64`, copy the header from the device next to the source, build, and copy the program to the device. Replace `IP_ADDRESS` with the device's IP address:
+
+```bash
+mkdir -p include/linux
+scp root@IP_ADDRESS:/usr/include/linux/aux-connector.h include/linux/
+aarch64-linux-gnu-gcc -Wall -I include -o aux-hold aux_hold.c
+scp aux-hold root@IP_ADDRESS:/data/
+```
+
+Then run it as root on the device:
+
+```bash
+/data/aux-hold 1 uart-rx
+```
