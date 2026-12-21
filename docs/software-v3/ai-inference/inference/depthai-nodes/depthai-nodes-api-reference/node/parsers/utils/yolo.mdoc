@@ -74,7 +74,7 @@ def compute_yolo_detections(
     n_classes: int,
     iou_threshold: float,
     max_det: int,
-    anchors: np.ndarray | None,
+    anchors: np.ndarray | list[list[list[float]]] | None,
     n_keypoints: int,
     label_names: list[str] | None,
     keypoint_label_names: list[str] | None,
@@ -88,7 +88,7 @@ def compute_yolo_detections(
     v26_mask_coeffs: np.ndarray | None = None,
     v26_protos: np.ndarray | None = None,
     v26_pose_kpts: np.ndarray | None = None,
-) -> dict[str, np.ndarray | list[str] | int | None]
+) -> dict[str, np.ndarray | list[str] | list[tuple[int, int]] | int | None]
 ```
 
 Decode YOLO detection, pose, or segmentation tensors.
@@ -105,7 +105,7 @@ Decode YOLO detection, pose, or segmentation tensors.
 | `n_classes` | `int` | Number of object classes encoded in the detection tensors. | _required_ |
 | `iou_threshold` | `float` | Intersection-over-union threshold for non-maximum suppression. | _required_ |
 | `max_det` | `int` | Maximum retained YOLO26 detections. Other subtypes use the suppression defaults in `decode_yolo_output`. | _required_ |
-| `anchors` | `np.ndarray \| None` | Precomputed anchor coordinates used to decode model predictions. | _required_ |
+| `anchors` | `np.ndarray \| list[list[list[float]]] \| None` | Precomputed anchor coordinates used to decode model predictions. | _required_ |
 | `n_keypoints` | `int` | Number of keypoints encoded per prediction. | _required_ |
 | `label_names` | `list[str] \| None` | Optional class-name lookup indexed by predicted class ID. | _required_ |
 | `keypoint_label_names` | `list[str] \| None` | Optional names for the keypoints in each detection. | _required_ |
@@ -124,7 +124,7 @@ Decode YOLO detection, pose, or segmentation tensors.
 
 | Type | Description |
 | --- | --- |
-| `dict[str, np.ndarray \| list[str] \| int \| None]` | A dictionary containing `mode` (0 detection, 1 pose, 2 segmentation), normalized `bboxes`, `scores`, `labels`, `label_names`, `keypoints`, `keypoints_scores`, `keypoint_label_names`, `keypoint_edges`, and `masks`. Boxes use center-XY/width/height. A segmentation mask contains int16 detection indexes and -1 background; other modes return `None` for masks. |
+| `dict[str, np.ndarray \| list[str] \| list[tuple[int, int]] \| int \| None]` | A dictionary containing `mode` (0 detection, 1 pose, 2 segmentation), normalized `bboxes`, `scores`, `labels`, `label_names`, `keypoints`, `keypoints_scores`, `keypoint_label_names`, `keypoint_edges`, and `masks`. Boxes use center-XY/width/height. A segmentation mask contains int16 detection indexes and -1 background; other modes return `None` for masks. |
 
 **Raises**
 
@@ -168,7 +168,7 @@ YOLO26 end2end output is already decoded to xyxy pixel boxes and includes a pre-
 def decode_yolo_output(
     yolo_outputs: list[np.ndarray],
     strides: list[int],
-    anchors: np.ndarray | None = None,
+    anchors: np.ndarray | list[np.ndarray | None] | None = None,
     kpts: list[np.ndarray] | None = None,
     conf_thres: float = 0.5,
     iou_thres: float = 0.45,
@@ -187,7 +187,7 @@ Decode the output of an YOLO instance segmentation or pose estimation model.
 | --- | --- | --- | --- |
 | `yolo_outputs` | `list[np.ndarray]` | List of YOLO outputs. | _required_ |
 | `strides` | `list[int]` | List of strides. | _required_ |
-| `anchors` | `np.ndarray \| None` | An optional array of anchors. | `None` |
+| `anchors` | `np.ndarray \| list[np.ndarray \| None] \| None` | An optional array of anchors. | `None` |
 | `kpts` | `list[np.ndarray] \| None` | An optional list of keypoints. | `None` |
 | `conf_thres` | `float` | Confidence threshold. | `0.5` |
 | `iou_thres` | `float` | Intersection over union threshold. | `0.45` |
