@@ -9,7 +9,7 @@ The `CalibrationMetrics` message is part of the {% link href="article://software
 
 It is intended for runtime monitoring and automation logic (for example, deciding when to recalibrate or when to trust the current calibration state).
 
-This is the recommended output to use for calibration-health checks in applications. Prefer `ComputeCalibrationMetrics(...)` and `metricsOutput` when you need a compact runtime decision signal.
+This is the recommended output to use for calibration-health checks in applications. Prefer `dai.DynamicCalibrationControl.computeCalibrationMetrics(calibration)` and `metricsOutput` when you need a compact runtime decision signal.
 
 {% alert status="warning" %}
 From `DepthAI 3.8.0`, `CalibrationQuality(...)` should be treated as deprecated.
@@ -25,14 +25,29 @@ From `DepthAI 3.8.0`, `CalibrationQuality(...)` should be treated as deprecated.
 ## Key fields
 
 - `dataConfidence`: Score between 0 and 1, describing how good the currently collected calibration data is (usefulness of observations).
-- `calibrationConfidence`: Score between 0 and 1, describing confidence in the current calibration estimate.
+- `calibrationConfidence`: Score between 0 and 1, describing confidence in the calibration that you send with `computeCalibrationMetrics(calibration)`.
+
+Both scores are 0 when no images are loaded. Load images with `loadImage()` or `startCalibration()` before you request the metrics.
 
 Use these metrics together (and compare them against your own baselines/thresholds) when building recalibration policies.
 
 ## Examples of functionality
 `CalibrationMetrics` is received on `metricsOutput` when calibration metrics are computed by the Dynamic Calibration node.
- - {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/DynamicCalibration/calibration_integration.py" %}Calibration integration example{% /link %}
- 
+This snippet uses the pipeline and queues from {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" scroll-to="Initializing the DynamicCalibration Node" %}Dynamic Calibration{% /link %}:
+
+```python
+# Load a single image
+command_input.send(dai.DynamicCalibrationControl.loadImage())
+
+# Compute the metrics of a calibration
+command_input.send(dai.DynamicCalibrationControl.computeCalibrationMetrics(calibration))
+
+# Get the metrics
+metrics = metrics_output.get()
+print(f"Data confidence = {metrics.dataConfidence}")
+print(f"Calibration confidence = {metrics.calibrationConfidence}")
+```
+
 ## Reference
 
 {% library-context library="depthai-core" %}
