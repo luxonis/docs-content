@@ -63,11 +63,11 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)
 
-print(os.environ["DEPTHAI_HUB_API_KEY"])
+print("DEPTHAI_HUB_API_KEY is set:", bool(os.environ.get("DEPTHAI_HUB_API_KEY")))
 
 ```
 
-Then store the key in a `.env` file next to main.py:
+Add `python-dotenv` to the app's `requirements.txt`. Then store the key in a `.env` file next to main.py:
 
 ```bash
 cd <INSERT_PATH_TO_PROJECT>
@@ -100,6 +100,8 @@ oakctl run-script python3 main.py
 
 After logging in, `oakctl` provides the Hub authentication context to the script. You can log out later with `oakctl hub logout`.
 
+If `DEPTHAI_HUB_API_KEY` is already set in your shell, `oakctl run-script` keeps it instead of using the Hub login. oakctl 0.33.0 and earlier replace it, so run the script directly in that case.
+
 ## Local script setup
 
 If you are running the script directly, use one of the following patterns:
@@ -107,10 +109,15 @@ If you are running the script directly, use one of the following patterns:
 ### Option 1 - Inline parameter 
 Read the value from a CLI argument:
 ```python
-_, args = initialize_argparser()
+import argparse
+import os
+
+parser = argparse.ArgumentParser()
+parser.add_argument("-api", "--api_key", default="", type=str)
+args = parser.parse_args()
 
 if args.api_key:
-    print(args.api_key)
+    os.environ["DEPTHAI_HUB_API_KEY"] = args.api_key
 ```
 
 Call from the command line:
@@ -126,7 +133,7 @@ import os
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
-print(os.environ["DEPTHAI_HUB_API_KEY"])
+print("DEPTHAI_HUB_API_KEY is set:", bool(os.environ.get("DEPTHAI_HUB_API_KEY")))
 ```
 
 and then execute the following commands:
@@ -136,6 +143,7 @@ and then execute the following commands:
 cd <INSERT_PATH_TO_PROJECT>
 echo "DEPTHAI_HUB_API_KEY=<INSERT_YOUR_DEPTHAI_HUB_API_KEY>" > .env
 echo ".env" >> .gitignore
+pip install python-dotenv
 python3 <INSERT_PATH_TO_PROJECT>/main.py
 ```
 
@@ -144,7 +152,7 @@ python3 <INSERT_PATH_TO_PROJECT>/main.py
 Read the key from the process environment:
 ```python
 import os
-print(os.environ["DEPTHAI_HUB_API_KEY"])
+print("DEPTHAI_HUB_API_KEY is set:", bool(os.environ.get("DEPTHAI_HUB_API_KEY")))
 ```
 
 Then execute:
