@@ -27,40 +27,72 @@ We currently recommend using our M8 WiFi Adapter.
 
 ## Connection setup
 
-0. Make sure your camera is running {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} `v1.30.1` or later.
-1. Connect a supported WiFi Adapter
+Before you start:
+ - Make sure your camera is running {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} `v1.30.1` or later.
+ - Connect a supported WiFi adapter:
     - For M8 WiFi Adapter, connect it to the rear M8 auxiliary port on the camera with the included M8 cable.
     - For USB WiFi dongle, connect it to the rear USB-C port on the camera. You might need a **USB-A female to USB-C male adapter**.
-2. Keep the camera connected with cable (Ethernet) for initial setup.
-3. {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" %}SSH into the camera.{% /link %}
-4. Run `nmcli` to join your WiFi network.
+
+{% decision-table title="Choose how to set up WiFi" %}
+{% decision-column title="agentconfd" summary="Add WiFi to a camera that is already set up" recommended=true /%}
+{% decision-column title="oakctl setup" summary="Set up WiFi as part of the full camera setup" /%}
+{% decision-column title="nmcli" summary="The regular Linux way with NetworkManager" /%}
+{% decision-row label="Keeps camera data" %}
+{% decision-cell %}Yes{% /decision-cell %}
+{% decision-cell %}No, erases all data{% /decision-cell %}
+{% decision-cell %}Yes{% /decision-cell %}
+{% /decision-row %}
+{% decision-row label="Needs SSH or ADB" %}
+{% decision-cell %}Yes{% /decision-cell %}
+{% decision-cell %}No{% /decision-cell %}
+{% decision-cell %}Yes{% /decision-cell %}
+{% /decision-row %}
+{% decision-row label="How to" %}
+{% decision-cell %}{% link href="scroll-to://Connect from the camera with agentconfd" %}Connect from the camera with agentconfd{% /link %}{% /decision-cell %}
+{% decision-cell %}{% link href="scroll-to://Set up WiFi with oakctl" %}Set up WiFi with oakctl{% /link %}{% /decision-cell %}
+{% decision-cell %}{% link href="scroll-to://Set up WiFi with nmcli" %}Set up WiFi with nmcli{% /link %}{% /decision-cell %}
+{% /decision-row %}
+{% /decision-table %}
+
+With agentconfd and oakctl setup, the camera saves the WiFi settings and reconnects after every restart. To prepare cameras before you ship them, set up WiFi in your lab, so the install on site is just "plug in the adapter and power on".
+
+### Connect from the camera with agentconfd
+
+{% procedure %}
+{% procedure-step title="Connect to the camera" %}
+Keep the camera connected with cable (Ethernet or USB-C), then {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Connect to the camera through SSH or ADB" %}connect to it through SSH or ADB{% /link %}.
+{% /procedure-step %}
+
+{% procedure-step title="Add your WiFi network" %}
+On the camera, run:
 
 ```bash
-# From your host computer
-ssh root@<camera-ip>
-
-# On the camera
-nmcli d wifi connect <ssid> password <password>
+agentconfd net-config add wifi-client --ssid <SSID> --password <WIFI-PASSWORD> dhcp
 ```
 
-## Troubleshooting:
+The last argument sets how the camera gets its IP address on WiFi: `dhcp`, or `static` for a fixed address. The WiFi adapter must be connected when you run the command.
 
-If you see:
+To see the saved networks, run `agentconfd net-config list`. For other options, run `agentconfd net-config add wifi-client --help`.
+{% /procedure-step %}
 
-```text
-Error: Failed to add/activate new connection: failure adding connection:
-error writing to file '/etc/NetworkManager/system-connections/...':
-Read-only file system
-```
+{% procedure-step title="Unplug the cable" %}
+Unplug the cable. The camera runs on WiFi from now on.
+{% /procedure-step %}
+{% /procedure %}
 
-`/etc` is mounted read-only. Remount it as read-write and restart NetworkManager, then retry the `nmcli` command:
+### Set up WiFi with oakctl
 
-```bash
-mount -o remount,rw /etc
-systemctl restart NetworkManager
-```
+Set up WiFi as part of the full camera setup. The camera must be on the same local network as your host computer, for example over Ethernet. For more about local setup, see {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Local Setup" %}Local Setup{% /link %}.
 
-This can happen after setup flows that switch parts of the filesystem to read-only mode.
+{% partial file="deploy/oak4-wifi-oakctl-setup" /%}
+
+### Set up WiFi with nmcli
+
+OAK4 runs Linux with NetworkManager, so you can also join WiFi the regular Linux way with `nmcli`. In that case, NetworkManager manages the connection instead of agentconfd.
+
+## Troubleshooting
+
+If you joined WiFi with `nmcli` and the camera does not reconnect after a restart (`nmcli device` shows `wlan0` as disconnected), check whether the WiFi password is saved. Open the connection file in `/etc/NetworkManager/system-connections/` and look for a `psk=` line. If the line is missing, the password is not saved. Set up WiFi again with {% link href="scroll-to://Connect from the camera with agentconfd" %}agentconfd{% /link %}.
 
 ## Example usage
 
