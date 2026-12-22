@@ -15,9 +15,13 @@ It allows developers or automated systems to:
 - Evaluate the improvements quantitatively, and
 - Decide whether to apply the new calibration to the device.
 
-The result stores its detailed payload under `calibrationData`. That nested structure contains `newCalibration`, `currentCalibration`, `calibrationDifference`, and `dataConfidence`.
+The result stores its detailed payload under `calibrationData`. That nested structure contains `newCalibration`, `currentCalibration`, `calibrationDifference`, and `dataConfidence`. When a calibration fails, `calibrationData` is `None` (an empty `std::optional` in C++) and `info` gives the reason.
 
-The result data can include `pairwiseRotationDifference`, keyed by camera socket pairs. This is the preferred rotation-delta output even for pairwise calibration, because it follows the newer socket-based result model. The older single `rotationChange` field should be treated as a legacy compatibility output.
+`dataConfidence` is a score between 0 and 1 for the quality of the image data that the calibration used. Higher is better.
+
+To evaluate the improvement, compare `sampsonErrorCurrent` and `sampsonErrorNew` in `calibrationDifference`. They give the geometric error of the matched image points with the current and the new calibration, in pixels. Lower is better.
+
+From `DepthAI 3.8.0`, `calibrationDifference` also contains `pairwiseRotationDifference`, keyed by camera socket pairs. Each value is the size of the rotation change around the x, y and z axes in degrees, without its direction. This is the preferred rotation-delta output even for pairwise calibration, because it follows the newer socket-based result model. The older single `rotationChange` field contains only the values for the `left` and `right` inputs and should be treated as a legacy compatibility output.
 
 ## Examples of functionality
  - {% link href="article://software-v3.depthai.depthai-components.host_nodes.dynamic_calibration" scroll-to="Reading Calibration Data"%}Reading Calibration Data Snippet{% /link %}
