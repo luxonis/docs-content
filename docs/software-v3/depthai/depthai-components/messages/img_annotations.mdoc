@@ -5,9 +5,71 @@ description = "ImgAnnotations stores overlays that can be rendered on top of an 
 
 # ImgAnnotations
 
-`ImgAnnotations` stores overlays that can be rendered on top of an [`ImgFrame`](article://software-v3.depthai.depthai-components.messages.img_frame). Each annotation can describe vector primitives—points, line segments, polylines, bounding boxes, or text labels—along with styling information such as color and thickness. The message is produced by nodes that enrich frames with additional context (for example, tracker overlays) and can also be composed on the host before sending the data back to the device.
+`ImgAnnotations` stores overlays that can be rendered on top of an [`ImgFrame`](article://software-v3.depthai.depthai-components.messages.img_frame). The message has a list of `ImgAnnotation` objects in `annotations`. Each `ImgAnnotation` has three lists of vector primitives:
 
-Use `ImgAnnotations` together with the [`ImageManip`](article://software-v3.depthai.depthai-components.nodes.image_manip) or [`Script`](article://software-v3.depthai.depthai-components.nodes.script) nodes to draw diagnostics or user interface elements directly on the device output. On the host, you can iterate through the annotation list to render them with OpenCV or other visualization libraries.
+- `circles`: `CircleAnnotation` with `position` (the center), `diameter`, `thickness`, `fillColor` and `outlineColor`.
+- `points`: `PointsAnnotation` with `points`, `thickness`, `outlineColor`, `outlineColors`, `fillColor` and a `type`: `POINTS`, `LINE_LOOP` (closed shape, for example a bounding box), `LINE_STRIP` (open polyline) or `LINE_LIST` (a separate line for each pair of points).
+- `texts`: `TextAnnotation` with `position`, `text`, `fontSize`, `textColor` and `backgroundColor`.
+
+Set coordinates as normalized values from 0 to 1, relative to the width and height of the image. The circle diameter is relative to the image width. `thickness` and `fontSize` are in pixels of the image. `dai.Color(r, g, b, a)` takes values from 0 to 1. A color that you do not set is fully transparent.
+
+## Usage
+
+Create the message on the host, for example in a {% link href="article://software-v3.depthai.depthai-components.host_nodes" %}host node{% /link %}, and show it with {% link href="article://software-v3.depthai.tools.oak-visualizer" %}OAK Visualizer{% /link %}. Add the image and the annotations as topics in the same group:
+
+```python
+import depthai as dai
+
+class Overlay(dai.node.HostNode):
+    def build(self, frames: dai.Node.Output):
+        self.link_args(frames)
+        return self
+
+    def process(self, frame: dai.ImgFrame):
+        box = dai.PointsAnnotation()
+        box.type = dai.PointsAnnotationType.LINE_LOOP
+        box.points = [dai.Point2f(0.3, 0.3), dai.Point2f(0.7, 0.3), dai.Point2f(0.7, 0.7), dai.Point2f(0.3, 0.7)]
+        box.outlineColor = dai.Color(0.0, 1.0, 0.0, 1.0)
+        box.thickness = 2.0
+
+        label = dai.TextAnnotation()
+        label.position = dai.Point2f(0.3, 0.25)
+        label.text = "Region of interest"
+        label.fontSize = 24.0
+        label.textColor = dai.Color(1.0, 1.0, 1.0, 1.0)
+
+        annotation = dai.ImgAnnotation()
+        annotation.points = [box]
+        annotation.texts = [label]
+
+        message = dai.ImgAnnotations([annotation])
+        message.setTimestamp(frame.getTimestamp())
+        message.setSequenceNum(frame.getSequenceNum())
+        message.setTransformation(frame.getTransformation())
+        return message
+
+visualizer = dai.RemoteConnection()
+
+with dai.Pipeline() as pipeline:
+    camera = pipeline.create(dai.node.Camera).build()
+    video = camera.requestOutput((1280, 720), type=dai.ImgFrame.Type.NV12)
+    overlay = pipeline.create(Overlay).build(video)
+
+    visualizer.addTopic("video", video, "images")
+    visualizer.addTopic("overlay", overlay.out, "images")
+
+    pipeline.start()
+    visualizer.registerPipeline(pipeline)
+    while pipeline.isRunning():
+        if visualizer.waitKey(1) == ord('q'):
+            pipeline.stop()
+```
+
+OAK Visualizer fills only `LINE_LOOP` shapes and circles.
+
+You can also iterate through `annotations` and draw the `circles`, `points` and `texts` with OpenCV or other visualization libraries. Multiply the normalized coordinates by the width and height of your frame.
+
+The [`ImageManip`](article://software-v3.depthai.depthai-components.nodes.image_manip) node does not draw annotations. On RVC4, a [`Script`](article://software-v3.depthai.depthai-components.nodes.script) node can create, read and forward the message. RVC2 devices do not support this message.
 
 ## Saving and loading
 
