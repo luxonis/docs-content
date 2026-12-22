@@ -6,13 +6,13 @@ description = "DepthAI Messages enable communication between nodes in a pipeline
 # Messages
 
 Messages are sent between linked {% link href="article://software-v3.depthai.depthai-components.nodes" %}Nodes{% /link %}. The only way nodes communicate with each other is by sending messages from one to another. On the
-table of contents (left side of the page) **all DepthAI message types are listed** under the `Messages` entry. You can click on them to find out more.
+table of contents (left side of the page) **DepthAI message types are listed** under the `Messages` entry. You can click on them to find out more.
 
 ## Creating a message in Script node
 
-A DepthAI message can be created either on the device, by a node automatically or manually inside the {% link href="article://software-v3.depthai.depthai-components.nodes.Script" %}Script{% /link %} node. In below example,
-the code is taken from the {% link href="article://software.depthai.examples.script_camera_control" %}Script Camera Control{% /link %} example, where the {% link href="article://software-v3.depthai.depthai-components.messages.camera_control" %}Camera Control{% /link %} message
-is created inside the Script node every second
+A DepthAI message can be created either on the device, by a node automatically or manually inside the {% link href="article://software-v3.depthai.depthai-components.nodes.script" %}Script{% /link %} node. In the example below,
+the {% link href="article://software-v3.depthai.depthai-components.messages.camera_control" %}Camera Control{% /link %} message
+is created inside the Script node
 and sent to the {% link href="article://software-v3.depthai.depthai-components.nodes.camera" %}Camera's{% /link %} input (`cam.inputControl`).
 
 ```python
@@ -20,9 +20,9 @@ and sent to the {% link href="article://software-v3.depthai.depthai-components.n
 script = pipeline.create(dai.node.Script)
 script.setScript("""
   # Create a message
-  ctrl = CameraControl(1)
+  ctrl = CameraControl()
   # Configure the message
-  ctrl.setCaptureStill(True)
+  ctrl.setManualExposure(10000, 400) # Exposure time in microseconds, ISO
   # Send the message from the Script node
   node.io['out'].send(ctrl)
 """)
@@ -80,6 +80,7 @@ The saved file is a binary protobuf envelope. The following message types suppor
 - {% link href="article://software-v3.depthai.depthai-components.messages.segmentation_mask" %}`SegmentationMask`{% /link %}
 - {% link href="article://software-v3.depthai.depthai-components.messages.pointcloud_data" %}`PointCloudData`{% /link %}
 - {% link href="article://software-v3.depthai.depthai-components.messages.rgbd_data" %}`RGBDData`{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.encodedframe" %}`EncodedFrame`{% /link %}
 - {% link href="article://software-v3.depthai.depthai-components.messages.imu_data" %}`IMUData`{% /link %}
 - {% link href="article://software-v3.depthai.depthai-components.messages.img_annotations" %}`ImgAnnotations`{% /link %}
 
@@ -93,15 +94,16 @@ remappedMessage = message.transformTo(targetTransformation)
 
 In practice, `targetTransformation` usually comes from the destination {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %} that you want to draw on or compare against.
 
-DepthAI 3.7.1 exposes this flow on:
+These messages have `transformTo()`:
 
 - {% link href="article://software-v3.depthai.depthai-components.messages.img_detections" %}ImgDetections{% /link %}
 - {% link href="article://software-v3.depthai.depthai-components.messages.spatial_img_detections" %}SpatialImgDetections{% /link %}
 - {% link href="article://software-v3.depthai.depthai-components.messages.april_tags" %}AprilTags{% /link %}
 - {% link href="article://software-v3.depthai.depthai-components.messages.tracklets" %}Tracklets{% /link %}
 - {% link href="article://software-v3.depthai.depthai-components.messages.segmentation_mask" %}SegmentationMask{% /link %}
+- {% link href="article://software-v3.depthai.depthai-components.messages.pointcloud_data" %}PointCloudData{% /link %}
 
-For segmentation outputs, note that `SegmentationMask.transformTo(...)` currently returns a copy without remapping mask pixels. To align a mask to another camera or output, use the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node.
+For segmentation outputs, note that `SegmentationMask.transformTo(...)` currently returns a copy without remapping mask pixels. To align a mask to another camera or output, use the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node. `PointCloudData.transformTo(...)` also returns an unchanged copy. Align the inputs before the point cloud is created.
 
 
 <!-- ## Creating a message on an external MCU
