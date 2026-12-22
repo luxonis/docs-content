@@ -222,3 +222,67 @@ The NN Archive can be constructed with the `ArchiveGenerator`. Make sure that pa
 Beware that the configuration file relates only to the first-stage model and no information can be defined for the second-stage model.
 In case that would be necessary, we recommend construction of two separate NN Archives.
 {% /alert %}
+
+## SNPE User-Defined Operations (RVC4)
+
+Use an SNPE [User-Defined Operation (UDO)](https://docs.qualcomm.com/nav/home/udo_overview.html?product=924033590759186372) to add an operation that SNPE doesn't support, such as a custom activation function.
+You can also replace a built-in operation such as Softmax with your own implementation to optimize it for your hardware.
+
+The replacement happens **during model conversion**. Pass the UDO configuration to the SNPE converter when you create the DLC.
+Adding the libraries to an NN Archive alone won't change which operations an existing DLC uses.
+
+DepthAI 3.13.0 and later support UDOs on RVC4. Only the SNPE DSP runtime is supported.
+
+Follow [Qualcomm's guide to compiling a UDO package](https://docs.qualcomm.com/nav/home/compiling_udo_package.html?product=924033590759186372) using the SNPE version on your device.
+Package the following two libraries with your DLC in the NN Archive.
+
+- The **registration library** (AArch64) tells SNPE which operations the package provides.
+- The **implementation library** (Hexagon DSP) runs those operations.
+
+Here's an example archive with one UDO package.
+
+```text
+config.json
+model.dlc
+runtime/libCustomReg.so
+runtime/libCustomImplDsp.so
+```
+
+In `config.json`, set `model.metadata.path` to `model.dlc` and add `runtime_dependencies` inside `model`.
+Use paths relative to the archive root.
+
+```json
+{
+    "runtime_dependencies": {
+        "snpe_udo": [{
+            "registration": "runtime/libCustomReg.so",
+            "implementations": [
+                {"runtime": "dsp", "path": "runtime/libCustomImplDsp.so"}
+            ]
+        }]
+    }
+}
+```
+
+Load the updated configuration into `cfg_dict` as shown in {% link href="scroll-to://Generation" %}Generation{% /link %}.
+In `luxonis-ml` 0.10.3 or later, use `runtime_dependency_paths` to tell `ArchiveGenerator` where to find each library.
+The keys are paths inside the archive and the values are paths on your computer.
+
+```python
+import depthai as dai
+from luxonis_ml.nn_archive import ArchiveGenerator
+
+generator = ArchiveGenerator(
+    archive_name="custom",
+    save_path=".",
+    cfg_dict=cfg_dict,
+    executables_paths=["model.dlc"],
+    runtime_dependency_paths={
+        "runtime/libCustomReg.so": "libCustomReg.so",
+        "runtime/libCustomImplDsp.so": "libCustomImplDsp.so",
+    },
+)
+archive = dai.NNArchive(str(generator.make_archive()))
+```
+
+Pass `archive` to the {% link href="article://software-v3.ai-inference.inference" scroll-to="Automatic Setup" %}inference pipeline{% /link %} as usual. DepthAI registers the UDO package automatically before inference.
