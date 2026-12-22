@@ -38,11 +38,11 @@ An `ImgFrame` is the message that carries an image through the pipeline. It hold
 ---
 - Camera settings
 - `getExposureTime()`, `getSensitivity()`, `getLensPosition()`, `getColorTemperature()`, `getSensorTemperature()`, `getFps()`
-- Exposure, ISO, lens position (0–255), white balance in K, sensor temperature in °C and sensor FPS of this capture.
+- Exposure, ISO, lens position (0–255, -1 when not available), white balance in K, sensor temperature in °C and sensor FPS of this capture.
 ---
 - Source size
 - `getSourceWidth()`, `getSourceHeight()`
-- Size of the source image, usually the full sensor.
+- Size of the source image, usually the full sensor. On RVC2, it is the resolution that the sensor runs at, which can be lower.
 ---
 - Virtual camera
 - `getTransformation()`
@@ -50,7 +50,7 @@ An `ImgFrame` is the message that carries an image through the pipeline. It hold
 ---
 - Field of view
 - `getSourceHFov()`, `getSourceVFov()`, `getSourceDFov()`
-- Field of view of the source in degrees. For this image, use `getTransformation().getHFov()`.
+- Field of view of the source in degrees. For this image, use `getTransformation().getHFov()`. For a turned or mirrored image, calculate it as shown on the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformations{% /link %} page.
 {% /table %}
 
 {% pick-panel default="Python" %}
@@ -137,7 +137,9 @@ The same 640 × 360 preview stored as `BGR888i`, `BGR888p` and `NV12`.
 
 - Use `getCvFrame()` for OpenCV and display. It converts on every call, so call it once per frame.
 - `getCvFrame()` always returns a new array. `getFrame()` returns a copy in Python; in C++ it shares the frame's memory unless you call `getFrame(true)`.
-- Both skip the padding at the end of each row. `getData()` returns the raw bytes, padding included.
+- Both skip the padding at the end of each row, except `getFrame(true)` in C++: use `getFrame().clone()` to copy a frame with padding.
+- On RVC4, an `NV12` frame can have padding rows below the Y plane. `getFrame()` keeps them, so the chroma starts at row `getPlaneHeight()`, not at row H. `getCvFrame()` skips them.
+- `getData()` returns the raw bytes, padding included.
 
 ## Depth and disparity frames
 
@@ -156,10 +158,10 @@ A `RAW16` frame can hold depth or disparity. The type does not say which, so che
 ---
 - StereoDepth `disparity`, subpixel
 - `RAW16`
-- Disparity × 2ⁿ, n = `setSubpixelFractionalBits()`
+- Disparity × 2ⁿ, n = `setSubpixelFractionalBits()` on RVC2, always 4 on RVC4
 - px × 2ⁿ
 ---
-- StereoDepth `disparity`, no subpixel
+- StereoDepth `disparity`, no subpixel (RVC2 only)
 - `RAW8`
 - Disparity
 - px
@@ -203,7 +205,7 @@ To pair a frame with frames of other cameras or with IMU samples, use its timest
 - The monotonic clock of the device, since the device booted. It is not synced.
 ---
 - `getTimestampSystem()`
-- The system clock of the device, which PTP can sync. `None` when the device does not set it.
+- The system clock of the device, which PTP can sync. `None` when the device does not set it, for example on RVC2.
 {% /table %}
 
 All three mark the end of the exposure. Pass `CameraExposureOffset.START` or `MIDDLE` to get another moment. For fast motion, `MIDDLE` is closest to what the image shows.
@@ -214,7 +216,7 @@ All three mark the end of the exposure. Pass `CameraExposureOffset.START` or `MI
 ```python
 timestamp = frame.getTimestamp(dai.CameraExposureOffset.MIDDLE)  # timedelta, host clock
 exposure = frame.getExposureTime()                                # timedelta
-lensPosition = frame.getLensPosition()                            # 0–255
+lensPosition = frame.getLensPosition()                            # 0–255, -1 when not available
 temperature = frame.getSensorTemperature()                        # °C, None when not available
 ```
 {% /pp-content %}
@@ -223,7 +225,7 @@ temperature = frame.getSensorTemperature()                        # °C, None wh
 ```cpp
 auto timestamp = frame->getTimestamp(dai::CameraExposureOffset::MIDDLE);  // steady_clock time_point
 auto exposure = frame->getExposureTime();                                 // std::chrono::microseconds
-int lensPosition = frame->getLensPosition();                              // 0–255
+int lensPosition = frame->getLensPosition();                              // 0–255, -1 when not available
 std::optional<float> temperature = frame->getSensorTemperature();         // °C
 ```
 {% /pp-content %}
@@ -241,7 +243,7 @@ Use the `ImgTransformation` of each frame: `getTransformation().remapRectTo()` a
 - Frame helper
 - Same as
 ---
-- `remapPointBetweenFrames(point, fromFrame, toFrame)`, `remapRectBetweenFrames(rect, fromFrame, toFrame)`
+- `remapPointBetweenFrames(originPoint, originFrame, destFrame)`, `remapRectBetweenFrames(originRect, originFrame, destFrame)`
 - `remapPointTo()`, `remapRectTo()`
 ---
 - `remapPointFromSource(point)`, `remapPointToSource(point)`
@@ -287,7 +289,7 @@ inputQueue->send(frame);
 - Behavior
 ---
 - `setCvFrame(array, type)`
-- Converts a BGR or one-channel array to `type` and copies it. Sets the type, the size and the stride. Leaves the transformation empty.
+- Converts a BGR or one-channel array to `type` and copies it. Sets the type, the size and the stride. Does not change the transformation, which is empty in a new frame.
 ---
 - `setFrame(array)`
 - Copies the bytes as they are. You set the type, the size and the stride.
@@ -298,10 +300,10 @@ inputQueue->send(frame);
 - `setTransformation(transformation)`
 - Sets the transformation of the image.
 ---
-- `setMetadata(otherFrame)`
+- `setMetadata(sourceFrame)`
 - Copies all metadata of another frame, including the timestamps and the transformation. Keeps the pixels.
 ---
-- `setInstanceNum(num)`
+- `setInstanceNum(instance)`
 - Sets the camera socket. Host frames default to 0, and `remapPointBetweenFrames()` and `remapRectBetweenFrames()` raise an error for two frames with the same number but different sources.
 ---
 - `validateTransformations()`
