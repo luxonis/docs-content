@@ -6,12 +6,19 @@ description = "CameraControl manages camera capture, focus, exposure, white bala
 # CameraControl
 
 This message is used for controlling the [Camera](article://software-v3.depthai.depthai-components.nodes.camera).
-The message handles things like capturing still images, configuring auto focus, anti banding, white balance,
+The message handles things like configuring auto focus, anti banding, white balance,
 scenes, effects etc.
+
+The Camera node has no still image output, so `setCaptureStill()` does not give an image. To capture still images, see the
+[Camera still image at max resolution](article://software-v3.depthai.examples.camera.camera_still_max_res) example.
+
+A new setting does not apply to the next frame. For example, a manual exposure on the OV9282 sensor applies after about 8 frames,
+which is about 250 ms at 30 FPS and 130 ms at 60 FPS. To see which values a frame has, read `getExposureTime()` and `getSensitivity()` of the
+[ImgFrame](article://software-v3.depthai.depthai-components.messages.img_frame).
 
 ## Limiting automatic exposure ISO
 
-DepthAI `3.8.0` adds `setAutoExposureMaxISO()`, which lets you keep automatic exposure enabled while capping the maximum ISO the camera may use. This is helpful when you want to reduce image noise in darker scenes instead of allowing AE to push gain indefinitely.
+DepthAI `3.8.0` adds `setAutoExposureMaxISO()`, which lets you keep automatic exposure enabled while capping the maximum ISO the camera may use. This is helpful when you want to reduce image noise in darker scenes instead of allowing AE to push gain indefinitely. On RVC4, this needs Luxonis OS 1.33.0 or newer. On RVC2, `setAutoExposureMaxISO()` currently has no effect.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -29,8 +36,8 @@ control_q.send(ctrl)
 ```cpp
 auto controlQ = cam->inputControl.createInputQueue();
 
-dai::CameraControl ctrl;
-ctrl.setAutoExposureMaxISO(800);
+auto ctrl = std::make_shared<dai::CameraControl>();
+ctrl->setAutoExposureMaxISO(800);
 controlQ->send(ctrl);
 ```
 {% /pp-content %}
