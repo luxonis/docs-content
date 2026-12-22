@@ -181,13 +181,21 @@ const parseResolutions = (resolutions) => {
     });
 };
 
+// FSYNC support cells hold "yes", "no" or "tbd". Only "yes" and "no" set the field; "tbd",
+// a blank cell or a missing column omit it, so pages treat that platform as unknown instead
+// of unsupported.
+const parseFsync = (field, cell) => {
+  if (compareStrings(cell, "yes")) return { [field]: true };
+  if (compareStrings(cell, "no")) return { [field]: false };
+  return {};
+};
+
 function buildSensors(sensorsRows) {
   return sensorsRows
     .map((it) => {
       const rvc2Support = parseSupportLevel(it.get("RVC2 support"));
       const rvc4Support = parseSupportLevel(it.get("RVC4 support"));
-      // "tbd" omits the field so the sensor page shows no FSYNC section.
-      const fsyncCell = it.get("FSYNC support");
+      const fsyncComment = normalizeString(it.get("FSYNC comment"));
       return {
         name: normalizeString(it.get("Sensor name")),
         shutter: normalizeShutter(it.get("Shutter")),
@@ -199,7 +207,9 @@ function buildSensors(sensorsRows) {
         rvc4Resolutions: parseResolutions(it.get("RVC4 resolutions")),
         ...(rvc2Support ? { rvc2Support } : {}),
         ...(rvc4Support ? { rvc4Support } : {}),
-        ...(compareStrings(fsyncCell, "tbd") ? {} : { fsync: compareStrings(fsyncCell, "yes") }),
+        ...parseFsync("rvc2Fsync", it.get("RVC2 FSYNC support")),
+        ...parseFsync("rvc4Fsync", it.get("RVC4 FSYNC support")),
+        ...(fsyncComment ? { fsyncComment } : {}),
       };
     })
     .reduce((acc, sensor) => Object.assign(acc, { [sensor.name]: sensor }), {});
