@@ -36,7 +36,7 @@ The examples use the person from the ImgTransformations page, with seven keypoin
 ---
 - Name
 - `label`, `labelName`
-- Which keypoint it is, for example `"head"`. The {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %} leaves `label` at 0. It sets `labelName` only when the NN Archive of the model lists the keypoint names. With the DetectionParser, the index in the list always identifies the keypoint, because the model sets the order. The beta parsers drop keypoints below the score threshold, so there the index can change. Identify those keypoints by `labelName`.
+- Which keypoint it is, for example `"head"`. The {% link href="article://software-v3.depthai.depthai-components.nodes.detection_parser" %}DetectionParser{% /link %} leaves `label` at 0. It sets `labelName` only when the NN Archive of the model lists the keypoint names. With the DetectionParser, the index in the list always identifies the keypoint, because the model sets the order. The beta parsers `HRNetParser` and `SuperAnimalParser` drop keypoints below the score threshold, so there the index can change. Identify those keypoints by `labelName`.
 ---
 - 3D position
 - `spatialCoordinates`
@@ -147,7 +147,7 @@ DepthAI checks the edges when you set them:
 - Clears the edges.
 {% /table %}
 
-After an error, the detection still holds the edges you passed. Set valid edges again.
+When `setEdges()` rejects an edge, the detection still holds the edges you passed. Set valid edges again.
 
 ## Drawing keypoints on another image
 
@@ -295,7 +295,11 @@ auto spatialQueue = spatialCalculator->outputDetections.createOutputQueue();
 {% /pp-content %}
 {% /pick-panel %}
 
-On RVC2, link `detectionNetwork.passthrough` to `inputAlignTo` of {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %} instead, as the [Spatial keypoints example](https://github.com/luxonis/depthai-core/blob/main/examples/python/SpatialLocationCalculator/spatial_keypoints.py) does.
+Request the NN input without lens distortion (`enableUndistortion = True`), because the aligned depth has no lens distortion.
+
+When the NN input is turned, for example by {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %}, Z is correct, but X and Y are wrong, also with aligned depth. {% link href="article://software-v3.depthai.depthai-components.nodes.spatial_location_calculator" scroll-to="Rotated NN inputs" %}Rotated NN inputs{% /link %} shows how to calculate them.
+
+On RVC2, do not use Align. Link `detectionNetwork.passthrough` to `inputAlignTo` of {% link href="article://software-v3.depthai.depthai-components.nodes.stereo_depth" %}StereoDepth{% /link %} and `stereo.depth` to `inputDepth`, as the [Spatial keypoints example](https://github.com/luxonis/depthai-core/blob/main/examples/python/SpatialLocationCalculator/spatial_keypoints.py) does.
 
 Read the 3D position of each keypoint from `spatialCoordinates`:
 
@@ -324,7 +328,7 @@ for(const auto& detection : spatialDetections->detections) {
 {% /pp-content %}
 {% /pick-panel %}
 
-On RVC4 and on the host, the output detections have no edges. To draw the skeleton, take the edges from the input `ImgDetections`.
+To draw the skeleton, take the edges and the keypoint names from the input `ImgDetections`. The keypoints have the same order in the input and in the output.
 
 {% img src="software/depthai/keypoints/spatial-keypoints.webp" alt="The depth area that each keypoint reads: on the person when the depth is aligned to the NN input, and on the wall for the shoulders and hands when it is not aligned" /%}
 
