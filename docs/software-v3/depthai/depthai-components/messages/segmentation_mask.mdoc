@@ -154,7 +154,7 @@ Some functions return one result for the whole label, and some return one result
 {% /table %}
 
 {% alert status="info" title="The centroid can be outside the object" %}
-`getCentroid()` averages all the pixels of a label, so it can land between regions, on a pixel with another label. With two persons in the image, the centroid of "person" is between them. To find each object, use the regions: `getContour()` or `getBoundingBoxes()`.
+`getCentroid()` averages all the pixels of a label, so it can land between regions, on a pixel with another label. With two persons in the image, the centroid of "person" is between them. To find each object, use the regions: `getContour()` or `getBoundingBoxes()`. They skip a region that lies inside a hole of another region with the same label.
 {% /alert %}
 
 `getBoundingBoxes()` gives one of two kinds of box:
@@ -240,7 +240,7 @@ mask.setLabels({"person", "plant", "parcel"});                // value 0 is "per
 {% /pick-panel %}
 
 {% alert status="info" title="Background class, threshold and step size" %}
-Some models, such as DeepLabv3+, have a background class in channel 0. The NNArchive marks it with `background_class`, or you call `setBackgroundClass(True)`. Then the list of labels starts with the name of the background class, its pixels get 255, and the value 0 does not occur. The first real class has the value 1, and its name is `getLabels()[1]`. A pixel whose highest score is not above the confidence threshold also gets 255. With a step size of 2, the mask is half the size of the NN input, and its transformation describes the smaller image.
+Some models, such as DeepLabv3+, have a background class in channel 0. The NNArchive can mark it with `background_class`. If it doesn't, as in `luxonis/deeplab-v3-plus:512x512`, the background pixels have the value 0 until you call `setBackgroundClass(True)` on the parser. With a marked background class, the list of labels starts with the name of the background class, its pixels get 255, and the value 0 does not occur. The first real class has the value 1, and its name is `getLabels()[1]`. A pixel whose highest score is not above the confidence threshold also gets 255. With a step size of 2, the mask is half the size of the NN input, and its transformation describes the smaller image. On RVC4, set the threshold and the step size with a `SegmentationParserConfig` message to `inputConfig` after the pipeline starts.
 {% /alert %}
 
 ## Masks of detections
@@ -298,9 +298,9 @@ The mask has the size and the turn of the NN input. To show it on the 1920 × 10
 `SegmentationMask.transformTo()` does not help. It returns an unchanged copy: the copy is still 512 × 512, has the same pixels and keeps the transformation of the NN input. The mask must be resampled instead, and there are two ways:
 
 - **On the host, within one camera:** combine the 2D matrices of both transformations and warp the mask with nearest-neighbor interpolation. Fill the area outside the NN input with 255.
-- **In the pipeline:** the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node aligns the mask to the image on `inputAlignTo`. It always uses nearest neighbor, so labels never mix. It fills the area outside the source with 255 and keeps the labels. It also works between cameras.
+- **In the pipeline:** the {% link href="article://software-v3.depthai.depthai-components.nodes.align" %}Align{% /link %} node aligns the mask to the image on `inputAlignTo`. It always uses nearest neighbor, so labels never mix. It fills the area outside the source with 255 and keeps the labels. It also works between cameras. Align does not support a turned NN input, as it is here.
 
-Use the host warp when the mask and the image come from one camera and you don't want to change the pipeline. Use Align between cameras, or to get the mask already aligned from the device. Masks from SegmentationParser and Align always carry a transformation. A mask that you create yourself has none until you call `setTransformation()`.
+Use the host warp when the mask and the image come from one camera, and the NN input is turned or you don't want to change the pipeline. Use Align between cameras, or to get the mask already aligned from the device. Masks from SegmentationParser and Align always carry a transformation. A mask that you create yourself has none until you call `setTransformation()`.
 
 On the host:
 
@@ -320,9 +320,9 @@ preview[previewMask == 0] = (0, 0, 255)                # paint the person red
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 ```cpp
-auto preview = previewFrame->getTransformation().getMatrix();
+auto previewMatrix = previewFrame->getTransformation().getMatrix();
 auto maskInv = mask->getTransformation()->getMatrixInv();
-cv::Mat M = cv::Mat(3, 3, CV_32F, preview.data()) * cv::Mat(3, 3, CV_32F, maskInv.data());
+cv::Mat M = cv::Mat(3, 3, CV_32F, previewMatrix.data()) * cv::Mat(3, 3, CV_32F, maskInv.data());
 cv::Mat previewMask;
 cv::warpPerspective(mask->getCvMask(), previewMask, M, cv::Size(1920, 1080),
                     cv::INTER_NEAREST, cv::BORDER_CONSTANT, cv::Scalar(255));
@@ -332,7 +332,7 @@ preview.setTo(cv::Scalar(0, 0, 255), previewMask == 0);  // paint the person red
 {% /pp-content %}
 {% /pick-panel %}
 
-In the pipeline:
+In the pipeline, for an NN input that is not turned. The output of Align has no lens distortion, so request the image without distortion too:
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -340,7 +340,7 @@ In the pipeline:
 ```python
 align = pipeline.create(dai.node.Align)
 segmentationParser.out.link(align.input)
-camera.requestOutput((1920, 1080)).link(align.inputAlignTo)
+camera.requestOutput((1920, 1080), enableUndistortion=True).link(align.inputAlignTo)
 alignedMaskQueue = align.outputAligned.createOutputQueue()  # SegmentationMask, 1920 × 1080
 ```
 {% /pp-content %}
@@ -349,7 +349,8 @@ alignedMaskQueue = align.outputAligned.createOutputQueue()  # SegmentationMask, 
 ```cpp
 auto align = pipeline.create<dai::node::Align>();
 segmentationParser->out.link(align->input);
-camera->requestOutput({1920, 1080})->link(align->inputAlignTo);
+auto* target = camera->requestOutput({1920, 1080}, std::nullopt, dai::ImgResizeMode::CROP, std::nullopt, true);
+target->link(align->inputAlignTo);
 auto alignedMaskQueue = align->outputAligned.createOutputQueue();  // SegmentationMask, 1920 × 1080
 ```
 {% /pp-content %}
