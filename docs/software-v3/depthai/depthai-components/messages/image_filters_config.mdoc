@@ -5,9 +5,33 @@ description = "ImageFiltersConfig defines the filter chain executed by the Image
 
 # ImageFiltersConfig
 
-`ImageFiltersConfig` defines the filter chain executed by the [`ImageFilters`](article://software-v3.depthai.depthai-components.nodes.image_filters) node. It lets you enable or disable spatial, temporal, speckle, bilateral, and confidence filters, tune their parameters, and load preset configurations that are tailored for Time-of-Flight or stereo disparity inputs.
+`ImageFiltersConfig` defines the filter chain executed by the [`ImageFilters`](article://software-v3.depthai.depthai-components.nodes.image_filters) node. It lets you enable or disable median, spatial, speckle, and temporal filters, tune their parameters, and load preset configurations that are tailored for Time-of-Flight inputs. The confidence filter for Time-of-Flight depth uses its own message, [`ToFDepthConfidenceFilterConfig`](article://software-v3.depthai.depthai-components.messages.tof_depth_confidence_filter_config).
 
 Publish an initial configuration via `ImageFilters.initialConfig` or push runtime updates through `ImageFilters.inputConfig`. This allows an application to switch presets on the fly (for example, toggling aggressive speckle suppression when the scene becomes noisy) without rebuilding the pipeline.
+
+A runtime message does one of these:
+
+- **Replaces the filter chain:** call `setProfilePreset()`, or call `insertFilter()` for each filter in the order in which the filters must run. The new chain can have a different number of filters, and its temporal filter starts without history. A message without filters makes the node a passthrough.
+- **Updates one filter:** call `updateFilterAtIndex()` with the position of the filter in the chain, starting at 0. Set all parameters of the filter, because the ones that you leave out return to their defaults. The parameters must be for the same filter type, otherwise the node stops with an error. To change the parameters of a spatial filter, replace the filter chain.
+
+```python
+configQueue = filters.inputConfig.createInputQueue()
+pipeline.start()
+
+# Replace the filter chain with a preset
+config = dai.ImageFiltersConfig()
+config.setProfilePreset(dai.ImageFiltersPresetMode.TOF_HIGH_RANGE)
+configQueue.send(config)
+
+# Update the speckle filter, which is at index 1 in every preset
+speckle = dai.node.ImageFilters.SpeckleFilterParams()
+speckle.enable = True
+speckle.speckleRange = 50
+speckle.differenceThreshold = 130
+config = dai.ImageFiltersConfig()
+config.updateFilterAtIndex(1, speckle)
+configQueue.send(config)
+```
 
 ## Reference
 
