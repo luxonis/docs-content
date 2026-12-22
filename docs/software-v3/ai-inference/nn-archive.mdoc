@@ -225,19 +225,23 @@ In case that would be necessary, we recommend construction of two separate NN Ar
 
 ## SNPE User-Defined Operations (RVC4)
 
-Use an SNPE [User-Defined Operation (UDO)](https://docs.qualcomm.com/nav/home/udo_overview.html?product=924033590759186372) to add an operation that SNPE doesn't support, such as a custom activation function.
-You can also replace a built-in operation such as Softmax with your own implementation to optimize it for your hardware.
+{% alert status="info" title="Requirements" %}
+Loading SNPE UDOs from an NN Archive requires **DepthAI 3.13.0 or later** and an **RVC4 device**.
+{% /alert %}
 
-The replacement happens **during model conversion**. Pass the UDO configuration to the SNPE converter when you create the DLC.
+SNPE [User-Defined Operations (UDOs)](https://docs.qualcomm.com/nav/home/udo_overview.html?product=924033590759186372) have two common uses.
+
+- **Optimize an existing operation.** For example, replace the built-in Softmax implementation with one tailored to your model.
+- **Add an unsupported operation.** For example, implement a custom activation function that SNPE doesn't provide.
+
+To replace a built-in operation, pass the UDO configuration to the SNPE converter **during model conversion**.
 Adding the libraries to an NN Archive alone won't change which operations an existing DLC uses.
-
-DepthAI 3.13.0 and later support UDOs on RVC4. Only the SNPE DSP runtime is supported.
 
 Follow [Qualcomm's guide to compiling a UDO package](https://docs.qualcomm.com/nav/home/compiling_udo_package.html?product=924033590759186372) using the SNPE version on your device.
 Package the following two libraries with your DLC in the NN Archive.
 
 - The **registration library** (AArch64) tells SNPE which operations the package provides.
-- The **implementation library** (Hexagon DSP) runs those operations.
+- The **implementation library** runs those operations. DepthAI runs UDOs only on the Hexagon DSP, so set `runtime` to `"dsp"` in `config.json`.
 
 Here's an example archive with one UDO package.
 
