@@ -1,13 +1,44 @@
 ---
 title='ToFDepthConfidenceFilterConfig'
-description = "ToFDepthConfidenceFilterConfig configures the confidence-driven post-processing stage used in DepthAI Time-of-Flight pipelines."
+description = "ToFDepthConfidenceFilterConfig sets the confidence threshold of the ToFDepthConfidenceFilter node."
 ---
 
 # ToFDepthConfidenceFilterConfig
 
-`ToFDepthConfidenceFilterConfig` configures the confidence-driven post-processing stage used in DepthAI Time-of-Flight pipelines. It is primarily consumed by the [`ToF`](article://software-v3.depthai.depthai-components.nodes.tof) node and the [`ImageFilters`](article://software-v3.depthai.depthai-components.nodes.image_filters) node when they are operating on ToF depth frames.
+`ToFDepthConfidenceFilterConfig` configures the `ToFDepthConfidenceFilter` node, which removes Time-of-Flight depth pixels with low confidence. The [`ToF`](article://software-v3.depthai.depthai-components.nodes.tof) node does not include this filter. On RVC2, create the filter and link the `rawDepth` and `amplitude` outputs of the `ToF` node to it.
 
-The message exposes thresholds for confidence values, dilation/erosion parameters, and options to inpaint or invalidate pixels that fall below a desired certainty. By pushing updated `ToFDepthConfidenceFilterConfig` messages at runtime you can trade off between spatial smoothness and preserving fine depth detail as environmental conditions change.
+The filter runs on the host. It calculates the confidence of each pixel from the amplitude and from the depth in millimeters:
+
+```math
+confidence = 100 * amplitude / sqrt(depth / 2)
+```
+
+A higher value means a more reliable pixel. Pixels with a confidence below `confidenceThreshold` get the depth value 0 in the `filteredDepth` output. The `confidence` output contains the calculated values, so you can use it to choose a threshold.
+
+Set the threshold in `initialConfig` after `build()`, because `build()` applies a preset. While the pipeline runs, send the message to `inputConfig`:
+
+```python
+confidenceFilter = pipeline.create(dai.node.ToFDepthConfidenceFilter).build(tof.rawDepth, tof.amplitude)
+confidenceFilter.initialConfig.confidenceThreshold = 100
+configQueue = confidenceFilter.inputConfig.createInputQueue()
+pipeline.start()
+
+# Change the threshold while the pipeline runs
+config = dai.ToFDepthConfidenceFilterConfig()
+config.confidenceThreshold = 200
+configQueue.send(config)
+```
+
+If the threshold is 0, the filter is off: `filteredDepth` is the same as the input depth, and the `confidence` output contains the amplitude.
+
+<!-- TODO(docs-check, team: DepthAI, Q-1): The presets set `confidenceThreshold` to 0.1, 0.2 and 0.3, but the node multiplies the confidence by 100, so no preset removes a pixel. Which thresholds should the presets have? -->
+{% alert status="warning" title="Presets" %}
+`setProfilePreset()` and the presets of `build()` set a threshold of 0.1, 0.2 or 0.3, which is too low to remove pixels. Set `confidenceThreshold` yourself.
+{% /alert %}
+
+## Examples
+
+- [ToF pointcloud + runtime tuning (oak-examples)](https://github.com/luxonis/oak-examples/tree/main/depth-measurement/measurement-3d/tof-pointcloud)
 
 ## Reference
 
