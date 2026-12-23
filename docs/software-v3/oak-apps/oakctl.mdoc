@@ -193,7 +193,11 @@ Persistent storage paths are used to store data that should persist across app r
 | `oakctl inspect dump <topic> --count <count>` | Stream decoded topic messages as JSONL. Use `--seconds <duration>` instead of `--count` to capture for a fixed time. |
 | `oakctl inspect snapshot --out <dir>` | Capture the first sample received from every advertised topic. |
 
-`frames` and `snapshot` save images only from topics in `JPEG`, `PNG`, `BGR888i`, `RGB888i`, `BGR888p`, `RGB888p` or `GRAY8` format. Other formats, such as `NV12`, fail with `unsupported image encoding`.
+`frames` and `snapshot` save images from topics in `JPEG`, `PNG`, `BGR888i`, `RGB888i`, `BGR888p`, `RGB888p`, `GRAY8`, `NV12`, `NV21`, `RAW8` or `RAW16` format. `NV12` and `NV21` frames are saved as 8-bit RGB PNGs, and `RAW8` frames as 8-bit grayscale PNGs. `RAW16` frames, such as `StereoDepth` depth, are saved as unscaled 16-bit grayscale PNGs that keep the original values (millimeters by default for `StereoDepth` depth). Read them at full bit depth, for example with `cv2.imread(path, cv2.IMREAD_UNCHANGED)`, because 8-bit readers drop precision. Image viewers map `0`–`65535` to brightness, so typical depth frames look almost black.
+
+Other formats fail with `unsupported image encoding`. `snapshot` skips such topics, saves the decoded topics and `manifest.json`, and then exits with a nonzero code.
+
+`NV12`, `NV21`, `RAW8` and `RAW16` need oakctl v0.34.0 or newer; older versions fail on them with `unsupported image encoding`. Update with `oakctl self-update`.
 
 Use `-d <device>` to inspect an app on an OAK device:
 
