@@ -7,22 +7,35 @@ description = "PointCloudConfig carries runtime configuration for the PointCloud
 
 `PointCloudConfig` carries configuration for the {% link href="article://software-v3.depthai.depthai-components.host_nodes.pointcloud" %}PointCloud{% /link %} node. It can be set via `initialConfig` before pipeline start or sent at runtime through the `inputConfig` queue.
 
+{% alert status="info" %}
+A message replaces the whole config, starting with the next depth frame. A new `dai.PointCloudConfig()` has the default values, not the values of `initialConfig`. To change one setting, change it in `initialConfig` and send that object to `inputConfig`.
+{% /alert %}
+
 ## Configuration options
 
-- **`setOrganized(bool)`** — When `true`, output keeps all `width × height` points (including invalid z ≤ 0). When `false` (default), only valid points are emitted.
+- **`setOrganized(bool)`** — When `true`, output keeps all `width × height` points. A pixel without depth gives the point `(0, 0, 0)`. When `false` (default), only valid points are emitted.
 - **`setLengthUnit(LengthUnit)`** — Output coordinate unit: `METER`, `CENTIMETER`, `MILLIMETER` (default), `INCH`, `FOOT`.
 - Setting the coordinate system
-  - **`setTransformationMatrix(matrix)`** — Apply a custom 4×4 (or 3×3 rotation-only) transformation to every output point. Default: identity. Only used when coordinate system type is `DEFAULT`.
+  - **`setTransformationMatrix(matrix)`** — Apply a custom 4×4 (or 3×3 rotation-only) transformation to every output point. Default: identity. The translation is in the unit set with `setLengthUnit`. Only used when coordinate system type is `DEFAULT`.
   - **`setTargetCoordinateSystem(CameraBoardSocket)`** — Transform points into the frame of another camera socket using device calibration.
-  - **`setTargetCoordinateSystem(HousingCoordinateSystem)`** — Transform points into a housing coordinate system.
+  - **`setTargetCoordinateSystem(HousingCoordinateSystem)`** — Transform points into a housing coordinate system. Without {% link href="article://software-v3.depthai.depthai-components.coordinate-systems" scroll-to="Housing coordinate systems" %}housing calibration{% /link %} on the device, the node gives no point clouds.
+  - **`setTargetCoordinateSystem(deviceId, ...)`** — Since DepthAI **v3.12.0**. Transform points into a camera socket or housing coordinate system of the device with this ID. If the depth comes from another device, the node must run on the host and the pipeline needs a {% link href="article://software-v3.depthai.depthai-components.host_nodes.multi_device_calibration" %}multi-device calibration{% /link %}.
 
 ### Output coordinate system selection
 
 The three coordinate system modes are mutually exclusive:
 
-- **`DEFAULT`** — Uses the identity or custom transformation matrix (if set) composed with frame extrinsics.
+- **`DEFAULT`** — Applies the frame extrinsics, then the custom transformation matrix (if set).
 - **`CAMERA_SOCKET`** — Transforms into the target camera's coordinate frame via calibration.
 - **`HOUSING`** — Transforms into a housing coordinate system via calibration.
+
+No setter changes the type back to `DEFAULT`. To go back, use a new `PointCloudConfig`.
+
+For details, see {% link href="article://software-v3.depthai.depthai-components.host_nodes.pointcloud" scroll-to="Coordinate system" %}Coordinate system{% /link %} on the PointCloud page.
+
+## Examples of functionality
+
+- [PointCloud Showcase](article://software-v3.depthai.examples.pointcloud.point_cloud_showcase)
 
 ## Reference
 
