@@ -1,13 +1,25 @@
 ---
 title='SystemInformationRVC4'
-description = "SystemInformationRVC4 extends SystemInformation with telemetry that is specific to OAK devices based on the RVC4 platform."
+description = "SystemInformationRVC4 carries usage, temperature and power telemetry of OAK devices based on the RVC4 platform."
 ---
 
 # SystemInformationRVC4
 
-`SystemInformationRVC4` extends [`SystemInformation`](article://software-v3.depthai.depthai-components.messages.system_information) with telemetry that is specific to OAK devices based on the RVC4 platform. The [`SystemLogger`](article://software-v3.depthai.depthai-components.nodes.system_logger) node publishes it when an application runs on RVC4 hardware, exposing CPU averages, process-level CPU and memory usage, and expanded temperature sensors for the RVC4 subsystems.
+`SystemInformationRVC4` carries telemetry of OAK devices based on the RVC4 platform. The [`SystemLogger`](article://software-v3.depthai.depthai-components.nodes.system_logger) node publishes it on RVC4 devices. On RVC2 devices, the node sends [`SystemInformation`](article://software-v3.depthai.depthai-components.messages.system_information), which has different fields.
 
-Use the message exactly like `SystemInformation`: subscribe to `SystemLogger.out`, or forward the data through a [`MessageGroup`](article://software-v3.depthai.depthai-components.messages.message_group) to the host. At runtime you can inspect fields such as `chipTemperature`, `ddrMemoryUsage`, `cpuAvgUsage`, and the process-level usage fields to monitor device health.
+Subscribe to `SystemLogger.out` and read these fields to monitor device health:
+
+* `chipTemperature` - temperatures of the RVC4 subsystems and their average
+* `ddrMemoryUsage` - usage of DDR memory, in bytes
+* `cpuAvgUsage`, `cpuUsages` - CPU usage of all cores together and of each core
+* `processMemoryUsage` - memory usage of the DepthAI process on the device, in KiB
+* `processCpuAvgUsage` - CPU usage of the DepthAI process on the device, as a part of all cores together
+* `gpuUtilizationPercent` - GPU usage, in percent
+* `dspHvxActivityPercent`, `dspHmxActivityPercent` - activity of the vector (HVX) and matrix (HMX) units of the DSP, in percent
+* `dspQ6LoadKcps` - load of the DSP, in thousands of cycles per second
+* `powerSystemWatts`, `powerProcessorWatts`, `powerPoeWatts`, `powerTofWatts` - power of the system, processor, PoE and ToF supply rails, in watts. Do not add them to get the total power.
+
+CPU usage is a value from 0 to 1, and temperatures are in degrees Celsius. A GPU, DSP or power field is -1 when the device does not provide the reading. The message has no timestamp: `getTimestamp()` returns 0, so the [`Sync`](article://software-v3.depthai.depthai-components.nodes.sync) node cannot match it with other messages.
 
 ## Example
 
