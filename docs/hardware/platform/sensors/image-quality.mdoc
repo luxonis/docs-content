@@ -55,17 +55,29 @@ About **15x digitally zoomed-in** image of a standard A4 camera tuning target at
 
 ## Camera tuning
 
-Our library supports setting camera IQ tuning blob, which would be used for all cameras.
-By default, cameras will use a *general* tuning blob, which works great in most cases - so changing the camera
-tuning blob is not needed for most cases.
+The camera tuning sets how the ISP processes the frames of a sensor, for example the auto exposure limits, noise reduction, sharpening and colors.
+By default, cameras use a *general* tuning, which works well in most cases, so most applications don't need a custom one.
+
+To use a custom tuning, set a tuning file for all cameras, or for the camera on one socket:
 
 ```python
 import depthai as dai
 
 pipeline = dai.Pipeline()
+# One tuning file for all cameras
 pipeline.setCameraTuningBlobPath('/path/to/tuning.bin')
+# Or a tuning file only for the camera on CAM_A
+pipeline.setCameraTuningBlobPath(dai.CameraBoardSocket.CAM_A,
+                                 '/path/to/tuning_cam_a.bin')
 ```
 
+If a file is set for all cameras, the files for single sockets aren't used. A tuning file works only on the platform that it was made for: RVC2 tuning blobs don't work on RVC4.
+
+{% pick-panel default="RVC2" %}
+{% option title="RVC2" /%}
+{% option title="RVC4" /%}
+
+{% pp-content for="RVC2" %}
 **Available tuning blobs**
 
 To tune your own camera sensors, one would need Intel's software, for which a license is needed
@@ -77,6 +89,14 @@ To tune your own camera sensors, one would need Intel's software, for which a li
 - **Camera exposure limit**: [max 500us](https://artifacts.luxonis.com/artifactory/luxonis-depthai-data-local/misc/tuning_exp_limit_500us.bin), [max 8300us](https://artifacts.luxonis.com/artifactory/luxonis-depthai-data-local/misc/tuning_exp_limit_8300us.bin). These tuning blobs will limit the maximum exposure time, and instead start increasing ISO (sensitivity) after max exposure time is reached. This is a useful approach to reduce the {% link href="scroll-to://Motion blur" %}Motion blur{% /link %}.
 
 {% img src="hardware/platform/sensors/default-and-low-light-custom-tuning-comparison.webp" alt="Default and low-light custom tuning comparison" /%}
+{% /pp-content %}
+
+{% pp-content for="RVC4" %}
+Custom tuning on RVC4 needs DepthAI 3.12.0 or newer. By default, each camera uses the tuning made for its sensor and lens. A custom tuning file replaces it only for the pipeline that sets it.
+
+An RVC4 tuning file is made for one sensor, so on a device with different sensors, set a file for each socket. Creating a tuning file needs licensed ISP tuning tools. If the default tuning doesn't fit your sensor, lens or lighting, contact [Luxonis support](mailto:support@luxonis.com).
+{% /pp-content %}
+{% /pick-panel %}
 
 ## Motion blur
 

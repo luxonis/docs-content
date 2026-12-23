@@ -18,6 +18,45 @@ Synchronization type | Primary purpose | Typical fit
 {% link href="article://hardware.platform.deploy.data-sync.ptp-sync" %}PTP synchronization{% /link %} | Align device clocks over Ethernet | Multi-device RVC4 deployments on supported networks
 {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}Hardware synchronization (FSYNC){% /link %} | Align capture using an electrical trigger | Tight frame alignment across sensors or devices
 
+**You can synchronize data between several sensors on one device, or between several devices**. Sensors on one device share one clock, see {% link href="scroll-to://Cameras on one device" %}Cameras on one device{% /link %}. Each device has its own clock, so several devices need PTP or an FSYNC wire before their frames can be grouped, see {% link href="scroll-to://Several devices" %}Several devices{% /link %}.
+
+{% img src="hardware/platform/deploy/data-sync/one-device-vs-several-devices.webp" alt="Left: OAK4-D with its three cameras CAM_A, CAM_B and CAM_C and their axes in one housing, synchronized by default. Right: two OAK4-D devices, each with its own clock, linked by an FSYNC wire or PTP, with a host Sync node pairing their frames" max-width="1000" /%}
+
+## Cameras on one device
+
+{% pick-panel default="RVC4" %}
+{% option title="RVC2" /%}
+{% option title="RVC4" /%}
+
+{% pp-content for="RVC2" %}
+The stereo pair of OAK-D devices captures at the same time, because one mono sensor drives the other over FSYNC. Whether other cameras, such as the color camera, can be synchronized depends on the device. See {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}Hardware synchronization (FSYNC){% /link %}.
+{% /pp-content %}
+
+{% pp-content for="RVC4" %}
+The cameras of one device that run at the same sensor FPS capture at the same time by default. The device drives them with one FSYNC signal, so no wiring or setup is needed.
+
+- A device has one FSYNC rate. If its cameras run at different FPS, only the cameras at one FPS are synchronized: the FPS of the stereo pair, or the FPS of the cameras set to `FrameSyncMode.INPUT`. Cameras set to `INPUT` must run at the same FPS.
+- To leave a camera out, set it to `FrameSyncMode.OFF`:
+
+  ```python
+  mode = dai.CameraControl.FrameSyncMode.OFF
+  cam.initialControl.setFrameSyncMode(mode)
+  ```
+
+- `FrameSyncMode.OUTPUT` is not supported on RVC4.
+- OAK4 FFC needs Luxonis OS 1.48.0 or newer for this.
+- OAK4-S R1 and R3 have no FSYNC, so their cameras aren't synchronized.
+{% /pp-content %}
+{% /pick-panel %}
+
+Cameras that aren't synchronized start at different times, and their frames stay up to one frame period apart. The {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} node pairs the closest frames, which can still be up to half a frame period apart. Run the cameras whose frames you pair at the same FPS, and synchronize them.
+
+Each frame has a timestamp on the host clock (`getTimestamp()`) and on the device clock (`getTimestampDevice()`). DepthAI keeps the two clocks in sync, see {% link href="article://software-v3.depthai.depthai-components.device" scroll-to="Host clock syncing" %}Host clock syncing{% /link %}.
+
+## Several devices
+
+To synchronize cameras across devices, connect them with FSYNC wiring or use PTP (RVC4 over Ethernet), then group the frames with a Sync node on the host. See {% link href="article://software-v3.depthai.depthai-components.multi-device" scroll-to="Synchronizing frames across devices" %}Synchronizing frames across devices{% /link %}.
+
 ## Timing fundamentals
 
 The timing behavior below applies to both RVC2 and RVC4 devices and provides the baseline for understanding both hardware and software synchronization results.
@@ -34,7 +73,7 @@ microseconds). Here's an example graph of the global shutter sensor
 timings, which demonstrates when timestamp is assigned to the frame:
 
 #### Global shutter sensor timings
-{% img src="hardware/sensors/time_diagram_global.webp" alt="Global shutter sensor timing diagram" /%}
+{% img src="hardware/sensors/time_diagram_global.webp" alt="Global shutter sensor timing diagram" max-width="720" /%}
 
 For rolling shutter, the example graph looks a bit different. MIPI SoF
 follows after the first row of the image was fully exposed and it's
@@ -48,4 +87,4 @@ Below there's an example graph of rolling shutter sensor (IMX378) at
 sensors/resolutions, but for IMX378 it's 16.54ms at 1080P, 23.58ms at
 4K, and 33.04ms at 12MP.
 
-{% img src="hardware/sensors/time_diagram_rolling.webp" alt="Rolling shutter sensor timing diagram" /%}
+{% img src="hardware/sensors/time_diagram_rolling.webp" alt="Rolling shutter sensor timing diagram" max-width="720" /%}

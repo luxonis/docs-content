@@ -1,57 +1,29 @@
 ---
 title = "Camera"
-description = "Unified Color / Mono camera node for DepthAI v3 API (RVC2 & RVC4)."
+description = "Capture frames with the DepthAI v3 Camera node: request outputs, choose the sensor resolution and FPS, and lower the latency on RVC2 and RVC4."
 ---
 
 # Camera
 
-`Camera` is a **single, unified source node** that replaces the separate
-[ColorCamera](article://software.depthai-components.nodes.color_camera) and
-[MonoCamera](article://software.depthai-components.nodes.mono_camera) nodes.
-It produces [`ImgFrame`](article://software-v3.depthai.depthai-components.messages.img_frame)
-messages which can be used for image processing and neural network inference.
+The `Camera` node captures frames from one camera sensor. Request an output for each frame size that you need, and the node scales, crops and converts the frames into {% link href="article://software-v3.depthai.depthai-components.messages.img_frame" %}ImgFrame{% /link %} messages. It replaces the `ColorCamera` and `MonoCamera` nodes of DepthAI v2.
 
-## Key Features
-
-- **Auto‑selection of sensor resolution & FPS** when you don’t specify them — no
-  more manual bookkeeping.
-
-- **`requestOutput()`**
-
-```python
-cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
-                resizeMode=dai.ImgResizeMode.CROP,
-                enableUndistortion=True,
-                alphaScaling=0.0)
-```
-
-- Undistortion is opt-in per output via `enableUndistortion` (default = `False`).
-  It is not applied automatically to any stream.
-- When undistortion is enabled, `alphaScaling` optionally controls the balance
-  between cropping and retaining the full field of view.
-- Undistortion does not change the stored camera intrinsics; the effective FOV
-  still depends on the requested output size, resize mode, and
-  `alphaScaling` value.
-- **Runtime exposure control** through [`CameraControl`](article://software-v3.depthai.depthai-components.messages.camera_control), including `setAutoExposureMaxISO()` when you want auto exposure to stay below a chosen ISO ceiling.
-- **`requestFullResolutionOutput()`** with safety guard (stays ≤ 5 K×4 K unless
-  you pass `useHighestResolution=True`).
-- **`setMockIsp()`** for synthetic or recorded inputs (attach a
-  `ReplayVideo` node to feed pre‑captured frames).
-
-Upgrading from `ColorCamera` or `MonoCamera`? Replace the node creation, use
-`requestOutput()` instead of the `preview` and `video` outputs and `requestIspOutput()`
-instead of `isp`, and delete any manual `setIspScale()` logic.
-
-## Placing the node
+## How to place it
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 
 ```python
+import depthai as dai
+
 with dai.Pipeline() as pipeline:
     cam = pipeline.create(dai.node.Camera)
-    cam.build(dai.CameraBoardSocket.CAM_A)  # socket is optional — autodetects otherwise
+    cam.build(dai.CameraBoardSocket.CAM_A)
+    queue = cam.requestOutput((640, 400)).createOutputQueue()
+
+    pipeline.start()
+    while pipeline.isRunning():
+        frame = queue.get()  # dai.ImgFrame
 ```
 
 {% /pp-content %}
@@ -59,16 +31,28 @@ with dai.Pipeline() as pipeline:
 {% pp-content for="C++" %}
 
 ```cpp
-// C++
 dai::Pipeline pipeline;
 auto cam = pipeline.create<dai::node::Camera>();
 cam->build(dai::CameraBoardSocket::CAM_A);
+auto output = cam->requestOutput(std::make_pair(640, 400));
+auto queue = output->createOutputQueue();
+
+pipeline.start();
+while(pipeline.isRunning()) {
+    auto frame = queue->get<dai::ImgFrame>();
+}
 ```
 
 {% /pp-content %}
 {% /pick-panel %}
 
-## Inputs & Outputs
+- `build()` selects the camera socket. Without a socket, it uses the first of `CAM_A`, `CAM_B` and `CAM_C` that has a sensor.
+- `requestOutput(size, type, resizeMode, fps)` adds an output. Request one output for each size that you need. Each output has its own frame type and FPS.
+- Set exposure, focus and white balance with `initialControl` before the pipeline starts, or send {% link href="article://software-v3.depthai.depthai-components.messages.camera_control" %}CameraControl{% /link %} messages to `inputControl` while it runs.
+
+The node picks the sensor resolution and FPS from the requested outputs. To set them yourself and for more options, see {% link href="scroll-to://Advanced" %}Advanced{% /link %}.
+
+## Inputs and Outputs
 
 {% depthai-node
 titles=["Camera"]
@@ -77,54 +61,146 @@ inputs=[
 {"title":"mockIsp (ReplayVideo)", "url":"article://software-v3.depthai.depthai-components.host_nodes.replay_video"}
 ]
 outputs=[
-{"title":"raw (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
-{"title":"requestOutput() (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
+{"title":"requestOutput() #1 (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
+{"title":"requestOutput() #2 (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
+{"title":"..."},
+{"title":"requestOutput() #N (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"},
+{"title":"raw (ImgFrame)", "url":"article://software-v3.depthai.depthai-components.messages.img_frame"}
 ]
 /%}
 
-### Resizing modes
+## Advanced
 
-{% img src="software/depthai/resize_modes.excalidraw.png" preview=true max-width="1000" alt="Crop, letterbox, and stretch resize modes diagram" /%}
+{% accordion numbered=false expandAll=false %}
 
-- **Crop**: No NN accuracy decrease. **Cons**: Frame is cropped, so it's not full FOV.
-- **Letterbox**: Preserves full FOV. **Cons**: Smaller "frame" means less features might decrease NN accuracy.
-- **Stretch**: Preserves full FOV. **Cons**: Due to stretched frames, NNs accuracy might decrease.
+{% accordion-item title="Sensor resolution and FPS" %}
+The sensor captures frames in one sensor mode: a resolution with an FPS range. The node makes all its outputs from these frames, so the sensor mode sets the field of view and the highest output FPS.
 
-```python
-cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
-                resizeMode=dai.ImgResizeMode.CROP)
-cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
-                resizeMode=dai.ImgResizeMode.STRETCH)
-cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
-                resizeMode=dai.ImgResizeMode.LETTERBOX)
-```
+If you don't set the sensor mode, the node picks it from the requested outputs:
 
-## Usage Examples
+- **Sensor FPS**: the highest `fps` of the requested outputs. If no output sets one, 30 FPS, or less if the sensor mode can't run at 30 FPS.
+- **Sensor resolution on RVC2**: the smallest mode with the full field of view that is at least as large as the largest output and supports the highest output FPS. If all outputs use the `CROP` resize mode (the default) and a mode that is cropped on one axis only is an exact multiple of every output size, the node uses the smallest such mode instead.
+- **Sensor resolution on RVC4**: the largest mode with the full field of view, up to 5000x4000, that runs at the sensor FPS. The RVC4 ISP downscales with better quality than the sensor. Larger modes are used only for outputs that need them, for example `requestFullResolutionOutput(useHighestResolution=True)`.
+
+If no mode with the full field of view fits, the node uses a cropped mode. If no mode fits, the pipeline fails to start with an error.
+
+{% alert status="warning" title="Advanced setting" %}
+In most cases, don't set the sensor mode yourself: the node already picks a mode that fits the requested outputs. A mode set in `build()` also works only with sensors that have that mode.
+{% /alert %}
+
+To set the sensor mode yourself, pass it to `build()`. The resolution must be one of the sensor's modes, and the FPS must be in its range. Otherwise `build()` raises an error.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
 {% pp-content for="Python" %}
 
 ```python
-pipeline = dai.Pipeline()
-
 cam = pipeline.create(dai.node.Camera)
-cam.build(boardSocket=dai.CameraBoardSocket.CAM_A)
-
-# 1) Low‑latency preview for video encoder
-nn_in = cam.requestOutput(size=(300,300), type=dai.ImgFrame.Type.NV12, fps=30)
-
-# 2) HD stream for recording
-hd_out = cam.requestOutput(size=(1280,720), type=dai.ImgFrame.Type.NV12, fps=30)
-
-# 3) Full‑res stills every second
-full = cam.requestFullResolutionOutput(type=dai.ImgFrame.Type.NV12, fps=1)
-
-# Link to downstream nodes …
+cam.build(dai.CameraBoardSocket.CAM_A,
+          sensorResolution=(1920, 1080), sensorFps=60)
 ```
 
 {% /pp-content %}
+{% option title="C++" /%}
+{% pp-content for="C++" %}
 
+```cpp
+auto cam = pipeline.create<dai::node::Camera>();
+cam->build(dai::CameraBoardSocket::CAM_A,
+           std::make_pair(1920, 1080), 60.0f);
+```
+
+{% /pp-content %}
+{% /pick-panel %}
+
+To list the sensor modes of each camera:
+
+```python
+import depthai as dai
+
+with dai.Device() as device:
+    for cam in device.getConnectedCameraFeatures():
+        print(cam.socket, cam.sensorName)
+        for c in cam.configs:
+            print(f"  {c.width}x{c.height}, {c.minFps}-{c.maxFps} FPS")
+```
+
+**Check which sensor mode is used.** With `DEPTHAI_LEVEL=info`, RVC4 logs the sensor mode of each camera when the pipeline starts:
+
+```text
+IspAlloc socket=CAM_A route=realtime source=auto mode=4000x3000@30.00
+```
+
+`mode=` shows the sensor resolution and the sensor FPS. On RVC2, set `DEPTHAI_LEVEL=debug` and look for the line `Best camera config selected`.
+
+Each frame also has the sensor mode and the sensor FPS in its metadata:
+
+```python
+features = pipeline.getDefaultDevice().getConnectedCameraFeatures()
+configs = {f.socket: f.configs for f in features}
+
+frame = queue.get()
+mode = configs[dai.CameraBoardSocket.CAM_A][frame.getSensorMode()]
+print(f"Sensor mode {mode.width}x{mode.height}, {frame.getFps()} FPS")
+```
+
+`getSensorMode()` returns the index of the mode in the camera's `configs` list, or -1 if it isn't known. `getFps()` returns the sensor FPS, which can be higher than the FPS of the output.
+
+**Sensor FPS and output FPS.** The sensor runs at one FPS for all outputs of the node. An output can run slower: set its `fps` in `requestOutput()`, and the node drops frames to reach it. An output can't run faster than the sensor.
+
+The sensor FPS also limits the exposure time, because an exposure can't be longer than one frame. At 30 FPS, the longest exposure is about 33 ms. For longer exposures in low light, lower the sensor FPS.
+
+**High frame rates on RVC4.** Up to 120 FPS, the sensor runs at the requested FPS. At 121 FPS or above, RVC4 uses high frame rate (HFR) sensor modes, which run only at fixed FPS values, such as 240 or 480 FPS (see {% link href="article://software-v3.depthai.examples.camera.camera_hfr" %}Camera high frame rate (HFR){% /link %}). If the outputs request an FPS between these values, the sensor runs at the next higher fixed value, and the node drops frames to reach the FPS of each output. For example, an output at 170 FPS runs the sensor at 240 FPS, and the node sends about 170 of every 240 frames. The node drops frames in a fixed pattern, so the time between two output frames is one or two sensor frames: 4.2 or 8.3 ms at 240 FPS. A sensor FPS set in `build()` must be one of the fixed values, otherwise the pipeline fails with an error that lists them.
+{% /accordion-item %}
+
+{% accordion-item title="Lower the latency" %}
+Request each size that you need with `requestOutput()` instead of resizing a large output with an {% link href="article://software-v3.depthai.depthai-components.nodes.image_manip" %}ImageManip{% /link %} node. On RVC4, the ISP scales and crops the outputs in hardware. On RVC2, the Camera node resizes them itself, without another node. An ImageManip node reads the whole large frame again, which adds latency and load.
+{% /accordion-item %}
+
+{% accordion-item title="Outputs, resize modes and undistortion" %}
+Each call to `requestOutput()` adds an output with its own size, frame type, resize mode and FPS:
+
+```python
+cam.requestOutput(size=(640, 480), type=dai.ImgFrame.Type.NV12,
+                  resizeMode=dai.ImgResizeMode.CROP, fps=30,
+                  enableUndistortion=True, alphaScaling=0.0)
+```
+
+If the output has a different aspect ratio than the sensor, `resizeMode` sets how the frame is fitted:
+
+{% img src="software/depthai/resize_modes.excalidraw.png" preview=true max-width="1000" alt="Crop, letterbox, and stretch resize modes diagram" /%}
+
+- **Crop** (default): no loss of neural network accuracy, but the sides of the frame are cut off.
+- **Letterbox**: keeps the full field of view. The image is smaller, so a neural network sees fewer details.
+- **Stretch**: keeps the full field of view, but the stretched image can lower neural network accuracy.
+
+Undistortion is off by default. Turn it on for an output with `enableUndistortion=True`. `alphaScaling` (0 to 1) sets the balance between cropping and keeping the full field of view, and setting it also turns undistortion on. Undistortion doesn't change the stored camera intrinsics.
+
+Other outputs:
+
+- `requestFullResolutionOutput()`: the full field of view at the largest sensor resolution up to 5000x4000. Pass `useHighestResolution=True` for larger resolutions, which need many resources.
+- `requestIspOutput()`: the ISP frames at the sensor resolution. It replaces the `isp` output of `ColorCamera`.
+- `raw`: the unprocessed sensor frames in packed RAW10 format. See {% link href="article://software-v3.depthai.examples.camera.camera_raw" %}Camera raw output{% /link %}.
+
+For example, one camera can feed a neural network, a recording and full-resolution stills:
+
+{% pick-panel default="Python" %}
+{% option title="Python" /%}
+{% pp-content for="Python" %}
+
+```python
+cam = pipeline.create(dai.node.Camera)
+cam.build(dai.CameraBoardSocket.CAM_A)
+
+# Neural network input
+nn_in = cam.requestOutput((300, 300), dai.ImgFrame.Type.NV12, fps=30)
+# Recording
+hd_out = cam.requestOutput((1280, 720), dai.ImgFrame.Type.NV12, fps=30)
+# One still per second
+full = cam.requestFullResolutionOutput(dai.ImgFrame.Type.NV12, fps=1)
+```
+
+{% /pp-content %}
 {% option title="C++" /%}
 {% pp-content for="C++" %}
 
@@ -132,19 +208,43 @@ full = cam.requestFullResolutionOutput(type=dai.ImgFrame.Type.NV12, fps=1)
 auto cam = pipeline.create<dai::node::Camera>();
 cam->build(dai::CameraBoardSocket::CAM_A);
 
-auto nnIn  = cam->requestOutput({300, 300}, dai::ImgFrame::Type::NV12,
+// Neural network input
+auto nnIn = cam->requestOutput({300, 300}, dai::ImgFrame::Type::NV12,
+                               dai::ImgResizeMode::CROP, 30);
+// Recording
+auto hdOut = cam->requestOutput({1280, 720}, dai::ImgFrame::Type::NV12,
                                 dai::ImgResizeMode::CROP, 30);
-auto hdOut = cam->requestOutput({1280,720}, dai::ImgFrame::Type::NV12,
-                                dai::ImgResizeMode::STRETCH, 30);
-auto full  = cam->requestFullResolutionOutput(dai::ImgFrame::Type::NV12, 1);
+// One still per second
+auto full = cam->requestFullResolutionOutput(
+    dai::ImgFrame::Type::NV12, 1);
 ```
 
 {% /pp-content %}
 {% /pick-panel %}
+{% /accordion-item %}
 
-## Auto exposure ISO ceiling
+{% accordion-item title="Camera sensors and sockets" %}
+Each `Camera` node uses the sensor on one camera socket, such as `CAM_A`. `getConnectedCameraFeatures()` lists the sensors of a device with their socket, sensor name, supported types (color or mono) and sensor modes. For the specifications of each sensor, see {% link href="article://hardware.platform.sensors.sensors" %}Sensors{% /link %}.
 
-When auto exposure is enabled, you can cap the maximum ISO that the camera is allowed to use. This is useful in low-light scenes where you want to limit sensor gain and keep image noise under control. On RVC4, this needs Luxonis OS 1.33.0 or newer. On RVC2, `setAutoExposureMaxISO()` currently has no effect.
+A frame passes these stages in the node:
+
+1. The sensor captures raw frames in the selected sensor mode. The `raw` output sends them unchanged.
+2. The ISP turns the raw frames into images. Auto exposure, auto white balance and auto focus adjust the sensor and the ISP, and the {% link href="article://hardware.platform.sensors.image-quality" scroll-to="Camera tuning" %}camera tuning{% /link %} sets how the ISP removes noise, sharpens and renders colors.
+3. The node makes each output from the ISP frames. It scales, crops and converts the frames, and drops frames to reach the output FPS.
+
+On RVC4, the device detects the connected sensors each time DepthAI connects. On OAK4 FFC, you can choose the sensor driver for each socket yourself, see {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started.oak4-ffc-advanced" scroll-to="Override camera sensor detection" %}Override camera sensor detection{% /link %}.
+{% /accordion-item %}
+
+{% accordion-item title="Synchronize cameras" %}
+On RVC4, the cameras of one device that run at the same sensor FPS capture at the same time by default. On RVC2, the stereo pair of OAK-D devices captures at the same time, and other cameras need {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}FSYNC{% /link %}. Cameras that aren't synchronized start at different times, so their frames can be up to one frame period apart.
+
+Each frame has a timestamp on the host clock (`getTimestamp()`) and on the device clock (`getTimestampDevice()`). To group the frames of several cameras by timestamp, use the {% link href="article://software-v3.depthai.depthai-components.nodes.sync" %}Sync{% /link %} node.
+
+For the synchronization of cameras on one device and across devices, see {% link href="article://hardware.platform.deploy.data-sync" %}Synchronization{% /link %}. To trigger the cameras with an FSYNC signal, for example from another device or an external trigger, see {% link href="article://hardware.platform.deploy.data-sync.hardware-sync" %}Hardware synchronization (FSYNC){% /link %}.
+{% /accordion-item %}
+
+{% accordion-item title="Limit the auto exposure ISO" %}
+When auto exposure is on, you can cap the ISO that it uses. This limits the sensor gain and keeps image noise down in low light. On RVC4, this needs Luxonis OS 1.33.0 or newer. On RVC2, `setAutoExposureMaxISO()` has no effect.
 
 {% pick-panel default="Python" %}
 {% option title="Python" /%}
@@ -168,18 +268,17 @@ controlQ->send(ctrl);
 ```
 {% /pp-content %}
 {% /pick-panel %}
+{% /accordion-item %}
 
-## Platform-Specific Limits
-
+{% accordion-item title="Platform limits" %}
 {% pick-panel default="RVC2" %}
 {% option title="RVC2" /%}
 {% pp-content for="RVC2" %}
 
-ISP \~ **600 MP/s** sustained → budget accordingly when running
-  heavy NNs and video encoder.
-3A runs on the Leon CSS core and tops out at \~ 250 fps aggregated across
-  all camera streams.
-  {% /pp-content %}
+The ISP processes about **600 MP/s** in total. Plan for it when you also run heavy neural networks and the video encoder.
+
+3A (auto exposure, auto white balance and auto focus) runs on the Leon CSS core and handles up to about 250 FPS across all cameras.
+{% /pp-content %}
 
 {% option title="RVC4" /%}
 {% pp-content for="RVC4" %}
@@ -187,18 +286,88 @@ With Luxonis OS 1.44.0 or newer, IFE sharing supports up to five concurrent came
 
 Each `Camera` node supports up to three outputs. For more streams from one sensor, add an `ImageManip` node.
 
-See {% link href="article://hardware.platform.rvc.rvc4" scroll-to="Image Signal Processor" %}RVC4 ISP specifications{% /link %}
-  {% /pp-content %}
-  {% /pick-panel %}
+**ISP blocks.** The RVC4 ISP receives and processes the sensor frames in these blocks:
 
-## Further Examples
+- **IFE** (image front end): IFE 0, 1 and 2. An IFE processes the raw frames of a sensor as they arrive, and collects the statistics for auto exposure, white balance and focus. One IFE takes frames up to 5760 pixels wide, so wider sensor modes need two IFEs or the BPS. IFE 0 and IFE 1 can also be shared: they then process the frames of several cameras from memory, one after another.
+- **IFE lite** (IFE lite 0 and 1) and **SFE** (sensor front end, SFE 0 and 1): front ends that receive the frames of a sensor and write them to memory, where a shared IFE or the BPS processes them.
+- **BPS** (Bayer processing segment): one block that processes frames from memory. The node uses it only when the IFEs are full.
 
-- [Camera Output](article://software-v3.depthai.examples.camera.camera_output)
-- [Camera ISP Output](article://software-v3.depthai.examples.camera.camera_isp)
-- [Multiple Outputs](article://software-v3.depthai.examples.camera.camera_all)
-- [Undistort Stream](article://software-v3.depthai.examples.camera.camera_undistort)
+The route of a camera names the blocks that it uses:
 
-## API Reference
+- `realtime`: an IFE of its own. The default with up to three cameras.
+- `full-ife:2`: IFE 2 of its own. `full-ife:1,2` uses two IFEs, for a mode wider than 5760 pixels.
+- `ife-lite0+ife0`: IFE lite 0 receives the frames, and the shared IFE 0 processes them.
+- `ife-lite1+bps`: IFE lite 1 receives the frames, and the BPS processes them.
+
+**How the node picks the routes.** When the pipeline starts, the node picks the routes of all cameras of the device together:
+
+1. With up to three cameras, no sensor mode wider than 5760 pixels and no manual routes, every camera gets `realtime`.
+2. Otherwise, the node sorts the cameras by load, the width x height x FPS of their sensor mode, and starts with the heaviest:
+   - A camera wider than 5760 pixels gets two IFEs, or the BPS if two IFEs aren't free.
+   - The heaviest cameras get an IFE of their own (IFE 2 first, IFE 0 last), as many as possible while the other cameras still fit on the remaining IFE 0 and IFE 1, at about 550 MP/s each. Each shared camera gets the next free front end: IFE lite 0, IFE lite 1, SFE 0, SFE 1.
+   - If the other cameras don't fit, the lightest of them move to the BPS, at about 650 MP/s.
+   - If they still don't fit, the cameras can't start, and the log shows an `ISP route allocation failed` error.
+
+For example, five cameras at 1280x800 and 30 FPS get `full-ife:2` on CAM_A and `full-ife:1` on CAM_B, and CAM_C, CAM_D and CAM_E share IFE 0 through `ife-lite0+ife0`, `ife-lite1+ife0` and `sfe0+ife0`.
+
+**Check the routes.** With `DEPTHAI_LEVEL=info`, the log shows the route of each camera when the pipeline starts:
+
+```text
+IspAlloc socket=CAM_C route=ife-lite0+ife0 source=auto mode=1280x800@30.00
+```
+
+`source=auto` means that the node picked the route, and `source=manual` that you set it.
+
+**Set the routes yourself.**
+
+{% alert status="warning" title="For debugging, may change" %}
+These controls are in beta, and their names and values may change. The node doesn't check manual routes: a block that is already used or full can stop the camera.
+{% /alert %}
+
+To force a route, set a misc control in `initialControl`:
+
+```python
+cam_a.initialControl.setMisc("beta-full-ife", "2")
+cam_c.initialControl.setMisc("beta-shared-isp", "ife-lite0+ife0")
+```
+
+- `beta-full-ife`: the IFEs that the camera gets for itself, `0`, `1` or `2`, or two of them for a wide mode, such as `1,2`.
+- `beta-shared-isp`: the front end that receives the frames (`ife-lite0`, `ife-lite1`, `sfe0` or `sfe1`), then `+` and the block that processes them (`ife0`, `ife1` or `bps`).
+
+The node reads these controls when the camera starts, so `inputControl` messages can't change them. It places the manual routes first and picks the routes of the other cameras around them.
+
+See {% link href="article://hardware.platform.rvc.rvc4" scroll-to="Image Signal Processor" %}RVC4 ISP specifications{% /link %}.
+{% /pp-content %}
+{% /pick-panel %}
+{% /accordion-item %}
+
+{% accordion-item title="Replay a recording instead of the sensor" %}
+To test a pipeline without the sensor, feed recorded frames into the node with a {% link href="article://software-v3.depthai.depthai-components.host_nodes.replay_video" %}ReplayVideo{% /link %} node. Pass it to `build()`, or link it to the node with `setMockIsp()`. The outputs are then made from the recording.
+{% /accordion-item %}
+
+{% accordion-item title="Migrate from ColorCamera and MonoCamera" %}
+`Camera` replaces the {% link href="article://software.depthai-components.nodes.color_camera" %}ColorCamera{% /link %} and {% link href="article://software.depthai-components.nodes.mono_camera" %}MonoCamera{% /link %} nodes of DepthAI v2:
+
+- Create a `Camera` node and call `build()` with the socket.
+- Use `requestOutput()` instead of the `preview` and `video` outputs, and `requestIspOutput()` instead of `isp`.
+- Remove `setResolution()` and `setIspScale()`. The node picks the sensor mode from the outputs, or you pass it to `build()`.
+
+For all API changes, see {% link href="article://software-v3.depthai.tutorials.v2-vs-v3" %}DepthAI v2 vs v3{% /link %}.
+{% /accordion-item %}
+
+{% /accordion %}
+
+## Examples of functionality
+
+- {% link href="article://software-v3.depthai.examples.camera.camera_output" %}Camera output{% /link %}
+- {% link href="article://software-v3.depthai.examples.camera.camera_multiple_outputs" %}Camera multiple outputs{% /link %}
+- {% link href="article://software-v3.depthai.examples.camera.camera_all" %}Display all cameras{% /link %}
+- {% link href="article://software-v3.depthai.examples.camera.camera_isp" %}Camera ISP output{% /link %}
+- {% link href="article://software-v3.depthai.examples.camera.camera_raw" %}Camera raw output{% /link %}
+- {% link href="article://software-v3.depthai.examples.camera.camera_undistort" %}Camera undistort{% /link %}
+- {% link href="article://software-v3.depthai.examples.camera.camera_hfr" %}Camera high frame rate (HFR){% /link %}
+
+## Reference
 
 {% library-context library="depthai-core" %}
 {% sdk-reference start-with="dai::node::Camera" /%}

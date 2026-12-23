@@ -1,0 +1,138 @@
+---
+title = "OAK4 FFC Advanced"
+description = "Choose the sensor driver for each camera port of an OAK4 FFC."
+tags = ['rvc4']
+---
+
+# OAK4 FFC Advanced
+
+## Override camera sensor detection
+
+{% alert status="warning" title="Advanced setting" %}
+This is an advanced setting. The file format may change in future OS versions.
+{% /alert %}
+
+Each time DepthAI connects, the camera tries the sensors listed for each camera port and uses the first one that responds. The default lists are in `/etc/luxonis_cameras_default.json`. Some camera modules use the same sensor chip, for example the color and mono OG05 modules, so a port can get the wrong driver: a mono module then shows up as a color camera.
+
+To choose the sensors yourself, create `/etc/luxonis_cameras.json`. When this file exists, the camera uses it instead of the default lists. Shorter lists also make camera detection faster.
+
+### Create the file
+
+The file replaces the default lists for all camera ports and is not merged with them. List every camera port you use; the camera doesn't use ports that are missing from the file.
+
+This example sets a color OG05 module on `CAM_A` and mono OG05 modules on `CAM_B` and `CAM_C`:
+
+```json
+{
+  "camera_sockets": [
+    {
+      "depthai_socket": 0,
+      "csi": 4,
+      "flip": false,
+      "mirror": false,
+      "lanes_count": 4,
+      "depthai_name": "CSI_4",
+      "sensors": [{ "model": "og05b10", "slave_addresses": ["0x6c", "0x20"] }]
+    },
+    {
+      "depthai_socket": 1,
+      "csi": 3,
+      "flip": false,
+      "mirror": false,
+      "lanes_count": 4,
+      "depthai_name": "CSI_3",
+      "sensors": [{ "model": "og05b1b", "slave_addresses": ["0x6c", "0x20"] }]
+    },
+    {
+      "depthai_socket": 2,
+      "csi": 2,
+      "flip": false,
+      "mirror": false,
+      "lanes_count": 4,
+      "depthai_name": "CSI_2",
+      "sensors": [{ "model": "og05b1b", "slave_addresses": ["0x6c", "0x20"] }]
+    }
+  ]
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `depthai_socket` | DepthAI socket of the port: `0` is `CAM_A`, `1` is `CAM_B`, and so on. |
+| `csi` | Camera port on the board. |
+| `flip`, `mirror` | Set both to `true` to rotate the image by 180°. Setting only one of them is not supported. |
+| `lanes_count` | Number of MIPI CSI-2 data lanes of the port. |
+| `depthai_name` | Name of the port. |
+| `sensors` | Sensors to try on the port, in this order. Each entry has the sensor `model` and the I2C addresses to try (`slave_addresses`). |
+
+The five camera ports of the OAK4 FFC use these values, all with `"lanes_count": 4`, `"flip": false` and `"mirror": false`:
+
+| Socket | `depthai_socket` | `csi` | `depthai_name` |
+|--------|------------------|-------|----------------|
+| `CAM_A` | `0` | `4` | `CSI_4` |
+| `CAM_B` | `1` | `3` | `CSI_3` |
+| `CAM_C` | `2` | `2` | `CSI_2` |
+| `CAM_D` | `3` | `5` | `CSI_5` |
+| `CAM_E` | `4` | `0` | `CSI_0` |
+
+{% alert status="warning" title="Calibrate again after changing flip or mirror" %}
+A calibration is valid only for the image orientation it was made with. If you change `flip` or `mirror` from the default values, {% link href="article://hardware.platform.deploy.oak4-ffc-getting-started" scroll-to="Calibrate a stereo pair in Viewer" %}calibrate the cameras again{% /link %}.
+{% /alert %}
+
+Take the sensor entries from the `$defs` section of `/etc/luxonis_cameras_default.json` on your camera. The default file refers to them with `$ref`, which doesn't work in `/etc/luxonis_cameras.json`, so write each sensor entry out in full.
+
+### Copy the file to the camera
+
+Check the JSON syntax first. If the camera can't read the file, it detects no cameras.
+
+```bash
+python3 -m json.tool luxonis_cameras.json  # run on host PC
+```
+
+Copy the file over {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Connect to the camera through SSH or ADB" %}SSH or ADB{% /link %}:
+
+```bash
+# SSH:
+scp luxonis_cameras.json root@IP_ADDRESS:/etc/luxonis_cameras.json
+# ADB:
+oakctl adb root
+oakctl adb push luxonis_cameras.json /etc/luxonis_cameras.json
+```
+
+The camera reads the file each time DepthAI connects, so you don't need to reboot.
+
+### Check the detected sensors
+
+Connect with DepthAI again, then check which sensor driver each port uses:
+
+```bash
+# ADB/SSH into the device first, then on device run:
+dmesg | grep Probe
+```
+
+```text {% no-copy=true %}
+... Probe success for og05b10 slot:4,slave_addr:0x6c,sensor_id:0x5805,is_always_on:0
+... Probe success for og05b1b slot:3,slave_addr:0x6c,sensor_id:0x5805,is_always_on:0
+... Probe success for og05b1b slot:2,slave_addr:0x6c,sensor_id:0x5805,is_always_on:0
+```
+
+A `Probe success` line shows the driver that a port uses, and `slot` is the port's `csi` value. `Probe failed` lines are normal for sensors and addresses that did not respond. The log also keeps the lines of earlier connections, so read the last ones.
+
+You can also check from the host:
+
+```python
+import depthai as dai
+with dai.Device() as device:
+    print(device.getConnectedCameraFeatures())
+```
+
+`sensorName` and `supportedTypes` show the driver of each socket, for example `OG05B1B` and `[MONO]` for a mono OG05 module.
+
+### Remove the override
+
+```bash
+# ADB/SSH into the device first, then on device run:
+rm /etc/luxonis_cameras.json
+```
+
+The file stays after a reboot and after an OS update from Luxonis Hub or `oakctl`. While it exists, the camera ignores changes that newer OS versions make to the default lists, such as newly supported sensors. Remove the file when you no longer need it. A {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Factory reset" %}factory reset{% /link %} also removes it.
