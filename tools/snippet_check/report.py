@@ -1,4 +1,4 @@
-"""Combine snippet check results into one Markdown report and update the rolling issue.
+"""Combine snippet check results into one Markdown report.
 
 The report has two sections:
 
@@ -11,31 +11,21 @@ The report has two sections:
 
 Usage:
   python -m tools.snippet_check.report --results results/ --out report.md \
-      [--update-issue] [--develop-behind N]
+      [--develop-behind N]
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
-import hashlib
 import html
-import json
 import os
-import re
-import subprocess
 from pathlib import Path
 
 from . import explain
 from .common import Finding, Result
 
 CORE_URL = "https://github.com/luxonis/depthai-core"
-ISSUE_TITLE = "Docs snippet check: code snippets out of sync with DepthAI"
-ISSUE_LABEL = "docs-snippets"
-# Hidden state carried from one report to the next in the issue body.
-MARKER = "<!-- snippet-check"
-STATE = re.compile(r"<!-- snippet-check develop-sha=([0-9a-f]*) new-develop=([0-9a-f]*) -->")
-MAX_BODY = 60000  # GitHub issue bodies are limited to 65536 characters.
 
 
 def load_results(results_dir: Path) -> dict[tuple[str, str], Result]:
@@ -126,16 +116,13 @@ def build_report(
     results: dict[tuple[str, str], Result],
     blob_url: str,
     docs_sha: str,
-    previous_develop_sha: str,
     develop_behind: str,
     run_url: str,
-) -> tuple[str, str]:
-    """Return the report body and a fingerprint of the "broken by develop" findings."""
+) -> str:
     langs = ("python", "cpp")
     develop_sha = next((r.core_sha for (t, _), r in results.items() if t == "develop" and r.core_sha), "")
 
     lines = [
-
         f"## Docs snippet check, {dt.date.today().isoformat()}",
         "",
         "Weekly static check of the inline Python and C++ snippets in the docs against DepthAI. "
@@ -163,11 +150,6 @@ def build_report(
                 cells.append(f"{r.snippets_checked} checked, {len(r.findings)} findings")
         lines.append(f"| {target} | {version} | {' | '.join(cells)} |")
     lines.append("")
-
-    if previous_develop_sha and develop_sha and previous_develop_sha != develop_sha:
-        lines += [f"depthai-core changes since the last report: "
-                  f"[`{_short(previous_develop_sha)}...{_short(develop_sha)}`]"
-                  f"({CORE_URL}/compare/{previous_develop_sha}...{develop_sha})", ""]
 
     new_on_develop: list[tuple[Finding, str]] = []
     on_release: list[tuple[Finding, str]] = []
@@ -206,62 +188,11 @@ def build_report(
         "Snippets fenced with `src-url` are skipped (they are depthai-core examples). "
         "Configure exclusions in `tools/snippet_check/config.toml`; see `tools/snippet_check/README.md`.",
     ]
-    keys = sorted(repr(f.key()) for f, _ in new_on_develop)
-    fingerprint = hashlib.sha1("\n".join(keys).encode()).hexdigest()[:12] if keys else ""
-    # Keep the previous develop SHA when develop did not run, so the next
-    # report still links the full range of depthai-core changes.
-    state_sha = develop_sha or previous_develop_sha
-    lines.insert(0, f"{MARKER} develop-sha={state_sha} new-develop={fingerprint} -->")
-    return "\n".join(lines) + "\n", fingerprint
+    return "\n".join(lines) + "\n"
 
 
-def truncate_for_issue(body: str) -> str:
-    if len(body) <= MAX_BODY:
-        return body
-    cut = body[:MAX_BODY].rsplit("\n", 1)[0]
-    if cut.count("<details>") > cut.count("</details>"):
-        cut += "\n\n</details>"
-    return cut + "\n\n**Report truncated.** See the workflow run summary for the full report.\n"
-
-
-def _gh(*args: str) -> str:
-    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
-
-
-def find_issue(repo: str) -> tuple[str, str]:
-    """Return (number, body) of the open rolling issue, or ("", "").
-
-    The issue is recognised by the hidden state marker, so a human-written
-    issue that happens to carry the label is never overwritten.
-    """
-    out = _gh("issue", "list", "--repo", repo, "--label", ISSUE_LABEL, "--state", "open",
-              "--json", "number,body", "--limit", "50")
-    for issue in json.loads(out):
-        if issue["body"].lstrip().startswith(MARKER):
-            return str(issue["number"]), issue["body"]
-    return "", ""
-
-
-def update_issue(repo: str, number: str, body_file: Path, notify: str) -> None:
-    """Edit (or create) the rolling issue. Edits do not notify anyone, so a
-    comment is added when `notify` is set."""
-    if number:
-        _gh("issue", "edit", number, "--repo", repo, "--body-file", str(body_file))
-        print(f"Updated issue #{number}")
-        if notify:
-            _gh("issue", "comment", number, "--repo", repo, "--body", notify)
-        return
-    subprocess.run(["gh", "label", "create", ISSUE_LABEL, "--repo", repo, "--color", "C5DEF5",
-                    "--description", "Docs code snippets out of sync with DepthAI"], capture_output=True)
-    url = _gh("issue", "create", "--repo", repo, "--title", ISSUE_TITLE, "--label", ISSUE_LABEL,
-              "--body-file", str(body_file)).strip()
-    print(f"Created issue {url}")
-
-
-def _annotation_message(message: str | Exception) -> str:
-    if isinstance(message, subprocess.CalledProcessError) and message.stderr:
-        message = message.stderr.strip() or str(message)
-    return str(message).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+def _annotation_message(message: str) -> str:
+    return message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
 def main() -> None:
@@ -271,7 +202,6 @@ def main() -> None:
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "luxonis/docs-content"))
     parser.add_argument("--docs-sha", default=os.environ.get("GITHUB_SHA", ""))
     parser.add_argument("--develop-behind", default="")
-    parser.add_argument("--update-issue", action="store_true", help="Create or update the rolling GitHub issue")
     parser.add_argument("--fail-on-findings", action="store_true",
                         help="Exit 1 (after reporting) when any snippet is broken or a check did not run")
     args = parser.parse_args()
@@ -283,46 +213,15 @@ def main() -> None:
         run_url = f"{server}/{args.repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
 
     results = load_results(args.results)
-    number, old_body = "", ""
-    issue_failed = False
-    if args.update_issue:
-        try:
-            number, old_body = find_issue(args.repo)
-        except Exception as e:
-            # Don't create a second issue when the existing one could not be read.
-            print(f"::error::Could not read the issue: {_annotation_message(e)}")
-            issue_failed = True
-    state = STATE.search(old_body)
-    previous_sha, previous_fingerprint = (state.group(1), state.group(2)) if state else ("", "")
-    body, fingerprint = build_report(
-        results, blob_url, args.docs_sha, previous_sha, args.develop_behind, run_url,
-    )
+    body = build_report(results, blob_url, args.docs_sha, args.develop_behind, run_url)
     args.out.write_text(body)
     print(f"Wrote {args.out} ({len(body)} chars)")
-    # Write the run summary before updating the issue.
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write(body)
 
-    if args.update_issue and not issue_failed:
-        if not results:
-            raise SystemExit("No results were produced; leaving the issue unchanged.")
-        issue_file = args.out.with_suffix(".issue.md")
-        issue_file.write_text(truncate_for_issue(body))
-        notify = ""
-        if fingerprint and fingerprint != previous_fingerprint:
-            notify = ("New snippet breakage on depthai-core `develop` since the last report"
-                      + (f" ([workflow run]({run_url}))" if run_url else "") + ". See the issue description.")
-        try:
-            update_issue(args.repo, number, issue_file, notify)
-        except Exception as e:
-            print(f"::error::Could not update the issue: {_annotation_message(e)}")
-            issue_failed = True
-
     if args.fail_on_findings:
         fail_on_findings(results)
-    if issue_failed:
-        raise SystemExit(1)
 
 
 def fail_on_findings(results: dict[tuple[str, str], Result]) -> None:

@@ -24,7 +24,6 @@
 #                              result is then labelled with that checkout's commit.
 #   --jobs N                   Parallel compiler processes (cpp). Default: CPU count.
 #   --results DIR              Where result JSONs and report.md go. Default: .cache/snippet-check/results
-#   --update-issue             (report) Create/update the rolling GitHub issue. CI on main only.
 #   --no-fail                  (report/all) Exit 0 even if snippets are broken.
 #
 # Environment
@@ -52,7 +51,6 @@ TARGETS=()
 CORE_DIR=""
 BUILD_DIR=""
 JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
-UPDATE_ISSUE=0
 NO_FAIL=0
 
 log() { printf '\033[1m==> %s\033[0m\n' "$*" >&2; }
@@ -70,7 +68,6 @@ while [[ $# -gt 0 ]]; do
     --build-dir) mkdir -p "$2"; BUILD_DIR=$(cd "$2" && pwd); shift 2 ;;
     --jobs) JOBS=$2; shift 2 ;;
     --results) mkdir -p "$2"; RESULTS_DIR=$(cd "$2" && pwd); shift 2 ;;
-    --update-issue) UPDATE_ISSUE=1; shift ;;
     --no-fail) NO_FAIL=1; shift ;;
     -h|--help) usage ;;
     *) die "unknown option $1 (see --help)" ;;
@@ -183,7 +180,6 @@ check_cpp() {
 
 report() {
   local args=(--results "$RESULTS_DIR" --out "$RESULTS_DIR/report.md" --develop-behind "${DEVELOP_BEHIND:-}")
-  [[ $UPDATE_ISSUE == 1 ]] && args+=(--update-issue)
   [[ $NO_FAIL == 0 ]] && args+=(--fail-on-findings)
   log "Building report in $RESULTS_DIR/report.md"
   "$PYTHON" -m tools.snippet_check.report "${args[@]}"

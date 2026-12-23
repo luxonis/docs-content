@@ -3,15 +3,18 @@
 Weekly, non-blocking check that the inline code snippets in the docs still match
 the DepthAI API. It runs in
 [`.github/workflows/cron-snippet-check.yml`](../../.github/workflows/cron-snippet-check.yml)
-and reports to one rolling GitHub issue labelled `docs-snippets`, which the
-docs team triages.
+and publishes the report in the workflow run summary.
 
 The checker jobs always pass so their results reach the report. The **report job
 fails (red run) whenever a snippet is broken or a check did not run**, after it
-has written the run summary and the issue. Each broken line gets an error
+has written the run summary. Each broken line gets an error
 annotation on the run. It does not block anything else (it is a scheduled
 workflow), but the run stays red until the docs are fixed. GitHub shows at
-most 10 error annotations per step; the run summary always has the full list.
+most 10 error annotations per step; the run summary has the full list.
+GitHub Actions can send email or web notifications for failed runs to the user
+responsible for the schedule. For a manually triggered run, notifications go to
+the user who started it, according to their
+[Actions notification settings](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications).
 
 Nothing runs on a device. Snippets are checked statically against two targets:
 
@@ -20,11 +23,10 @@ Nothing runs on a device. Snippets are checked statically against two targets:
 | `release` | latest `depthai` wheel on PyPI | depthai-core tag `v<version>` |
 | `develop` | snapshot wheel of the newest depthai-core `develop` commit that has one | the same commit |
 
-The issue has two sections:
+The report has two sections:
 
 - **Broken by depthai-core develop**: fails on `develop` but not on the release.
   An API change is coming and the docs will have to follow at the next release.
-  The issue links the depthai-core commit range since the previous report.
 - **Broken against the latest release**: wrong for users today. Fix these.
   Entries marked *passes on develop* usually document an API that is not
   released yet.
@@ -135,15 +137,12 @@ report.
 
 - Snapshot wheels are not built for every `develop` commit. `resolve.py` walks
   back from `develop` HEAD to the newest commit that has one, and the C++ check
-  uses the same commit. The issue shows how far behind HEAD that is.
+  uses the same commit. The report shows how far behind HEAD that is.
 - The vcpkg binary cache is stored with `actions/cache`, keyed by depthai-core's
   vcpkg manifest and saved only when that changes. GitHub evicts caches that go
   unused for 7 days, so with a weekly schedule some runs build the dependencies
   from scratch. That is slower (the job allows 150 minutes) but works. Running
   the cron twice a week would keep the cache warm.
-- The issue body is edited in place, which notifies nobody. When the set of
-  "broken by develop" findings changes, the workflow also adds a comment, so
-  people watching the issue get notified.
 - If a check job fails or times out, the report says which comparison is
   missing instead of reporting it as clean.
 - The release/develop comparison matches findings by file, line, language and
