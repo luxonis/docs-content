@@ -1,13 +1,46 @@
 ---
 title='ObjectTrackerConfig'
-description = "ObjectTrackerConfig stores the parameters that drive the ObjectTracker node."
+description = "ObjectTrackerConfig removes tracklets from the ObjectTracker node at runtime."
 ---
 
 # ObjectTrackerConfig
 
-`ObjectTrackerConfig` stores the parameters that drive the [`ObjectTracker`](article://software-v3.depthai.depthai-components.nodes.object_tracker) node. It lets you configure tracker types (zero-term / short-term), association thresholds, maximum number of simultaneously tracked objects, and ROI re-acquisition behavior when detections are temporarily lost.
+`ObjectTrackerConfig` removes tracklets from a running [`ObjectTracker`](article://software-v3.depthai.depthai-components.nodes.object_tracker) node. Send it to the `inputConfig` input of the node when your application no longer needs a tracklet.
 
-Set `ObjectTracker.initialConfig` to establish defaults and send live updates through `inputTrackerConfig` when you need to adapt the pipeline—for example, to increase the IOU threshold in crowded scenes or to switch from median-flow to kernelized correlation tracking. The node will apply the new configuration without requiring a pipeline rebuild.
+The message does not change the settings of the tracker. Set the tracker type, the thresholds and the maximum number of tracked objects with the setters of the node, before the pipeline starts.
+
+- **`forceRemoveID(id)`** — Adds one tracklet ID to `trackletIdsToRemove`.
+- **`forceRemoveIDs(ids)`** — Adds a list of tracklet IDs to `trackletIdsToRemove`.
+
+Send the ID of a tracklet only while the tracklet exists, and only one time in a message. Create a new `ObjectTrackerConfig` for each removal.
+
+## Remove tracklets at runtime
+
+This loop removes each tracklet that has the status `LOST`. Use it with the `pipeline` and `objectTracker` of your application, for example from the [Object Tracker](article://software-v3.depthai.examples.object_tracker.object_tracker) example.
+
+```python
+configQueue = objectTracker.inputConfig.createInputQueue()
+trackletsQueue = objectTracker.out.createOutputQueue()
+pipeline.start()
+
+while pipeline.isRunning():
+    tracklets = trackletsQueue.get().tracklets
+    lostIds = [t.id for t in tracklets if t.status == dai.Tracklet.TrackingStatus.LOST]
+    if lostIds:
+        config = dai.ObjectTrackerConfig()
+        config.forceRemoveIDs(lostIds)
+        configQueue.send(config)
+```
+
+The node reads at most one `ObjectTrackerConfig` for each detections message. To remove several tracklets at the same time, put all their IDs in one message.
+
+## After a removal
+
+<!-- TODO(docs-check, team: DepthAI, Q-3): After a forced removal, RVC4 and the host do not output the tracklet with the status REMOVED, and RVC2 with SMALLEST_ID outputs it with a different ID. Is this intended? -->
+- **RVC2:** the next `Tracklets` message contains the tracklet one more time, with the status `REMOVED`. With the ID policy `SMALLEST_ID`, this tracklet can have a different ID than the one you removed.
+- **RVC4 and the host:** the next `Tracklets` message does not contain the tracklet. There is no message with the status `REMOVED`.
+
+If the detector still finds the object, the node starts a new tracklet with the status `NEW`. With the ID policy `UNIQUE_ID` (default) it has a new ID. With `SMALLEST_ID` it can get the same ID again.
 
 ## Reference
 
