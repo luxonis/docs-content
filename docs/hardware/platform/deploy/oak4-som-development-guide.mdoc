@@ -366,21 +366,45 @@ Reboot the device and the SPI interface should be enabled.
 
 ## Factory Mode
 
-Factory mode is a mode of the Luxonis OS which makes the device easy to work with in a factory environment. It is useful for testing the device. It can be enabled for any kind of OAK4 device, but is mostly useful for people developing with SoMs which also ships in factory-mode by default.
+Factory mode is a mode of the Luxonis OS for factory testing. It removes the `root` user's password and allows SSH login as `root` with no password. The status light is solid orange while factory mode is on. This section also applies to the OAK4 FFC, which is an OAK4 SoM on a carrier board.
 
-Factory mode removes the `root` user's password and enables SSH login with an empty password (no password login).
+### Luxonis OS earlier than 1.52
 
-Factory mode is entered by creating a file under `/persist/factory/enabled` (the content of the file doesn't matter).
+OAK4 SoM units shipped with a Luxonis OS earlier than 1.52 may have factory mode on. On these versions, factory mode stays on after a reboot. Exit factory mode before you connect the device to your network and before you update the OS. `oakctl device update` cannot update a device in factory mode: it waits with no progress and no error.
 
-Upon boot, factory mode is triggered if this file is found.
-
-To revert and exit factory mode, run this command on the system:
+To exit factory mode, connect to the device with OAK Viewer 4.4.1 or later. Viewer exits factory mode and reboots the device. With an older Viewer, or without Viewer, connect to the device over SSH as `root` with no password and run this command:
 
 ```bash
 rm /persist/factory/enabled && cp -r /persist/factory/original_files/* / && rm -rf /persist/factory/original_files && sync && reboot
 ```
 
-Upon the next boot the system will run in normal mode, where the default root password is `oelinux123` and SSH password login is disabled.
+The SSH session closes when the device reboots. After the reboot, the device runs in normal mode. The default root password is `oelinux123`, but SSH password login is disabled.
+
+### Luxonis OS 1.52 or later
+
+From Luxonis OS 1.52, the file `/persist/factory/enabled` has no effect, so units flashed with Luxonis OS 1.52 or later start in normal mode. To enable SSH access in normal mode, run `oakctl device unlock` on the host computer. See the **Device Unlock (SSH)** section on the {% link href="article://software-v3.oak-apps.oakctl" %}oakctl page{% /link %}.
+
+`oakctl device factory-mode` (oakctl 0.33.0 or later) turns factory mode on until the next reboot. To exit factory mode, reboot the device.
+
+### A device updated to 1.52 or later while in factory mode
+
+If a device was in factory mode when it was updated to Luxonis OS 1.52 or later, factory mode is off after the update and the status light is no longer orange. But the SSH settings of factory mode stay: the `root` user has no password, and SSH login with no password still works. Fix this in one of three ways.
+
+**With OAK Viewer.** Connect to the device with OAK Viewer 4.4.1 or later. Viewer restores the password and SSH settings from before factory mode, removes the factory mode files, and reboots the device.
+
+**Over SSH.** Connect to the device over SSH as `root` with no password and do these steps in this order:
+
+- Remove the factory mode files with `rm -rf /persist/factory`. If you keep them, OAK Viewer 4.4.1 or later replaces the password and SSH settings that you set in the next steps with the ones from before factory mode, and a downgrade to a Luxonis OS earlier than 1.52 turns factory mode on again.
+- Set a root password with `passwd`.
+- Run this command. It turns off SSH login with an empty password and with a password, lets `root` log in over SSH only with a key, as the OS does by default, and reboots the device.
+
+```bash
+sed -i 's/^PermitEmptyPasswords yes$/PermitEmptyPasswords no/; s/^PasswordAuthentication yes$/PasswordAuthentication no/; s/^PermitRootLogin yes$/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config && sync && reboot
+```
+
+After the reboot, SSH accepts only keys. To log in with a password again, run `oakctl device unlock` on the host computer. oakctl asks for the root password that you set.
+
+**With a factory reset.** A {% link href="article://hardware.platform.deploy.oak4-deployment-guide.oak4-advanced" scroll-to="Factory reset" %}factory reset{% /link %} restores the SSH settings of the OS, but it removes all configurations and data. A factory reset keeps `/persist`, so first run `rm -rf /persist/factory` over SSH. Then start the reset with `agentconfd factory-reset` in the same SSH session, or with `oakctl adb shell agentconfd factory-reset` on a host computer that is connected to the device over USB. The device reboots into setup mode after about a minute.
 
 ## Troubleshooting
 
