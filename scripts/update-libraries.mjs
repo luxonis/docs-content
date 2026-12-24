@@ -184,6 +184,8 @@ let dispatched = 0;
 let skipped = 0;
 
 for (const [libraryKey, library] of Object.entries(config)) {
+  // These release indexes and schemas are published by the source monorepo.
+  if (library.source === "typedoc-r2") continue;
   console.log(`Updating ${libraryKey}...`);
   const versions = await versionsForLibrary(library);
   const manifest = {
