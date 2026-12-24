@@ -6,7 +6,17 @@ description = "TrackedFeatures carries feature positions and IDs from feature tr
 # TrackedFeatures
 
 
-TrackedFeatures message. Carries position (X, Y) of tracked features and their ID.
+Message produced by the [FeatureTracker](article://software-v3.depthai.depthai-components.nodes.feature_tracker) node. Carries position (X, Y) of tracked features and their ID.
+The position is in pixels of the input image.
+
+Some fields depend on the platform and on the MotionEstimator setting in [FeatureTrackerConfig](article://software-v3.depthai.depthai-components.messages.feature_tracker_config):
+
+<!-- TODO(docs-check, team: DepthAI, Q-3): On RVC2 with hardware motion estimation (`setHwMotionEstimation()`), most features get a new `id` in each frame, also when the image does not change. Is this a bug, or a limit that the docs must name? -->
+- **`id`:** when the MotionEstimator is disabled, all features get a new ID in each frame.
+- **`trackingError`:** on RVC2, a higher value means a less accurate position. It is valid from `age` 2. On RVC4, the field contains the confidence of the optical flow, up to 255, where a higher value is better. It is 0 when the MotionEstimator is disabled.
+- **`descriptor`:** a 256-bit ORB descriptor, available only on {% link href="article://hardware.platform.rvc.rvc4" %}RVC4{% /link %} with the MotionEstimator disabled. In all other cases, it contains only zeros.
+
+The {% link href="article://software-v3.ai-inference.inference.depthai-nodes.depthai-nodes-api-reference.node.parsers.xfeat" %}XFeat parsers{% /link %} also use this message, for pairs of matched points. The two points of a pair have the same `id`: the reference point has `age` 0 and the matched point has `age` 1.
 
 ## Reference
 

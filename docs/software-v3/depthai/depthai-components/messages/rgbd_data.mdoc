@@ -9,10 +9,10 @@ description = "RGBDData bundles an aligned color frame and depth frame into a si
 
 The message exposes:
 
-- `rgbFrame` — the undistorted color image as an [`ImgFrame`](article://software-v3.depthai.depthai-components.messages.img_frame);
-- `depthFrame` — the registered depth map (millimeters by default);
-- Camera calibration and projection helpers for reconstructing 3D coordinates;
-- Convenience methods to iterate fused pixels or export packed RGB-D arrays.
+- `getRGBFrame()` — the undistorted color image as an [`ImgFrame`](article://software-v3.depthai.depthai-components.messages.img_frame);
+- `getDepthFrame()` — the registered depth map (millimeters by default).
+
+To reconstruct 3D coordinates, use the camera intrinsics from `getTransformation().getIntrinsicMatrix()` of the color frame, or the point cloud from the `pcl` output of the `RGBD` node.
 
 ## Saving and loading
 
@@ -25,10 +25,16 @@ See {% link href="article://software-v3.depthai.depthai-components.messages" scr
 On the host, fetch `RGBDData` from the output queue:
 
 ```python
-queue = device.getOutputQueue("rgbd", maxSize=2, blocking=False)
-rgbd = queue.get()  # type: dai.RGBDData
-rgb_frame = rgbd.getRgbFrame()
-depth_frame = rgbd.getDepthFrame()
+import depthai as dai
+
+with dai.Pipeline() as pipeline:
+    rgbd = pipeline.create(dai.node.RGBD).build(autocreate=True)
+    queue = rgbd.rgbd.createOutputQueue(maxSize=2, blocking=False)
+    pipeline.start()
+    while pipeline.isRunning():
+        rgbdData = queue.get()  # type: dai.RGBDData
+        rgbFrame = rgbdData.getRGBFrame()
+        depthFrame = rgbdData.getDepthFrame()
 ```
 
 ## Reference

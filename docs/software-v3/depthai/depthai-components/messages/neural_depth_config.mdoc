@@ -8,18 +8,29 @@ description = "This message is used to configure the NeuralDepth node."
 This message is used to configure the [NeuralDepth](article://software-v3.depthai.depthai-components.nodes.neural_depth) node.
 With this message you can set post-processing options like confidence threshold, edge threshold, temporal filtering, and used depth units.
 
+{% alert %}
+NeuralDepth is only supported on **RVC4** devices with **Luxonis OS 1.20.4 or newer** installed.
+{% /alert %}
+
+Set it before the pipeline starts with `neuralDepth.initialConfig`, or send it to `neuralDepth.inputConfig` while the pipeline runs. All options work both ways.
+
+{% alert status="info" %}
+A message replaces the whole config. A new `dai.NeuralDepthConfig()` has the default values, not the values of your `initialConfig`. To change one setting, change it in `neuralDepth.initialConfig` and send that object to `inputConfig`.
+{% /alert %}
+
 ## Configuration Options
 
 ### Post-Processing
 
 - **confidenceThreshold**: Confidence threshold for disparity calculation. Pixels with confidence above this value are considered valid. Valid range is [0, 255], default is 125.
-- **edgeThreshold**: Edge threshold for disparity calculation. Pixels with edge magnitude below this value are considered invalid. Valid range is [0, 255], default is 10.
-- **temporalFilter**: Temporal filtering with optional persistence to reduce noise over time.
+- **edgeThreshold**: Edge threshold for disparity calculation. Pixels with edge magnitude above this value are considered invalid. Valid range is [0, 255], default is 10.
+- **thresholdFilter**: Invalidates depth values below `minRange` or above `maxRange`. Both are in the selected depth unit, defaults are 0 and 65535. The disparity output does not change.
+- **temporalFilter**: Temporal filtering with optional persistence to reduce noise over time. It is off by default. When you enable it, it also fills invalid pixels with recent values. To stop the filling, set `persistencyMode` to `PERSISTENCY_OFF`. For `alpha` and `delta`, see {% link href="article://software-v3.depthai.depthai-components.nodes.neural_depth" scroll-to="Post-Processing" %}Post-Processing{% /link %}.
 
 ### Algorithm Control
 
-- **depthUnit**: Measurement unit for depth data (e.g., `MILLIMETER`, `CENTIMETER`, `METER`).
-- **customDepthUnitMultiplier**: Custom depth unit multiplier relative to 1 meter. A multiplier of 1000 means depth unit in millimeters.
+- **depthUnit**: Measurement unit for depth data (`MILLIMETER`, `CENTIMETER`, `METER`, `INCH`, `FOOT` or `CUSTOM`), default is `MILLIMETER`. Depth values are integers, so `METER` gives only whole meters.
+- **customDepthUnitMultiplier**: Custom depth unit multiplier relative to 1 meter. A multiplier of 1000 means depth unit in millimeters. It is used only when `depthUnit` is `CUSTOM`.
 
 ## Reference
 

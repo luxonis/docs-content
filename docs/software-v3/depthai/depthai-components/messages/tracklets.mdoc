@@ -8,13 +8,41 @@ description = "Tracklets carry tracked object metadata produced by the ObjectTra
 
 Tracklets are produced by the {% link href="article://software-v3.depthai.depthai-components.nodes.object_tracker" %}ObjectTracker{% /link %} node. They provide tracking information for detected objects, including ROI, track ID, label, age, and status.
 
-When the tracker receives detections with spatial data, each tracklet also carries `spatialCoordinates` (X/Y/Z in mm). `velocity` and `speed` are optional 3D estimates in m/s and are empty when no valid spatial state is available, such as RGB-only tracking.
+When the tracker receives detections with spatial data, each tracklet also carries `spatialCoordinates` (X/Y/Z in mm). Without spatial data, they are 0. `velocity` and `speed` are optional 3D estimates in m/s, available on RVC4 and on the host. They start at 0 for a new tracklet and need several messages to become correct. They are empty (`None` in Python, `std::nullopt` in C++) on RVC2, and when no valid spatial state is available, such as RGB-only tracking.
+
+`roi` is normalized to the size of the image on the `inputTrackerFrame` input. To draw it on that image, convert it to pixels with `roi.denormalize(width, height)`.
+
+## When the object is not detected
+
+A tracklet can stay in the output when no detection matches it. `srcImgDetection` and `spatialCoordinates` then keep the values of the last matched detection. Other fields depend on where the tracker runs:
+
+{% table %}
+- Field
+- RVC4 and host
+- RVC2
+---
+- `status`
+- Changes from `TRACKED` to `LOST` in the first message without a match. A `NEW` tracklet changes to `REMOVED`.
+- Can stay `TRACKED` for many messages before it changes to `LOST`.
+---
+- `age`
+- The number of messages in which a detection matched the tracklet. It does not increase without a match.
+- 1 when a detection matches the tracklet. It increases with each message without a match, and starts again at 1 when the status changes to `LOST`.
+---
+- `roi`
+- Stays at the last matched detection.
+- Can continue to move in the direction of the object.
+{% /table %}
+
+To find out on RVC2 if an object is detected in the current message, check that `status` is `NEW` or `TRACKED` and that `age` is 1.
 
 ## Remapping
 
 `Tracklets` is transformable, which means it can be remapped into another frame's coordinate system. See {% link href="article://software-v3.depthai.depthai-components.messages" scroll-to="Remapping transformable messages" %}`Remapping transformable messages`{% /link %} for details.
 
 For how its rectangles change during remapping, see {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations.boxes_across_frames" scroll-to="Where rotated rectangles are used" %}Where rotated rectangles are used{% /link %}.
+
+Use `roi` after remapping, not the box in `srcImgDetection`. That box is relative to the image that the detector used.
 
 ## Examples of functionality
 

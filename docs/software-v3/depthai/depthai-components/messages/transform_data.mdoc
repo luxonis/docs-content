@@ -1,13 +1,17 @@
 ---
 title='TransformData'
-description = "TransformData carries one or more rigid transforms expressed as 4x4 homogeneous matrices."
+description = "TransformData carries one rigid transform expressed as a 4x4 homogeneous matrix."
 ---
 
 # TransformData
 
-`TransformData` carries one or more rigid transforms expressed as 4×4 homogeneous matrices. The message is commonly emitted by calibration utilities, the [`RGBD`](article://software-v3.depthai.depthai-components.nodes.rgbd) node, and host-side tools that need to pass camera-to-camera or camera-to-world extrinsics to the device. Each transform stores rotation and translation in row-major order together with an optional label that identifies the source and target reference frames.
+`TransformData` carries one rigid transform expressed as a 4×4 homogeneous matrix. The {% link href="article://software-v3.depthai.examples.vslam.basalt_vio_rtab" %}`RTABMapSLAM`{% /link %} host node uses this message for poses. `transform.matrix` stores rotation and translation in row-major order. The message does not identify the source and target reference frames.
 
-You can queue `TransformData` messages to configuration inputs (for example, [`ImageAlign`](article://software-v3.depthai.depthai-components.nodes.image_align) or [`PointCloud`](article://software-v3.depthai.depthai-components.host_nodes.pointcloud)) to update alignment matrices at runtime, or forward them to the host for logging and visualization.
+Read the transform with `getTranslation()`, `getQuaternion()` or `getRotationEuler()`, which returns roll, pitch and yaw in radians. Translation is in meters for {% link href="article://software-v3.depthai.examples.vslam.basalt_vio" %}`BasaltVIO`{% /link %}, `RTABMapVIO` and `RTABMapSLAM`. These nodes also take a `TransformData` in `setLocalTransform()`.
+
+You can queue `TransformData` messages to the `odom` input of `RTABMapSLAM`. For each message that it processes, the node sends one message on `transform`, `odomCorrection` and `passthroughOdom`. `transform` and `odomCorrection` are not valid until the node has processed its first images, and they have no timestamp. `passthroughOdom` keeps the timestamp of the input message.
+
+Do not send `TransformData` to the `inputConfig` of [`ImageAlign`](article://software-v3.depthai.depthai-components.nodes.image_align) or [`PointCloud`](article://software-v3.depthai.depthai-components.host_nodes.pointcloud). To change their settings at runtime, send {% link href="article://software-v3.depthai.depthai-components.messages.image_align_config" %}ImageAlignConfig{% /link %} or {% link href="article://software-v3.depthai.depthai-components.messages.pointcloud_config" %}PointCloudConfig{% /link %}.
 
 `Odometry` extends this message with linear velocity. The `transform` outputs of `BasaltVIO` and `RTABMapVIO` emit {% link href="article://software-v3.depthai.depthai-components.messages.odometry" %}Odometry{% /link %}.
 

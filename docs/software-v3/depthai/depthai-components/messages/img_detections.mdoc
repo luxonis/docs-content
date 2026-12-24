@@ -164,12 +164,13 @@ Resized to the preview, the mask misses the objects: only 58% of its person pixe
 ```python
 align = pipeline.create(dai.node.Align)
 detectionNetwork.out.link(align.input)
-camera.requestOutput((1920, 1080)).link(align.inputAlignTo)      # the target image
+targetOutput = camera.requestOutput((1920, 1080), enableUndistortion=True)
+targetOutput.link(align.inputAlignTo)                            # the target image
 alignedQueue = align.outputAligned.createOutputQueue()           # ImgDetections in the preview
 ```
 
 {% alert status="warning" title="A resized mask can point to the wrong detection" %}
-Linear interpolation blends two indices into a third one. Resize a mask yourself only when the NN input shows exactly the area of the target image, and use `cv2.INTER_NEAREST`. Otherwise, use Align. With a distorted target image, Align maps the mask and the bounding boxes into an undistorted copy of it. They can then differ from the result of `transformTo()`.
+Linear interpolation blends two indices into a third one. Resize a mask yourself only when the NN input shows exactly the area of the target image, and use `cv2.INTER_NEAREST`. Otherwise, use Align. With a distorted target image, Align maps the mask and the bounding boxes into an undistorted copy of it. They can then differ from the result of `transformTo()`, and they don't line up with the target image. To avoid this, request the target image with `enableUndistortion=True`, as in the code above.
 {% /alert %}
 
 ## Keeping only some detections

@@ -5,21 +5,22 @@ description = "PointCloudData encapsulates 3D spatial information, representing 
 
 # PointCloudData
 
-`PointCloudData` encapsulates 3D spatial information, representing a collection of points in a 3D space. Each point within the point cloud has its own position (X, Y, Z coordinates). `PointCloudData` is used to represent the output of `PointCloud` node and can be used to perform a variety of spatial analysis and reconstruction tasks.
+`PointCloudData` encapsulates 3D spatial information, representing a collection of points in a 3D space. Each point within the point cloud has its own position (X, Y, Z coordinates). `PointCloudData` is used to represent the output of the {% link href="article://software-v3.depthai.depthai-components.host_nodes.pointcloud" %}PointCloud{% /link %} node and the `pcl` output of the {% link href="article://software-v3.depthai.depthai-components.nodes.rgbd" %}RGBD{% /link %} node, and can be used to perform a variety of spatial analysis and reconstruction tasks.
 
-Setter methods are only used to provide metadata to the `PointCloudData` message (will be used for recording and replaying point clouds).
+To create a `PointCloudData` message yourself, set the points with `setPoints()` or `setPointsRGB()`. These two methods do not set the size or the bounding box, so also call `setSize(width, height)`, with height `1` if the cloud is not organized, and `updateBoundingBox()`. The other setter methods only provide metadata, which is also used for recording and replaying point clouds.
 
 ## Saving and loading
 
-`PointCloudData` messages can be saved to a file with `save()` and read back with `load()`. The saved file is a binary protobuf envelope.
+`PointCloudData` messages can be saved to a file with `save()` and read back with `load()`. The saved file is a binary protobuf envelope. It does not contain the {% link href="article://software-v3.depthai.depthai-components.messages.img_transformations" %}ImgTransformation{% /link %} of the message.
 
 See {% link href="article://software-v3.depthai.depthai-components.messages" scroll-to="Message save and load functions" %}Message `save` and `load` functions{% /link %} for usage.
 
 ## Usage notes
 
-- **Organized vs filtered** — When `setOrganized(true)` is used on the PointCloud node, `getWidth()` / `getHeight()` match the source depth frame dimensions and include invalid points (z ≤ 0). When filtered (default), `height` is `1` and `width` equals the number of valid points.
-- **Color data** — When `isColor()` is `true`, use `getPointsRGB()` to retrieve both positions and RGBA colors. In Python this returns a tuple `(points, colors)` where `points` is `np.ndarray (N, 3) float32` and `colors` is `np.ndarray (N, 4) uint8`.
-- **Bounding box** — `getMinX/Y/Z()` and `getMaxX/Y/Z()` return axis-aligned bounds in the configured length unit.
+- **Organized vs filtered** — When `initialConfig.setOrganized(True)` is used on the PointCloud node, `getWidth()` / `getHeight()` match the source depth frame dimensions. A pixel without depth gives the point `(0, 0, 0)`. When filtered (default), `height` is `1` and `width` equals the number of valid points. The RGBD node always gives an organized cloud.
+- **Several depth streams** — When the PointCloud node merges several depth streams, the `height` of an organized cloud is the sum of the frame heights. If the frame widths differ, the cloud keeps all points but has `height` `1`, and `isOrganized()` returns `false`.
+- **Color data** — The PointCloud node adds color only when the color frame has the type `RGB888i` and the same size as the depth frame. When `isColor()` is `true`, use `getPointsRGB()` to retrieve both positions and RGBA colors. In Python this returns a tuple `(points, colors)` where `points` is `np.ndarray (N, 3) float32` and `colors` is `np.ndarray (N, 4) uint8`.
+- **Bounding box** — `getMinX/Y/Z()` and `getMaxX/Y/Z()` return axis-aligned bounds in the same unit as the points. In an organized cloud, the bounds include the `(0, 0, 0)` points, so `getMinZ()` is usually `0`. To get the bounds of the valid points only, use filtered output. For an empty cloud, all bounds are `0`.
 
 ## Reference
 

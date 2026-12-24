@@ -10,19 +10,25 @@ It provides a set of commands and configuration options that allow developers to
 
  - Change the performance modes based on their use case
  - Load images when it best suits the user
- - Check calibration quality
+ - Check calibration quality with `computeCalibrationMetrics(calibration)`, which gives {% link href="article://software-v3.depthai.depthai-components.messages.calibration_metrics" %}CalibrationMetrics{% /link %}
  - Start or stop the calibration process,
  - Apply a computed calibration to device and
  - Reset already uploaded images to control resources
 
 Essentially, it's the command protocol for managing the dynamic calibration process.
 
-The multi-sensor branch extends two key commands:
+`applyCalibration(calibration)` changes the calibration only until the connection to the device closes. Set `flash=True` to also write it to the device flash.
+
+From `DepthAI 3.8.0`, two key commands have the `keepCameraCenters` option:
 
 - `calibrate(force=False, keepCameraCenters=True)`
 - `startCalibration(loadImagePeriod=0.5, calibrationPeriod=5.0, keepCameraCenters=True)`
 
-Use `keepCameraCenters=True` for known-baseline recalibration, and set it to `False` when translations should also be re-estimated for a free-form or unknown-baseline rig. The branch also adds `PerformanceMode.RELAXED_COVERAGE` for cases where lower coverage requirements are acceptable.
+`startCalibration()` loads images and tries to calibrate every `loadImagePeriod` seconds, until the first successful calibration.
+
+Use `keepCameraCenters=True` for known-baseline recalibration, and set it to `False` when translations should also be re-estimated for a free-form rig. The calibration does not measure the distance between the cameras: with two cameras, it keeps the baseline length of the current calibration. With three cameras and `keepCameraCenters=False`, it uses the design distances, which are the `specTranslation` values in the current calibration.
+
+`DepthAI 3.8.0` also adds `PerformanceMode.RELAXED_COVERAGE` for cases where lower coverage requirements are acceptable.
 
 ## Examples of functionality
  - {% link href="https://github.com/luxonis/depthai-core/blob/main/examples/python/DynamicCalibration/calibration_integration.py" %}Calibration integration example{% /link %}
