@@ -35,10 +35,10 @@ Then, per product:
   `ignore` are skipped. Use `ignore` for a release that is deliberately left
   without public notes.
 
-On `main`, the run also keeps one rolling GitHub issue, labelled
-`docs-release-notes`. It is opened when release notes go missing, mentions the
-users in `notify` when it opens and whenever another release goes missing, and is
-closed automatically when the docs catch up.
+GitHub Actions can send email or web notifications for failed runs to the user
+responsible for the schedule. For a manually triggered run, notifications go to
+the user who started it, according to their
+[Actions notification settings](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications).
 
 ## Running locally
 
@@ -48,6 +48,6 @@ tools/release_notes_check/run.sh --no-fail   # report only
 ```
 
 Uses `GH_TOKEN`, or your `gh` login, for the GitHub API (anonymous access is
-rate limited to 60 requests per hour). Local runs never touch the issue.
+rate limited to 60 requests per hour).
 
 See also [`tools/snippet_check`](../snippet_check/README.md), which checks the code snippets in the docs.

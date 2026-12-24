@@ -4,12 +4,11 @@ For each product in config.toml, the released versions are compared with the
 version headings on its release notes page. A release older than `grace_days`
 without a heading is reported as missing; younger ones are pending. Writes a
 Markdown report (also to the GitHub run summary), annotates the page on GitHub
-Actions, optionally updates a rolling GitHub issue, and exits 1 when anything
-is missing or a product could not be checked.
+Actions, and exits 1 when anything is missing or a product could not be checked.
 
 Release sources are described in config.toml.
 
-Usage: python -m tools.release_notes_check.check [--out report.md] [--no-fail] [--update-issue]
+Usage: python -m tools.release_notes_check.check [--out report.md] [--no-fail]
 """
 
 from __future__ import annotations
@@ -20,7 +19,6 @@ import email.utils
 import json
 import os
 import re
-import subprocess
 import sys
 import tomllib
 import urllib.error
@@ -32,12 +30,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = Path(__file__).with_name("config.toml")
 _PRE = re.compile(r"[-.]?(rc|alpha|beta|a|b)[-.]?(\d+)$")
 USER_AGENT = "docs-release-notes-check"
-
-ISSUE_TITLE = "Release notes check: releases without release notes"
-ISSUE_LABEL = "docs-release-notes"
-# Hidden state carried from one run to the next in the issue body.
-MARKER = "<!-- release-notes-check"
-STATE = re.compile(r"<!-- release-notes-check missing=(\S*) -->")
 
 
 def normalize(version: str) -> str:
@@ -239,81 +231,10 @@ def check(config: dict, now: dt.datetime) -> tuple[list, list, list, list[str]]:
     return missing, pending, errors, lines
 
 
-# --- Rolling issue ------------------------------------------------------------
-
-
-def _gh(*args: str) -> str:
-    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
-
-
-def find_issue(repo: str) -> tuple[str, str]:
-    """Return (number, body) of the open rolling issue, or ("", "").
-
-    Recognised by the hidden state marker, so a human-written issue that
-    happens to carry the label is never touched.
-    """
-    out = _gh("issue", "list", "--repo", repo, "--label", ISSUE_LABEL, "--state", "open",
-              "--json", "number,body", "--limit", "50")
-    for issue in json.loads(out):
-        if issue["body"].lstrip().startswith(MARKER):
-            return str(issue["number"]), issue["body"]
-    return "", ""
-
-
-def missing_keys(missing: list) -> list[str]:
-    """Stable identifiers of missing releases, e.g. 'Luxonis_OS@1.49'."""
-    return sorted(f"{p['name'].replace(' ', '_')}@{normalize(r.version)}" for p, r in missing)
-
-
-def issue_body(keys: list[str], report: str) -> str:
-    return (f"{MARKER} missing={','.join(keys)} -->\n"
-            "Updated weekly by `.github/workflows/cron-release-notes-check.yml` and closed automatically "
-            "once the docs have release notes for every release. To leave a release out on purpose, add it "
-            "to `ignore` in `tools/release_notes_check/config.toml`.\n\n" + report)
-
-
-def update_issue(repo: str, missing: list, report: str, notify: list[str], run_url: str) -> None:
-    """Open, update or close the rolling issue. Mentions `notify` when the issue
-    is opened and whenever a release goes missing that the last run did not report."""
-    number, old_body = find_issue(repo)
-    keys = missing_keys(missing)
-    run_link = f" ([workflow run]({run_url}))" if run_url else ""
-    if not keys:
-        if number:
-            _gh("issue", "close", number, "--repo", repo,
-                "--comment", f"The docs now have release notes for every checked release{run_link}.")
-            print(f"Closed issue #{number}")
-        return
-
-    mentions = " ".join(f"@{n.lstrip('@')}" for n in notify)
-    body = issue_body(keys, report)
-    if number:
-        state = STATE.search(old_body)
-        previous = set(state.group(1).split(",")) if state and state.group(1) else set()
-        _gh("issue", "edit", number, "--repo", repo, "--body", body)
-        print(f"Updated issue #{number}")
-        new = [k for k in keys if k not in previous]
-        if new:  # edits don't notify anyone
-            names = ", ".join(f"`{k.replace('_', ' ').replace('@', ' ')}`" for k in new)
-            _gh("issue", "comment", number, "--repo", repo,
-                "--body", f"{mentions} Newly missing release notes: {names}{run_link}.".strip())
-        return
-    subprocess.run(["gh", "label", "create", ISSUE_LABEL, "--repo", repo, "--color", "C5DEF5",
-                    "--description", "Releases without release notes in the docs"], capture_output=True)
-    if mentions:
-        body += f"\ncc {mentions}\n"
-    url = _gh("issue", "create", "--repo", repo, "--title", ISSUE_TITLE, "--label", ISSUE_LABEL,
-              "--body", body).strip()
-    print(f"Created issue {url}")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, help="Write the Markdown report here")
     parser.add_argument("--no-fail", action="store_true", help="Exit 0 even if release notes are missing")
-    parser.add_argument("--update-issue", action="store_true",
-                        help="Open, update or close the rolling GitHub issue (CI on main only)")
-    parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "luxonis/docs-content"))
     args = parser.parse_args()
 
     with CONFIG_PATH.open("rb") as f:
@@ -340,12 +261,6 @@ def main() -> None:
     if not missing and not errors:
         print("The docs cover every checked release" + (" (some pending)." if pending else "."))
 
-    # If a product could not be checked, its state is unknown: leave the issue as it is.
-    if args.update_issue and not errors:
-        server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
-        run_url = (f"{server}/{args.repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-                   if os.environ.get("GITHUB_RUN_ID") else "")
-        update_issue(args.repo, missing, report, config.get("notify", []), run_url)
     if (missing or errors) and not args.no_fail:
         sys.exit(1)
 

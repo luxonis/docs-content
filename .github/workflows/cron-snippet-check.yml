@@ -5,7 +5,7 @@ name: CRON - Check docs code snippets against DepthAI
 # depthai-core `develop`. Nothing runs on a device: Python snippets are checked
 # statically against the installed wheel and its stubs, C++ snippets are
 # compiled with -fsyntax-only against the depthai-core headers.
-# Results are posted to one rolling GitHub issue labelled `docs-snippets`.
+# Findings are published in the run summary and fail the run for Actions notifications.
 # All logic lives in tools/snippet_check/run.sh, which also runs locally.
 # See tools/snippet_check/README.md.
 
@@ -145,12 +145,8 @@ jobs:
     # but not on cancelled runs: a newer run is about to report.
     if: ${{ !cancelled() && needs.resolve.result == 'success' }}
     runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      issues: write
     env:
       DEVELOP_BEHIND: ${{ needs.resolve.outputs.develop_behind }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -161,10 +157,5 @@ jobs:
           pattern: snippet-results-*
           path: results
           merge-multiple: true
-      # Writes the run summary, then (on main only) the rolling issue, then exits 1
-      # if any snippet is broken or a check did not run: the run stays red until
-      # the docs are fixed. Branch runs are dry runs (summary only).
       - name: Build report
-        run: |
-          tools/snippet_check/run.sh report --results results \
-            ${{ github.ref == 'refs/heads/main' && '--update-issue' || '' }}
+        run: tools/snippet_check/run.sh report --results results
