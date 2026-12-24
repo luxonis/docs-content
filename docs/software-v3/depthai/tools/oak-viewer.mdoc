@@ -110,17 +110,22 @@ The Advanced pipeline combines everything in one place: the camera streams, conf
 
 ### Why is a pipeline disabled?
 
-Each pipeline needs a minimum bandwidth between your computer and the camera. When the measured bandwidth is too low, the pipeline is shown with a warning icon and can't be selected. Its tooltip shows the measured speed. To measure again, for example after you change the cable, click the refresh button next to the pipeline list.
+Each pipeline needs a minimum bandwidth between your computer and the camera. The Viewer estimates it for your device from the streams that the pipeline sends. When the measured bandwidth is too low, the pipeline is shown with a warning icon and can't be selected. Its tooltip shows the measured speed. To measure again, for example after you change the cable, click the refresh button next to the pipeline list.
 
-| Pipeline | Approximate bandwidth required |
-| --- | --- |
-| Classical Stereo, Neural Assisted | 690 Mbps |
-| Neural | 580 Mbps |
-| Dynamic Calibration | 500 Mbps |
-| Vision ToF, Advanced | 400 Mbps |
-| Vision AI | 95 Mbps |
+The requirement depends on the device and its cameras. For example, these are the approximate estimates for the default settings on two devices:
 
-A USB 2.0 connection is not enough for the depth pipelines. Use a USB 3 cable and port (USB 3.1 with 10 Gbps for the best results), or a gigabit Ethernet connection.
+| Pipeline | OAK4-D Pro (RVC4) | OAK ToF (RVC2) |
+| --- | --- | --- |
+| Dynamic Calibration | 665 Mbps | 400 Mbps |
+| Neural Assisted | 530 Mbps | Not supported |
+| Classical Stereo | 150 Mbps | 200 Mbps |
+| Neural | 145 Mbps | Not supported |
+| Advanced | 80 Mbps | 280 Mbps |
+| Vision ToF | Not supported | 310 Mbps |
+| High Resolution | 30 Mbps | 45 Mbps |
+| Vision AI | 10 Mbps | 40 Mbps |
+
+Over a USB 2.0 connection, the Viewer shows a **Limited USB speed** warning and runs only the pipelines that fit the measured bandwidth. To run all of them, use a USB 3 cable and port (USB 3.1 with 10 Gbps for the best results), or a gigabit Ethernet connection.
 
 ## Working with streams
 
@@ -182,6 +187,7 @@ The remote access URL is valid for only 15 minutes and is then regenerated. An o
 `oakctl list` and OAK Viewer can disagree on some networks. `oakctl` discovery uses mDNS, while DepthAI discovery used by OAK Viewer depends on local network broadcast behavior.
 {% /alert %}
 
+1. In the desktop app, check the **Available Devices** section of the Dashboard. It warns about an Ethernet port without an IP address and about a firewall that can block camera discovery. Most of these warnings have a button that fixes the problem after you confirm it with your administrator password.
 1. Update to the latest versions:
    - Run `oakctl self-update` on the host.
    - Run `oakctl device update` for the camera.
@@ -197,7 +203,7 @@ For USB devices, open the device selector and choose **USB Device Troubleshootin
 
 ### Connection is too slow
 
-If the Viewer reports **Insufficient USB speed** or **Bad Connection**, the link to the camera is too slow for the pipeline. Connect the camera to a USB 3 port with a USB 3 cable (avoid hubs and long passive extensions), or use gigabit Ethernet. See {% link href="scroll-to://Why is a pipeline disabled?" %}Why is a pipeline disabled?{% /link %}
+If the Viewer reports **Limited USB speed**, **Insufficient bandwidth**, or **Bad Connection**, the link to the camera is too slow for some pipelines. Connect the camera to a USB 3 port with a USB 3 cable (avoid hubs and long passive extensions), or use gigabit Ethernet. See {% link href="scroll-to://Why is a pipeline disabled?" %}Why is a pipeline disabled?{% /link %}
 
 ### Not enough power
 
@@ -205,11 +211,25 @@ If the Viewer reports **Not enough power** or **Limited power**, the device can'
 - **RVC4**: use USB-C Power Delivery (15 W minimum, 30 W recommended) or PoE+ (802.3at, 30 W).
 - **RVC2**: use a USB Y-adapter to provide additional power.
 
+When the camera disconnects shortly after a pipeline starts, the **Not enough power** dialog also tests the power supply and shows the result. To keep working with the current power supply, click **Start in low-power mode**. Only **Vision AI** and **High Resolution** are available in this mode. To get the other pipelines back, reconnect the camera.
+
 ### Application already running
 
 Only one application can use a device at a time. If the Viewer reports **Application already running**, close the other application, including other open Viewer windows. On OAK4, the desktop app can stop the running OAK App for you when you choose **Continue to Viewer**.
 
 ## Release Notes
+
+### Version 4.7.1 (December 24, 2026)
+- Updated DepthAI to 3.13.0. This fixes flickering in **Classical Stereo** on some OAK ToF devices, and RVC2 depth that showed only a quarter of the scene when aligned to a stereo camera.
+- Devices connected over USB 2.0 can now stream. The Viewer runs the pipelines that fit the measured bandwidth and shows a warning instead of blocking the device.
+- Bandwidth requirements are now estimated for each device and pipeline instead of using fixed values, so more pipelines are available on slower connections. The Viewer also checks the bandwidth before it switches the neural network.
+- Added low-power mode. When a device disconnects because it doesn't get enough power, the Viewer checks the power supply and offers to start with only **Vision AI** and **High Resolution**.
+- The Dashboard now warns about Ethernet ports without an IP address and firewalls that can block camera discovery, and offers to fix them (desktop app).
+- When a camera is lost while streaming, the Viewer now shows a message and returns to the Dashboard, so you can connect again without restarting the app.
+- Reduced H.264 playback delay on RVC2 devices and fixed live H.265 streams, which didn't play.
+- Fixed saving, uploading, and swapping calibrations that failed on some OAK4 FFC devices.
+- When camera intrinsics are missing, the Viewer now names the affected cameras and pipelines. A ToF camera without intrinsics no longer blocks **Dynamic Calibration** and **Sensor View**.
+- Fixed the missing YOLOv6 card in the **Neural Network** panel, and the **Pipeline** tab showing the previous pipeline after a switch.
 
 ### Version 4.5.1 (November 23, 2026)
 - Added IMU extrinsics editing in **Sensor View**. You can preview and save the IMU's position and orientation relative to a camera.
